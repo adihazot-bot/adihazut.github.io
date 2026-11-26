@@ -806,7 +806,8 @@
         margin-bottom: 11px !important;
         margin-left: -25px !important;
         position: relative !important;
-        z-index: 2 !important;
+        z-index: 10 !important;
+        padding: 4px 6px !important;
         white-space: nowrap !important;
         display: inline-block !important;
         flex-shrink: 0 !important;
@@ -2869,6 +2870,127 @@
         gap: 4px;
     }
 
+
+    /* =========================================================
+       9. עיצוב מערכת תמחור אישית ללקוח + מע"מ + טופס הזמנה כספי
+       ========================================================= */
+    .cart-pricing-customer-bar {
+        background: #eff6ff;
+        border: 1.5px solid #93c5fd;
+        border-radius: 8px;
+        padding: 7px 9px;
+        margin-bottom: 8px;
+        font-size: 0.8rem;
+        color: #1e3a8a;
+        flex-shrink: 0;
+    }
+    .cart-pricing-customer-bar select {
+        width: 100%;
+        margin-top: 4px;
+        padding: 5px 8px;
+        border: 1px solid #002060;
+        border-radius: 6px;
+        font-size: 0.82rem;
+        font-weight: bold;
+        background: #fff;
+        color: #002060;
+    }
+    .cart-item-price-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        background: #f0fdf4;
+        border: 1px solid #86efac;
+        border-radius: 6px;
+        padding: 4px 7px;
+        margin-top: 5px;
+        font-size: 0.78rem;
+        color: #166534;
+    }
+    .cart-item-price-code-sel {
+        padding: 2px 5px;
+        border: 1px solid #16a34a;
+        border-radius: 5px;
+        font-size: 0.74rem;
+        font-weight: bold;
+        background: #fff;
+        color: #166534;
+        cursor: pointer;
+    }
+    .cart-totals-financial-box {
+        background: linear-gradient(135deg, #f8fafc, #eff6ff);
+        border: 1.5px solid #002060;
+        border-radius: 9px;
+        padding: 8px 10px;
+        margin-top: 8px;
+        font-size: 0.82rem;
+        color: #0f172a;
+    }
+    .cart-totals-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 2px 0;
+    }
+    .cart-totals-row.grand-total {
+        border-top: 1.5px solid #cbd5e1;
+        margin-top: 4px;
+        padding-top: 5px;
+        font-size: 0.94rem;
+        font-weight: 900;
+        color: #002060;
+    }
+    .order-financial-summary-card {
+        margin-top: 14px;
+        margin-right: auto;
+        width: 100%;
+        max-width: 380px;
+        background: #f8fafc;
+        border: 2px solid #002060;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 4px 12px rgba(0,32,96,0.08);
+    }
+    .order-financial-summary-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 14px;
+        border-bottom: 1px solid #e2e8f0;
+        font-size: 0.94rem;
+    }
+    .order-financial-summary-row.grand {
+        background: #002060;
+        color: #ffffff;
+        font-size: 1.08rem;
+        font-weight: 900;
+        border-bottom: none;
+        padding: 11px 14px;
+    }
+    .cust-prices-grid-mini {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+        gap: 5px;
+        margin-top: 7px;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 7px;
+        font-size: 0.76rem;
+    }
+    .cust-price-chip {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 5px;
+        padding: 3px 6px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+    }
+
     .cart-item-note-input {
         margin-top: 5px;
         width: 100%;
@@ -2885,7 +3007,7 @@
 <body>
 <!-- Welcome Screen -->
 <div id="welcome-screen" class="welcome-screen">
-    <div class="klil-golan-brand-row"><span class="klil-golan-word" onclick="openProfileManager(\'orders\')" title="קליל גולן">גולן</span><img src="data:image/png;base64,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" alt="קליל גולן"></div>
+    <div class="klil-golan-brand-row"><span class="klil-golan-word" onclick="openProfileManager('orders')" title="קליל גולן">גולן</span><img src="data:image/png;base64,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" alt="קליל גולן"></div>
     <h1>מערכת הזמנות<br>פרגולות גדרות ועוד..</h1>
     <div id="custAuthCard" class="cust-auth-card">
             <div id="custLoginBox">
@@ -9732,7 +9854,7 @@ let supplierOrderSortAsc = false;
 let activeSupplierStatusFilter = 'all';
 let activeSupplierCustomerFilter = 'all';
 
-const SITE_PUBLIC_URL = 'https://orderprofiles.netlify.app';
+const SITE_PUBLIC_URL = 'https://adihazot-bot.github.io/adihazut.github.io/';
 window.SITE_PUBLIC_URL = SITE_PUBLIC_URL;
 
 function copyCustomerPortalUrl() {
@@ -10548,6 +10670,10 @@ window.deleteProfileById = function(id) {
 function setupKlilGolanLogoAndTwoStepWelcome() {
     const welcome = document.getElementById('welcome-screen');
     if (welcome) {
+        const existingGolan = welcome.querySelector('.klil-golan-word');
+        if (existingGolan) {
+            existingGolan.onclick = function() { openProfileManager('orders'); };
+        }
         const logoImg = welcome.querySelector('img[alt="קליל גולן"]');
         if (logoImg && !welcome.querySelector('.klil-golan-brand-row')) {
             const brandRow = document.createElement('div');
@@ -10681,25 +10807,157 @@ function normalizePhoneDigits(p) {
     return String(p || '').replace(/\D/g, '');
 }
 
+const KLIL_VAT_RATE = 0.18; // מע"מ 18%
+const PRICE_CONTROL_FIREBASE_URL = "https://prices-customer-2026-default-rtdb.europe-west1.firebasedatabase.app";
+const KLIL_PRICE_ITEMS_META = [
+    { key: 'A40', code: 'A40', label: 'צבע רגיל RAL', unitType: 'kg' },
+    { key: 'A50_A70', code: 'A50/A70', label: 'מטאלי / מגורען', unitType: 'kg' },
+    { key: 'A20', code: 'A20', label: 'אנודייז / אילגון', unitType: 'kg' },
+    { key: 'A60', code: 'A60', label: 'צבע עץ בארץ', unitType: 'kg' },
+    { key: 'V60', code: 'V60', label: 'צבע עץ ייבוא', unitType: 'kg' },
+    { key: 'A00', code: 'A00', label: 'בלי ציפוי / מילפיניש', unitType: 'kg' },
+    { key: 'BA00', code: 'BA00', label: 'קורות גדולות מילפיניש', unitType: 'kg' },
+    { key: 'BA40', code: 'BA40', label: 'קורות גדולות צבוע', unitType: 'kg' },
+    { key: 'A100', code: 'M40', label: 'מחורץ צבוע יח׳ 6 מ׳', unitType: 'unit6m' },
+    { key: 'A90', code: 'MT40', label: 'מסרק טריקה 6 מ׳ אנודייז', unitType: 'unit6m' },
+    { key: 'PASS_IMPORT', code: 'יבוא פסיבציה', label: 'פסיבציה יבוא', unitType: 'kg' },
+    { key: 'RAW_IMPORT', code: 'יבוא גולמי', label: 'בלי ציפוי - יבוא מחסן', unitType: 'kg' }
+];
+
+const DEFAULT_IMPORTED_CUSTOMERS = [{"id": 1007, "username": "0544599421", "password": "kg9421", "businessName": "Do-Deck דודק", "contactName": "דודי", "companyId": "028612307", "phone": "0544599421", "email": "", "deliveryLocation": "יחזקאל 24, חולון", "accountKey": "90729", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90729)"}, {"id": 1008, "username": "050-5846711", "password": "kg6711", "businessName": "Vital חיפוי מבנים", "contactName": "ויטלי", "companyId": "311965685", "phone": "050-5846711", "email": "", "deliveryLocation": "פריז 2, שדרות", "accountKey": "100419", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100419)"}, {"id": 1009, "username": "054-7870964", "password": "kg0964", "businessName": "א.א. פרגולות  בע\"מ", "contactName": "אבי", "companyId": "516493541", "phone": "054-7870964", "email": "", "deliveryLocation": "אהבת אדם 73, כפר יונה", "accountKey": "100420", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100420)"}, {"id": 1010, "username": "052-4448410", "password": "kg8410", "businessName": "א.י.א תעשיות אלומיניום", "contactName": "א י א תעשיות אלומיניום", "companyId": "37726882", "phone": "052-4448410", "email": "", "deliveryLocation": "יהושע בן חנניה 75, רחובות", "accountKey": "100445", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100445)"}, {"id": 1011, "username": "052-4070559", "password": "kg0559", "businessName": "א.נ אלומיניום", "contactName": "מיכאל", "companyId": "320505514", "phone": "052-4070559", "email": "", "deliveryLocation": "הבנאי 7, אשקלון", "accountKey": "100453", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100453)"}, {"id": 1012, "username": "054-6791418", "password": "kg1418", "businessName": "א.ש השקעות ואחזקה", "contactName": "שגיב", "companyId": "37567799", "phone": "054-6791418", "email": "", "deliveryLocation": "מושב בית יוסף 57, נהריה", "accountKey": "100451", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100451)"}, {"id": 1013, "username": "053-8306888", "password": "kg6888", "businessName": "אביב ארט פרגולות עץ ואלומיניום", "contactName": "משה", "companyId": "200933471", "phone": "053-8306888", "email": "", "deliveryLocation": "הרב קוק 70, נתניה", "accountKey": "100442", "sortCode": "108", "prices": {"A40": 23, "A50_A70": 24, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100442)"}, {"id": 1014, "username": "053-5308323", "password": "kg8323", "businessName": "אבישי א.א אלומיניום", "contactName": "אבישי", "companyId": "303078729", "phone": "053-5308323", "email": "", "deliveryLocation": "פריז 2, שדרות", "accountKey": "100434", "sortCode": "108", "prices": {"A40": 23, "A50_A70": 24, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 30, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100434)"}, {"id": 1015, "username": "053-9261545", "password": "kg1545", "businessName": "אדם אלומיניום ושיפוצים", "contactName": "אדם אלומיניום", "companyId": "326322013", "phone": "053-9261545", "email": "", "deliveryLocation": "שכונה 8 בית  79 לקיה", "accountKey": "100452", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100452)"}, {"id": 1016, "username": "0525929229", "password": "kg9229", "businessName": "איי ג'יי אלומיניום", "contactName": "יגאל", "companyId": "320917834", "phone": "0525929229", "email": "", "deliveryLocation": "ראשון לציון", "accountKey": "104561", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 104561)"}, {"id": 1017, "username": "04-8773566", "password": "kg3566", "businessName": "אלום בלגי אומן", "contactName": "אלום בלגי אומן", "companyId": "011091378", "phone": "04-8773566", "email": "", "deliveryLocation": "שד' ההסתדרות 12, קריית ים", "accountKey": "126", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 126)"}, {"id": 1018, "username": "03-9563605", "password": "kg3605", "businessName": "אלום ברק", "contactName": "אלום ברק", "companyId": "27348853", "phone": "03-9563605", "email": "", "deliveryLocation": "רח' אחד העם 19, ראשון לציון", "accountKey": "2420", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 2420)"}, {"id": 1019, "username": "050-7640053", "password": "kg0053", "businessName": "אלום גולן", "contactName": "אלום גולן", "companyId": "056257546", "phone": "050-7640053", "email": "", "deliveryLocation": "רח' חטיבת גולני 8, חיפה", "accountKey": "1128", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 1128)"}, {"id": 1020, "username": "cust_100524", "password": "kg6940", "businessName": "אלום חיים", "contactName": "אלום חיים", "companyId": "016516940", "phone": "", "email": "", "deliveryLocation": "הכישור 19, אשקלון", "accountKey": "100524", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100524)"}, {"id": 1021, "username": "04-8715633", "password": "kg5633", "businessName": "אלום מרקוס", "contactName": "אלום מרקוס", "companyId": "055407217", "phone": "04-8715633", "email": "", "deliveryLocation": "0, 0", "accountKey": "141", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 141)"}, {"id": 1022, "username": "0525515082", "password": "kg5082", "businessName": "אלומות תעשיות אלומיניום בע\"מ", "contactName": "איב", "companyId": "516691342", "phone": "0525515082", "email": "", "deliveryLocation": "הצורף 11, א.ת דרומי אשקלון", "accountKey": "104500", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25.2, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 104500)"}, {"id": 1023, "username": "04-6196690", "password": "kg6690", "businessName": "אלומינה פרגולות וחיפויים בע\"מ", "contactName": "אלומינה", "companyId": "515377000", "phone": "04-6196690", "email": "", "deliveryLocation": "רחוב היהלום 99, א.ת. קדמת הגליל", "accountKey": "100394", "sortCode": "108", "prices": {"A40": 23.8, "A50_A70": 24.8, "A20": 20.3, "A60": 35, "V60": 25.5, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.5, "BA00": 22, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100394)"}, {"id": 1024, "username": "054-9791391", "password": "kg1391", "businessName": "אלומיניום פלוס פרגולות", "contactName": "בני", "companyId": "046221644", "phone": "054-9791391", "email": "", "deliveryLocation": "יהודה הלוי 2, אופקים", "accountKey": "100410", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100410)"}, {"id": 1025, "username": "cust_90737", "password": "kg6951", "businessName": "אלומפרו", "contactName": "אלומפרו", "companyId": "066496951", "phone": "", "email": "", "deliveryLocation": "נחל שורק 15, יקנעם", "accountKey": "90737", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90737)"}, {"id": 1026, "username": "050-8667111", "password": "kg7111", "businessName": "אמידור", "contactName": "אמידור", "companyId": "311529697", "phone": "050-8667111", "email": "", "deliveryLocation": "מושב שדה דוד 46, שדרות", "accountKey": "100402", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100402)"}, {"id": 1027, "username": "052-3820325", "password": "kg0325", "businessName": "אמינוב סרגי עבודות אלומיניום", "contactName": "סרגי", "companyId": "311805147", "phone": "052-3820325", "email": "", "deliveryLocation": "נפתלי פלטין 6, ראל\"צ", "accountKey": "100418", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100418)"}, {"id": 1028, "username": "058-5444684", "password": "kg4684", "businessName": "אמינות", "contactName": "ארז", "companyId": "028974442", "phone": "058-5444684", "email": "", "deliveryLocation": "הפלדה 13, באר שבע", "accountKey": "100500", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100500)"}, {"id": 1029, "username": "052-8909170", "password": "kg9170", "businessName": "אסדור אלומיניום", "contactName": "אסי", "companyId": "312068646", "phone": "052-8909170", "email": "", "deliveryLocation": "רומה 41, שדרות", "accountKey": "100510", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100510)"}, {"id": 1030, "username": "052-2544844", "password": "kg4844", "businessName": "אפיק מערכות אלומיניום", "contactName": "אפיק", "companyId": "034465807", "phone": "052-2544844", "email": "", "deliveryLocation": "אברהם בומה שביט 1, ראשון לציון", "accountKey": "100404", "sortCode": "108", "prices": {"A40": 21.5, "A50_A70": 22.5, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100404)"}, {"id": 1031, "username": "054-2262952", "password": "kg2952", "businessName": "ארז צל הרים", "contactName": "ארז", "companyId": "208379362", "phone": "054-2262952", "email": "", "deliveryLocation": "הזית 55, שדה עוזיה", "accountKey": "100496", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100496)"}, {"id": 1032, "username": "0508388844", "password": "kg8844", "businessName": "ארזי הנגב ייזום ובניה בע\"מ", "contactName": "יאיר", "companyId": "513233569", "phone": "0508388844", "email": "", "deliveryLocation": "ארזים 74, נתיבות", "accountKey": "100345", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100345)"}, {"id": 1033, "username": "cust_104562", "password": "kg3075", "businessName": "ארט אוף דיזיין", "contactName": "ארט אוף דיזיין", "companyId": "515773075", "phone": "", "email": "", "deliveryLocation": "אבולעפיה 34, ת\"א", "accountKey": "104562", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 104562)"}, {"id": 1034, "username": "0504522545", "password": "kg2545", "businessName": "אריאלי פרוייקטים", "contactName": "מתן אריאלי", "companyId": "034663369", "phone": "0504522545", "email": "", "deliveryLocation": "ברקן", "accountKey": "104560", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 104560)"}, {"id": 1035, "username": "052-4402524", "password": "kg2524", "businessName": "ב.י נובה עיצוב באלומיניום בע\"מ", "contactName": "בני", "companyId": "515673572", "phone": "052-4402524", "email": "", "deliveryLocation": "ז'בוטינסקי 28, באר יעקב", "accountKey": "100535", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100535)"}, {"id": 1036, "username": "077-5518231", "password": "kg8231", "businessName": "בארי פרוייקטים", "contactName": "בארי", "companyId": "203614599", "phone": "077-5518231", "email": "", "deliveryLocation": "מושב נועם משך 25, נועם", "accountKey": "100509", "sortCode": "108", "prices": {"A40": 23.8, "A50_A70": 24.8, "A20": 19.5, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 20, "BA40": 30, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100509)"}, {"id": 1038, "username": "03-3733265", "password": "kg3265", "businessName": "בודי איי אלומיניום", "contactName": "רינת", "companyId": "516236486", "phone": "03-3733265", "email": "", "deliveryLocation": "אברהם בומה 3, מתחם לב שורק אלום 38, ראשל\"צ", "accountKey": "100444", "sortCode": "108", "prices": {"A40": 23.6, "A50_A70": 23.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.5, "BA00": 22, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100444)"}, {"id": 1039, "username": "0547780000", "password": "kg0000", "businessName": "בוחבוט מארק", "contactName": "בוחבוט מארק", "companyId": "025657628", "phone": "0547780000", "email": "", "deliveryLocation": "פארן 2, יבנה", "accountKey": "90719", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90719)"}, {"id": 1040, "username": "cust_100531", "password": "kg3765", "businessName": "בינום הנדסה ופיתוח בע\"מ", "contactName": "בינום הנדסה", "companyId": "511763765", "phone": "", "email": "", "deliveryLocation": "דרך בגין 53, ת\"א", "accountKey": "100531", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100531)"}, {"id": 1041, "username": "053-7771010", "password": "kg1010", "businessName": "בס\"ד עבודות אלומיניום", "contactName": "בסד", "companyId": "38754800", "phone": "053-7771010", "email": "", "deliveryLocation": "החרושת 72, קריית ביאליק", "accountKey": "100435", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100435)"}, {"id": 1042, "username": "04-6339422", "password": "kg9422", "businessName": "ג.נוימן מקצוענים בעץ בע\"מ", "contactName": "נוימן", "companyId": "511499600", "phone": "04-6339422", "email": "", "deliveryLocation": "נר הלילה 3, קיסריה", "accountKey": "100492", "sortCode": "108", "prices": {"A40": 22.8, "A50_A70": 22.8, "A20": 20.3, "A60": 34, "V60": 27, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.5, "BA00": 20, "BA40": 28, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100492)"}, {"id": 1043, "username": "08-6645130", "password": "kg5130", "businessName": "גולדור א.ד בע\"מ(1992)", "contactName": "גולדור", "companyId": "511643488", "phone": "08-6645130", "email": "", "deliveryLocation": "הבדיל 41, באר שבע", "accountKey": "100482", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100482)"}, {"id": 1044, "username": "054-7414012", "password": "kg4012", "businessName": "גרנדטק בע\"מ", "contactName": "בן", "companyId": "517021051", "phone": "054-7414012", "email": "", "deliveryLocation": "ברור חיל", "accountKey": "100430", "sortCode": "108", "prices": {"A40": 23, "A50_A70": 24, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100430)"}, {"id": 1045, "username": "054-2202055", "password": "kg2055", "businessName": "ד.ה פתרונות (orax)", "contactName": "דניאל", "companyId": "309964815", "phone": "054-2202055", "email": "", "deliveryLocation": "מיה רייסר 101, לוד", "accountKey": "100485", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 24, "BA40": 30, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100485)"}, {"id": 1046, "username": "054-4711161", "password": "kg1161", "businessName": "ד.נ פרגולות אלומיניום בע\"מ", "contactName": "דביר", "companyId": "516980638", "phone": "054-4711161", "email": "", "deliveryLocation": "", "accountKey": "100426", "sortCode": "108", "prices": {"A40": 22, "A50_A70": 23, "A20": 19.5, "A60": 33, "V60": 27, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.5, "BA00": 22, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100426)"}, {"id": 1047, "username": "050-5338166", "password": "kg8166", "businessName": "דאבלגייט בע\"מ", "contactName": "דאבלגייט", "companyId": "515592954", "phone": "050-5338166", "email": "", "deliveryLocation": "העמל 9, קריית מלאכי", "accountKey": "100516", "sortCode": "108", "prices": {"A40": 23.8, "A50_A70": 23.8, "A20": 20.3, "A60": 34, "V60": 27, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100516)"}, {"id": 1048, "username": "04-6224334", "password": "kg4334", "businessName": "דבי אלומיניום בע\"מ", "contactName": "דבי אלומיניום", "companyId": "511344426", "phone": "04-6224334", "email": "", "deliveryLocation": "צבי הנחל 24, פארק תעשיות עמק חפר", "accountKey": "100490", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100490)"}, {"id": 1049, "username": "052-2439619", "password": "kg9619", "businessName": "דור אלומיניום בע\"מ", "contactName": "דור אלומיניום", "companyId": "512999707", "phone": "052-2439619", "email": "", "deliveryLocation": "משה בקר 32, א.ת הישן", "accountKey": "100504", "sortCode": "108", "prices": {"A40": 23, "A50_A70": 23, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100504)"}, {"id": 1050, "username": "0546730007", "password": "kg0007", "businessName": "דוריוס", "contactName": "יוסי בן דוד", "companyId": "056085483", "phone": "0546730007", "email": "", "deliveryLocation": "המגל משק 45, מושב מנוחה", "accountKey": "100525", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100525)"}, {"id": 1051, "username": "050-2007105", "password": "kg7105", "businessName": "דלתות שובל", "contactName": "מינימל", "companyId": "039231568", "phone": "050-2007105", "email": "", "deliveryLocation": "הכשרת הישוב 3, באר שבע", "accountKey": "100393", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100393)"}, {"id": 1052, "username": "0538073936", "password": "kg3936", "businessName": "דניאל הוכגלרנטר", "contactName": "דניאל", "companyId": "346221450", "phone": "0538073936", "email": "", "deliveryLocation": "השל\"ה 10, תל אביב", "accountKey": "100527", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100527)"}, {"id": 1053, "username": "050-9953054", "password": "kg3054", "businessName": "דקמן יזמות בע\"מ", "contactName": "הדר מנהלת משרד", "companyId": "516461910", "phone": "050-9953054", "email": "", "deliveryLocation": "החשמל 2, קדימה", "accountKey": "100268", "sortCode": "108", "prices": {"A40": 22.8, "A50_A70": 23.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 30, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100268)"}, {"id": 1054, "username": "cust_100450", "password": "kg8097", "businessName": "ה. זוהר מערכות אלומיניום בע\"מ", "contactName": "זוהר מערכות", "companyId": "516538097", "phone": "", "email": "", "deliveryLocation": "שדרות", "accountKey": "100450", "sortCode": "108", "prices": {"A40": 22.8, "A50_A70": 23.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100450)"}, {"id": 1055, "username": "053-4313859", "password": "kg3859", "businessName": "הגג היפה", "contactName": "סשה", "companyId": "323483677", "phone": "053-4313859", "email": "", "deliveryLocation": "שד' דוד המלך 546, אור עקיבא", "accountKey": "100503", "sortCode": "108", "prices": {"A40": 23, "A50_A70": 24, "A20": 19.5, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 20, "BA40": 30, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100503)"}, {"id": 1056, "username": "052-5544641", "password": "kg4641", "businessName": "המסגריה עבודות ברזל בע\"מ", "contactName": "עבודות ברזל", "companyId": "515813095", "phone": "052-5544641", "email": "", "deliveryLocation": "שכטרמן 5, נתניה", "accountKey": "100443", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100443)"}, {"id": 1057, "username": "050-9717709", "password": "kg7709", "businessName": "המצבעה האלקטרוסטטית", "contactName": "המצבעה", "companyId": "055773790", "phone": "050-9717709", "email": "", "deliveryLocation": "באקה אל גרביה", "accountKey": "100406", "sortCode": "108", "prices": {"A40": 22.8, "A50_A70": 23.8, "A20": 20.3, "A60": 24, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.8, "BA00": 22, "BA40": 24, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100406)"}, {"id": 1058, "username": "054-7846565", "password": "kg6565", "businessName": "זוהר בדשא עבודות ברזל ועץ", "contactName": "זוהר בדשא", "companyId": "028456283", "phone": "054-7846565", "email": "", "deliveryLocation": "הגפן 146, קרדן", "accountKey": "90618", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90618)"}, {"id": 1059, "username": "050-2708524", "password": "kg8524", "businessName": "חיים כהן", "contactName": "חיים כהן", "companyId": "305542672", "phone": "050-2708524", "email": "", "deliveryLocation": "חטיבת כרמלי 34, שדרות", "accountKey": "100415", "sortCode": "108", "prices": {"A40": 23.8, "A50_A70": 24.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100415)"}, {"id": 1060, "username": "053-5308323_2", "password": "kg8323", "businessName": "י.א הראל מערכות אלומיניום בע\"מ", "contactName": "הראל", "companyId": "517068672", "phone": "053-5308323", "email": "", "deliveryLocation": "פריז 14, שדרות", "accountKey": "100486", "sortCode": "108", "prices": {"A40": 22.8, "A50_A70": 23.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100486)"}, {"id": 1061, "username": "058-6668596", "password": "kg8596", "businessName": "י.ג חלונות ופרגולות", "contactName": "י.ג חלונות ופרגולות", "companyId": "207563354", "phone": "058-6668596", "email": "", "deliveryLocation": "סילבר אבא הלל 12, לוד", "accountKey": "100515", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100515)"}, {"id": 1062, "username": "0524011004", "password": "kg1004", "businessName": "יוביט בע\"מ", "contactName": "יוביט בע\"מ", "companyId": "516134715", "phone": "0524011004", "email": "", "deliveryLocation": "", "accountKey": "90724", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90724)"}, {"id": 1063, "username": "054-3295440", "password": "kg5440", "businessName": "יוחאי עבודות מסגרות", "contactName": "יוחאי מסגרות", "companyId": "201494218", "phone": "054-3295440", "email": "", "deliveryLocation": "תמוז 4, קריית גת", "accountKey": "100397", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 19.5, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 22, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100397)"}, {"id": 1064, "username": "08-9464460", "password": "kg4460", "businessName": "יוסי פסח מסגרות כללית", "contactName": "פסח", "companyId": "054574637", "phone": "08-9464460", "email": "", "deliveryLocation": "משה יתום 28, א.ת רחובות", "accountKey": "90593", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90593)"}, {"id": 1065, "username": "050-5988488", "password": "kg8488", "businessName": "יש אלומיניום", "contactName": "יש אלומיניום", "companyId": "025439431", "phone": "050-5988488", "email": "", "deliveryLocation": "אוסישקין 7, חולון", "accountKey": "100423", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100423)"}, {"id": 1066, "username": "050-9850559", "password": "kg0559", "businessName": "ליברטי שערים", "contactName": "ליברטי שערים", "companyId": "032514754", "phone": "050-9850559", "email": "", "deliveryLocation": "הנפח 19, אשדוד", "accountKey": "100484", "sortCode": "108", "prices": {"A40": 23.8, "A50_A70": 24.8, "A20": 19.5, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18, "BA00": 24, "BA40": 32, "A100": "", "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100484)"}, {"id": 1067, "username": "054-9080091", "password": "kg0091", "businessName": "לידור נחמני", "contactName": "לידור נחמני", "companyId": "329181515", "phone": "054-9080091", "email": "", "deliveryLocation": "", "accountKey": "90607", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90607)"}, {"id": 1068, "username": "08-9988100", "password": "kg8100", "businessName": "לירי ייצור פנלים מאלומיניום בע\"מ", "contactName": "מריה", "companyId": "516526530", "phone": "08-9988100", "email": "", "deliveryLocation": "ברור חיל 1", "accountKey": "100405", "sortCode": "108", "prices": {"A40": 22.8, "A50_A70": 23.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100405)"}, {"id": 1069, "username": "cust_10407", "password": "kg2040", "businessName": "מ.א.מעקות", "contactName": "מ א מעקות", "companyId": "038042040", "phone": "", "email": "", "deliveryLocation": "אהוד קנמון 16, בת ים", "accountKey": "10407", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 10407)"}, {"id": 1070, "username": "052-6988182", "password": "kg8182", "businessName": "מ.אלומיניום כל הסוגים של האלומיניום", "contactName": "מ אלומיניום", "companyId": "086959905", "phone": "052-6988182", "email": "", "deliveryLocation": "ירושלים", "accountKey": "100433", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100433)"}, {"id": 1071, "username": "055-7294890", "password": "kg4890", "businessName": "מ.נ.ט גדרות ופרגולות", "contactName": "נתנאל", "companyId": "200877553", "phone": "055-7294890", "email": "", "deliveryLocation": "שבעת המינים 57, אחיסמך", "accountKey": "100403", "sortCode": "108", "prices": {"A40": 22.8, "A50_A70": 22.8, "A20": 20.3, "A60": 35, "V60": 27, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100403)"}, {"id": 1072, "username": "08-9988044", "password": "kg8044", "businessName": "מ.פ רפאל אלומיניום בע\"מ", "contactName": "מ פ רפאל", "companyId": "516963980", "phone": "08-9988044", "email": "", "deliveryLocation": "העמל 38, גן יבנה", "accountKey": "100497", "sortCode": "108", "prices": {"A40": 22.5, "A50_A70": 22.5, "A20": 20.3, "A60": 35, "V60": 27, "PASS_IMPORT": null, "RAW_IMPORT": 17.5, "A00": 18.5, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100497)"}, {"id": 1073, "username": "050-6872715", "password": "kg2715", "businessName": "מאי לי דור", "contactName": "ניצה", "companyId": "031940869", "phone": "050-6872715", "email": "", "deliveryLocation": "האופה 7, אשקלון", "accountKey": "100407", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100407)"}, {"id": 1074, "username": "052-7900947", "password": "kg0947", "businessName": "מבט לחלון בע\"מ", "contactName": "גנדי", "companyId": "515871317", "phone": "052-7900947", "email": "", "deliveryLocation": "שפרעם", "accountKey": "100427", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100427)"}, {"id": 1075, "username": "054-4653191", "password": "kg3191", "businessName": "מגן אלומיניום", "contactName": "חזי", "companyId": "203702345", "phone": "054-4653191", "email": "", "deliveryLocation": "מושב גליה", "accountKey": "90755", "sortCode": "108", "prices": {"A40": 23.8, "A50_A70": 24.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90755)"}, {"id": 1076, "username": "cust_90728", "password": "kg1469", "businessName": "מוטי עבודות אלומיניום", "contactName": "עבודות אלומיניום", "companyId": "031211469", "phone": "", "email": "", "deliveryLocation": "העבודה 38, אשדוד", "accountKey": "90728", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90728)"}, {"id": 1077, "username": "050-6917512", "password": "kg7512", "businessName": "מוטי שערים", "contactName": "מוטי שערים", "companyId": "039976527", "phone": "050-6917512", "email": "", "deliveryLocation": "דן, מושב ישרש", "accountKey": "100440", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100440)"}, {"id": 1078, "username": "1700505345", "password": "kg5345", "businessName": "מטאדור שער-התחלה בע\"מ", "contactName": "מטאדור", "companyId": "514649565", "phone": "1700505345", "email": "", "deliveryLocation": "כסלו 7, קריית גת", "accountKey": "100266", "sortCode": "108", "prices": {"A40": 23.8, "A50_A70": 24.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": 18.5, "A00": 19, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100266)"}, {"id": 1079, "username": "055-9128080", "password": "kg8080", "businessName": "מנחם מנדל רוזנברג", "contactName": "מנחם", "companyId": "322881442", "phone": "055-9128080", "email": "", "deliveryLocation": "הבעל שם טוב 6, קריית מלאכי", "accountKey": "90733", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90733)"}, {"id": 1080, "username": "0546146226", "password": "kg6226", "businessName": "מסגריית העמק", "contactName": "נתאנל", "companyId": "203782123", "phone": "0546146226", "email": "", "deliveryLocation": "החלאי 16, מושב מנחמיה", "accountKey": "90716", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90716)"}, {"id": 1081, "username": "050-5297514", "password": "kg7514", "businessName": "מסגריית רמי", "contactName": "רמי", "companyId": "59617548", "phone": "050-5297514", "email": "", "deliveryLocation": "ישוב דליית אל כרמל", "accountKey": "100498", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100498)"}, {"id": 1082, "username": "0547456056", "password": "kg6056", "businessName": "מסגרית חי נתיבות", "contactName": "יוסף", "companyId": "055431605", "phone": "0547456056", "email": "", "deliveryLocation": "", "accountKey": "90708", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90708)"}, {"id": 1083, "username": "0529433453", "password": "kg3453", "businessName": "מרום תקשורת בע\"מ", "contactName": "ליאור", "companyId": "512129362", "phone": "0529433453", "email": "", "deliveryLocation": "הנצח 8, רמת השרון", "accountKey": "90732", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90732)"}, {"id": 1084, "username": "cust_122102", "password": "kg0541", "businessName": "מתכת מלכה", "contactName": "מתכת מלכה", "companyId": "026890541", "phone": "", "email": "", "deliveryLocation": "", "accountKey": "122102", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["טלפון", "כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 122102)"}, {"id": 1085, "username": "08-8670270", "password": "kg0270", "businessName": "נ.בונדר סנטר בע\"מ", "contactName": "בונדר", "companyId": "513938258", "phone": "08-8670270", "email": "", "deliveryLocation": "א.ת כנות", "accountKey": "100489", "sortCode": "108", "prices": {"A40": 23, "A50_A70": 23, "A20": 19.5, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 30, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100489)"}, {"id": 1086, "username": "cust_90621", "password": "kg5582", "businessName": "נועם רוטנשטרייך", "contactName": "נועם רוטנשטרייך", "companyId": "205575582", "phone": "", "email": "", "deliveryLocation": "פנחס החוצב 19, באר שבע", "accountKey": "90621", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90621)"}, {"id": 1087, "username": "050-4844887", "password": "kg4887", "businessName": "נופים ירוקים", "contactName": "נופים ירוקים", "companyId": "208782342", "phone": "050-4844887", "email": "", "deliveryLocation": "השופט חיים כהן 8, ירושלים", "accountKey": "100413", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100413)"}, {"id": 1088, "username": "08-9726716", "password": "kg6716", "businessName": "נוריאל רשתות", "contactName": "נוריאל", "companyId": "027334333", "phone": "08-9726716", "email": "", "deliveryLocation": "ת.ד.104, מבוא חורון", "accountKey": "2477", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 2477)"}, {"id": 1089, "username": "054-4547402", "password": "kg7402", "businessName": "ניצוצי פז פרופילים ומתחות בע\"מ", "contactName": "אריק", "companyId": "515606630", "phone": "054-4547402", "email": "", "deliveryLocation": "משה בקר 18, ראשל\"צ", "accountKey": "100414", "sortCode": "108", "prices": {"A40": 23, "A50_A70": 23, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100414)"}, {"id": 1090, "username": "04-9561418", "password": "kg1418", "businessName": "ס.נ.ה הנדסה בע\"מ", "contactName": "סנה הנדסה", "companyId": "513111872", "phone": "04-9561418", "email": "", "deliveryLocation": "אבו סנאן", "accountKey": "100479", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100479)"}, {"id": 1091, "username": "054-4942065", "password": "kg2065", "businessName": "סופר שערים", "contactName": "סופר שערים", "companyId": "317134153", "phone": "054-4942065", "email": "", "deliveryLocation": "האומן 21, נתיבות", "accountKey": "100513", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100513)"}, {"id": 1092, "username": "054-4960003", "password": "kg0003", "businessName": "סטילדקו בע\"מ", "contactName": "חיים", "companyId": "513378141", "phone": "054-4960003", "email": "", "deliveryLocation": "מבנה 200 א. תעשייה שח\"ק", "accountKey": "90713", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90713)"}, {"id": 1093, "username": "cust_100398", "password": "kg6963", "businessName": "סיאל יניב שוקרון", "contactName": "סיאל", "companyId": "034856963", "phone": "", "email": "", "deliveryLocation": "פרופ' הרשקו אבנר 4, רחובות", "accountKey": "100398", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100398)"}, {"id": 1094, "username": "08-9153404", "password": "kg3404", "businessName": "סנפיר יציקות אלומיניום בע\"מ", "contactName": "סנפיר", "companyId": "512219965", "phone": "08-9153404", "email": "", "deliveryLocation": "ד.נ. שמשון  ת.ד.397, א.ת. מבוא חורון", "accountKey": "1947", "sortCode": "108", "prices": {"A40": 23.8, "A50_A70": 24.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.5, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 1947)"}, {"id": 1095, "username": "054-7002213", "password": "kg2213", "businessName": "עולם המכירות", "contactName": "עולם המכירות", "companyId": "200767002", "phone": "054-7002213", "email": "", "deliveryLocation": "עיליה רמז 9, עפולה", "accountKey": "90703", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90703)"}, {"id": 1096, "username": "050-9140779", "password": "kg0779", "businessName": "עידן אלומיניום", "contactName": "קארין", "companyId": "028626422", "phone": "050-9140779", "email": "", "deliveryLocation": "א.ת חדש מגדל עמק", "accountKey": "1232", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 1232)"}, {"id": 1097, "username": "08-8585823", "password": "kg5823", "businessName": "עילית אלומיניום בע\"מ", "contactName": "כרמית", "companyId": "515345478", "phone": "08-8585823", "email": "", "deliveryLocation": "תנובה 59, א.ת באר טוביה", "accountKey": "100399", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100399)"}, {"id": 1098, "username": "050-9897975", "password": "kg7975", "businessName": "פאר סוככים ופרגולות", "contactName": "פאר", "companyId": "203108493", "phone": "050-9897975", "email": "", "deliveryLocation": "הגפן 16, זרחיה", "accountKey": "100424", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100424)"}, {"id": 1099, "username": "058-5555955", "password": "kg5955", "businessName": "פלא מערכות אלומיניום", "contactName": "פלא", "companyId": "558500559", "phone": "058-5555955", "email": "", "deliveryLocation": "איזמל 6, נס ציונה", "accountKey": "100422", "sortCode": "108", "prices": {"A40": 21.5, "A50_A70": 21.5, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100422)"}, {"id": 1100, "username": "08-6311828", "password": "kg1828", "businessName": "פנדה תעשיות אלומיניום בע\"מ", "contactName": "פנדה", "companyId": "515151140", "phone": "08-6311828", "email": "", "deliveryLocation": "חוצות היוצר 25, אשקלון", "accountKey": "20122", "sortCode": "108", "prices": {"A40": 22, "A50_A70": 22, "A20": 19, "A60": 31, "V60": 25.5, "PASS_IMPORT": 17.5, "RAW_IMPORT": null, "A00": 18, "BA00": 21, "BA40": 26, "A100": 300, "A90": 180}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 20122)"}, {"id": 1101, "username": "cust_100508", "password": "kg0508", "businessName": "צל הנדסה", "contactName": "צל הנדסה", "companyId": "", "phone": "", "email": "", "deliveryLocation": "", "accountKey": "100508", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 340, "A90": 210}, "missingFields": ["טלפון", "ח.פ/ת.ז", "כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100508)"}, {"id": 1102, "username": "052-6891502", "password": "kg1502", "businessName": "פרגולות ויצמן בע\"מ", "contactName": "ויצמן", "companyId": "517187332", "phone": "052-6891502", "email": "", "deliveryLocation": "דרך היוגב 24, מושב סגולה", "accountKey": "100455", "sortCode": "108", "prices": {"A40": 23, "A50_A70": 24, "A20": 19.8, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 20, "BA40": 28, "A100": 340, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100455)"}, {"id": 1103, "username": "0543087201", "password": "kg7201", "businessName": "פתרונות אלומיניום SA", "contactName": "SA", "companyId": "302645635", "phone": "0543087201", "email": "", "deliveryLocation": "הגפן 75, שדיה עוזיה", "accountKey": "100494", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 20, "BA00": 23, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100494)"}, {"id": 1104, "username": "052-6302563", "password": "kg2563", "businessName": "צל פור יו", "contactName": "צל פו יו", "companyId": "209132356", "phone": "052-6302563", "email": "", "deliveryLocation": "בן גוריון 83, ר\"ג", "accountKey": "100437", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100437)"}, {"id": 1105, "username": "cust_100478", "password": "kg6760", "businessName": "צללה פרגולות מרחפות בע\"מ", "contactName": "צללה", "companyId": "515886760", "phone": "", "email": "", "deliveryLocation": "הפועלים 2, ב\"ש", "accountKey": "100478", "sortCode": "108", "prices": {"A40": 23.8, "A50_A70": 23.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100478)"}, {"id": 1106, "username": "050-3058910", "password": "kg8910", "businessName": "קבוצת Y.B.O", "contactName": "יעקוב", "companyId": "037710126", "phone": "050-3058910", "email": "", "deliveryLocation": "שיבת ציון 4, קריית עקרון", "accountKey": "90625", "sortCode": "108", "prices": {"A40": 23.8, "A50_A70": 23.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": "-", "A00": 19.8, "BA00": 22, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90625)"}, {"id": 1107, "username": "cust_100449", "password": "kg0176", "businessName": "קבוצת ארי קינן ניהול פרוייקטים בע\"מ", "contactName": "קינו", "companyId": "516540176", "phone": "", "email": "", "deliveryLocation": "מבוא סיוון 10, קריית גת", "accountKey": "100449", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100449)"}, {"id": 1108, "username": "050-4887715", "password": "kg7715", "businessName": "קבוצת הראל טופדור בע\"מ", "contactName": "פרח", "companyId": "516871043", "phone": "050-4887715", "email": "", "deliveryLocation": "", "accountKey": "100446", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100446)"}, {"id": 1109, "username": "054-5555712", "password": "kg5712", "businessName": "קבוצת חגי בע\"מ", "contactName": "שי", "companyId": "515803542", "phone": "054-5555712", "email": "", "deliveryLocation": "לפיד 11, פ\"ת", "accountKey": "100431", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100431)"}, {"id": 1110, "username": "054-2244931", "password": "kg4931", "businessName": "קבוצת סייביס בע\"מ", "contactName": "הלל", "companyId": "516068772", "phone": "054-2244931", "email": "", "deliveryLocation": "דרך הארגמן 9, יקנעם עלית", "accountKey": "100493", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.9, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100493)"}, {"id": 1111, "username": "cust_100454", "password": "kg1228", "businessName": "קורן אלומיניום", "contactName": "קורן", "companyId": "24801228", "phone": "", "email": "", "deliveryLocation": "הזית 72, צרופה", "accountKey": "100454", "sortCode": "108", "prices": {"A40": 22.8, "A50_A70": 23.8, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.9, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100454)"}, {"id": 1112, "username": "050-7917184", "password": "kg7184", "businessName": "קינג דור יצירות אלומיניום בע\"מ", "contactName": "קינג דור", "companyId": "516763893", "phone": "050-7917184", "email": "", "deliveryLocation": "מבצע חירם 27, קריית גת", "accountKey": "100439", "sortCode": "108", "prices": {"A40": 23, "A50_A70": 24, "A20": 19.5, "A60": 32, "V60": 26, "PASS_IMPORT": null, "RAW_IMPORT": 18.5, "A00": 19, "BA00": 24, "BA40": 32, "A100": 300, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100439)"}, {"id": 1113, "username": "cust_90745", "password": "kg8644", "businessName": "רביב -ים בע\"מ", "contactName": "רביב", "companyId": "515948644", "phone": "", "email": "", "deliveryLocation": "", "accountKey": "90745", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["טלפון", "כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90745)"}, {"id": 1114, "username": "04-8726311", "password": "kg6311", "businessName": "רביד התקנות בע\"מ", "contactName": "רביד", "companyId": "512982950", "phone": "04-8726311", "email": "", "deliveryLocation": "ת.ד 111, קריית אתא", "accountKey": "1394", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 1394)"}, {"id": 1115, "username": "08-6553755", "password": "kg3755", "businessName": "רהאל \"נ.ש.א\" בע\"מ", "contactName": "ראהל", "companyId": "514831569", "phone": "08-6553755", "email": "", "deliveryLocation": "הגורן 6, עומר", "accountKey": "100477", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100477)"}, {"id": 1116, "username": "050-9555956", "password": "kg5956", "businessName": "שובל אלומיניום", "contactName": "ניסים", "companyId": "516731361", "phone": "050-9555956", "email": "", "deliveryLocation": "אשלגן 4, קריית גת", "accountKey": "100411", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100411)"}, {"id": 1117, "username": "0508184008", "password": "kg4008", "businessName": "שילוב -יזמות עסקית וחברתית בע\"מ", "contactName": "שילוב", "companyId": "514681204", "phone": "0508184008", "email": "", "deliveryLocation": "", "accountKey": "90592", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90592)"}, {"id": 1118, "username": "050-2824408", "password": "kg4408", "businessName": "שלוש חשמל", "contactName": "שירן", "companyId": "300251857", "phone": "050-2824408", "email": "", "deliveryLocation": "האילנות 86, רמלה", "accountKey": "100480", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100480)"}, {"id": 1119, "username": "050-8428454", "password": "kg8454", "businessName": "שמעון אייל", "contactName": "שרבל", "companyId": "059726737", "phone": "050-8428454", "email": "", "deliveryLocation": "קידר אחדות 132", "accountKey": "90710", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90710)"}, {"id": 1120, "username": "054-2339095", "password": "kg9095", "businessName": "שמרון פרץ פרגולות וגדרות", "contactName": "שרבל", "companyId": "039225305", "phone": "054-2339095", "email": "", "deliveryLocation": "הצדפים 22, נצר חזני", "accountKey": "100417", "sortCode": "108", "prices": {"A40": 23.3, "A50_A70": 24.3, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 20, "BA40": 32, "A100": 360, "A90": 180}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100417)"}, {"id": 1121, "username": "050-3002006", "password": "kg2006", "businessName": "שמשון חן", "contactName": "שרבל", "companyId": "039249230", "phone": "050-3002006", "email": "", "deliveryLocation": "הדקל 78, תל מונד", "accountKey": "100481", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100481)"}, {"id": 1122, "username": "054-8123112", "password": "kg3112", "businessName": "שערי השרון", "contactName": "שרבל", "companyId": "036733004", "phone": "054-8123112", "email": "", "deliveryLocation": "רמת הגולן 16, ראש העיין", "accountKey": "100483", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100483)"}, {"id": 1123, "username": "cust_1186", "password": "kg3934", "businessName": "שרבל הלוו", "contactName": "שרבל", "companyId": "59963934", "phone": "", "email": "", "deliveryLocation": "עוספיה", "accountKey": "1186", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["טלפון", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 1186)"}, {"id": 1124, "username": "054-2800350", "password": "kg0350", "businessName": "תמר מערכות הצללה בע\"מ", "contactName": "חנן", "companyId": "517152062", "phone": "054-2800350", "email": "", "deliveryLocation": "משק 11, מושב קוממיות", "accountKey": "100491", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100491)"}, {"id": 1125, "username": "08-9408049", "password": "kg8049", "businessName": "תריסי עובדה", "contactName": "עובדה", "companyId": "59202713", "phone": "08-9408049", "email": "", "deliveryLocation": "המזמרה 13 (פאור סנטר), נס ציונה", "accountKey": "1022", "sortCode": "108", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 1022)"}, {"id": 1126, "username": "052-5607090", "password": "kg7090", "businessName": "דורון שני-בנייה קלה", "contactName": "דורון", "companyId": "", "phone": "052-5607090", "email": "", "deliveryLocation": "", "accountKey": "1443", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["ח.פ/ת.ז", "כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 1443)"}, {"id": 1127, "username": "050-3909940", "password": "kg9940", "businessName": "אחיה חגג", "contactName": "אחיה", "companyId": "", "phone": "050-3909940", "email": "", "deliveryLocation": "אופירה נבון 2, אשקלון", "accountKey": "90796", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90796)"}, {"id": 1128, "username": "052-2142076", "password": "kg2076", "businessName": "אן אס פאנל", "contactName": "פאנל", "companyId": "", "phone": "052-2142076", "email": "", "deliveryLocation": "מבוא חורון", "accountKey": "20211", "sortCode": "", "prices": {"A40": 22.3, "A50_A70": 22.3, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.3, "BA00": 20, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 20211)"}, {"id": 1129, "username": "cust_100521", "password": "kg0521", "businessName": "אופאל", "contactName": "אופאל", "companyId": "", "phone": "", "email": "", "deliveryLocation": "טבריה", "accountKey": "100521", "sortCode": "", "prices": {"A40": 23, "A50_A70": 23, "A20": 19.5, "A60": 32, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 24, "BA40": 32, "A100": 340, "A90": 180}, "missingFields": ["טלפון", "ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100521)"}, {"id": 1130, "username": "cust_90792", "password": "kg0792", "businessName": "פרימיום", "contactName": "פרימיום", "companyId": "", "phone": "", "email": "", "deliveryLocation": "ראשון", "accountKey": "90792", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["טלפון", "ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90792)"}, {"id": 1131, "username": "548060968", "password": "kg0968", "businessName": "זוזו אנרגייה וקידוחים-עווד", "contactName": "אנרגיה", "companyId": "", "phone": "548060968", "email": "", "deliveryLocation": "", "accountKey": "90720", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["ח.פ/ת.ז", "כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90720)"}, {"id": 1132, "username": "cust_100526", "password": "kg0526", "businessName": "רשת הגנה בע\"מ", "contactName": "רשת הגנה", "companyId": "", "phone": "", "email": "", "deliveryLocation": "ראשון לציון", "accountKey": "100526", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["טלפון", "ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100526)"}, {"id": 1133, "username": "cust_90815", "password": "kg0815", "businessName": "יהונתן מצליח", "contactName": "מצליח", "companyId": "", "phone": "", "email": "", "deliveryLocation": "כפר קאסם", "accountKey": "90815", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["טלפון", "ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90815)"}, {"id": 1134, "username": "0549202868", "password": "kg2868", "businessName": "צחי דדון מלאכי", "contactName": "מלאכי", "companyId": "", "phone": "0549202868", "email": "", "deliveryLocation": "הבדיל 28/11, באר שבע", "accountKey": "100281", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "A100": 360, "A90": 210}, "missingFields": ["ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100281)"}, {"id": 1135, "username": "0502022244", "password": "kg2244", "businessName": "עצים איתן טל בע\"מ", "contactName": "עצים", "companyId": "", "phone": "0502022244", "email": "", "deliveryLocation": "המעלית 3 קדימה, קדימה", "accountKey": "90714", "sortCode": "", "prices": {"A40": 23.8, "A50_A70": 24.8, "A20": 20.3, "A60": 32, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 30, "A100": 360, "A90": 210}, "missingFields": ["ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90714)"}, {"id": 1136, "username": "cust_10087", "password": "kg0087", "businessName": "י.י פרגולות גן ויופי בע\"מ", "contactName": "גן ויופי", "companyId": "", "phone": "", "email": "", "deliveryLocation": "קריית גת", "accountKey": "10087", "sortCode": "", "prices": {"A40": 22, "A50_A70": 23, "A20": 19.5, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.5, "BA00": 20, "BA40": 25, "A100": 360, "A90": 210}, "missingFields": ["טלפון", "ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 10087)"}, {"id": 1137, "username": "0543087201_2", "password": "kg7201", "businessName": "שגיב DS אלומיניום", "contactName": "שגיב", "companyId": "", "phone": "0543087201", "email": "", "deliveryLocation": "שדה עוזיה", "accountKey": "100494", "sortCode": "", "prices": {"A40": 23, "A50_A70": 24, "A20": 20.3, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 20, "BA00": 23, "BA40": 30, "A100": 360, "A90": 210}, "missingFields": ["ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 100494)"}, {"id": 1138, "username": "0542305000", "password": "kg5000", "businessName": "א.ים ארץ ומלואה נדלן בעמ", "contactName": "מאיר", "companyId": "", "phone": "0542305000", "email": "", "deliveryLocation": "סמילנסקי 36, באר שבע", "accountKey": "90843", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.5, "BA00": 24, "BA40": 30, "A100": 360, "A90": 210}, "missingFields": ["ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90843)"}, {"id": 1139, "username": "0507993799", "password": "kg3799", "businessName": "א.א.ע עבודות אלומיניום צחי סופר", "contactName": "סופר", "companyId": "", "phone": "0507993799", "email": "", "deliveryLocation": "שושנה דאמרי, חולון", "accountKey": "90841", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 20.3, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.5, "BA00": 23, "BA40": 30, "A100": 360, "A90": 210}, "missingFields": ["ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90841)"}, {"id": 1140, "username": "cust_2594", "password": "kg2594", "businessName": "אופק מעקות שדרות", "contactName": "אופק", "companyId": "", "phone": "", "email": "", "deliveryLocation": "שדרות", "accountKey": "2594", "sortCode": "", "prices": {"A40": 22, "A50_A70": 23, "A20": 19, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 23, "BA40": 30, "A100": 300, "A90": 210}, "missingFields": ["טלפון", "ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 2594)"}, {"id": 1141, "username": "0547637353", "password": "kg7353", "businessName": "דוקה בע\"מ", "contactName": "דוקה", "companyId": "", "phone": "0547637353", "email": "", "deliveryLocation": "", "accountKey": "90211", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 19.5, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 23, "BA40": 30, "A100": 360, "A90": 210}, "missingFields": ["ח.פ/ת.ז", "כתובת", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90211)"}, {"id": 1142, "username": "0504093223", "password": "kg3223", "businessName": "ש כהן מחסן ברזל", "contactName": "כהן", "companyId": "", "phone": "0504093223", "email": "", "deliveryLocation": "עמית, רחובות", "accountKey": "90876", "sortCode": "", "prices": {"A40": 24, "A50_A70": 25, "A20": 19.5, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 23, "BA40": 30, "A100": 360, "A90": 210}, "missingFields": ["ח.פ/ת.ז", "אימייל"], "approved": true, "active": true, "registeredAt": "26/11/2026", "notes": "יובא מקובץ בקרת מחירים (מפתח: 90876)"}];
+
+function mergeCustomersWithPriceDefaults(existingList) {
+    const list = Array.isArray(existingList) ? existingList.map(c => ({
+        ...c,
+        contactName: c.contactName || c.businessName || '',
+        companyId: c.companyId || '',
+        email: c.email || '',
+        prices: c.prices || {},
+        approved: c.approved !== false
+    })) : [];
+
+    const findMatchIdx = (imp) => {
+        const impBiz = String(imp.businessName || '').trim().toLowerCase();
+        const impAcc = String(imp.accountKey || '').trim();
+        const impTax = String(imp.companyId || '').trim();
+        const impPhoneDigits = normalizePhoneDigits(imp.phone || '');
+        const impUser = String(imp.username || '').trim().toLowerCase();
+
+        return list.findIndex(c => {
+            if (impAcc && c.accountKey && String(c.accountKey) === impAcc) return true;
+            if (impBiz && String(c.businessName || '').trim().toLowerCase() === impBiz) return true;
+            if (impTax && c.companyId && String(c.companyId).trim() === impTax) return true;
+            if (impPhoneDigits.length >= 9 && normalizePhoneDigits(c.phone || '') === impPhoneDigits) return true;
+            if (impUser && String(c.username || '').trim().toLowerCase() === impUser) return true;
+            return false;
+        });
+    };
+
+    DEFAULT_IMPORTED_CUSTOMERS.forEach(imp => {
+        const idx = findMatchIdx(imp);
+        if (idx === -1) {
+            list.push({ ...imp });
+        } else {
+            const cur = list[idx];
+            list[idx] = {
+                ...cur,
+                accountKey: cur.accountKey || imp.accountKey || '',
+                sortCode: cur.sortCode || imp.sortCode || '',
+                companyId: cur.companyId || imp.companyId || '',
+                phone: cur.phone || imp.phone || '',
+                deliveryLocation: cur.deliveryLocation || imp.deliveryLocation || '',
+                contactName: cur.contactName || imp.contactName || '',
+                prices: (cur.prices && Object.keys(cur.prices).length > 0) ? cur.prices : (imp.prices || {}),
+                missingFields: imp.missingFields
+            };
+        }
+    });
+    return list;
+}
+
+let _firebasePricesSyncStarted = false;
+async function syncPricesFromFirebaseControl() {
+    if (_firebasePricesSyncStarted) return;
+    _firebasePricesSyncStarted = true;
+    try {
+        const res = await fetch(PRICE_CONTROL_FIREBASE_URL + "/price_control_state.json", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || typeof data !== 'object') return;
+        const edits = data.edits || {};
+        const customList = Array.isArray(data.customCustomers) ? data.customCustomers : [];
+        let changed = false;
+
+        // Apply price edits by row or businessName
+        Object.keys(edits).forEach(rowKey => {
+            const rowEdits = edits[rowKey];
+            if (!rowEdits || typeof rowEdits !== 'object') return;
+            const targetRowId = 1000 + Number(rowKey);
+            const cust = customersList.find(c => Number(c.id) === targetRowId);
+            if (cust) {
+                cust.prices = { ...(cust.prices || {}), ...rowEdits };
+                changed = true;
+            }
+        });
+
+        // Add any newly added customers from the price control app
+        customList.forEach((cc, i) => {
+            if (!cc || !cc.name) return;
+            const bLow = String(cc.name).trim().toLowerCase();
+            const existing = customersList.find(c => String(c.businessName || '').trim().toLowerCase() === bLow);
+            if (existing) {
+                if (cc.prices) existing.prices = { ...(existing.prices || {}), ...cc.prices };
+                changed = true;
+            } else {
+                const ph = String(cc.phone || '').trim();
+                const d = normalizePhoneDigits(ph || cc.taxId || String(2000 + i));
+                customersList.push({
+                    id: 2000 + i + Date.now() % 10000,
+                    username: ph || ('cust_fb_' + (i + 1)),
+                    password: 'kg' + (d.slice(-4).padStart(4, '0')),
+                    businessName: cc.name,
+                    contactName: cc.shortName || cc.name,
+                    companyId: cc.taxId || '',
+                    phone: ph,
+                    email: '',
+                    deliveryLocation: [cc.address, cc.city].filter(Boolean).join(', '),
+                    accountKey: cc.accountKey || '',
+                    prices: cc.prices || {},
+                    approved: true,
+                    active: true,
+                    registeredAt: '26/11/2026',
+                    notes: 'סונכרן מאתר בקרת המחירים'
+                });
+                changed = true;
+            }
+        });
+
+        if (changed) {
+            saveCustomersData(true);
+            if (typeof renderCart === 'function') renderCart();
+            if (typeof renderAdminCustomersList === 'function') renderAdminCustomersList();
+        }
+    } catch (e) {}
+}
+
 function loadCustomersData() {
     try {
         const raw = safeGetStorage(STORAGE_KEY_CUSTOMERS);
         if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length > 0) {
-                customersList = parsed.map(c => ({
-                    ...c,
-                    contactName: c.contactName || c.businessName || '',
-                    companyId: c.companyId || '',
-                    email: c.email || '',
-                    approved: c.approved !== false
-                }));
+                const prevLen = parsed.length;
+                customersList = mergeCustomersWithPriceDefaults(parsed);
+                if (customersList.length !== prevLen) {
+                    saveCustomersData(true);
+                }
+                syncPricesFromFirebaseControl();
                 return;
             }
         }
     } catch (e) {}
 
-    customersList = [
+    customersList = mergeCustomersWithPriceDefaults([
         {
             id: 1,
             username: 'לקוח1',
@@ -10713,41 +10971,167 @@ function loadCustomersData() {
             approved: true,
             active: true,
             registeredAt: '01/11/2026',
-            notes: 'לקוח קבוע מאושר'
-        },
-        {
-            id: 2,
-            username: 'לקוח2',
-            password: 'b56789',
-            businessName: 'פרופילי הצפון בע״מ',
-            contactName: 'יוסי לוי',
-            companyId: '513887766',
-            phone: '052-0000000',
-            email: 'info@tzafon-prof.co.il',
-            deliveryLocation: 'אזור תעשייה כרמיאל',
-            approved: true,
-            active: true,
-            registeredAt: '02/11/2026',
-            notes: 'לקוח קבוע מאושר'
-        },
-        {
-            id: 3,
-            username: '054-7778899',
-            password: 'c99887',
-            businessName: 'אלומיניום העמק בע״מ',
-            contactName: 'רוני מזרחי',
-            companyId: '515998877',
-            phone: '054-7778899',
-            email: 'emek@alu.co.il',
-            deliveryLocation: 'אזור תעשייה עפולה',
-            approved: false,
-            active: true,
-            registeredAt: '10/11/2026',
-            notes: 'נרשם עצמאית באתר - ממתין לאישור ספק'
+            notes: 'לקוח קבוע מאושר',
+            prices: { A40: 24, A50_A70: 25, A20: 20.3, A60: 34, V60: 28, A00: 19.8, BA00: 24, BA40: 32, A100: 340, A90: 210 }
         }
-    ];
+    ]);
     saveCustomersData();
+    syncPricesFromFirebaseControl();
 }
+
+// =========================================================
+// מנוע חישוב מחירים לפי מחירון הלקוח + מע"מ (18%)
+// =========================================================
+let activePricingCustomerIdOverride = null;
+
+function getPricingCustomerForActiveOrder(ordObj = null) {
+    if (!customersList || customersList.length === 0) loadCustomersData();
+    if (ordObj) {
+        const oUser = String(ordObj.customerUsername || '').trim().toLowerCase();
+        const oBiz = String(ordObj.businessName || '').trim().toLowerCase();
+        const foundOrdCust = customersList.find(c =>
+            (oUser && String(c.username || '').trim().toLowerCase() === oUser) ||
+            (oBiz && String(c.businessName || '').trim().toLowerCase() === oBiz)
+        );
+        if (foundOrdCust) return foundOrdCust;
+    }
+    if (activePricingCustomerIdOverride) {
+        const over = customersList.find(c => String(c.id) === String(activePricingCustomerIdOverride));
+        if (over) return over;
+    }
+    if (currentLoggedCustomer && !currentLoggedCustomer.isAdmin) {
+        const foundLogged = customersList.find(c =>
+            String(c.id) === String(currentLoggedCustomer.id) ||
+            String(c.username || '').toLowerCase() === String(currentLoggedCustomer.username || '').toLowerCase() ||
+            String(c.businessName || '').toLowerCase() === String(currentLoggedCustomer.businessName || '').toLowerCase()
+        );
+        if (foundLogged) return foundLogged;
+    }
+    const bName = (document.getElementById('businessName')?.value || '').trim().toLowerCase();
+    if (bName && !bName.startsWith('מנהל:')) {
+        const byName = customersList.find(c => String(c.businessName || '').trim().toLowerCase() === bName);
+        if (byName) return byName;
+    }
+    return null;
+}
+window.getPricingCustomerForActiveOrder = getPricingCustomerForActiveOrder;
+
+function selectPricingCustomerForOrder(custId) {
+    activePricingCustomerIdOverride = custId || null;
+    const cust = customersList.find(c => String(c.id) === String(custId));
+    if (cust) {
+        const bIn = document.getElementById('businessName');
+        const dIn = document.getElementById('deliveryLocation');
+        if (bIn) bIn.value = cust.businessName || '';
+        if (dIn && cust.deliveryLocation) dIn.value = cust.deliveryLocation;
+        updateActiveOrderBanner();
+    }
+    renderCart();
+}
+window.selectPricingCustomerForOrder = selectPricingCustomerForOrder;
+
+function isLargeBeamProfile(desc, cat, itemWeight6m) {
+    const d = String(desc || '').toLowerCase();
+    if (d.includes('קורה') && (d.includes('150') || d.includes('200') || d.includes('220') || d.includes('225') || d.includes('300') || d.includes('קודקוד'))) return true;
+    if (/\b(200x50|200x100|220x60|225x50|300x50|300x100|150x150|130x130|fg300|fg200)\b/i.test(d)) return true;
+    if (Number(itemWeight6m) >= 16) return true;
+    return false;
+}
+
+function detectPriceCodeForItem(item, defaultColor = 'לבן') {
+    if (item && item.priceCode) return item.priceCode;
+    const desc = String(item?.desc || '').toLowerCase();
+    const cat = String(item?.cat || '').toUpperCase();
+    const col = String(item?.color || defaultColor || 'לבן').toLowerCase().trim();
+    const qty = Number(item?.qty) || 1;
+    const len = Number(item?.length) || 6;
+    const wt = Number(item?.weight) || 0;
+    const weight6m = (wt > 0 && qty > 0 && len > 0) ? (wt / (qty * (len / 6))) : 0;
+
+    if (desc.includes('מסרק') && desc.includes('טריקה')) return 'A90';
+    if (desc.includes('מחורץ') || cat === 'KGP1312' || wt <= 0) return 'A100';
+
+    const isRaw = col.includes('מיל') || col.includes('ללא צבע') || col.includes('בלי ציפוי') || col.includes('טבעי') || col.includes('גולמי') || col === 'a00' || col === '00';
+    const isPass = col.includes('פסיבצי') || col === 'a01';
+    const isAnodize = col.includes('אנודייז') || col.includes('אילגון') || col.includes('כסף') || col.includes('ברונזה') || col === 'a20';
+    const isWoodImp = (col.includes('עץ') && (col.includes('יבוא') || col.includes('ייבוא'))) || col === 'v60';
+    const isWoodLocal = col.includes('עץ') || col.includes('אלון') || col.includes('אגוז') || col === 'a60';
+    const isMetallic = col.includes('9006') || col.includes('9007') || col.includes('מטאל') || col.includes('מגורען') || col.includes('פיין') || col.includes('איירון') || col === 'a50' || col === 'a70';
+
+    if (isLargeBeamProfile(desc, cat, weight6m)) {
+        if (isRaw) return 'BA00';
+        if (!isWoodImp && !isWoodLocal && !isAnodize) return 'BA40';
+    }
+    if (isPass) return 'PASS_IMPORT';
+    if (isRaw) return 'A00';
+    if (isAnodize) return 'A20';
+    if (isWoodImp) return 'V60';
+    if (isWoodLocal) return 'A60';
+    if (isMetallic) return 'A50_A70';
+    return 'A40';
+}
+window.detectPriceCodeForItem = detectPriceCodeForItem;
+
+function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
+    const codeKey = detectPriceCodeForItem(item, defaultColor);
+    const meta = KLIL_PRICE_ITEMS_META.find(m => m.key === codeKey) || KLIL_PRICE_ITEMS_META[0];
+    const prices = (custObj && custObj.prices) ? custObj.prices : {};
+    let unitPrice = Number(item?.customUnitPrice);
+    if (!(unitPrice > 0)) {
+        const pVal = prices[codeKey];
+        unitPrice = (pVal !== null && pVal !== undefined && !isNaN(Number(pVal))) ? Number(pVal) : 0;
+    }
+    const qty = Number(item?.qty) || 0;
+    const len = Number(item?.length) || 6;
+    const weight = Number(item?.weight) || 0;
+
+    let lineSubtotal = 0;
+    if (unitPrice > 0) {
+        if (meta.unitType === 'unit6m') {
+            lineSubtotal = unitPrice * qty * (len / 6);
+        } else {
+            lineSubtotal = unitPrice * weight;
+        }
+    }
+
+    return {
+        codeKey,
+        displayCode: meta.code,
+        label: meta.label,
+        unitType: meta.unitType,
+        unitLabel: meta.unitType === 'unit6m' ? '₪/יח׳ 6מ׳' : '₪/ק״ג',
+        unitPrice: Number(unitPrice.toFixed(2)),
+        lineSubtotal: Number(lineSubtotal.toFixed(2))
+    };
+}
+window.calculateOrderItemPricing = calculateOrderItemPricing;
+
+function calculateOrderFinancialTotals(items, custObj, defaultColor = 'לבן') {
+    let subtotal = 0;
+    const itemBreakdowns = (items || []).map(it => {
+        const p = calculateOrderItemPricing(it, custObj, defaultColor);
+        subtotal += p.lineSubtotal;
+        return p;
+    });
+    subtotal = Number(subtotal.toFixed(2));
+    const vatAmount = Number((subtotal * KLIL_VAT_RATE).toFixed(2));
+    const totalWithVat = Number((subtotal + vatAmount).toFixed(2));
+    return {
+        hasCustomerPricing: !!custObj && Object.values(custObj.prices || {}).some(v => Number(v) > 0),
+        customerName: custObj ? custObj.businessName : '',
+        subtotal,
+        vatRatePct: Math.round(KLIL_VAT_RATE * 100),
+        vatAmount,
+        totalWithVat,
+        itemBreakdowns
+    };
+}
+window.calculateOrderFinancialTotals = calculateOrderFinancialTotals;
+
+function formatIlsMoney(num) {
+    return Number(num || 0).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₪';
+}
+window.formatIlsMoney = formatIlsMoney;
 
 function saveCustomersData(skipCloudPush = false) {
     const nowMs = Date.now();
@@ -12169,8 +12553,125 @@ window.renderCart = function() {
             };
             div.appendChild(noteInput);
         }
+
+        // הצגת שורת תמחור אישית לפריט לפי מחירון הלקוח
+        const pricingCust = getPricingCustomerForActiveOrder(null);
+        const defCol = document.getElementById('global-color')?.value.trim() || 'לבן';
+        const pInfo = calculateOrderItemPricing(item, pricingCust, defCol);
+        let priceRow = div.querySelector('.cart-item-price-row');
+        if (!priceRow) {
+            priceRow = document.createElement('div');
+            priceRow.className = 'cart-item-price-row';
+            div.appendChild(priceRow);
+        }
+        const optsHtml = KLIL_PRICE_ITEMS_META.map(m =>
+            `<option value="${m.key}" ${m.key === pInfo.codeKey ? 'selected' : ''}>${m.code}</option>`
+        ).join('');
+        priceRow.innerHTML = pricingCust
+            ? `
+                <div style="display:flex; align-items:center; gap:5px;">
+                    <span>💰 קוד:</span>
+                    <select class="cart-item-price-code-sel" onchange="changeCartItemPriceCode(${index}, this.value)" title="שנה קוד מחירון לפרופיל זה">${optsHtml}</select>
+                    <span>(${pInfo.unitPrice > 0 ? pInfo.unitPrice.toFixed(2) + ' ' + pInfo.unitLabel : 'ללא מחיר'})</span>
+                </div>
+                <b style="color:#002060; font-size:0.84rem;">${pInfo.lineSubtotal > 0 ? formatIlsMoney(pInfo.lineSubtotal) : '-'}</b>
+              `
+            : `<span style="color:#64748b;">💡 בחר/התחבר כלקוח לצפייה במחיר לפי מחירון</span>`;
     });
+
+    updateCartAndFooterFinancialSummary();
 };
+
+function changeCartItemPriceCode(index, newCode) {
+    if (!orderCart[index]) return;
+    orderCart[index].priceCode = newCode;
+    renderCart();
+}
+window.changeCartItemPriceCode = changeCartItemPriceCode;
+
+function updateCartAndFooterFinancialSummary() {
+    const pricingCust = getPricingCustomerForActiveOrder(null);
+    const defCol = document.getElementById('global-color')?.value.trim() || 'לבן';
+    const totals = calculateOrderFinancialTotals(orderCart, pricingCust, defCol);
+
+    // 1. סרגל בחירת לקוח לתמחור בראש הסל (מוצג תמיד למנהל, או תצוגת מחירון ללקוח מחובר)
+    const cartWrap = document.getElementById('sidebarCartViewWrap');
+    if (cartWrap) {
+        let custBar = document.getElementById('cartPricingCustomerBar');
+        if (!custBar) {
+            custBar = document.createElement('div');
+            custBar.id = 'cartPricingCustomerBar';
+            custBar.className = 'cart-pricing-customer-bar';
+            const h2El = cartWrap.querySelector('h2');
+            if (h2El && h2El.nextSibling) cartWrap.insertBefore(custBar, h2El.nextSibling);
+            else cartWrap.insertBefore(custBar, cartWrap.firstChild);
+        }
+        const canSwitchCust = !!(isAdminAuthenticated || !currentLoggedCustomer || currentLoggedCustomer.isAdmin);
+        if (canSwitchCust) {
+            const sortedForSel = [...customersList].sort((a, b) => String(a.businessName || '').localeCompare(String(b.businessName || ''), 'he'));
+            const curId = pricingCust ? String(pricingCust.id) : '';
+            custBar.innerHTML = `
+                <div style="font-weight:bold;">💰 תמחור לפי מחירון לקוח:</div>
+                <select onchange="selectPricingCustomerForOrder(this.value)">
+                    <option value="">— בחר לקוח לחישוב מחירון —</option>
+                    ${sortedForSel.map(c => `<option value="${c.id}" ${String(c.id) === curId ? 'selected' : ''}>${escapeXml(c.businessName)}${c.contactName && c.contactName !== c.businessName ? ' (' + escapeXml(c.contactName) + ')' : ''}</option>`).join('')}
+                </select>
+            `;
+        } else if (pricingCust) {
+            custBar.innerHTML = `💰 מחירון פעיל: <b>${escapeXml(pricingCust.businessName)}</b> (מחירים לפני מע״מ + ${totals.vatRatePct}% מע״מ)`;
+        }
+    }
+
+    // 2. קופסת סיכום כספי בתחתית הסל (לפני מע"מ + מע"מ + סה"כ כולל מע"מ)
+    const notesBox = document.getElementById('orderGeneralNotesBox');
+    if (notesBox) {
+        let finBox = document.getElementById('cartFinancialSummaryBox');
+        if (!finBox) {
+            finBox = document.createElement('div');
+            finBox.id = 'cartFinancialSummaryBox';
+            finBox.className = 'cart-totals-financial-box';
+            notesBox.insertBefore(finBox, notesBox.firstChild);
+        }
+        if (orderCart.length === 0 || !pricingCust) {
+            finBox.style.display = 'none';
+        } else {
+            finBox.style.display = 'block';
+            finBox.innerHTML = `
+                <div class="cart-totals-row">
+                    <span>סה״כ לפני מע״מ:</span>
+                    <b>${formatIlsMoney(totals.subtotal)}</b>
+                </div>
+                <div class="cart-totals-row" style="color:#475569;">
+                    <span>תוספת מע״מ (${totals.vatRatePct}%):</span>
+                    <b>${formatIlsMoney(totals.vatAmount)}</b>
+                </div>
+                <div class="cart-totals-row grand-total">
+                    <span>סה״כ לתשלום כולל מע״מ:</span>
+                    <span>${formatIlsMoney(totals.totalWithVat)}</span>
+                </div>
+            `;
+        }
+    }
+
+    // 3. הצגת הסכום הכולל מע"מ גם בפוטר התחתון של הדף
+    const footerInfo = document.querySelector('.footer-bar .footer-info');
+    if (footerInfo) {
+        let fp = document.getElementById('footerTotalPricePill');
+        if (!fp) {
+            fp = document.createElement('div');
+            fp.id = 'footerTotalPricePill';
+            fp.style.cssText = 'font-size:0.86rem; color:#fde047; font-weight:bold; margin-top:2px;';
+            footerInfo.appendChild(fp);
+        }
+        if (orderCart.length > 0 && pricingCust && totals.totalWithVat > 0) {
+            fp.textContent = `💰 כולל מע״מ: ${formatIlsMoney(totals.totalWithVat)}`;
+            fp.style.display = 'block';
+        } else {
+            fp.style.display = 'none';
+        }
+    }
+}
+window.updateCartAndFooterFinancialSummary = updateCartAndFooterFinancialSummary;
 
 function updateCartItemFieldInline(index, field, rawVal, inputEl) {
     const item = orderCart[index];
@@ -12656,9 +13157,11 @@ async function saveOrUpdateOrderInRepository() {
 
     let totalWeight = 0;
     let totalUnits = 0;
+    const pricingCust = getPricingCustomerForActiveOrder(null);
     const cleanItems = orderCart.map(it => {
         totalWeight += Number(it.weight) || 0;
         totalUnits += Number(it.qty) || 0;
+        const pInfo = calculateOrderItemPricing(it, pricingCust, defColor);
         return {
             itemId: it.itemId || '',
             desc: it.desc || '',
@@ -12667,9 +13170,13 @@ async function saveOrUpdateOrderInRepository() {
             length: it.length || 6,
             color: it.color || defColor,
             weight: Number(it.weight) || 0,
+            priceCode: pInfo.codeKey,
+            unitPrice: pInfo.unitPrice,
+            lineSubtotal: pInfo.lineSubtotal,
             note: it.note || ''
         };
     });
+    const orderFinTotals = calculateOrderFinancialTotals(cleanItems, pricingCust, defColor);
 
     let orderRecord = null;
 
@@ -12685,6 +13192,9 @@ async function saveOrUpdateOrderInRepository() {
             existing.items = cleanItems;
             existing.totalUnits = totalUnits;
             existing.totalWeight = Number(totalWeight.toFixed(2));
+            existing.subtotalBeforeVat = orderFinTotals.subtotal;
+            existing.vatAmount = orderFinTotals.vatAmount;
+            existing.totalWithVat = orderFinTotals.totalWithVat;
             existing.revision = activeEditingOrderRevision;
             existing.status = 'לא טופל';
             existing.updatedAt = nowStr;
@@ -12712,6 +13222,9 @@ async function saveOrUpdateOrderInRepository() {
             items: cleanItems,
             totalUnits: totalUnits,
             totalWeight: Number(totalWeight.toFixed(2)),
+            subtotalBeforeVat: orderFinTotals.subtotal,
+            vatAmount: orderFinTotals.vatAmount,
+            totalWithVat: orderFinTotals.totalWithVat,
             status: 'לא טופל',
             revision: 1,
             createdAt: nowStr,
@@ -13402,7 +13915,9 @@ function renderOrderFormWithQrIntoModal(ord) {
     const orderDisplay = (ord.orderNumber || 'טיוטה') + revSuffix;
     const dateStr = ord.updatedAt || ord.createdAt || new Date().toLocaleDateString('he-IL');
 
-    // יצירת קוד ה-QR המרכזי של כל ההזמנה עבור Priority
+    const pricingCust = getPricingCustomerForActiveOrder(ord);
+    const finTotals = calculateOrderFinancialTotals(ord.items || [], pricingCust, ord.defaultColor || 'לבן');
+
     const fullOrderQrPayload = buildOrderPriorityQrPayload(ord);
     const fullOrderQrSvgUri = generateQrSvgDataUri(fullOrderQrPayload, 145);
 
@@ -13412,12 +13927,12 @@ function renderOrderFormWithQrIntoModal(ord) {
     let rowsHtml = '';
 
     let sheetData = [
-        [`קליל גולן - טופס הזמנת פרופילים | מס' הזמנה: ${orderDisplay}`],
+        [`קליל גולן בע״מ - טופס הזמנה ומחירון ללקוח | מס' הזמנה: ${orderDisplay}`],
         ['שם העסק:', ord.businessName || '', 'מספר הזמנה:', orderDisplay, 'תאריך הזמנה:', dateStr],
         ['מיקום אספקה:', ord.deliveryLocation || '', 'סטטוס:', ord.status || 'חדשה', 'שייך ללקוח:', ord.clientLabel || ''],
         ['תאריך אספקה (מתי סופק):', delivDate, 'הערות לקוח:', ord.orderNotes || '', 'הערת ספק:', ord.supplierNotes || ''],
-        ['נתוני QR ל-Priority:', fullOrderQrPayload.replace(/\r?\n/g, ' | ')],
-        ['מספר', 'תמונה', 'מק״ט / ברקוד QR', 'תיאור פרופיל', 'כמות (יחידות)', 'אורך (מטר)', 'צבע / גוון', 'משקל משוער (ק״ג)', 'הערה לפרופיל']
+        ['נתוני QR ל-Priority:', fullOrderQrPayload.split(String.fromCharCode(10)).join(' | ').split(String.fromCharCode(13)).join('')],
+        ['מספר', 'תמונה', 'מק״ט / ברקוד QR', 'תיאור פרופיל', 'כמות (יחידות)', 'אורך (מטר)', 'צבע / גוון', 'משקל (ק״ג)', 'קוד מחיר', 'מחיר יח׳/ק״ג (₪)', 'סה״כ שורה (₪)', 'הערה לפרופיל']
     ];
 
     (ord.items || []).forEach((item, idx) => {
@@ -13432,11 +13947,11 @@ function renderOrderFormWithQrIntoModal(ord) {
         totalWeight += wNum;
         totalUnits += qNum;
 
+        const pInfo = finTotals.itemBreakdowns[idx] || calculateOrderItemPricing(item, pricingCust, ord.defaultColor || 'לבן');
         const barcodeSku = getProfileBarcodeCode(item.itemId || (rowEl ? rowEl.dataset.id : (idx + 1)), item.cat || (rowEl ? rowEl.dataset.cat : ''));
         const wVal = wNum > 0 ? wNum.toFixed(2) : 'לפי יחידה';
         itemImages.push(imgSrc && imgSrc.startsWith('data:image/') ? imgSrc : '');
 
-        // יצירת QR ספציפי לשורת הפרופיל הזו בהזמנה
         const itemQrPayload = buildSingleOrderItemQrPayload({ ...item, cat: barcodeSku }, ord.defaultColor || 'לבן');
         const itemQrSvgUri = generateQrSvgDataUri(itemQrPayload, 54);
 
@@ -13449,6 +13964,9 @@ function renderOrderFormWithQrIntoModal(ord) {
             item.length || 6,
             item.color || 'לבן',
             wNum > 0 ? Number(wNum.toFixed(2)) : 'לפי יחידה',
+            pInfo.displayCode,
+            pInfo.unitPrice > 0 ? pInfo.unitPrice : '',
+            pInfo.lineSubtotal > 0 ? pInfo.lineSubtotal : '',
             item.note || ''
         ]);
 
@@ -13462,7 +13980,7 @@ function renderOrderFormWithQrIntoModal(ord) {
                 <td>${imgCell}</td>
                 <td style="text-align:center;">
                     <img src="${itemQrSvgUri}" alt="QR ${escapeXml(barcodeSku)}" style="width:50px;height:50px;display:block;margin:0 auto;border:1px solid #e2e8f0;padding:2px;background:#fff;border-radius:4px;">
-                    <div style="font-weight:bold; font-family:monospace; font-size:0.82rem; color:#002060; margin-top:2px;">${escapeXml(barcodeSku)}</div>
+                    <div style="font-weight:bold; font-family:monospace; font-size:0.8rem; color:#002060; margin-top:2px;">${escapeXml(barcodeSku)}</div>
                 </td>
                 <td style="text-align:right;">
                     <b>${escapeXml(item.desc || '')}</b>
@@ -13472,11 +13990,16 @@ function renderOrderFormWithQrIntoModal(ord) {
                 <td>${item.length || 6}</td>
                 <td><b>${escapeXml(item.color || 'לבן')}</b></td>
                 <td>${wVal}</td>
+                <td><span style="background:#eef2ff; color:#002060; padding:2px 6px; border-radius:4px; font-weight:bold; font-size:0.78rem;">${escapeXml(pInfo.displayCode)}</span></td>
+                <td>${pInfo.unitPrice > 0 ? `${pInfo.unitPrice.toFixed(2)} <span style="font-size:0.72rem;color:#64748b;">${pInfo.unitLabel}</span>` : '-'}</td>
+                <td style="font-weight:bold; color:#15803d;">${pInfo.lineSubtotal > 0 ? formatIlsMoney(pInfo.lineSubtotal) : '-'}</td>
             </tr>`;
     });
 
     sheetData.push([]);
-    sheetData.push(['', '', '', 'סה״כ בהזמנה:', totalUnits, '', '', Number(totalWeight.toFixed(2)), '']);
+    sheetData.push(['', '', '', 'סה״כ משקל ויחידות:', totalUnits, '', '', Number(totalWeight.toFixed(2)), '', 'סה״כ לפני מע״מ:', finTotals.subtotal, '']);
+    sheetData.push(['', '', '', '', '', '', '', '', '', `מע״מ (${finTotals.vatRatePct}%):`, finTotals.vatAmount, '']);
+    sheetData.push(['', '', '', '', '', '', '', '', '', 'סה״כ לתשלום כולל מע״מ:', finTotals.totalWithVat, '']);
 
     const modalBody = document.getElementById('excelModalBody');
     if (modalBody) {
@@ -13490,11 +14013,12 @@ function renderOrderFormWithQrIntoModal(ord) {
                     <div><b>📅 תאריך הזמנה:</b> ${escapeXml(dateStr)}</div>
                     <div><b>📍 מיקום אספקה:</b> ${escapeXml(ord.deliveryLocation || '')}</div>
                     <div><b>👤 שייך ללקוח / פרויקט:</b> ${escapeXml(ord.clientLabel || '')}</div>
+                    ${pricingCust && pricingCust.companyId ? `<div><b>🪪 ח.פ / ע.מ:</b> ${escapeXml(pricingCust.companyId)}</div>` : ''}
+                    ${pricingCust && pricingCust.phone ? `<div><b>📞 טלפון לקוח:</b> ${escapeXml(pricingCust.phone)}</div>` : ''}
                     ${ord.orderNotes ? `<div style="grid-column: 1 / -1; background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 6px 10px; border-radius: 5px;">📝 <b>הערות לקוח להזמנה:</b> ${escapeXml(ord.orderNotes)}</div>` : ''}
                     ${ord.supplierNotes ? `<div style="grid-column: 1 / -1; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; padding: 6px 10px; border-radius: 5px;">🏭 <b>הערת מעקב ספק:</b> ${escapeXml(ord.supplierNotes)}</div>` : ''}
                 </div>
 
-                <!-- קוד ה-QR המרכזי של כל ההזמנה בצד טופס ההזמנה לסריקה ישירה ל-Priority -->
                 <div class="order-side-qr-box" onclick="openPriorityOrderQrModal(${activeExcelModalOrderNumber ? `'${escapeXml(activeExcelModalOrderNumber)}'` : 'null'})" title="לחץ להגדלת קוד ה-QR לסריקה ב-Priority">
                     <div style="font-size:0.84rem; font-weight:bold; color:#002060; margin-bottom:4px;">📱 QR הזמנה ל-Priority</div>
                     <img src="${fullOrderQrSvgUri}" alt="Order Priority QR">
@@ -13510,22 +14034,42 @@ function renderOrderFormWithQrIntoModal(ord) {
                         <th>תמונה</th>
                         <th>QR פרופיל / מק״ט</th>
                         <th>תיאור פרופיל</th>
-                        <th>כמות (יח')</th>
+                        <th>כמות</th>
                         <th>אורך (מ')</th>
                         <th>צבע / גוון</th>
                         <th>משקל (ק״ג)</th>
+                        <th>קוד מחיר</th>
+                        <th>מחיר ליח׳/ק״ג</th>
+                        <th>סה״כ לפני מע״מ</th>
                     </tr>
                 </thead>
                 <tbody>
                     ${rowsHtml}
                     <tr style="background:#e8f5e9; font-weight:bold;">
-                        <td colspan="4" style="text-align:left; padding-left:12px;">סה״כ בהזמנה:</td>
+                        <td colspan="4" style="text-align:left; padding-left:12px;">סה״כ כמויות ומשקל:</td>
                         <td>${totalUnits} יח'</td>
                         <td colspan="2"></td>
                         <td>${totalWeight.toFixed(2)} ק״ג</td>
+                        <td colspan="2" style="text-align:left;">סה״כ לפני מע״מ:</td>
+                        <td style="color:#002060;">${formatIlsMoney(finTotals.subtotal)}</td>
                     </tr>
                 </tbody>
             </table>
+
+            <div class="order-financial-summary-card">
+                <div class="order-financial-summary-row">
+                    <span>💰 סה״כ לפני מע״מ:</span>
+                    <b>${formatIlsMoney(finTotals.subtotal)}</b>
+                </div>
+                <div class="order-financial-summary-row">
+                    <span>🏛️ תוספת מע״מ (${finTotals.vatRatePct}%):</span>
+                    <b>${formatIlsMoney(finTotals.vatAmount)}</b>
+                </div>
+                <div class="order-financial-summary-row grand">
+                    <span>✅ סה״כ לתשלום כולל מע״מ:</span>
+                    <span>${formatIlsMoney(finTotals.totalWithVat)}</span>
+                </div>
+            </div>
         `;
     }
 
@@ -13582,6 +14126,9 @@ window.printOrderClean = function() {
             table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
             th, td { border: 1px solid #333; padding: 7px 6px; text-align: center; }
             th { background-color: #002060; color: #fff; }
+            .order-financial-summary-card { margin-top: 14px; margin-right: auto; width: 360px; border: 2px solid #002060; border-radius: 8px; overflow: hidden; }
+            .order-financial-summary-row { display: flex; justify-content: space-between; padding: 7px 12px; border-bottom: 1px solid #cbd5e1; font-size: 0.92rem; }
+            .order-financial-summary-row.grand { background: #002060; color: #fff; font-weight: bold; font-size: 1.05rem; border-bottom: none; }
         </style>
     </head><body>`);
     printWin.document.write(modalBody.innerHTML);
@@ -13897,7 +14444,7 @@ function injectAdminTabsForCustomersAndOrders() {
                 <button type="button" id="supplierHeaderPendingAdminBtn" onclick="switchMgrTab('admins');" style="display:none; background:#ec4899; color:#fff; border:none; padding:5px 12px; border-radius:20px; font-weight:bold; font-size:0.82rem; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.2);"></button>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                <button type="button" onclick="copyCustomerPortalUrl()" title="העתק קישור מערכת ההזמנות לשליחה ללקוחות: https://orderprofiles.netlify.app" style="background:#0284c7; color:#fff; border:1px solid #7dd3fc; padding:7px 12px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.82rem;">🔗 קישור ללקוחות</button>
+                <button type="button" onclick="copyCustomerPortalUrl()" title="העתק קישור מערכת ההזמנות לשליחה ללקוחות: https://adihazot-bot.github.io/adihazut.github.io/" style="background:#0284c7; color:#fff; border:1px solid #7dd3fc; padding:7px 12px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.82rem;">🔗 קישור ללקוחות</button>
                 <button type="button" id="btnHeaderCloudSyncNow" onclick="triggerManualCloudSync()" title="סנכרן מיד את כל הלקוחות, המשתמשים, ההזמנות והפרופילים מול הענן (klil-storage.js)" style="background:#0f766e; color:#fff; border:1px solid #5eead4; padding:7px 11px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.82rem;">☁️ סנכרן ענן</button>
                 <button type="button" id="btnHeaderToggleAuditDock" onclick="toggleGlobalAdminAuditDockVisibility()" title="הצג או הסתר את שורת הלוג התחתונה" style="background:#1e293b; color:#fbbf24; border:1px solid #475569; padding:7px 11px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.82rem;">📜 הצג שורת לוג</button>
                 <button type="button" id="btnHeaderBackupVault" onclick="openBackupVaultModal()" title="כספת גיבוי ושחזור נתונים מלא" style="background:#0f766e; color:#fff; border:1px solid #5eead4; padding:7px 11px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.82rem;">💾 גיבוי נתונים</button>
@@ -15186,7 +15733,19 @@ function renderAdminCustomersList() {
                         👤 שם משתמש לכניסה: <b style="color:#002060;">${escapeXml(c.username)}</b>
                         &nbsp;|&nbsp; 🔑 סיסמה רשומה אצלנו: <b style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:5px; border:1px solid #f59e0b; font-size:0.92rem;">${escapeXml(c.password)}</b>
                         &nbsp;|&nbsp; 📦 הזמנות במאגר: <b>${custOrdersCount}</b>
+                        ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח פריוריטי: <b>${escapeXml(c.accountKey)}</b>` : ''}
                     </div>
+                    ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.join(', '))}</b></div>` : ''}
+                    ${c.prices && Object.keys(c.prices).length > 0 ? `
+                        <div class="cust-prices-grid-mini">
+                            ${KLIL_PRICE_ITEMS_META.filter(m => c.prices[m.key] !== null && c.prices[m.key] !== undefined).map(m => `
+                                <div class="cust-price-chip">
+                                    <span style="font-weight:bold; color:#002060;">${escapeXml(m.code)}</span>
+                                    <b style="color:#15803d;">${Number(c.prices[m.key]).toFixed(1)} ₪</b>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
                 </div>
             </div>
             <div class="mgr-item-actions" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
@@ -15496,6 +16055,7 @@ function buildSupplierDetailedOrderCardElement(o) {
                     &nbsp;|&nbsp; 📦 <b>${o.items ? o.items.length : 0}</b> סוגי פרופילים (<b>${o.totalUnits || 0}</b> יח')
                     &nbsp;|&nbsp; ⚖️ סה״כ משקל: <b>${Number(o.totalWeight || 0).toFixed(2)} ק״ג</b>
                     &nbsp;|&nbsp; 🎨 צבעים בהזמנה: <b>${escapeXml(colorsStr || 'לבן')}</b>
+                    &nbsp;|&nbsp; 💰 סה״כ כולל מע״מ: <b style="color:#15803d; background:#dcfce7; padding:1px 7px; border-radius:6px;">${formatIlsMoney(calculateOrderFinancialTotals(o.items || [], getPricingCustomerForActiveOrder(o), o.defaultColor || 'לבן').totalWithVat)}</b>
                 </div>
                 ${o.orderNotes ? `<div style="font-size:0.86rem; color:#92400e; background:#fffbeb; border:1px solid #fde68a; padding:6px 10px; border-radius:6px; margin-top:6px;">📝 <b>הערת לקוח להזמנה:</b> ${escapeXml(o.orderNotes)}</div>` : ''}
             </div>
