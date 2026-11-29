@@ -1,9 +1,10 @@
 // הגדרות חיבור ל-Supabase - קליל גולן
-const SUPABASE_URL = "https://qcuvyojflktthqjxsrim.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjdXZ5b2pmbGt0dGhxanhzcmltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI4MjkwNzYsImV4cCI6MjA1ODQwNTA3Nn0.placeholder";
-const STORAGE_BASE_URL = "https://qcuvyojflktthqjxsrim.supabase.co/storage/v1/object/public/product-images/";
+const SUPABASE_URL = "https://ovmtaeqstvrmmecyskka.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_uhvTTuo8SDtM0YK2i7oZBw_pcvmnknQ";
+const STORAGE_BASE_URL = "https://ovmtaeqstvrmmecyskka.supabase.co/storage/v1/object/public/product-images/";
 
 window.SUPABASE_URL = SUPABASE_URL;
+window.SUPABASE_ANON_KEY = SUPABASE_ANON_KEY;
 window.STORAGE_BASE_URL = STORAGE_BASE_URL;
 
 if (typeof window.supabase !== 'undefined' && typeof window.supabase.createClient === 'function') {

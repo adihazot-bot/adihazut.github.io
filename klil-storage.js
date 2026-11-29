@@ -155,12 +155,18 @@
             ).map(c => {
                 const prev = (Array.isArray(cur) ? cur : []).find(x => x && String(x.username || '').trim().toLowerCase() === String(c.username || '').trim().toLowerCase());
                 const inc = bundle.customers.find(x => x && String(x.username || '').trim().toLowerCase() === String(c.username || '').trim().toLowerCase());
+                const tPrevPrice = Number((prev && (prev._pricesUpdatedAtMs || prev._updatedAtMs)) || 0);
+                const tIncPrice = Number((inc && (inc._pricesUpdatedAtMs || inc._updatedAtMs)) || 0);
+                const mergedPrices = (tPrevPrice > tIncPrice)
+                    ? mergePricesSafe(inc && inc.prices, prev && prev.prices)
+                    : mergePricesSafe(prev && prev.prices, inc && inc.prices);
                 return {
                     ...c,
                     accountKey: c.accountKey || (prev && prev.accountKey) || (inc && inc.accountKey) || '',
                     sortCode: c.sortCode || (prev && prev.sortCode) || (inc && inc.sortCode) || '',
                     priceListRow: c.priceListRow || (prev && prev.priceListRow) || (inc && inc.priceListRow) || null,
-                    prices: mergePricesSafe(prev && prev.prices, inc && inc.prices)
+                    _pricesUpdatedAtMs: Math.max(tPrevPrice, tIncPrice),
+                    prices: mergedPrices
                 };
             });
             const oldJson = JSON.stringify(cur);
@@ -464,6 +470,8 @@
         };
         return publishStatePacketToCloud(bundle);
     }
+
+    setInterval(function() { if (!document.hidden) pullAllFromCloud(false); }, 4000);
 
     window.KlilStorage = {
         __initialized: true,

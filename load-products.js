@@ -13,65 +13,33 @@
     return String(s ?? "").replace(/\s+/g, " ").trim();
   }
 
-  let _cachedQueue = [];
-  let _cacheWorkerRunning = false;
-  function processNextImageCacheBatch() {
-    if (_cacheWorkerRunning || _cachedQueue.length === 0) return;
-    _cacheWorkerRunning = true;
-    const batch = _cachedQueue.splice(0, 3);
-    Promise.all(batch.map(async ({ url, row }) => {
-      if (!url || url.startsWith('data:') || row.dataset.imgDataUri) return;
-      try {
-        const res = await fetch(url, { mode: 'cors' });
-        if (!res.ok) return;
-        const blob = await res.blob();
-        await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onloadend = function() {
-            if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) {
-              row.dataset.imgDataUri = reader.result;
-            }
-            resolve();
-          };
-          reader.onerror = resolve;
-          reader.readAsDataURL(blob);
-        });
-      } catch (e) {}
-    })).finally(() => {
-      _cacheWorkerRunning = false;
-      if (_cachedQueue.length > 0) {
-        setTimeout(processNextImageCacheBatch, 180);
-      }
-    });
-  }
-
-  function cacheImageAsDataUri(url, row) {
+  async function cacheImageAsDataUri(url, row) {
     if (!url || url.startsWith('data:')) return;
-    _cachedQueue.push({ url, row });
-    if (!_cacheWorkerRunning) {
-      setTimeout(processNextImageCacheBatch, 250);
-    }
+    try {
+      const res = await fetch(url, { mode: 'cors' });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const reader = new FileReader();
+      reader.onloadend = function() {
+        if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) {
+          row.dataset.imgDataUri = reader.result;
+        }
+      };
+      reader.readAsDataURL(blob);
+    } catch (e) {}
   }
 
-  let _productsLoadedOnce = false;
   async function loadProductsFromSupabase() {
-    if (_productsLoadedOnce) return;
-    _productsLoadedOnce = true;
-
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (!client) {
-      if (typeof window.applySavedProfileEdits === 'function' && window._klilCatalogAndAdminHydrated) {
-        window.applySavedProfileEdits();
-      }
+      if (typeof window.applySavedProfileEdits === 'function') window.applySavedProfileEdits();
       return;
     }
 
     try {
       const { data: products, error } = await client.from('products').select('*');
       if (error || !Array.isArray(products)) {
-        if (typeof window.applySavedProfileEdits === 'function' && window._klilCatalogAndAdminHydrated) {
-          window.applySavedProfileEdits();
-        }
+        if (typeof window.applySavedProfileEdits === 'function') window.applySavedProfileEdits();
         return;
       }
 
@@ -121,40 +89,17 @@
       });
     } catch (e) {}
 
-    if (typeof window.applySavedProfileEdits === 'function' && window._klilCatalogAndAdminHydrated) {
+    if (typeof window.applySavedProfileEdits === 'function') {
       window.applySavedProfileEdits();
-    } else {
-      window._klilPendingCatalogEditsRefresh = true;
     }
     if (typeof window.renderMgrProfileList === 'function' && document.getElementById('profileManagerOverlay')?.style.display === 'flex') {
       window.renderMgrProfileList();
     }
   }
 
-  window.loadProductsFromSupabaseNow = loadProductsFromSupabase;
-
-  function scheduleNonBlockingProductLoad() {
-    const welcome = document.getElementById('welcome-screen');
-    const isWelcomeVisible = welcome && welcome.style.display !== 'none' && getComputedStyle(welcome).display !== 'none';
-    if (isWelcomeVisible) {
-      // Wait until user enters catalog/admin OR 2.5s idle when not typing in an input
-      const checkIdle = () => {
-        const ae = document.activeElement;
-        if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) {
-          setTimeout(checkIdle, 800);
-          return;
-        }
-        loadProductsFromSupabase();
-      };
-      setTimeout(checkIdle, 2200);
-    } else {
-      setTimeout(loadProductsFromSupabase, 120);
-    }
-  }
-
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', scheduleNonBlockingProductLoad);
+    document.addEventListener('DOMContentLoaded', loadProductsFromSupabase);
   } else {
-    scheduleNonBlockingProductLoad();
+    loadProductsFromSupabase();
   }
 })();

@@ -113,7 +113,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
       <!-- Sidebar: Search & Customer List -->
-      <aside class="no-print lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 lg:sticky lg:top-20">
+      <aside id="customers-sidebar-panel" class="no-print lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
         <div class="flex items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2">
             <h2 class="text-base font-bold text-slate-900">איתור לקוח</h2>
@@ -155,9 +155,10 @@
         </div>
 
         <!-- Customer List -->
-        <div id="customer-list" class="custom-scroll space-y-1.5 max-h-60 sm:max-h-72 lg:max-h-[540px] overflow-y-auto pl-1">
+        <div id="customer-list" class="space-y-1.5">
           <!-- Populated by JS -->
         </div>
+        <button id="btn-toggle-all-customers" type="button" class="hidden w-full mt-2 py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition"></button>
       </aside>
 
       <!-- Main Panel: Aesthetic Customer Price Card -->
@@ -255,7 +256,7 @@
                 <input id="edit-batch-date" type="date" class="text-xs font-bold text-slate-900 focus:outline-none bg-transparent" dir="ltr" />
               </label>
               <button id="btn-retro-month" type="button" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 text-xs font-bold transition">
-                גורף מתחילת החודש (01)
+                📅 שמור גורף מתחילת החודש (01)
               </button>
             </div>
             <div class="flex items-center gap-2">
@@ -664,6 +665,7 @@
     ];
 
     const STORAGE_KEY_EDITS = "klil_golan_price_edits_v1";
+    const STORAGE_KEY_EDITS_TS = "klil_golan_edits_updated_at_v1";
     const STORAGE_KEY_CUSTOM = "klil_golan_custom_customers_v1";
     const STORAGE_KEY_DATES = "klil_golan_effective_dates_v1";
     const STORAGE_KEY_HISTORY = "klil_golan_price_history_v1";
@@ -678,12 +680,16 @@
       selectedRow: null,
       editMode: false,
       edits: {},
+      editsUpdatedAt: {},
+      dirtyRows: {},
+      lastCloudUpdatedAt: "",
       effectiveDates: {}, // { [row]: { [priceKey]: "YYYY-MM-DD" } }
       priceHistory: {},   // { [row]: [ { fieldKey, code, label, oldPrice, newPrice, effectiveFrom, changedBy, changedAt, source } ] }
       priceAuditLog: [],  // [ { id, customerRow, customerName, accountKey, fieldKey, code, label, oldPrice, newPrice, effectiveFrom, changedBy, changedAt, source } ]
       draftEdits: {},
       draftDate: "",
       customCustomers: [],
+      showAllCustomersList: false,
       cloudUrl: DEFAULT_CLOUD_DB_URL
     };
 
@@ -710,6 +716,8 @@
       try {
         const savedEdits = localStorage.getItem(STORAGE_KEY_EDITS);
         if (savedEdits) { const rawE = JSON.parse(savedEdits) || {}; Object.keys(rawE).forEach(k => { state.edits[k] = normalizeLegacyPriceKeys(rawE[k]); }); }
+        const savedEditsTs = localStorage.getItem(STORAGE_KEY_EDITS_TS);
+        if (savedEditsTs) { state.editsUpdatedAt = JSON.parse(savedEditsTs) || {}; }
         const savedCustom = localStorage.getItem(STORAGE_KEY_CUSTOM);
         if (savedCustom) state.customCustomers = JSON.parse(savedCustom) || [];
         const savedDates = localStorage.getItem(STORAGE_KEY_DATES);
@@ -731,6 +739,7 @@
     function saveEditsToStorage() {
       try {
         localStorage.setItem(STORAGE_KEY_EDITS, JSON.stringify(state.edits));
+        localStorage.setItem(STORAGE_KEY_EDITS_TS, JSON.stringify(state.editsUpdatedAt || {}));
       } catch (e) {
         console.warn("Could not save edits", e);
       }
@@ -806,29 +815,396 @@
       return `${base}/klil_golan_state.json`;
     }
 
-    async function pushStateToCloud(silent = false) {
-      const endpoint = getCleanCloudEndpoint();
-      if (!endpoint) return false;
+    function normBizForSync(s) {
+      return String(s || "").replace(/[״"']/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    }
+
+    function syncPricesIntoMainSiteLocalStorage() {
       try {
+        const raw = localStorage.getItem("klil_golan_customers_v4");
+        if (!raw) return;
+        const list = JSON.parse(raw);
+        if (!Array.isArray(list)) return;
+        const allCusts = getAllCustomers();
+        const nowMs = Date.now();
+        let touched = false;
+        allCusts.forEach(pc => {
+          const eff = getEffectivePrices(pc);
+          const pcNameNorm = normBizForSync(pc.name);
+          const pcAcc = String(pc.accountKey || "").trim();
+          const pcTax = String(pc.taxId || "").trim();
+          const match = list.find(c =>
+            Number(c.priceListRow) === Number(pc.row) ||
+            Number(c.id) === (1000 + Number(pc.row)) ||
+            (pcAcc && c.accountKey && String(c.accountKey).trim() === pcAcc) ||
+            (pcTax && c.companyId && String(c.companyId).trim() === pcTax) ||
+            (pcNameNorm && normBizForSync(c.businessName) === pcNameNorm)
+          );
+          if (match) {
+            match.prices = { ...(match.prices || {}), ...eff };
+            match._updatedAtMs = nowMs;
+            match._pricesUpdatedAtMs = nowMs;
+            touched = true;
+          }
+        });
+        if (touched) {
+          localStorage.setItem("klil_golan_customers_v4", JSON.stringify(list));
+        }
+      } catch (e) {}
+    }
+
+
+    // === ערוץ סנכרון חי מיידי בין מכשירים (ntfy.sh SSE + Poll) ===
+    
+    // === סנכרון ישיר מול Supabase (public.klil_app_state) ===
+    const SUPABASE_PRICE_URL = "https://ovmtaeqstvrmmecyskka.supabase.co";
+    const SUPABASE_PRICE_KEY = "sb_publishable_uhvTTuo8SDtM0YK2i7oZBw_pcvmnknQ";
+    const SUPABASE_PRICE_STATE_KEY = "price_control_state";
+    let _lastSupabaseUpdatedAt = "";
+
+    function getSupabaseHeaders() {
+      return {
+        "apikey": SUPABASE_PRICE_KEY,
+        "Authorization": "Bearer " + SUPABASE_PRICE_KEY,
+        "Content-Type": "application/json",
+        "Prefer": "resolution=merge-duplicates,return=minimal"
+      };
+    }
+
+    async function fetchPriceControlFromSupabase() {
+      try {
+        const url = `${SUPABASE_PRICE_URL}/rest/v1/klil_app_state?state_key=eq.${SUPABASE_PRICE_STATE_KEY}&select=state_value,updated_at`;
+        const res = await fetch(url, { headers: getSupabaseHeaders(), cache: "no-store" });
+        if (!res.ok) return null;
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].state_value) {
+          if (rows[0].updated_at) _lastSupabaseUpdatedAt = String(rows[0].updated_at);
+          return rows[0].state_value;
+        }
+        return null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function upsertPriceControlToSupabase(payload) {
+      try {
+        const url = `${SUPABASE_PRICE_URL}/rest/v1/klil_app_state?on_conflict=state_key`;
+        const nowIso = new Date().toISOString();
+        const res = await fetch(url, {
+          method: "POST",
+          headers: getSupabaseHeaders(),
+          body: JSON.stringify({
+            state_key: SUPABASE_PRICE_STATE_KEY,
+            state_value: payload,
+            updated_at: nowIso
+          }),
+          keepalive: true
+        });
+        if (res.ok) {
+          _lastSupabaseUpdatedAt = nowIso;
+          return true;
+        }
+        return false;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    const PRICE_NTFY_TOPIC = "klil_golan_price_control_sync_v3_9c4e1b7a";
+    const PRICE_DEVICE_ID = "pr_" + Math.random().toString(36).slice(2, 9) + "_" + Date.now().toString(36);
+    const _seenPricePktIds = new Set();
+    let _priceNtfyEs = null;
+
+    function applyIncomingPriceSyncPacket(pkt) {
+      if (!pkt || typeof pkt !== "object") return false;
+      if (pkt.pktId) {
+        if (_seenPricePktIds.has(pkt.pktId)) return false;
+        _seenPricePktIds.add(pkt.pktId);
+        if (_seenPricePktIds.size > 500) {
+          const first = _seenPricePktIds.values().next().value;
+          _seenPricePktIds.delete(first);
+        }
+      }
+      if (pkt.deviceId && pkt.deviceId === PRICE_DEVICE_ID) return false;
+      if (pkt.op !== "price_patch" || !Array.isArray(pkt.rows)) return false;
+
+      let changed = false;
+      pkt.rows.forEach(item => {
+        if (!item || item.row === undefined || item.row === null) return;
+        const rk = String(item.row);
+        const incTs = Number(item.ts) || Number(pkt.ts) || 0;
+        const localTs = Number((state.editsUpdatedAt || {})[rk]) || 0;
+        if (state.dirtyRows && state.dirtyRows[rk]) return;
+        if (localTs === 0 || incTs >= localTs) {
+          if (item.prices && typeof item.prices === "object") {
+            const norm = normalizeLegacyPriceKeys(item.prices);
+            if (JSON.stringify(state.edits[rk] || {}) !== JSON.stringify(norm)) {
+              state.edits[rk] = norm;
+              changed = true;
+            }
+          }
+          if (item.effectiveDates && typeof item.effectiveDates === "object") {
+            state.effectiveDates[rk] = { ...(state.effectiveDates[rk] || {}), ...item.effectiveDates };
+          }
+          if (Array.isArray(item.historyEntries) && item.historyEntries.length > 0) {
+            if (!Array.isArray(state.priceHistory[rk])) state.priceHistory[rk] = [];
+            const existIds = new Set(state.priceHistory[rk].map(h => String(h.id || "")));
+            item.historyEntries.forEach(h => {
+              if (h && !existIds.has(String(h.id || ""))) state.priceHistory[rk].unshift(h);
+            });
+          }
+          if (!state.editsUpdatedAt) state.editsUpdatedAt = {};
+          if (incTs > localTs) state.editsUpdatedAt[rk] = incTs;
+        }
+      });
+
+      if (Array.isArray(pkt.auditEntries) && pkt.auditEntries.length > 0) {
+        const byKey = new Map();
+        const addLog = (e) => {
+          if (!e) return;
+          const k = e.id ? String(e.id) : `${e.customerRow || ''}_${e.fieldKey || e.code}_${e.changedAt || ''}_${e.newPrice}`;
+          if (!byKey.has(k)) byKey.set(k, e);
+        };
+        pkt.auditEntries.forEach(addLog);
+        (state.priceAuditLog || []).forEach(addLog);
+        state.priceAuditLog = Array.from(byKey.values()).sort((a, b) => {
+          const ta = a.changedAtIso ? Date.parse(a.changedAtIso) : (Number(a.id) || 0);
+          const tb = b.changedAtIso ? Date.parse(b.changedAtIso) : (Number(b.id) || 0);
+          return tb - ta;
+        }).slice(0, 1000);
+        changed = true;
+      }
+
+      if (changed) {
+        saveEditsToStorage();
+        saveDatesAndHistoryToStorage();
+        syncPricesIntoMainSiteLocalStorage();
+        renderCustomerList();
+        if (!state.editMode) renderPriceCard();
+        updateCloudBadge("מסונכרן בענן חי ⚡", true);
+      }
+      return changed;
+    }
+
+    async function publishPriceRowsToNtfy(rowItems, auditEntries = []) {
+      if (!Array.isArray(rowItems) || rowItems.length === 0) return false;
+      let okAny = false;
+      const batchSize = 12;
+      for (let i = 0; i < rowItems.length; i += batchSize) {
+        const slice = rowItems.slice(i, i + batchSize);
+        const pkt = {
+          op: "price_patch",
+          pktId: "pp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+          deviceId: PRICE_DEVICE_ID,
+          ts: Date.now(),
+          rows: slice,
+          auditEntries: i === 0 ? (auditEntries || []).slice(0, 20) : []
+        };
+        _seenPricePktIds.add(pkt.pktId);
+        try {
+          const r = await fetch("https://ntfy.sh/" + PRICE_NTFY_TOPIC, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=UTF-8" },
+            body: JSON.stringify(pkt),
+            keepalive: true
+          });
+          if (r.ok) okAny = true;
+        } catch (e) {}
+      }
+      return okAny;
+    }
+
+    async function pollPriceNtfyHistory() {
+      try {
+        const res = await fetch("https://ntfy.sh/" + PRICE_NTFY_TOPIC + "/json?poll=1&since=72h", { cache: "no-store" });
+        if (!res.ok) return false;
+        const txt = await res.text();
+        if (!txt) return false;
+        let any = false;
+        const lines = txt.trim().split(String.fromCharCode(10));
+        for (let i = 0; i < lines.length; i++) {
+          try {
+            const ev = JSON.parse(lines[i]);
+            if (ev && ev.event === "message" && ev.message) {
+              const pkt = JSON.parse(ev.message);
+              if (applyIncomingPriceSyncPacket(pkt)) any = true;
+            }
+          } catch (e) {}
+        }
+        return any;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function startPriceNtfyRealtimeStream() {
+      if (typeof window.EventSource !== "function") return;
+      if (_priceNtfyEs && (_priceNtfyEs.readyState === 0 || _priceNtfyEs.readyState === 1)) return;
+      if (_priceNtfyEs) { try { _priceNtfyEs.close(); } catch (e) {} }
+      try {
+        const es = new window.EventSource("https://ntfy.sh/" + PRICE_NTFY_TOPIC + "/sse?since=12h");
+        es.onmessage = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.data);
+            if (parsed && parsed.event === "message" && parsed.message) {
+              const pkt = JSON.parse(parsed.message);
+              applyIncomingPriceSyncPacket(pkt);
+            }
+          } catch (e) {}
+        };
+        es.onerror = () => {
+          try { es.close(); } catch (e) {}
+          _priceNtfyEs = null;
+          setTimeout(startPriceNtfyRealtimeStream, 4000);
+        };
+        _priceNtfyEs = es;
+      } catch (e) {}
+    }
+
+    async function resolveWorkingEndpointForCloud() {
+      let endpoint = getCleanCloudEndpoint();
+      if (!endpoint) return "";
+      try {
+        const testRes = await fetch(endpoint + "?t=" + Date.now(), { cache: "no-store" });
+        if (testRes.ok) return endpoint;
+        if (testRes.status === 404 && state.cloudUrl === DEFAULT_CLOUD_DB_URL) {
+          for (const candidate of FALLBACK_CLOUD_URLS) {
+            if (candidate === state.cloudUrl) continue;
+            try {
+              const r = await fetch(`${candidate}/klil_golan_state.json?t=${Date.now()}`, { cache: "no-store" });
+              if (r.ok) {
+                state.cloudUrl = candidate;
+                try { localStorage.setItem(STORAGE_KEY_CLOUD_URL, candidate); } catch (e) {}
+                return `${candidate}/klil_golan_state.json`;
+              }
+            } catch (e) {}
+          }
+        }
+      } catch (e) {}
+      return endpoint;
+    }
+
+    async function pushStateToCloud(silent = false, explicitRows = null, explicitAudit = []) {
+      let ntfyOk = false;
+      try {
+        const rowsToPush = Array.isArray(explicitRows) && explicitRows.length > 0
+          ? explicitRows
+          : Object.keys(state.dirtyRows || {}).map(rk => ({
+              row: Number(rk),
+              ts: Number((state.editsUpdatedAt || {})[rk]) || Date.now(),
+              prices: state.edits[rk] || {},
+              effectiveDates: state.effectiveDates[rk] || {},
+              historyEntries: (state.priceHistory[rk] || []).slice(0, 5)
+            }));
+        if (rowsToPush.length > 0) {
+          ntfyOk = await publishPriceRowsToNtfy(rowsToPush, explicitAudit);
+        }
+      } catch (e) {}
+      const endpoint = await resolveWorkingEndpointForCloud();
+      try {
+        let remoteData = (await fetchPriceControlFromSupabase()) || {};
+        if ((!remoteData || Object.keys(remoteData).length === 0) && endpoint) {
+          try {
+            const curRes = await fetch(endpoint + "?t=" + Date.now(), { cache: "no-store" });
+            if (curRes.ok) {
+              const parsed = await curRes.json();
+              if (parsed && typeof parsed === "object") remoteData = parsed;
+            }
+          } catch (e) {}
+        }
+
+        const remoteEdits = remoteData.edits || {};
+        const remoteEditsTs = remoteData.editsUpdatedAt || {};
+        const mergedEdits = {};
+        const mergedEditsTs = {};
+        const allRows = new Set([...Object.keys(remoteEdits), ...Object.keys(state.edits || {})]);
+        const isDirtyMap = state.dirtyRows || {};
+        allRows.forEach(rk => {
+          const rTs = Number(remoteEditsTs[rk]) || 0;
+          const lTs = Number((state.editsUpdatedAt || {})[rk]) || 0;
+          const isDirty = !!isDirtyMap[rk];
+          if (isDirty) {
+            if (state.edits && state.edits[rk]) {
+              mergedEdits[rk] = normalizeLegacyPriceKeys(state.edits[rk]);
+            }
+            mergedEditsTs[rk] = Math.max(Date.now(), lTs, rTs + 1);
+          } else if (state.edits && state.edits[rk] && (lTs >= rTs || !remoteEdits[rk])) {
+            mergedEdits[rk] = normalizeLegacyPriceKeys(state.edits[rk]);
+            mergedEditsTs[rk] = lTs || Date.now();
+          } else if (remoteEdits[rk]) {
+            mergedEdits[rk] = normalizeLegacyPriceKeys(remoteEdits[rk]);
+            mergedEditsTs[rk] = rTs;
+          }
+        });
+
+        const mergedEffDates = { ...(remoteData.effectiveDates || {}), ...(state.effectiveDates || {}) };
+        const mergedHistory = { ...(remoteData.priceHistory || {}), ...(state.priceHistory || {}) };
+        const byLogKey = new Map();
+        const addLog = (e) => {
+          if (!e) return;
+          const k = e.id ? String(e.id) : `${e.customerRow || ''}_${e.fieldKey || e.code}_${e.changedAt || ''}_${e.newPrice}`;
+          if (!byLogKey.has(k)) byLogKey.set(k, e);
+        };
+        (state.priceAuditLog || []).forEach(addLog);
+        (Array.isArray(remoteData.priceAuditLog) ? remoteData.priceAuditLog : []).forEach(addLog);
+        const mergedAuditLog = Array.from(byLogKey.values()).sort((a, b) => {
+          const ta = a.changedAtIso ? Date.parse(a.changedAtIso) : (Number(a.id) || 0);
+          const tb = b.changedAtIso ? Date.parse(b.changedAtIso) : (Number(b.id) || 0);
+          return tb - ta;
+        }).slice(0, 1000);
+
         const payload = {
-          edits: state.edits,
-          effectiveDates: state.effectiveDates,
-          priceHistory: state.priceHistory,
-          priceAuditLog: state.priceAuditLog || [],
+          ...remoteData,
+          edits: mergedEdits,
+          editsUpdatedAt: mergedEditsTs,
+          effectiveDates: mergedEffDates,
+          priceHistory: mergedHistory,
+          priceAuditLog: mergedAuditLog,
           customCustomers: state.customCustomers,
           updatedAt: new Date().toISOString()
         };
-        const res = await fetch(endpoint, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const sbOk = await upsertPriceControlToSupabase(payload);
+        let fbOk = false;
+        if (endpoint) {
+          try {
+            const res = await fetch(endpoint, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+            fbOk = res.ok;
+          } catch (e) {}
+        }
+        if (!sbOk && !fbOk && !ntfyOk) throw new Error("Cloud save failed");
+        state.edits = mergedEdits;
+        state.editsUpdatedAt = mergedEditsTs;
+        state.dirtyRows = {};
+        state.lastCloudUpdatedAt = payload.updatedAt;
+        state.effectiveDates = mergedEffDates;
+        state.priceHistory = mergedHistory;
+        state.priceAuditLog = mergedAuditLog;
+        saveEditsToStorage();
+        saveDatesAndHistoryToStorage();
+        syncPricesIntoMainSiteLocalStorage();
         try { localStorage.setItem("klil_golan_prices_cloud_ping_v1", String(Date.now())); } catch (e) {}
-        updateCloudBadge("מסונכרן בענן", true);
+        try {
+          if (typeof BroadcastChannel === "function") {
+            const bc = new BroadcastChannel("klil_golan_prices_sync_v1");
+            bc.postMessage({ type: "prices_updated", ts: Date.now() });
+            bc.close();
+          }
+        } catch (e) {}
+        updateCloudBadge("מסונכרן ב-Supabase ובאתר ☁️", true);
         if (!silent) showToast("השינויים נשמרו בענן בהצלחה ☁️");
         return true;
       } catch (err) {
+        if (ntfyOk) {
+          syncPricesIntoMainSiteLocalStorage();
+          updateCloudBadge("מסונכרן בענן חי ⚡", true);
+          if (!silent) showToast("השינויים סונכרנו לענן חי ⚡");
+          return true;
+        }
         updateCloudBadge("שגיאת סנכרון", false);
         if (!silent) showToast("שגיאה בשמירה לענן — השינוי נשמר מקומית.");
         return false;
@@ -836,46 +1212,84 @@
     }
 
     async function pullStateFromCloud(silent = false) {
-      let endpoint = getCleanCloudEndpoint();
-      if (!endpoint) {
-        updateCloudBadge("חבר ענן לסנכרון", false);
-        return false;
-      }
+      await pollPriceNtfyHistory();
       try {
-        let res = await fetch(endpoint);
-        // Auto-detect Firebase region if default URL returns 404
-        if (!res.ok && res.status === 404 && state.cloudUrl === DEFAULT_CLOUD_DB_URL) {
-          for (const candidate of FALLBACK_CLOUD_URLS) {
-            if (candidate === state.cloudUrl) continue;
-            try {
-              const testRes = await fetch(`${candidate}/klil_golan_state.json`);
-              if (testRes.ok) {
-                state.cloudUrl = candidate;
-                try { localStorage.setItem(STORAGE_KEY_CLOUD_URL, candidate); } catch (e) {}
-                res = testRes;
-                break;
+        let data = await fetchPriceControlFromSupabase();
+        if (!data) {
+          let endpoint = getCleanCloudEndpoint();
+          if (endpoint) {
+            let res = await fetch(endpoint + "?t=" + Date.now(), { cache: "no-store" });
+            if (!res.ok && res.status === 404 && state.cloudUrl === DEFAULT_CLOUD_DB_URL) {
+              for (const candidate of FALLBACK_CLOUD_URLS) {
+                if (candidate === state.cloudUrl) continue;
+                try {
+                  const testRes = await fetch(`${candidate}/klil_golan_state.json?t=${Date.now()}`, { cache: "no-store" });
+                  if (testRes.ok) {
+                    state.cloudUrl = candidate;
+                    try { localStorage.setItem(STORAGE_KEY_CLOUD_URL, candidate); } catch (e) {}
+                    res = testRes;
+                    break;
+                  }
+                } catch (e) {}
               }
-            } catch (e) {}
+            }
+            if (res.ok) data = await res.json();
           }
         }
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
         if (data && typeof data === "object") {
-          const rawCloudEdits = data.edits || {}; state.edits = {}; Object.keys(rawCloudEdits).forEach(k => { state.edits[k] = normalizeLegacyPriceKeys(rawCloudEdits[k]); });
-          state.effectiveDates = data.effectiveDates || {};
-          state.priceHistory = data.priceHistory || {};
-          if (Array.isArray(data.priceAuditLog)) state.priceAuditLog = data.priceAuditLog;
-          state.customCustomers = Array.isArray(data.customCustomers) ? data.customCustomers : [];
+          const rawCloudEdits = data.edits || {};
+          const cloudEditsTs = data.editsUpdatedAt || {};
+          const cloudUpdatedAtMs = data.updatedAt ? (Date.parse(data.updatedAt) || 0) : 0;
+          const nextEdits = { ...(state.edits || {}) };
+          const nextEditsTs = { ...(state.editsUpdatedAt || {}) };
+          let anyChanged = false;
+          Object.keys(rawCloudEdits).forEach(k => {
+            if (state.dirtyRows && state.dirtyRows[k]) return;
+            const cTs = Number(cloudEditsTs[k]) || cloudUpdatedAtMs || 0;
+            const lTs = Number(nextEditsTs[k]) || 0;
+            const normCloud = normalizeLegacyPriceKeys(rawCloudEdits[k]);
+            if (lTs === 0 || cTs >= lTs) {
+              if (JSON.stringify(nextEdits[k] || {}) !== JSON.stringify(normCloud)) {
+                anyChanged = true;
+              }
+              nextEdits[k] = normCloud;
+              nextEditsTs[k] = cTs;
+            }
+          });
+          state.edits = nextEdits;
+          state.editsUpdatedAt = nextEditsTs;
+          state.effectiveDates = { ...(state.effectiveDates || {}), ...(data.effectiveDates || {}) };
+          state.priceHistory = { ...(state.priceHistory || {}), ...(data.priceHistory || {}) };
+          if (Array.isArray(data.priceAuditLog)) {
+            const byLogKey = new Map();
+            const addLog = (e) => {
+              if (!e) return;
+              const k = e.id ? String(e.id) : `${e.customerRow || ''}_${e.fieldKey || e.code}_${e.changedAt || ''}_${e.newPrice}`;
+              if (!byLogKey.has(k)) byLogKey.set(k, e);
+            };
+            data.priceAuditLog.forEach(addLog);
+            (state.priceAuditLog || []).forEach(addLog);
+            state.priceAuditLog = Array.from(byLogKey.values()).sort((a, b) => {
+              const ta = a.changedAtIso ? Date.parse(a.changedAtIso) : (Number(a.id) || 0);
+              const tb = b.changedAtIso ? Date.parse(b.changedAtIso) : (Number(b.id) || 0);
+              return tb - ta;
+            }).slice(0, 1000);
+          }
+          if (Array.isArray(data.customCustomers)) {
+            state.customCustomers = data.customCustomers;
+          }
           saveEditsToStorage();
           saveCustomCustomersToStorage();
           saveDatesAndHistoryToStorage();
+          syncPricesIntoMainSiteLocalStorage();
           renderCustomerList();
-          renderPriceCard();
+          if (!state.editMode) renderPriceCard();
         } else {
           // Empty cloud DB: push current local state up
           await pushStateToCloud(true);
         }
-        updateCloudBadge("מסונכרן בענן", true);
+        if (data && data.updatedAt) state.lastCloudUpdatedAt = data.updatedAt;
+        updateCloudBadge("מסונכרן ב-Supabase ☁️", true);
         if (!silent) showToast("הנתונים עודכנו מהענן ☁️");
         return true;
       } catch (err) {
@@ -936,7 +1350,29 @@
         return;
       }
 
-      listEl.innerHTML = filtered.map(c => {
+      const isSearching = Boolean(state.searchQuery.trim()) || state.showModifiedOnly;
+      const toggleBtn = document.getElementById("btn-toggle-all-customers");
+      let displayList = filtered;
+      if (!isSearching && !state.showAllCustomersList && filtered.length > 8) {
+        displayList = filtered.slice(0, 8);
+        const selItem = filtered.find(x => x.row === state.selectedRow);
+        if (selItem && !displayList.some(x => x.row === selItem.row)) {
+          displayList.unshift(selItem);
+        }
+        if (toggleBtn) {
+          toggleBtn.classList.remove("hidden");
+          toggleBtn.textContent = `📋 הצג את כל ${filtered.length} הלקוחות (מוצגים ${displayList.length} ראשונים לגלילה נוחה)`;
+        }
+      } else if (toggleBtn) {
+        if (!isSearching && filtered.length > 8) {
+          toggleBtn.classList.remove("hidden");
+          toggleBtn.textContent = `🔼 צמצם רשימה ל-8 לקוחות ראשונים`;
+        } else {
+          toggleBtn.classList.add("hidden");
+        }
+      }
+
+      listEl.innerHTML = displayList.map(c => {
         const isSelected = c.row === state.selectedRow;
         const modified = isCustomerModified(c.row);
         const locationText = [c.address, c.city].filter(Boolean).join(", ");
@@ -1236,12 +1672,21 @@
       renderCustomerList();
       renderPriceCard();
       if (getCleanCloudEndpoint()) {
+        startPriceNtfyRealtimeStream();
         pullStateFromCloud(true);
       } else {
         updateCloudBadge("חבר ענן לסנכרון", false);
       }
 
       const searchInput = document.getElementById("search-input");
+      const toggleAllCustBtn = document.getElementById("btn-toggle-all-customers");
+      if (toggleAllCustBtn) {
+        toggleAllCustBtn.addEventListener("click", () => {
+          state.showAllCustomersList = !state.showAllCustomersList;
+          renderCustomerList();
+        });
+      }
+
       const clearBtn = document.getElementById("btn-clear-search");
       searchInput.addEventListener("input", (e) => {
         state.searchQuery = e.target.value;
@@ -1299,19 +1744,21 @@
         state.draftDate = e.target.value || getTodayIso();
       });
 
-      document.getElementById("btn-retro-month").addEventListener("click", () => {
-        const current = document.getElementById("edit-batch-date").value || getTodayIso();
-        const parts = current.split("-");
-        const monthStart = `${parts[0]}-${parts[1]}-01`;
-        document.getElementById("edit-batch-date").value = monthStart;
-        state.draftDate = monthStart;
-        showToast(`תאריך התחולה הוגדר רטרואקטיבית מתחילת החודש (${formatDisplayDate(monthStart)}).`);
-      });
+      function syncDraftEditsFromDomInputs() {
+        document.querySelectorAll("#price-card input.price-input").forEach(inp => {
+          const k = inp.dataset.priceKey;
+          if (!k) return;
+          const raw = inp.value.trim();
+          const val = raw === "" ? null : Number(raw);
+          state.draftEdits[k] = Number.isNaN(val) ? null : val;
+        });
+      }
 
-      document.getElementById("btn-done-editing").addEventListener("click", () => {
+      function commitDraftPriceEdits(effDateOverride = null, isRetroMonth = false) {
         const customer = getAllCustomers().find(c => c.row === state.selectedRow);
-        if (!customer) return;
-        const effDate = document.getElementById("edit-batch-date").value || getTodayIso();
+        if (!customer) return 0;
+        syncDraftEditsFromDomInputs();
+        const effDate = effDateOverride || document.getElementById("edit-batch-date").value || getTodayIso();
         const currentPrices = getEffectivePrices(customer);
         let changedCount = 0;
 
@@ -1321,6 +1768,10 @@
           if (newVal !== prevVal) {
             if (!state.edits[customer.row]) state.edits[customer.row] = {};
             state.edits[customer.row][key] = newVal;
+            if (!state.editsUpdatedAt) state.editsUpdatedAt = {};
+            state.editsUpdatedAt[String(customer.row)] = Date.now();
+            if (!state.dirtyRows) state.dirtyRows = {};
+            state.dirtyRows[String(customer.row)] = true;
 
             if (!state.effectiveDates[customer.row]) state.effectiveDates[customer.row] = {};
             state.effectiveDates[customer.row][key] = effDate;
@@ -1343,7 +1794,7 @@
               changedBy: actorName,
               changedAt: nowTs,
               changedAtIso: new Date().toISOString(),
-              source: "בקרת מחירים בענן"
+              source: isRetroMonth ? "בקרת מחירים בענן (גורף מתחילת החודש)" : "בקרת מחירים בענן"
             };
             state.priceHistory[customer.row].unshift(logItem);
             recordPriceAuditEntry(logItem);
@@ -1358,11 +1809,34 @@
         renderCustomerList();
         renderPriceCard();
         if (changedCount > 0) {
-          showToast(`נשמרו ${changedCount} עדכוני מחיר (בתוקף מ-${formatDisplayDate(effDate)}).`);
-          pushStateToCloud(true);
+          showToast(`נשמרו ${changedCount} עדכוני מחיר (בתוקף מ-${formatDisplayDate(effDate)}) וסונכרנו לענן!`);
+          pushStateToCloud(true, [{
+            row: customer.row,
+            accountKey: customer.accountKey || "",
+            businessName: customer.name || "",
+            ts: Number((state.editsUpdatedAt || {})[String(customer.row)]) || Date.now(),
+            prices: state.edits[customer.row] || {},
+            effectiveDates: state.effectiveDates[customer.row] || {},
+            historyEntries: (state.priceHistory[customer.row] || []).slice(0, 12)
+          }], (state.priceAuditLog || []).slice(0, 12));
         } else {
           showToast("לא בוצעו שינויי מחיר.");
         }
+        return changedCount;
+      }
+
+      document.getElementById("btn-retro-month").addEventListener("click", () => {
+        const current = document.getElementById("edit-batch-date").value || getTodayIso();
+        const parts = current.split("-");
+        const monthStart = `${parts[0]}-${parts[1]}-01`;
+        document.getElementById("edit-batch-date").value = monthStart;
+        state.draftDate = monthStart;
+        commitDraftPriceEdits(monthStart, true);
+      });
+
+      document.getElementById("btn-done-editing").addEventListener("click", () => {
+        const effDate = document.getElementById("edit-batch-date").value || getTodayIso();
+        commitDraftPriceEdits(effDate, false);
       });
 
       document.getElementById("price-card").addEventListener("input", (e) => {
@@ -1376,6 +1850,10 @@
       document.getElementById("btn-reset-customer").addEventListener("click", () => {
         delete state.edits[state.selectedRow];
         delete state.effectiveDates[state.selectedRow];
+        if (!state.editsUpdatedAt) state.editsUpdatedAt = {};
+        state.editsUpdatedAt[String(state.selectedRow)] = Date.now();
+        if (!state.dirtyRows) state.dirtyRows = {};
+        state.dirtyRows[String(state.selectedRow)] = true;
         saveEditsToStorage();
         saveDatesAndHistoryToStorage();
         renderCustomerList();
@@ -1629,6 +2107,10 @@
               const newVal = Math.round(Number(cur) * factor * 10) / 10;
               if (!state.edits[c.row]) state.edits[c.row] = {};
               state.edits[c.row][f.key] = newVal;
+              if (!state.editsUpdatedAt) state.editsUpdatedAt = {};
+              state.editsUpdatedAt[String(c.row)] = Date.now();
+              if (!state.dirtyRows) state.dirtyRows = {};
+              state.dirtyRows[String(c.row)] = true;
               if (!state.effectiveDates[c.row]) state.effectiveDates[c.row] = {};
               state.effectiveDates[c.row][f.key] = effDate;
               if (!state.priceHistory[c.row]) state.priceHistory[c.row] = [];
@@ -1740,6 +2222,65 @@
           cloudStatusBox.textContent = "לא הצלחתי להתחבר לכתובת זו. ודא שהמסד ב-Test mode ושהכתובת נכונה.";
           cloudStatusBox.className = "text-xs font-bold px-3 py-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200";
           cloudStatusBox.classList.remove("hidden");
+        }
+      });
+
+      // סנכרון אוטומטי מהיר (כל 2.5 שניות בדיקת חותמת זמן קלה ומשיכה מיידית בעת שינוי)
+      let _cloudPollBusy = false;
+      async function fastCheckCloudPricesUpdate() {
+        if (_cloudPollBusy || document.hidden || state.editMode) return;
+        _cloudPollBusy = true;
+        try {
+          const sbRes = await fetch(`${SUPABASE_PRICE_URL}/rest/v1/klil_app_state?state_key=eq.${SUPABASE_PRICE_STATE_KEY}&select=updated_at`, {
+            headers: getSupabaseHeaders(),
+            cache: "no-store"
+          });
+          if (sbRes.ok) {
+            const rows = await sbRes.json();
+            if (Array.isArray(rows) && rows.length > 0 && rows[0].updated_at) {
+              if (String(rows[0].updated_at) !== String(_lastSupabaseUpdatedAt || "")) {
+                await pullStateFromCloud(true);
+              }
+              return;
+            }
+          }
+          const base = (state.cloudUrl || "").trim().replace(/\/+$/, "");
+          if (base.startsWith("https://")) {
+            const tsRes = await fetch(`${base}/klil_golan_state/updatedAt.json?t=${Date.now()}`, { cache: "no-store" });
+            if (tsRes.ok) {
+              const remoteTs = await tsRes.json();
+              if (remoteTs && String(remoteTs) !== String(state.lastCloudUpdatedAt || "")) {
+                await pullStateFromCloud(true);
+              }
+            }
+          }
+        } catch (e) {
+        } finally {
+          _cloudPollBusy = false;
+        }
+      }
+      setInterval(fastCheckCloudPricesUpdate, 2500);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && !state.editMode) {
+          pullStateFromCloud(true);
+        }
+      });
+      window.addEventListener("focus", () => {
+        if (!state.editMode) {
+          pullStateFromCloud(true);
+        }
+      });
+      try {
+        if (typeof BroadcastChannel === "function") {
+          const bcListen = new BroadcastChannel("klil_golan_prices_sync_v1");
+          bcListen.onmessage = () => {
+            if (!state.editMode) pullStateFromCloud(true);
+          };
+        }
+      } catch (e) {}
+      window.addEventListener("storage", (ev) => {
+        if (ev && ev.key === "klil_golan_prices_cloud_ping_v1" && !state.editMode) {
+          pullStateFromCloud(true);
         }
       });
     });
