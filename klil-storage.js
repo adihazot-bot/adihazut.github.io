@@ -24,7 +24,8 @@
         ORDER_SEQ: 'klil_golan_order_seq_v5',
         PROFILE_EDITS: 'klil_golan_profile_edits_v3',
         FAVORITES: 'klil_golan_favorites_by_user_v1',
-        AUDIT_LOG: 'klil_golan_admin_audit_log_v2'
+        AUDIT_LOG: 'klil_golan_admin_audit_log_v2',
+        COLOR_SKUS: 'klil_golan_color_skus_v1'
     };
 
     let _stateEventSource = null;
@@ -234,6 +235,15 @@
             ).slice(0, 500);
             if (JSON.stringify(cur) !== JSON.stringify(merged)) {
                 writeLocalKey(KEYS.AUDIT_LOG, JSON.stringify(merged));
+                changed = true;
+            }
+        }
+
+        // 7. מק"טי צבעים מותאמים (colorSkus)
+        if (Array.isArray(bundle.colorSkus) && bundle.colorSkus.length > 0) {
+            const cur = readLocalKey(KEYS.COLOR_SKUS, null);
+            if (JSON.stringify(cur) !== JSON.stringify(bundle.colorSkus)) {
+                writeLocalKey(KEYS.COLOR_SKUS, JSON.stringify(bundle.colorSkus));
                 changed = true;
             }
         }
@@ -449,7 +459,8 @@
             orderSeq: readLocalKey(KEYS.ORDER_SEQ, '1004'),
             profileEdits: readLocalKey(KEYS.PROFILE_EDITS, { edits: {}, deleted: [] }),
             favorites: readLocalKey(KEYS.FAVORITES, {}),
-            auditLog: readLocalKey(KEYS.AUDIT_LOG, [])
+            auditLog: readLocalKey(KEYS.AUDIT_LOG, []),
+            colorSkus: readLocalKey(KEYS.COLOR_SKUS, null)
         };
         return publishStatePacketToCloud(bundle);
     }
@@ -476,6 +487,13 @@
         pullAllFromCloud(true);
     });
 
-    startRealtimeStream(false);
-    setTimeout(() => { pullAllFromCloud(true); }, 150);
+    setTimeout(() => { startRealtimeStream(false); }, 900);
+    setTimeout(() => {
+        const ae = document.activeElement;
+        if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) {
+            setTimeout(() => { pullAllFromCloud(true); }, 1200);
+        } else {
+            pullAllFromCloud(true);
+        }
+    }, 1200);
 })(window);
