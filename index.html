@@ -3,6 +3,9 @@
 <head>
 
 <meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>קליל גולן - הזמנת מוצרים</title>
 <style>
@@ -3210,6 +3213,7 @@
     
 
     <button class="btn-start" style="display: none;" onclick="startOrder()">עבור להזמנה</button>
+    <div id="klilBuildVersionBadge" style="margin-top:8px; font-size:0.75rem; color:#64748b; font-weight:bold;">גרסת מערכת: 29.11.2026 (11:10)</div>
     <button type="button" class="btn-catalog-welcome" style="display: none;" onclick="openCatalogModal()">📘 הפקת קטלוג פרופילים (PDF)</button>
 </div>
 
@@ -7420,10 +7424,10 @@ function deleteCurrentlyEditedProfile() {
 window.deleteCurrentlyEditedProfile = deleteCurrentlyEditedProfile;
 
 </script>
-<script src="supabase-config.js"></script>
-<script src="klil-storage.js"></script>
-<script src="load-products.js"></script>
-<script src="catalog-modal.js"></script>
+<script src="supabase-config.js?v=20261129_1110"></script>
+<script src="klil-storage.js?v=20261129_1110"></script>
+<script src="load-products.js?v=20261129_1110"></script>
+<script src="catalog-modal.js?v=20261129_1110"></script>
 <script>
 (function(window) {
 // --- QRMode.js ---
@@ -15292,7 +15296,7 @@ function injectAdminTabsForCustomersAndOrders() {
                     </div>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" onclick="window.open('prices.html', '_blank')" style="background:#d97706; color:#fff; border:none; padding:9px 16px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.9rem;">🔗 פתח קובץ בקרת מחירים (מקומי)</button>
+                    <button type="button" onclick="window.open('prices.html?v=20261129_1110', '_blank')" style="background:#d97706; color:#fff; border:none; padding:9px 16px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.9rem;">🔗 פתח קובץ בקרת מחירים (מקומי)</button>
                     <button type="button" onclick="window.open('https://prices2026-pergola.netlify.app/', '_blank')" style="background:#1e293b; color:#fde68a; border:1px solid #475569; padding:9px 14px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.86rem;">🌐 אתר בקרת מחירים בענן</button>
                     <button type="button" onclick="manualSyncFromPriceControlClick()" style="background:#0f766e; color:#fff; border:none; padding:9px 15px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.88rem;">↻ משוך עדכונים מבקרת המחירים</button>
                 </div>
