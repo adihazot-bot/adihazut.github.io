@@ -83,7 +83,14 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-operator-badge" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs border border-slate-600 transition" title="לחץ לשינוי שם מבצע העדכונים">
+          <span>👤 מבצע:</span>
+          <span id="operator-name-label" class="text-white">יורם</span>
+        </button>
+        <button id="btn-open-price-log" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm transition shadow-sm">
+          <span>📜 לוג שינויי מחירים</span>
+        </button>
         <button id="btn-bulk-percent" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm transition shadow-sm">
           <span>📈 עדכון % גורף</span>
         </button>
@@ -589,6 +596,25 @@
   </div>
 
   <!-- Toast Notification -->
+  
+  <!-- Price Audit Log Modal -->
+  <div id="modal-price-audit-log" class="no-print hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold">📜 לוג בקרת שינויי מחירים (מי שינה, מה ומתי)</h3>
+          <p class="text-xs text-slate-300">תיעוד מלא של כל עדכון מחיר מבקרת המחירים בענן ומהאתר</p>
+        </div>
+        <button id="btn-close-price-log" type="button" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">✕ סגור</button>
+      </div>
+      <div class="p-3 sm:p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-2 items-center">
+        <input id="price-log-search-input" type="text" placeholder="🔍 חפש לפי שם מבצע, שם לקוח, קוד פריט או מקור..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <span id="price-log-count-badge" class="text-xs font-bold bg-indigo-100 text-indigo-900 px-3 py-1.5 rounded-full">0 שינויים</span>
+      </div>
+      <div id="price-audit-log-body" class="p-3 sm:p-4 overflow-y-auto custom-scroll flex-1 space-y-2 bg-white"></div>
+    </div>
+  </div>
+
   <div id="toast" class="no-print hidden fixed bottom-5 left-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 transition-all">
     <span id="toast-message"></span>
   </div>
@@ -604,8 +630,8 @@
       { key: "V60", code: "V60", label: "צבע עץ ייבוא", unit: "לק\"ג / יח'", group: "finishes" },
       { key: "PASS_IMPORT", code: "יבוא", label: "פסיבציה יבוא", unit: "לק\"ג / יח'", group: "finishes" },
       { key: "RAW_IMPORT", code: "יבוא", label: "בלי ציפוי - יבוא מחסן", unit: "לק\"ג / יח'", group: "finishes" },
-      { key: "A00", code: "A00", label: "בלי ציפוי / מילפיניש", unit: "לק\"ג / יח'", group: "finishes" },
-      { key: "BA00", code: "BA00", label: "קורות גדולות מיל פיניש", unit: "קורות גדולות", group: "special" },
+      { key: "A00", code: "A00", label: "ללא ציפוי / ללא צבע / MF (מילפיניש)", unit: "לק\"ג / יח'", group: "finishes" },
+      { key: "BA00", code: "BA00", label: "קורות גדולות ללא ציפוי / ללא צבע / MF", unit: "קורות גדולות", group: "special" },
       { key: "BA40", code: "BA40", label: "קורות גדולות צבוע", unit: "קורות גדולות", group: "special" },
       { key: "M40", code: "M40", label: "מחורץ צבוע יח' 6 מטר", unit: "יח' 6 מטר", group: "special" },
       { key: "MT40", code: "MT40", label: "מסרק טריקה 6 מטר אנודייז", unit: "יח' 6 מטר", group: "special" }
@@ -641,6 +667,8 @@
     const STORAGE_KEY_CUSTOM = "klil_golan_custom_customers_v1";
     const STORAGE_KEY_DATES = "klil_golan_effective_dates_v1";
     const STORAGE_KEY_HISTORY = "klil_golan_price_history_v1";
+    const STORAGE_KEY_AUDIT_LOG = "klil_golan_price_audit_log_v1";
+    const STORAGE_KEY_OPERATOR = "klil_golan_price_operator_v1";
     const STORAGE_KEY_CLOUD_URL = "klil_golan_cloud_db_url_v1";
 
     let state = {
@@ -651,7 +679,8 @@
       editMode: false,
       edits: {},
       effectiveDates: {}, // { [row]: { [priceKey]: "YYYY-MM-DD" } }
-      priceHistory: {},   // { [row]: [ { fieldKey, code, label, oldPrice, newPrice, effectiveFrom } ] }
+      priceHistory: {},   // { [row]: [ { fieldKey, code, label, oldPrice, newPrice, effectiveFrom, changedBy, changedAt, source } ] }
+      priceAuditLog: [],  // [ { id, customerRow, customerName, accountKey, fieldKey, code, label, oldPrice, newPrice, effectiveFrom, changedBy, changedAt, source } ]
       draftEdits: {},
       draftDate: "",
       customCustomers: [],
@@ -687,6 +716,11 @@
         if (savedDates) state.effectiveDates = JSON.parse(savedDates) || {};
         const savedHistory = localStorage.getItem(STORAGE_KEY_HISTORY);
         if (savedHistory) state.priceHistory = JSON.parse(savedHistory) || {};
+        const savedAudit = localStorage.getItem(STORAGE_KEY_AUDIT_LOG);
+        if (savedAudit) {
+          const parsedAudit = JSON.parse(savedAudit);
+          if (Array.isArray(parsedAudit)) state.priceAuditLog = parsedAudit;
+        }
         const savedCloud = localStorage.getItem(STORAGE_KEY_CLOUD_URL);
         if (savedCloud) state.cloudUrl = savedCloud;
       } catch (e) {
@@ -710,10 +744,45 @@
       }
     }
 
+    function getCurrentPriceOperatorName() {
+      try {
+        const adminRaw = sessionStorage.getItem("klil_golan_current_admin_session_v1") || localStorage.getItem("klil_golan_current_admin_session_v1");
+        if (adminRaw) {
+          const adm = JSON.parse(adminRaw);
+          if (adm && (adm.fullName || adm.username)) {
+            return adm.fullName ? `${adm.fullName} (${adm.username})` : adm.username;
+          }
+        }
+      } catch (e) {}
+      try {
+        const op = localStorage.getItem(STORAGE_KEY_OPERATOR);
+        if (op && op.trim()) return op.trim();
+      } catch (e) {}
+      return "יורם (מנהל ראשי)";
+    }
+
+    function updateOperatorBadgeUI() {
+      const lbl = document.getElementById("operator-name-label");
+      if (lbl) lbl.textContent = getCurrentPriceOperatorName();
+    }
+
+    function getNowTimestampDisplay() {
+      return new Date().toLocaleString("he-IL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function recordPriceAuditEntry(entry) {
+      if (!Array.isArray(state.priceAuditLog)) state.priceAuditLog = [];
+      state.priceAuditLog.unshift(entry);
+      if (state.priceAuditLog.length > 1000) {
+        state.priceAuditLog = state.priceAuditLog.slice(0, 1000);
+      }
+    }
+
     function saveDatesAndHistoryToStorage() {
       try {
         localStorage.setItem(STORAGE_KEY_DATES, JSON.stringify(state.effectiveDates));
         localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(state.priceHistory));
+        localStorage.setItem(STORAGE_KEY_AUDIT_LOG, JSON.stringify(state.priceAuditLog || []));
       } catch (e) {
         console.warn("Could not save dates/history", e);
       }
@@ -745,6 +814,7 @@
           edits: state.edits,
           effectiveDates: state.effectiveDates,
           priceHistory: state.priceHistory,
+          priceAuditLog: state.priceAuditLog || [],
           customCustomers: state.customCustomers,
           updatedAt: new Date().toISOString()
         };
@@ -754,6 +824,7 @@
           body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        try { localStorage.setItem("klil_golan_prices_cloud_ping_v1", String(Date.now())); } catch (e) {}
         updateCloudBadge("מסונכרן בענן", true);
         if (!silent) showToast("השינויים נשמרו בענן בהצלחה ☁️");
         return true;
@@ -793,6 +864,7 @@
           const rawCloudEdits = data.edits || {}; state.edits = {}; Object.keys(rawCloudEdits).forEach(k => { state.edits[k] = normalizeLegacyPriceKeys(rawCloudEdits[k]); });
           state.effectiveDates = data.effectiveDates || {};
           state.priceHistory = data.priceHistory || {};
+          if (Array.isArray(data.priceAuditLog)) state.priceAuditLog = data.priceAuditLog;
           state.customCustomers = Array.isArray(data.customCustomers) ? data.customCustomers : [];
           saveEditsToStorage();
           saveCustomCustomersToStorage();
@@ -964,8 +1036,12 @@
                 <span class="text-slate-400">←</span>
                 <span class="font-extrabold text-emerald-700">${newStr}</span>
               </div>
-              <div class="text-xs font-bold text-sky-900 bg-white px-2.5 py-1 rounded-lg border border-sky-200">
-                בתוקף מתאריך: ${escapeHtml(formatDisplayDate(h.effectiveFrom))}
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${h.changedBy ? `<span class="text-xs font-bold text-indigo-900 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">👤 ${escapeHtml(h.changedBy)}</span>` : ""}
+                ${h.changedAt ? `<span class="text-[11px] text-slate-600 bg-white px-2 py-1 rounded-lg border border-slate-200">🕒 ${escapeHtml(h.changedAt)}</span>` : ""}
+                <span class="text-xs font-bold text-sky-900 bg-white px-2.5 py-1 rounded-lg border border-sky-200">
+                  בתוקף מתאריך: ${escapeHtml(formatDisplayDate(h.effectiveFrom))}
+                </span>
               </div>
             </div>
           `;
@@ -1108,6 +1184,50 @@
         .replace(/"/g, "&quot;");
     }
 
+
+    function renderPriceAuditLogModal() {
+      const body = document.getElementById("price-audit-log-body");
+      const badge = document.getElementById("price-log-count-badge");
+      if (!body) return;
+      const q = (document.getElementById("price-log-search-input")?.value || "").trim().toLowerCase();
+      const allEntries = Array.isArray(state.priceAuditLog) ? state.priceAuditLog : [];
+      const filtered = allEntries.filter(e => {
+        if (!q) return true;
+        return `${e.changedBy || ""} ${e.customerName || ""} ${e.accountKey || ""} ${e.code || ""} ${e.label || ""} ${e.source || ""} ${e.changedAt || ""}`.toLowerCase().includes(q);
+      });
+      if (badge) badge.textContent = `${filtered.length} שינויים`;
+      if (filtered.length === 0) {
+        body.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">טרם נרשמו שינויי מחירים בלוג.</div>`;
+        return;
+      }
+      body.innerHTML = filtered.slice(0, 250).map(e => {
+        const oldStr = (e.oldPrice !== null && e.oldPrice !== undefined && e.oldPrice !== "") ? `₪${e.oldPrice}` : "ללא מחיר";
+        const newStr = (e.newPrice !== null && e.newPrice !== undefined && e.newPrice !== "") ? `₪${e.newPrice}` : "ללא מחיר";
+        return `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-lg">👤 ${escapeHtml(e.changedBy || "לא צוין")}</span>
+                <span class="font-bold text-slate-900">${escapeHtml(e.customerName || "לקוח")}</span>
+                ${e.accountKey ? `<span class="text-xs text-slate-500">(${escapeHtml(e.accountKey)})</span>` : ""}
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-800">${escapeHtml(e.code || e.fieldKey)}</span>
+                <span class="text-slate-700">${escapeHtml(e.label || "")}:</span>
+                <span class="text-slate-500 line-through">${oldStr}</span>
+                <span class="text-slate-400">←</span>
+                <span class="font-extrabold text-emerald-700">${newStr}</span>
+              </div>
+            </div>
+            <div class="text-left sm:text-right space-y-1">
+              <div class="text-xs text-slate-600 font-semibold">🕒 ${escapeHtml(e.changedAt || "")}</div>
+              <div class="text-[11px] text-sky-800 font-bold bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-md inline-block">בתוקף מ: ${escapeHtml(formatDisplayDate(e.effectiveFrom || ""))} | ${escapeHtml(e.source || "")}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
       loadFromStorage();
       const firstActive = ORIGINAL_CUSTOMERS.find(c => !c.inactive) || ORIGINAL_CUSTOMERS[0];
@@ -1207,14 +1327,26 @@
 
             const fieldMeta = PRICE_FIELDS.find(f => f.key === key);
             if (!state.priceHistory[customer.row]) state.priceHistory[customer.row] = [];
-            state.priceHistory[customer.row].unshift({
+            const actorName = getCurrentPriceOperatorName();
+            const nowTs = getNowTimestampDisplay();
+            const logItem = {
+              id: Date.now() + Math.floor(Math.random() * 10000),
+              customerRow: customer.row,
+              customerName: customer.name,
+              accountKey: customer.accountKey || "",
               fieldKey: key,
               code: fieldMeta ? fieldMeta.code : key,
               label: fieldMeta ? fieldMeta.label : key,
               oldPrice: prevVal,
               newPrice: newVal,
-              effectiveFrom: effDate
-            });
+              effectiveFrom: effDate,
+              changedBy: actorName,
+              changedAt: nowTs,
+              changedAtIso: new Date().toISOString(),
+              source: "בקרת מחירים בענן"
+            };
+            state.priceHistory[customer.row].unshift(logItem);
+            recordPriceAuditEntry(logItem);
             changedCount++;
           }
         });
@@ -1428,7 +1560,7 @@
         document.getElementById("pdf-customer-sub").textContent = subParts.join("  •  ");
 
         const stdItems = [
-          { key: "A00", label: "ללא ציפוי — A00 (אלומיניום גולמי)", value: p.A00 },
+          { key: "A00", label: "ללא ציפוי / ללא צבע / MF — A00 (אלומיניום גולמי)", value: p.A00 },
           { key: "A40", label: "צבע ראל (A40 / RAL)", value: p.A40 },
           { key: "A50_A70", label: "צבע מטאלי או מגורען (A50/A70)", value: p.A50_A70 },
           { key: "A01", label: "צבע פסיבציה (A01)", value: p.A01 }
@@ -1442,7 +1574,7 @@
         document.getElementById("pdf-tbody-standard").innerHTML = buildPdfRows(stdItems, customer.row);
 
         const beamItems = [
-          { key: "BA00", label: "קורות גדולות – ללא ציפוי (BA00)", value: p.BA00 },
+          { key: "BA00", label: "קורות גדולות – ללא ציפוי / ללא צבע / MF (BA00)", value: p.BA00 },
           { key: "BA40", label: "קורות גדולות – צבוע (BA40)", value: p.BA40 }
         ];
         document.getElementById("pdf-tbody-beams").innerHTML = buildPdfRows(beamItems, customer.row);
@@ -1500,14 +1632,26 @@
               if (!state.effectiveDates[c.row]) state.effectiveDates[c.row] = {};
               state.effectiveDates[c.row][f.key] = effDate;
               if (!state.priceHistory[c.row]) state.priceHistory[c.row] = [];
-              state.priceHistory[c.row].unshift({
+              const actorName = getCurrentPriceOperatorName();
+              const nowTs = getNowTimestampDisplay();
+              const bulkLogItem = {
+                id: Date.now() + Math.floor(Math.random() * 10000),
+                customerRow: c.row,
+                customerName: c.name,
+                accountKey: c.accountKey || "",
                 fieldKey: f.key,
                 code: f.code,
                 label: f.label,
                 oldPrice: Number(cur),
                 newPrice: newVal,
-                effectiveFrom: effDate
-              });
+                effectiveFrom: effDate,
+                changedBy: actorName,
+                changedAt: nowTs,
+                changedAtIso: new Date().toISOString(),
+                source: "עדכון גורף בענן (" + (pct > 0 ? "+" : "") + pct + "%)"
+              };
+              state.priceHistory[c.row].unshift(bulkLogItem);
+              recordPriceAuditEntry(bulkLogItem);
               changedAny = true;
             }
           });
@@ -1550,6 +1694,26 @@
       document.getElementById("btn-cloud-refresh").addEventListener("click", () => {
         pullStateFromCloud(false);
       });
+      updateOperatorBadgeUI();
+      document.getElementById("btn-operator-badge")?.addEventListener("click", () => {
+        const cur = getCurrentPriceOperatorName();
+        const nextName = window.prompt("הזן את שם המנהל / מבצע שינויי המחיר שיישמר בלוג:", cur);
+        if (nextName && nextName.trim()) {
+          try { localStorage.setItem(STORAGE_KEY_OPERATOR, nextName.trim()); } catch (e) {}
+          updateOperatorBadgeUI();
+          showToast(`👤 שם המבצע עודכן ל: ${nextName.trim()}`);
+        }
+      });
+      document.getElementById("btn-open-price-log")?.addEventListener("click", () => {
+        renderPriceAuditLogModal();
+        document.getElementById("modal-price-audit-log")?.classList.remove("hidden");
+      });
+      document.getElementById("btn-close-price-log")?.addEventListener("click", () => {
+        document.getElementById("modal-price-audit-log")?.classList.add("hidden");
+      });
+      document.getElementById("price-log-search-input")?.addEventListener("input", renderPriceAuditLogModal);
+
+
 
       disconnectBtn.addEventListener("click", () => {
         state.cloudUrl = "";
