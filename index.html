@@ -944,7 +944,7 @@
         -webkit-overflow-scrolling: touch !important;
         padding: 14px 20px 28px 20px;
     }
-    #mgrTabCustomers, #mgrTabForm {
+    #mgrTabCustomers, #mgrTabForm, #mgrTabPrices {
         flex: 1 1 0% !important;
         min-height: 0 !important;
         overflow-y: auto !important;
@@ -2456,6 +2456,7 @@
         #mgrTabList > #mgrItemsListContainer,
         #mgrTabCustomers,
         #mgrTabForm,
+        #mgrTabPrices,
         #mgrTabAdmins {
             padding: 10px 10px 24px 10px !important;
         }
@@ -3213,7 +3214,7 @@
     
 
     <button class="btn-start" style="display: none;" onclick="startOrder()">עבור להזמנה</button>
-    <div id="klilBuildVersionBadge" style="margin-top:8px; font-size:0.75rem; color:#64748b; font-weight:bold;">גרסת מערכת: 29.11.2026 (11:10)</div>
+    <div id="klilBuildVersionBadge" style="margin-top:8px; font-size:0.75rem; color:#64748b; font-weight:bold;">גרסת מערכת: 29.11.2026 (11:25)</div>
     <button type="button" class="btn-catalog-welcome" style="display: none;" onclick="openCatalogModal()">📘 הפקת קטלוג פרופילים (PDF)</button>
 </div>
 
@@ -7424,10 +7425,10 @@ function deleteCurrentlyEditedProfile() {
 window.deleteCurrentlyEditedProfile = deleteCurrentlyEditedProfile;
 
 </script>
-<script src="supabase-config.js?v=20261129_1110"></script>
-<script src="klil-storage.js?v=20261129_1110"></script>
-<script src="load-products.js?v=20261129_1110"></script>
-<script src="catalog-modal.js?v=20261129_1110"></script>
+<script src="supabase-config.js?v=20261129_1125"></script>
+<script src="klil-storage.js?v=20261129_1125"></script>
+<script src="load-products.js?v=20261129_1125"></script>
+<script src="catalog-modal.js?v=20261129_1125"></script>
 <script>
 (function(window) {
 // --- QRMode.js ---
@@ -10059,6 +10060,15 @@ window.__onKlilStorageCloudSynced = function() {
     try {
         loadAdminUsersData();
         loadCustomersData();
+        if (currentLoggedCustomer && !currentLoggedCustomer.isAdmin) {
+            const refreshedCust = customersList.find(c =>
+                String(c.id) === String(currentLoggedCustomer.id) ||
+                String(c.username || '').trim().toLowerCase() === String(currentLoggedCustomer.username || '').trim().toLowerCase()
+            );
+            if (refreshedCust) {
+                currentLoggedCustomer = refreshedCust;
+            }
+        }
         loadOrdersRepositoryData();
         loadFavoritesData();
         loadAdminAuditLogData();
@@ -10067,6 +10077,9 @@ window.__onKlilStorageCloudSynced = function() {
         updatePendingAdminsBadges();
         updateCustomerOrdersCountBadge();
         renderInlineOrdersPanel();
+        if (typeof refreshCustomerAuthUI === 'function') refreshCustomerAuthUI();
+        if (typeof renderCart === 'function') renderCart();
+        if (typeof renderAdminPricesControlTable === 'function') renderAdminPricesControlTable();
         if (document.getElementById('profileManagerOverlay')?.style.display === 'flex') {
             renderAdminOrdersRepository();
             renderAdminCustomersList();
@@ -11065,6 +11078,77 @@ window.populateAdminPriceTabCustomerSelect = function() {
         .join('');
 };
 
+window.renderAdminPricesControlTable = function() {
+    loadCustomersData();
+    const container = document.getElementById('adminPricesTableContainer');
+    const countEl = document.getElementById('adminPricesTableCount');
+    if (!container) return;
+
+    const q = (document.getElementById('adminPricesTableSearchInput')?.value || '').trim().toLowerCase();
+    const sorted = [...customersList].sort((a, b) =>
+        String(a.businessName || a.username || '').localeCompare(String(b.businessName || b.username || ''), 'he')
+    );
+    const filtered = sorted.filter(c => {
+        if (!q) return true;
+        const hay = `${c.businessName || ''} ${c.contactName || ''} ${c.accountKey || ''} ${c.companyId || ''} ${c.phone || ''} ${c.username || ''}`.toLowerCase();
+        return hay.includes(q);
+    });
+
+    if (countEl) countEl.textContent = String(filtered.length);
+
+    if (filtered.length === 0) {
+        container.innerHTML = '<div style="padding:20px; text-align:center; color:#64748b;">לא נמצאו לקוחות התואמים לחיפוש.</div>';
+        return;
+    }
+
+    const cols = KLIL_PRICE_ITEMS_META;
+    const thCols = cols.map(m => `<th style="padding:8px 6px; text-align:center; white-space:nowrap; border-bottom:2px solid #cbd5e1;">${escapeXml(m.code)}</th>`).join('');
+
+    const rowsHtml = filtered.map(c => {
+        const p = normalizePriceKeysObj(c.prices || {});
+        const rowNum = c.priceListRow || (Number(c.id) >= 1000 && Number(c.id) < 2000 ? (Number(c.id) - 1000) : null);
+        const effDate = (rowNum && priceControlEffectiveDates && priceControlEffectiveDates[String(rowNum)]) ? priceControlEffectiveDates[String(rowNum)] : '';
+        const tdPrices = cols.map(m => {
+            const v = p[m.key];
+            const ok = v !== null && v !== undefined && v !== '' && !isNaN(Number(v));
+            return `<td style="padding:7px 6px; text-align:center; font-weight:${ok ? 'bold' : 'normal'}; color:${ok ? '#15803d' : '#94a3b8'}; white-space:nowrap;">${ok ? Number(v).toFixed(2) : '-'}</td>`;
+        }).join('');
+
+        return `
+            <tr style="border-bottom:1px solid #e2e8f0; background:#fff;">
+                <td style="padding:8px 10px; min-width:190px; position:sticky; right:0; background:#fff; border-left:1px solid #e2e8f0;">
+                    <div style="font-weight:bold; color:#002060; font-size:0.9rem;">${escapeXml(c.businessName || c.username)}</div>
+                    <div style="font-size:0.74rem; color:#64748b;">
+                        ${c.accountKey ? 'מפתח: <b>' + escapeXml(c.accountKey) + '</b>' : ''}
+                        ${effDate ? ' | מתאריך: ' + escapeXml(effDate) : ''}
+                    </div>
+                </td>
+                ${tdPrices}
+                <td style="padding:7px 8px; white-space:nowrap; text-align:center;">
+                    <button type="button" onclick="openCustomerPriceEditorModal('${escapeXml(String(c.id))}')" style="background:#002060; color:#fff; border:none; padding:5px 10px; border-radius:6px; font-size:0.78rem; font-weight:bold; cursor:pointer;">✏️ ערוך</button>
+                    <button type="button" onclick="openMyPriceListModal('${escapeXml(String(c.id))}')" style="background:#d97706; color:#fff; border:none; padding:5px 9px; border-radius:6px; font-size:0.78rem; font-weight:bold; cursor:pointer; margin-right:4px;">👁️</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    container.innerHTML = `
+        <table style="width:100%; border-collapse:collapse; font-size:0.84rem; direction:rtl;">
+            <thead>
+                <tr style="background:#f1f5f9; color:#002060; position:sticky; top:0; z-index:2;">
+                    <th style="padding:9px 10px; text-align:right; border-bottom:2px solid #cbd5e1; position:sticky; right:0; background:#f1f5f9; z-index:3;">לקוח</th>
+                    ${thCols}
+                    <th style="padding:9px 8px; text-align:center; border-bottom:2px solid #cbd5e1;">פעולות</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${rowsHtml}
+            </tbody>
+        </table>
+    `;
+};
+
+
 
 window.openMyPriceListModal = function(explicitCustId = null) {
     loadCustomersData();
@@ -11081,6 +11165,11 @@ window.openMyPriceListModal = function(explicitCustId = null) {
             String(c.username || '').toLowerCase() === String(currentLoggedCustomer.username || '').toLowerCase() ||
             String(c.businessName || '').toLowerCase() === String(currentLoggedCustomer.businessName || '').toLowerCase()
         ) || currentLoggedCustomer;
+    }
+    const isAdminViewingPrice = !!(isAdminAuthenticated || (currentLoggedCustomer && currentLoggedCustomer.isAdmin));
+    if (!cust && isAdminViewingPrice) {
+        loadCustomersData();
+        cust = customersList.find(c => hasAnyDefinedPrice(c.prices)) || customersList[0] || null;
     }
     if (!cust) {
         showToast('אנא התחבר כלקוח כדי לצפות במחירון האישי שלך.', 'info');
@@ -11122,7 +11211,14 @@ window.openMyPriceListModal = function(explicitCustId = null) {
         <div style="background:#fff; border-radius:14px; width:100%; max-width:560px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,0.35); direction:rtl;">
             <div style="padding:14px 16px; background:linear-gradient(135deg, #002060 0%, #0f4c81 100%); color:#fff; display:flex; justify-content:space-between; align-items:center; border-radius:14px 14px 0 0;">
                 <div>
-                    <h3 style="margin:0; font-size:1.05rem;">💰 המחירון שלי — ${escapeXml(cust.businessName || cust.username)}</h3>
+                    <h3 style="margin:0; font-size:1.05rem;">💰 ${isAdminViewingPrice ? 'מחירון לקוח' : 'המחירון שלי'} — ${escapeXml(cust.businessName || cust.username)}</h3>
+                    ${isAdminViewingPrice ? `
+                        <div style="margin-top:6px;">
+                            <select onchange="openMyPriceListModal(this.value)" style="padding:4px 8px; border-radius:6px; border:1px solid #93c5fd; background:#fff; color:#002060; font-size:0.82rem; font-weight:bold; max-width:290px;">
+                                ${[...customersList].sort((a,b) => String(a.businessName||'').localeCompare(String(b.businessName||''),'he')).map(c => `<option value="${escapeXml(String(c.id))}" ${String(c.id)===String(cust.id)?'selected':''}>${escapeXml(c.businessName || c.username)}</option>`).join('')}
+                            </select>
+                        </div>
+                    ` : ''}
                     <div style="font-size:0.78rem; color:#bae6fd; margin-top:3px;">
                         ${cust.accountKey ? 'מפתח פריוריטי: <b>' + escapeXml(cust.accountKey) + '</b>' : ''}
                         ${cust.companyId ? (cust.accountKey ? ' | ' : '') + 'ח.פ/ע.מ: <b>' + escapeXml(cust.companyId) + '</b>' : ''}
@@ -11382,6 +11478,10 @@ function mergeCustomersWithPriceDefaults(existingList) {
             };
         }
     });
+    const demo1 = list.find(c => String(c.username || '').trim() === 'לקוח1' || Number(c.id) === 1);
+    if (demo1 && !hasAnyDefinedPrice(demo1.prices)) {
+        demo1.prices = { A40: 24, A50_A70: 25, A01: 20.3, A60: 34, V60: 28, A00: 19.8, BA00: 24, BA40: 32, M40: 340, MT40: 210 };
+    }
     return list;
 }
 
@@ -12290,6 +12390,15 @@ function injectCustomerAuthUI() {
         myOrdersBtn.onclick = openMyOrdersModal;
         myOrdersBtn.innerHTML = '📋 ההזמנות שלי (<span id="headerMyOrdersCount">0</span>)';
         headerActions.insertBefore(myOrdersBtn, document.getElementById('btnHeaderCatalog') || null);
+
+        const myPriceHeaderBtn = document.createElement('button');
+        myPriceHeaderBtn.type = 'button';
+        myPriceHeaderBtn.id = 'btnHeaderMyPriceList';
+        myPriceHeaderBtn.className = 'btn-catalog-header';
+        myPriceHeaderBtn.style.backgroundColor = '#d97706';
+        myPriceHeaderBtn.onclick = function() { openMyPriceListModal(currentLoggedCustomer ? currentLoggedCustomer.id : null); };
+        myPriceHeaderBtn.innerHTML = '💰 המחירון שלי';
+        headerActions.insertBefore(myPriceHeaderBtn, document.getElementById('btnHeaderCatalog') || null);
 
         const btnManage = document.getElementById('btnHeaderManage');
         if (btnManage) {
@@ -13278,7 +13387,12 @@ function updateCartAndFooterFinancialSummary() {
                 </select>
             `;
         } else if (pricingCust) {
-            custBar.innerHTML = `💰 מחירון פעיל: <b>${escapeXml(pricingCust.businessName)}</b> (מחירים לפני מע״מ + ${totals.vatRatePct}% מע״מ)`;
+            custBar.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <span>💰 מחירון פעיל: <b>${escapeXml(pricingCust.businessName)}</b> (לפני מע״מ + ${totals.vatRatePct}%)</span>
+                    <button type="button" onclick="openMyPriceListModal('${escapeXml(String(pricingCust.id))}')" style="background:#d97706; color:#fff; border:none; padding:3px 9px; border-radius:6px; font-size:0.75rem; font-weight:bold; cursor:pointer;">👁️ צפה במחירון</button>
+                </div>
+            `;
         }
     }
 
@@ -15296,7 +15410,7 @@ function injectAdminTabsForCustomersAndOrders() {
                     </div>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" onclick="window.open('prices.html?v=20261129_1110', '_blank')" style="background:#d97706; color:#fff; border:none; padding:9px 16px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.9rem;">🔗 פתח קובץ בקרת מחירים (מקומי)</button>
+                    <button type="button" onclick="window.open(window.location.protocol === 'file:' ? 'prices.html' : 'prices.html?v=20261129_1125', '_blank')" style="background:#d97706; color:#fff; border:none; padding:9px 16px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.9rem;">🔗 פתח קובץ בקרת מחירים (מקומי)</button>
                     <button type="button" onclick="window.open('https://prices2026-pergola.netlify.app/', '_blank')" style="background:#1e293b; color:#fde68a; border:1px solid #475569; padding:9px 14px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.86rem;">🌐 אתר בקרת מחירים בענן</button>
                     <button type="button" onclick="manualSyncFromPriceControlClick()" style="background:#0f766e; color:#fff; border:none; padding:9px 15px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.88rem;">↻ משוך עדכונים מבקרת המחירים</button>
                 </div>
@@ -15315,12 +15429,23 @@ function injectAdminTabsForCustomersAndOrders() {
             </div>
         </div>
 
-        <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px 20px;">
+        <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px 20px; margin-bottom:16px;">
             <h4 style="margin:0 0 10px 0; color:#002060; font-size:1rem;">✏️ עריכת מחירון ספציפי ללקוח</h4>
             <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
                 <select id="adminPriceTabCustomerSelect" style="flex:1; min-width:240px; padding:8px 12px; border:1.5px solid #002060; border-radius:8px; font-size:0.94rem;"></select>
                 <button type="button" onclick="const v=document.getElementById('adminPriceTabCustomerSelect')?.value; if(v) openCustomerPriceEditorModal(v);" style="background:#002060; color:#fff; border:none; padding:9px 18px; border-radius:8px; font-weight:bold; cursor:pointer;">💰 ערוך מחירון ללקוח הנבחר</button>
             </div>
+        </div>
+
+        <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px 20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                <div>
+                    <h4 style="margin:0; color:#002060; font-size:1.05rem;">📋 טבלת המחירונים המלאה של כל הלקוחות (<span id="adminPricesTableCount">0</span>)</h4>
+                    <div style="font-size:0.8rem; color:#475569; margin-top:2px;">כל המחירונים זמינים כאן ישירות לצפייה ועריכה גם בבדיקה מקומית על המחשב וגם באתר.</div>
+                </div>
+                <input type="text" id="adminPricesTableSearchInput" placeholder="🔍 חפש לקוח לפי שם, מפתח פריוריטי, ח.פ או טלפון..." oninput="renderAdminPricesControlTable()" style="flex:1; min-width:240px; max-width:380px; padding:8px 12px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem;">
+            </div>
+            <div id="adminPricesTableContainer" style="overflow-x:auto; max-height:480px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:8px;"></div>
         </div>
     `;
     modalBody.appendChild(pricesTabDiv);
@@ -15761,6 +15886,7 @@ window.switchMgrTab = function(tab) {
         if (pricesTab) pricesTab.style.display = 'block';
         if (pricesBtn) pricesBtn.classList.add('active');
         populateAdminPriceTabCustomerSelect();
+        renderAdminPricesControlTable();
         return;
     }
     if (tab === 'admins') {

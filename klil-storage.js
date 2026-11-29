@@ -127,9 +127,21 @@
             }
         }
 
-        // 2. לקוחות וסיסמאות (customers)
+        // 2. לקוחות וסיסמאות (customers) — עם הגנה מלאה על מחירונים קיימים
         if (Array.isArray(bundle.customers) && bundle.customers.length > 0) {
             const cur = readLocalKey(KEYS.CUSTOMERS, []);
+            const mergePricesSafe = (p1, p2) => {
+                const out = (p1 && typeof p1 === 'object') ? { ...p1 } : {};
+                if (p2 && typeof p2 === 'object') {
+                    Object.keys(p2).forEach(k => {
+                        const v = p2[k];
+                        if (v !== null && v !== undefined && v !== '' && !isNaN(Number(v))) {
+                            out[k] = Number(v);
+                        }
+                    });
+                }
+                return out;
+            };
             const merged = mergeArraysByKey(
                 cur,
                 bundle.customers,
@@ -139,7 +151,17 @@
                     const tInc = Number(incItem._updatedAtMs) || 0;
                     return tInc >= tCur;
                 }
-            );
+            ).map(c => {
+                const prev = (Array.isArray(cur) ? cur : []).find(x => x && String(x.username || '').trim().toLowerCase() === String(c.username || '').trim().toLowerCase());
+                const inc = bundle.customers.find(x => x && String(x.username || '').trim().toLowerCase() === String(c.username || '').trim().toLowerCase());
+                return {
+                    ...c,
+                    accountKey: c.accountKey || (prev && prev.accountKey) || (inc && inc.accountKey) || '',
+                    sortCode: c.sortCode || (prev && prev.sortCode) || (inc && inc.sortCode) || '',
+                    priceListRow: c.priceListRow || (prev && prev.priceListRow) || (inc && inc.priceListRow) || null,
+                    prices: mergePricesSafe(prev && prev.prices, inc && inc.prices)
+                };
+            });
             const oldJson = JSON.stringify(cur);
             const newJson = JSON.stringify(merged);
             if (oldJson !== newJson) {
