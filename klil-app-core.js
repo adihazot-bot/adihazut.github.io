@@ -5556,8 +5556,8 @@ function detectPriceCodeForItem(item, defaultColor = 'לבן') {
     if (desc.includes('מסרק') && desc.includes('טריקה')) return 'MT40';
     if (desc.includes('מחורץ') || cat === 'KGP1312' || wt <= 0) return 'M40';
 
-    const isRaw = col.includes('מיל') || col.includes('ללא צבע') || col.includes('בלי ציפוי') || col.includes('טבעי') || col.includes('גולמי') || col.includes('יבוא מחסן') || col === 'a00' || col === '00';
-    const isPass = col.includes('פסיבצי') || col.includes('פאסיבצי') || col === 'a01' || col === 'a20' || col.includes('אנודייז') || col.includes('אילגון') || col.includes('כסף') || col.includes('ברונזה');
+    const isRaw = col.includes('מיל') || col.includes('ללא ציפוי') || col.includes('ללא צבע') || col.includes('בלי ציפוי') || col.includes('טבעי') || col.includes('גולמי') || col.includes('יבוא מחסן') || col.includes('mill finish') || col.includes('m.f') || /(?:^|[\s\-\/,])mf(?:$|[\s\-\/,])/i.test(col) || col === 'a00' || col === '00';
+    const isPass = col.includes('פסיבצי') || col.includes('פאסיבצי') || col.includes('passiv') || col === 'a01' || col === 'ao1' || col === 'a20' || col.includes('אילגון') || col.includes('כסף') || col.includes('ברונזה');
     const isWoodImp = (col.includes('עץ') && (col.includes('יבוא') || col.includes('ייבוא'))) || col === 'v60';
     const isWoodLocal = col.includes('עץ') || col.includes('אלון') || col.includes('אגוז') || col === 'a60';
     const startsWithIorF = /(?:^|[\s\-\/,])[if][0-9a-z_-]*/i.test(col);
@@ -5877,23 +5877,27 @@ function allocateNextUniqueOrderNumber() {
 }
 
 async function allocateNextUniqueOrderNumberFromServer() {
+    const localAlloc = allocateNextUniqueOrderNumber();
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
         try {
             const { data, error } = await client.rpc('next_order_number');
             if (!error && data && data.order_number && data.order_seq) {
                 const seqNum = Number(data.order_seq);
-                try { safeSetStorage(STORAGE_KEY_ORDER_SEQ, String(seqNum)); } catch (e) {}
-                return {
-                    orderNumber: String(data.order_number),
-                    orderSeq: seqNum
-                };
+                const existsLocally = ordersRepository.some(o => o.orderNumber === String(data.order_number));
+                if (!existsLocally && seqNum >= localAlloc.orderSeq) {
+                    try { safeSetStorage(STORAGE_KEY_ORDER_SEQ, String(seqNum)); } catch (e) {}
+                    return {
+                        orderNumber: String(data.order_number),
+                        orderSeq: seqNum
+                    };
+                }
             }
         } catch (e) {
             console.warn('[Supabase RPC next_order_number fallback]', e);
         }
     }
-    return allocateNextUniqueOrderNumber();
+    return localAlloc;
 }
 
 function getStageMeta(statusStr) {
@@ -6971,6 +6975,53 @@ function enhanceProfileControlsWithLabelsAndColor() {
 }
 window.enhanceProfileControlsWithLabelsAndColor = enhanceProfileControlsWithLabelsAndColor;
 
+// חישוב חי של קוד הצבע בעת הקלדה ידנית בשורת הפרופיל + הבטחת העברת הצבע הידני והקוד המעודכן לסל
+(function setupManualProfileColorAndAddToCart() {
+    document.addEventListener('input', function(ev) {
+        const inp = ev.target;
+        if (!inp || !inp.classList || !inp.classList.contains('color-input')) return;
+        const row = inp.closest('.item-row');
+        if (!row) return;
+        const tag = row.querySelector('.ctrl-default-color-tag');
+        if (!tag) return;
+        const globalColor = (document.getElementById('global-color')?.value || '').trim() || 'לבן';
+        const typed = (inp.value || '').trim();
+        const activeColor = typed || globalColor;
+        const qty = parseFloat(row.querySelector('.qty-input')?.value) || 1;
+        const len = parseFloat(row.querySelector('.length-input')?.value) || 6;
+        const unitWt = parseFloat(row.dataset.weight) || 0;
+        const estWt = unitWt > 0 ? (unitWt / 6) * len * qty : 0;
+        const codeKey = (typeof detectPriceCodeForItem === 'function')
+            ? detectPriceCodeForItem({ itemId: row.dataset.id || '', desc: row.dataset.desc || '', cat: row.dataset.cat || '', weight: estWt, qty, length: len, color: activeColor }, globalColor)
+            : '';
+        const meta = (typeof KLIL_PRICE_ITEMS_META !== 'undefined') ? KLIL_PRICE_ITEMS_META.find(m => m.key === codeKey) : null;
+        const codeLabel = meta ? meta.code : codeKey;
+        tag.textContent = typed ? `${typed} · ${codeLabel}` : globalColor;
+    }, true);
+
+    const origAddToCart = window.addToCart;
+    if (typeof origAddToCart === 'function' && !window.__klilWrappedAddToCart) {
+        window.__klilWrappedAddToCart = true;
+        window.addToCart = function(row) {
+            const manualColor = row ? (row.querySelector('.color-input')?.value || '').trim() : '';
+            const prevLen = Array.isArray(orderCart) ? orderCart.length : 0;
+            origAddToCart.call(this, row);
+            if (Array.isArray(orderCart) && orderCart.length > prevLen) {
+                const added = orderCart[orderCart.length - 1];
+                if (added) {
+                    const globalColor = (document.getElementById('global-color')?.value || '').trim() || 'לבן';
+                    if (manualColor) {
+                        added.color = manualColor;
+                    }
+                    delete added.priceCode;
+                    added.priceCode = detectPriceCodeForItem(added, globalColor);
+                    if (typeof renderCart === 'function') renderCart();
+                }
+            }
+        };
+    }
+})();
+
 const prevUpdateTotalsForColor = window.updateTotals;
 window.updateTotals = function() {
     if (typeof prevUpdateTotalsForColor === 'function') prevUpdateTotalsForColor();
@@ -7206,14 +7257,18 @@ window.renderCart = function() {
         const optsHtml = KLIL_PRICE_ITEMS_META.map(m =>
             `<option value="${m.key}" ${m.key === pInfo.codeKey ? 'selected' : ''}>${m.code}</option>`
         ).join('');
+        const canOverrideCode = !!isAdminAuthenticated;
+        const codeDisplayHtml = canOverrideCode
+            ? `<select class="cart-item-price-code-sel" onchange="changeCartItemPriceCode(${index}, this.value)" title="שנה קוד מחירון לפרופיל זה">${optsHtml}</select>`
+            : `<span class="cart-item-price-code-badge" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; border-radius:5px; padding:1px 7px; font-weight:bold; font-size:0.78rem;">${escapeXml(pInfo.codeLabel || pInfo.codeKey)}</span>`;
         priceRow.innerHTML = pricingCust
             ? `
                 <div style="display:flex; align-items:center; gap:5px;">
                     <span>💰 קוד:</span>
-                    <select class="cart-item-price-code-sel" onchange="changeCartItemPriceCode(${index}, this.value)" title="שנה קוד מחירון לפרופיל זה">${optsHtml}</select>
-                    <span>(${pInfo.unitPrice > 0 ? pInfo.unitPrice.toFixed(2) + ' ' + pInfo.unitLabel : 'ללא מחיר'})</span>
+                    ${codeDisplayHtml}
+                    <span class="cart-item-unit-price-span">(${pInfo.unitPrice > 0 ? pInfo.unitPrice.toFixed(2) + ' ' + pInfo.unitLabel : 'ללא מחיר'})</span>
                 </div>
-                <b style="color:#002060; font-size:0.84rem;">${pInfo.lineSubtotal > 0 ? formatIlsMoney(pInfo.lineSubtotal) : '-'}</b>
+                <b class="cart-item-line-sub-b" style="color:#002060; font-size:0.84rem;">${pInfo.lineSubtotal > 0 ? formatIlsMoney(pInfo.lineSubtotal) : '-'}</b>
               `
             : `<span style="color:#64748b;">💡 בחר/התחבר כלקוח לצפייה במחיר לפי מחירון</span>`;
     });
@@ -7222,6 +7277,10 @@ window.renderCart = function() {
 };
 
 function changeCartItemPriceCode(index, newCode) {
+    if (!isAdminAuthenticated) {
+        showToast('🔒 שינוי קוד מחיר מותר למנהל בלבד.', 'error');
+        return;
+    }
     if (!orderCart[index]) return;
     orderCart[index].priceCode = newCode;
     renderCart();
@@ -7334,6 +7393,23 @@ function updateCartItemFieldInline(index, field, rawVal, inputEl) {
         item.length = l;
     } else if (field === 'color') {
         item.color = String(rawVal || '').trim() || (document.getElementById('global-color')?.value.trim() || 'לבן');
+        delete item.priceCode;
+        delete item.unitPrice;
+        delete item.customUnitPrice;
+        delete item.lineSubtotal;
+        const defCol = document.getElementById('global-color')?.value.trim() || 'לבן';
+        const pricingCust = getPricingCustomerForActiveOrder(null);
+        const pInfo = calculateOrderItemPricing(item, pricingCust, defCol);
+        item.priceCode = pInfo.codeKey;
+        const cartRow = inputEl ? inputEl.closest('.cart-item') : null;
+        const selEl = cartRow ? cartRow.querySelector('.cart-item-price-code-sel') : null;
+        if (selEl) selEl.value = pInfo.codeKey;
+        const badgeEl = cartRow ? cartRow.querySelector('.cart-item-price-code-badge') : null;
+        if (badgeEl) badgeEl.textContent = pInfo.codeLabel || pInfo.codeKey;
+        const unitSpan = cartRow ? cartRow.querySelector('.cart-item-unit-price-span') : null;
+        if (unitSpan) unitSpan.textContent = `(${pInfo.unitPrice > 0 ? pInfo.unitPrice.toFixed(2) + ' ' + pInfo.unitLabel : 'ללא מחיר'})`;
+        const subB = cartRow ? cartRow.querySelector('.cart-item-line-sub-b') : null;
+        if (subB) subB.textContent = pInfo.lineSubtotal > 0 ? formatIlsMoney(pInfo.lineSubtotal) : '-';
     }
 
     // חישוב משקל מעודכן לפי משקל הפרופיל ל-6 מ'
@@ -8035,6 +8111,13 @@ function updateSidebarDraftOrderItem(itemIdx, field, val) {
         it.length = l;
     } else if (field === 'color') {
         it.color = String(val || '').trim() || 'לבן';
+        delete it.priceCode;
+        delete it.unitPrice;
+        delete it.customUnitPrice;
+        delete it.lineSubtotal;
+        it.priceCode = detectPriceCodeForItem(it, sidebarInlineEditDraft.defaultColor || 'לבן');
+        const codeBadge = document.getElementById('sidebarDraftItemCode_' + itemIdx);
+        if (codeBadge) codeBadge.textContent = it.priceCode;
     } else if (field === 'note') {
         it.note = String(val || '');
     }
@@ -8089,19 +8172,33 @@ async function saveSidebarInlineOrderEdit() {
         return false;
     }
 
+    const pricingCust = getPricingCustomerForActiveOrder(existing.customerUsername);
+    const defCol = existing.defaultColor || 'לבן';
     let totalW = 0, totalU = 0;
     const cleanItems = (sidebarInlineEditDraft.items || []).map(it => {
         totalW += Number(it.weight) || 0;
         totalU += Number(it.qty) || 0;
-        return {
+        const itemColor = String(it.color || defCol).trim();
+        const itemCopy = {
             ...it,
             qty: Number(it.qty) || 1,
             length: Number(it.length) || 6,
-            color: String(it.color || existing.defaultColor || 'לבן').trim(),
+            color: itemColor,
             weight: Number(it.weight) || 0,
             note: it.note || ''
         };
+        const pInfo = calculateOrderItemPricing(itemCopy, pricingCust, defCol);
+        return {
+            ...itemCopy,
+            priceCode: pInfo.codeKey,
+            unitPrice: pInfo.unitPrice,
+            lineSubtotal: pInfo.lineSubtotal
+        };
     });
+    const orderFinTotals = calculateOrderFinancialTotals(cleanItems, pricingCust, defCol);
+    existing.subtotalBeforeVat = orderFinTotals.subtotal;
+    existing.vatAmount = orderFinTotals.vatAmount;
+    existing.totalWithVat = orderFinTotals.totalWithVat;
 
     const nowStr = new Date().toLocaleString('he-IL', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
     existing.clientLabel = String(sidebarInlineEditDraft.clientLabel || '').trim() || existing.clientLabel || 'לא צוין';
@@ -8141,6 +8238,323 @@ async function saveSidebarInlineOrderEdit() {
 }
 window.saveSidebarInlineOrderEdit = saveSidebarInlineOrderEdit;
 
+let _largeOrderEditDraft = null;
+
+function openLargeOrderViewEditModal(orderNumber) {
+    loadOrdersRepositoryData();
+    const ord = ordersRepository.find(o => o.orderNumber === orderNumber);
+    if (!ord) {
+        showToast('ההזמנה לא נמצאה.', 'error');
+        return false;
+    }
+    _largeOrderEditDraft = JSON.parse(JSON.stringify(ord));
+
+    let ov = document.getElementById('largeOrderViewEditOverlay');
+    if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'largeOrderViewEditOverlay';
+        ov.style.cssText = 'position:fixed; inset:0; z-index:999990; background:rgba(15,23,42,0.75); display:flex; align-items:center; justify-content:center; padding:14px; direction:rtl;';
+        ov.onclick = function(e) { if (e.target === ov) closeLargeOrderViewEditModal(); };
+        document.body.appendChild(ov);
+    }
+    renderLargeOrderViewEditModal();
+    ov.style.display = 'flex';
+    return true;
+}
+window.openLargeOrderViewEditModal = openLargeOrderViewEditModal;
+
+function closeLargeOrderViewEditModal() {
+    _largeOrderEditDraft = null;
+    const ov = document.getElementById('largeOrderViewEditOverlay');
+    if (ov) ov.style.display = 'none';
+}
+window.closeLargeOrderViewEditModal = closeLargeOrderViewEditModal;
+
+function updateLargeOrderDraftItem(idx, field, val) {
+    if (!_largeOrderEditDraft || !_largeOrderEditDraft.items || !_largeOrderEditDraft.items[idx]) return;
+    const it = _largeOrderEditDraft.items[idx];
+    const prevQty = Number(it.qty) || 1;
+    const prevLen = Number(it.length) || 6;
+
+    if (field === 'qty') {
+        const q = parseFloat(val);
+        if (isNaN(q) || q <= 0) return;
+        it.qty = q;
+    } else if (field === 'length') {
+        const l = parseFloat(val);
+        if (isNaN(l) || l <= 0) return;
+        it.length = l;
+    } else if (field === 'color') {
+        it.color = String(val || '').trim() || 'לבן';
+        delete it.priceCode;
+        delete it.unitPrice;
+        delete it.customUnitPrice;
+        delete it.lineSubtotal;
+    } else if (field === 'note') {
+        it.note = String(val || '');
+    }
+
+    let unitWeight6m = 0;
+    const rowEl = it.itemId
+        ? document.querySelector(`.item-row[data-id="${it.itemId}"]`)
+        : Array.from(document.querySelectorAll('.item-row')).find(r => r.dataset.desc === it.desc);
+    if (rowEl && parseFloat(rowEl.dataset.weight) > 0) {
+        unitWeight6m = parseFloat(rowEl.dataset.weight);
+    } else if (Number(it.weight) > 0 && prevQty > 0 && prevLen > 0) {
+        unitWeight6m = (Number(it.weight) / (prevQty * prevLen)) * 6;
+    }
+    if (unitWeight6m > 0) {
+        it.weight = Number(((unitWeight6m / 6) * (Number(it.length) || 6) * (Number(it.qty) || 1)).toFixed(2));
+    }
+
+    const pricingCust = getPricingCustomerForActiveOrder(_largeOrderEditDraft.customerUsername);
+    const pInfo = calculateOrderItemPricing(it, pricingCust, _largeOrderEditDraft.defaultColor || 'לבן');
+    it.priceCode = pInfo.codeKey;
+    it.unitPrice = pInfo.unitPrice;
+    it.lineSubtotal = pInfo.lineSubtotal;
+
+    const codeCell = document.getElementById('largeOrdCode_' + idx);
+    if (codeCell) codeCell.textContent = pInfo.codeKey;
+    const wtCell = document.getElementById('largeOrdWt_' + idx);
+    if (wtCell) wtCell.textContent = Number(it.weight || 0).toFixed(2) + ' ק״ג';
+    const subCell = document.getElementById('largeOrdSub_' + idx);
+    if (subCell) subCell.textContent = pInfo.lineSubtotal > 0 ? formatIlsMoney(pInfo.lineSubtotal) : '-';
+
+    let totU = 0, totW = 0;
+    _largeOrderEditDraft.items.forEach(x => { totU += Number(x.qty) || 0; totW += Number(x.weight) || 0; });
+    const fin = calculateOrderFinancialTotals(_largeOrderEditDraft.items, pricingCust, _largeOrderEditDraft.defaultColor || 'לבן');
+    const totBar = document.getElementById('largeOrdTotalsBar');
+    if (totBar) {
+        totBar.innerHTML = `סה״כ: <b>${totU} יח'</b> | <b>${totW.toFixed(2)} ק״ג</b>` +
+            (fin.totalWithVat > 0 ? ` | לפני מע״מ: <b>${formatIlsMoney(fin.subtotal)}</b> | כולל מע״מ: <b style="color:#002060;">${formatIlsMoney(fin.totalWithVat)}</b>` : '');
+    }
+}
+window.updateLargeOrderDraftItem = updateLargeOrderDraftItem;
+
+function removeLargeOrderDraftItem(idx) {
+    if (!_largeOrderEditDraft || !_largeOrderEditDraft.items) return;
+    if (_largeOrderEditDraft.items.length <= 1) {
+        showToast('חייב להישאר לפחות פרופיל אחד בהזמנה.', 'error');
+        return;
+    }
+    _largeOrderEditDraft.items.splice(idx, 1);
+    renderLargeOrderViewEditModal();
+}
+window.removeLargeOrderDraftItem = removeLargeOrderDraftItem;
+
+function renderLargeOrderViewEditModal() {
+    const ov = document.getElementById('largeOrderViewEditOverlay');
+    if (!ov || !_largeOrderEditDraft) return;
+    const o = _largeOrderEditDraft;
+    const locked = isOrderLockedForCustomerEdit(o) && !isAdminAuthenticated;
+    const meta = getStageMeta(o.status);
+    const pricingCust = getPricingCustomerForActiveOrder(o.customerUsername);
+
+    let totU = 0, totW = 0;
+    const rowsHtml = (o.items || []).map((it, idx) => {
+        totU += Number(it.qty) || 0;
+        totW += Number(it.weight) || 0;
+        const pInfo = calculateOrderItemPricing(it, pricingCust, o.defaultColor || 'לבן');
+        const barcode = getProfileBarcodeCode(it.itemId, it.cat);
+        return `
+            <tr style="border-bottom:1px solid #e2e8f0;">
+                <td style="padding:8px; text-align:center; font-weight:bold;">${idx + 1}</td>
+                <td style="padding:8px; font-family:monospace; font-weight:bold; color:#002060;">${escapeXml(barcode)}</td>
+                <td style="padding:8px; font-weight:600;">${escapeXml(it.desc || '')}</td>
+                <td style="padding:8px; text-align:center;">
+                    ${locked ? escapeXml(String(it.qty || 1)) : `<input type="number" min="1" step="1" value="${Number(it.qty) || 1}" oninput="updateLargeOrderDraftItem(${idx}, 'qty', this.value)" style="width:68px; padding:5px; border:1px solid #94a3b8; border-radius:6px; text-align:center; font-weight:bold;">`}
+                </td>
+                <td style="padding:8px; text-align:center;">
+                    ${locked ? escapeXml(String(it.length || 6)) : `<input type="number" min="0.5" step="0.5" value="${Number(it.length) || 6}" oninput="updateLargeOrderDraftItem(${idx}, 'length', this.value)" style="width:68px; padding:5px; border:1px solid #94a3b8; border-radius:6px; text-align:center;">`}
+                </td>
+                <td style="padding:8px; text-align:center;">
+                    ${locked ? escapeXml(it.color || 'לבן') : `<input type="text" value="${escapeXml(it.color || 'לבן')}" oninput="updateLargeOrderDraftItem(${idx}, 'color', this.value)" style="width:115px; padding:5px; border:1px solid #94a3b8; border-radius:6px; text-align:center;">`}
+                </td>
+                <td style="padding:8px; text-align:center;"><span id="largeOrdCode_${idx}" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; border-radius:5px; padding:2px 7px; font-weight:bold; font-size:0.82rem;">${escapeXml(pInfo.codeKey)}</span></td>
+                <td id="largeOrdWt_${idx}" style="padding:8px; text-align:center;">${Number(it.weight || 0).toFixed(2)} ק״ג</td>
+                <td id="largeOrdSub_${idx}" style="padding:8px; text-align:center; font-weight:bold; color:#002060;">${pInfo.lineSubtotal > 0 ? formatIlsMoney(pInfo.lineSubtotal) : '-'}</td>
+                <td style="padding:8px;">
+                    ${locked ? escapeXml(it.note || '-') : `<input type="text" value="${escapeXml(it.note || '')}" placeholder="הערה..." oninput="updateLargeOrderDraftItem(${idx}, 'note', this.value)" style="width:130px; padding:5px; border:1px solid #cbd5e1; border-radius:6px;">`}
+                </td>
+                ${!locked ? `<td style="padding:8px; text-align:center;"><button type="button" onclick="removeLargeOrderDraftItem(${idx})" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:4px 8px; cursor:pointer; font-weight:bold;">🗑️</button></td>` : ''}
+            </tr>
+        `;
+    }).join('');
+
+    const fin = calculateOrderFinancialTotals(o.items || [], pricingCust, o.defaultColor || 'לבן');
+    ov.innerHTML = `
+        <div style="background:#ffffff; border-radius:14px; width:96vw; max-width:1160px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45); border:2px solid #002060;">
+            <div style="background:#002060; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span style="font-size:1.15rem; font-weight:800;">👁️ צפייה ועריכת הזמנה #${escapeXml(o.orderNumber)}</span>
+                    <span class="status-badge ${meta.css}">${meta.shortLabel}</span>
+                    ${locked ? '<span style="background:#fee2e2; color:#991b1b; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">🔒 נעול לעריכה (בטיפול ספק)</span>' : '<span style="background:#dcfce7; color:#166534; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">🟢 פתוח לעריכה</span>'}
+                </div>
+                <button type="button" onclick="closeLargeOrderViewEditModal()" style="background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.4); border-radius:8px; padding:4px 12px; font-size:1.1rem; cursor:pointer;">✕ סגור</button>
+            </div>
+            <div style="padding:16px 20px; overflow-y:auto; flex:1; background:#f8fafc;">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; background:#fff; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:14px;">
+                    <div><label style="display:block; font-size:0.78rem; color:#64748b; font-weight:bold;">עסק</label><div style="font-weight:bold; color:#0f172a;">${escapeXml(o.businessName || '')}</div></div>
+                    <div>
+                        <label style="display:block; font-size:0.78rem; color:#64748b; font-weight:bold;">שם לקוח / פרויקט</label>
+                        ${locked ? `<div style="font-weight:bold;">${escapeXml(o.clientLabel || 'לא צוין')}</div>` : `<input type="text" value="${escapeXml(o.clientLabel || '')}" oninput="_largeOrderEditDraft.clientLabel = this.value" style="width:100%; box-sizing:border-box; padding:5px 8px; border:1px solid #94a3b8; border-radius:6px;">`}
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:0.78rem; color:#64748b; font-weight:bold;">הערות להזמנה</label>
+                        ${locked ? `<div>${escapeXml(o.orderNotes || '-')}</div>` : `<input type="text" value="${escapeXml(o.orderNotes || '')}" oninput="_largeOrderEditDraft.orderNotes = this.value" placeholder="הערות לספק..." style="width:100%; box-sizing:border-box; padding:5px 8px; border:1px solid #94a3b8; border-radius:6px;">`}
+                    </div>
+                </div>
+                <div style="background:#fff; border-radius:10px; border:1px solid #cbd5e1; overflow-x:auto;">
+                    <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+                        <thead>
+                            <tr style="background:#002060; color:#fff;">
+                                <th style="padding:9px;">#</th>
+                                <th style="padding:9px;">מק״ט</th>
+                                <th style="padding:9px;">תיאור פרופיל</th>
+                                <th style="padding:9px;">יחידות</th>
+                                <th style="padding:9px;">אורך (מ')</th>
+                                <th style="padding:9px;">צבע</th>
+                                <th style="padding:9px;">קוד מחיר</th>
+                                <th style="padding:9px;">משקל</th>
+                                <th style="padding:9px;">סה״כ שורה</th>
+                                <th style="padding:9px;">הערה</th>
+                                ${!locked ? '<th style="padding:9px;">הסר</th>' : ''}
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+                <div id="largeOrdTotalsBar" style="margin-top:12px; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; padding:10px 16px; font-size:0.98rem; text-align:center;">
+                    סה״כ: <b>${totU} יח'</b> | <b>${totW.toFixed(2)} ק״ג</b>` +
+                    (fin.totalWithVat > 0 ? ` | לפני מע״מ: <b>${formatIlsMoney(fin.subtotal)}</b> | כולל מע״מ: <b style="color:#002060;">${formatIlsMoney(fin.totalWithVat)}</b>` : '') + `
+                </div>
+            </div>
+            <div style="padding:12px 20px; background:#f1f5f9; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    ${!locked ? `<button type="button" onclick="saveLargeOrderViewEditModal()" style="background:#16a34a; color:#fff; border:none; padding:10px 20px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.95rem;">💾 שמור שינויים בהזמנה</button>` : ''}
+                    <button type="button" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')" style="background:#217346; color:#fff; border:none; padding:10px 16px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.92rem;">📊 טופס הזמנה / הדפסה</button>
+                </div>
+                <button type="button" onclick="closeLargeOrderViewEditModal()" style="background:#64748b; color:#fff; border:none; padding:10px 18px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.92rem;">סגור</button>
+            </div>
+        </div>
+    `;
+}
+
+async function saveLargeOrderViewEditModal() {
+    if (!_largeOrderEditDraft) return false;
+    loadOrdersRepositoryData();
+    const ordIdx = ordersRepository.findIndex(o => o.orderNumber === _largeOrderEditDraft.orderNumber);
+    if (ordIdx === -1) return false;
+    const existing = ordersRepository[ordIdx];
+    if (isOrderLockedForCustomerEdit(existing) && !isAdminAuthenticated) {
+        showToast('🔒 ההזמנה עברה לטיפול הספק ולא ניתן לשנותה.', 'error');
+        closeLargeOrderViewEditModal();
+        return false;
+    }
+
+    const pricingCust = getPricingCustomerForActiveOrder(existing.customerUsername);
+    const defCol = existing.defaultColor || 'לבן';
+    let totalW = 0, totalU = 0;
+    const cleanItems = (_largeOrderEditDraft.items || []).map(it => {
+        totalW += Number(it.weight) || 0;
+        totalU += Number(it.qty) || 0;
+        const itemCopy = {
+            ...it,
+            qty: Number(it.qty) || 1,
+            length: Number(it.length) || 6,
+            color: String(it.color || defCol).trim(),
+            weight: Number(it.weight) || 0,
+            note: it.note || ''
+        };
+        const pInfo = calculateOrderItemPricing(itemCopy, pricingCust, defCol);
+        return {
+            ...itemCopy,
+            priceCode: pInfo.codeKey,
+            unitPrice: pInfo.unitPrice,
+            lineSubtotal: pInfo.lineSubtotal
+        };
+    });
+    const orderFinTotals = calculateOrderFinancialTotals(cleanItems, pricingCust, defCol);
+    const nowStr = new Date().toLocaleString('he-IL', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+
+    existing.clientLabel = String(_largeOrderEditDraft.clientLabel || '').trim() || existing.clientLabel || 'לא צוין';
+    existing.orderNotes = String(_largeOrderEditDraft.orderNotes || '').trim();
+    existing.items = cleanItems;
+    existing.totalUnits = totalU;
+    existing.totalWeight = Number(totalW.toFixed(2));
+    existing.subtotalBeforeVat = orderFinTotals.subtotal;
+    existing.vatAmount = orderFinTotals.vatAmount;
+    existing.totalWithVat = orderFinTotals.totalWithVat;
+    existing.revision = (Number(existing.revision) || 1) + 1;
+    existing.updatedAt = nowStr;
+
+    saveOrdersRepositoryData();
+    closeLargeOrderViewEditModal();
+    renderInlineOrdersPanel();
+    if (typeof renderMyOrdersList === 'function') renderMyOrdersList();
+    if (typeof renderAdminOrdersRepository === 'function') renderAdminOrdersRepository();
+    if (typeof updateActiveOrderBanner === 'function') updateActiveOrderBanner();
+    showToast(`✅ הזמנה #${existing.orderNumber} עודכנה בכל המערכת (עדכון #${existing.revision})!`, 'success');
+
+    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
+    if (client) {
+        try {
+            const { error } = await client.from('orders').update({
+                client_label: existing.clientLabel,
+                order_notes: existing.orderNotes,
+                items: existing.items,
+                total_units: existing.totalUnits,
+                total_weight: existing.totalWeight,
+                revision: existing.revision,
+                updated_at: new Date().toISOString()
+            }).eq('order_number', existing.orderNumber);
+            if (error) reportSupabaseWriteError('עדכון הזמנה בחלון גדול', error);
+        } catch (e) {
+            reportSupabaseWriteError('עדכון הזמנה בחלון גדול', e);
+        }
+    }
+    return true;
+}
+window.saveLargeOrderViewEditModal = saveLargeOrderViewEditModal;
+
+function toggleBottomFooterBarVisibility(hide) {
+    const bar = document.querySelector('.footer-bar');
+    if (!bar) return;
+    let pill = document.getElementById('footerBarRestorePill');
+    if (!pill) {
+        pill = document.createElement('button');
+        pill.id = 'footerBarRestorePill';
+        pill.type = 'button';
+        pill.innerHTML = '▲ הצג סרגל תחתון';
+        pill.onclick = function() { toggleBottomFooterBarVisibility(false); };
+        document.body.appendChild(pill);
+    }
+    if (hide) {
+        bar.classList.add('footer-bar-hidden');
+        pill.style.display = 'inline-flex';
+    } else {
+        bar.classList.remove('footer-bar-hidden');
+        pill.style.display = 'none';
+    }
+}
+window.toggleBottomFooterBarVisibility = toggleBottomFooterBarVisibility;
+
+(function attachFooterHideButton() {
+    function injectBtn() {
+        const actions = document.querySelector('.footer-bar .footer-actions');
+        if (!actions || document.getElementById('btnHideBottomFooterBar')) return;
+        const btn = document.createElement('button');
+        btn.id = 'btnHideBottomFooterBar';
+        btn.type = 'button';
+        btn.textContent = '⌄ הסתר סרגל';
+        btn.style.cssText = 'background:rgba(255,255,255,0.16); color:#fff; border:1px solid rgba(255,255,255,0.4); padding:8px 12px; border-radius:18px; font-size:0.85rem; font-weight:bold; cursor:pointer;';
+        btn.onclick = function() { toggleBottomFooterBarVisibility(true); };
+        actions.appendChild(btn);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', injectBtn);
+    else injectBtn();
+})();
+
 function buildCompactSidebarOrderCardHtml(o) {
     const meta = getStageMeta(o.status);
     const locked = isOrderLockedForCustomerEdit(o);
@@ -8165,7 +8579,10 @@ function buildCompactSidebarOrderCardHtml(o) {
                 <div class="sidebar-inline-edit-item">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
                         <span style="font-weight:bold; font-size:0.78rem; color:#002060;">${idx + 1}. ${escapeXml(it.desc)}</span>
-                        <button type="button" onclick="removeSidebarDraftOrderItem(${idx})" style="background:#fee2e2; color:#b91c1c; border:none; border-radius:4px; padding:1px 6px; font-size:0.72rem; font-weight:bold; cursor:pointer;" title="הסר פרופיל">✕</button>
+                        <div style="display:flex; align-items:center; gap:4px;">
+                            <span id="sidebarDraftItemCode_${idx}" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; border-radius:4px; padding:1px 5px; font-size:0.7rem; font-weight:bold;">${escapeXml(detectPriceCodeForItem(it, sidebarInlineEditDraft.defaultColor || 'לבן'))}</span>
+                            <button type="button" onclick="removeSidebarDraftOrderItem(${idx})" style="background:#fee2e2; color:#b91c1c; border:none; border-radius:4px; padding:1px 6px; font-size:0.72rem; font-weight:bold; cursor:pointer;" title="הסר פרופיל">✕</button>
+                        </div>
                     </div>
                     <div class="cart-item-inline-edit-grid">
                         <div class="cart-inline-field">
@@ -8239,8 +8656,9 @@ function buildCompactSidebarOrderCardHtml(o) {
             <button type="button" class="sidebar-btn" style="background:#94a3b8; cursor:not-allowed; margin-bottom:5px;" title="ההזמנה בטיפול הספק ולכן נעולה לשינוי">🔒 נעול לשינוי (בטיפול הספק)</button>
         `}
         <div class="sidebar-actions-grid">
-            <button type="button" class="sidebar-btn" style="background:#002060;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)">📄 שכפל הזמנה</button>
-            <button type="button" class="sidebar-btn" style="background:#217346;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 הצג טופס הזמנה</button>
+            <button type="button" class="sidebar-btn" style="background:#0f766e;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">👁️ צפה בהזמנה</button>
+            <button type="button" class="sidebar-btn" style="background:#217346;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 טופס הזמנה</button>
+            <button type="button" class="sidebar-btn" style="background:#002060; grid-column:span 2;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)">📄 שכפל הזמנה</button>
         </div>
         ${inlineEditorHtml}
     `;
@@ -9066,14 +9484,14 @@ window.resetOrderButtons = function() {
     configureInternalOrderSubmissionButtons();
 };
 
-window.placeOrder = function(skipIncrement = false) {
+window.placeOrder = async function(skipIncrement = false) {
     if (orderCart.length === 0) {
         showToast('ההזמנה ריקה. אנא הוסף פריטים לסל קודם.', 'error');
         return;
     }
 
     if (!skipIncrement) {
-        saveOrUpdateOrderInRepository();
+        await saveOrUpdateOrderInRepository();
         const submittedOrderNum = currentGeneratedOrderNumber || activeEditingOrderNumber || 'KG-1001';
         const wasUpdate = !!activeEditingOrderNumber;
 
@@ -9095,9 +9513,13 @@ window.placeOrder = function(skipIncrement = false) {
         const noticeEl = document.getElementById('lastSubmittedOrderNotice');
         if (noticeEl) {
             noticeEl.style.display = 'block';
-            noticeEl.innerHTML = wasUpdate
-                ? `✅ <b>עדכון ההזמנה #${escapeXml(submittedOrderNum)} נשלח לספק כולל קוד QR!</b><br>סל ההזמנה נוקה. כל עוד ההזמנה בסטטוס "לא טופל", ניתן ללחוץ למטה על "✏️ שנה / ערוך הזמנה".`
-                : `✅ <b>ההזמנה נשלחה לספק! מספר הזמנה ייחודי: #${escapeXml(submittedOrderNum)} (כולל QR ל-Priority)</b><br>סל ההזמנה נוקה. לצפייה בטופס ההזמנה ובקוד ה-QR לחץ למטה על "📊 הצג טופס הזמנה + QR".`;
+            noticeEl.innerHTML = (wasUpdate
+                ? `✅ <b>עדכון ההזמנה #${escapeXml(submittedOrderNum)} נשלח לספק כולל קוד QR!</b><br>סל ההזמנה נוקה.`
+                : `✅ <b>ההזמנה נשלחה לספק! מספר הזמנה ייחודי: #${escapeXml(submittedOrderNum)} (כולל QR ל-Priority)</b><br>סל ההזמנה נוקה.`)
+                + `<div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" onclick="openLargeOrderViewEditModal('${escapeXml(submittedOrderNum)}')" style="background:#002060; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.86rem;">👁️ צפה בהזמנה וערוך (חלון גדול)</button>
+                    <button type="button" onclick="viewOrderInExcelDirectly('${escapeXml(submittedOrderNum)}')" style="background:#217346; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.86rem;">📊 טופס הזמנה / הדפסה</button>
+                   </div>`;
         }
 
         showToast(`✅ ההזמנה #${submittedOrderNum} נשלחה לספק עם קוד QR והסל נוקה!`, 'success');

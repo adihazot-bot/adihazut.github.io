@@ -49,6 +49,8 @@ CREATE TABLE IF NOT EXISTS public.orders (
 );
 
 ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
+SELECT setval('public.order_number_seq', GREATEST(COALESCE((SELECT MAX(order_seq) FROM public.orders), 1004), 1004), true);
+
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow anon access to customers" ON public.customers;
@@ -123,8 +125,15 @@ SET search_path = public
 AS $$
 DECLARE
     seq_val BIGINT;
+DECLARE
+    max_existing BIGINT;
 BEGIN
+    SELECT COALESCE(MAX(order_seq), 1000) INTO max_existing FROM public.orders;
     seq_val := nextval('public.order_number_seq');
+    IF seq_val <= max_existing THEN
+        seq_val := max_existing + 1;
+        PERFORM setval('public.order_number_seq', seq_val, true);
+    END IF;
     RETURN jsonb_build_object(
         'order_seq', seq_val,
         'order_number', 'KG-' || seq_val
