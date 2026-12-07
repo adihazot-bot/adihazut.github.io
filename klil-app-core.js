@@ -1240,6 +1240,21 @@ const STORAGE_KEY_ORDERS = 'klil_golan_orders_v5';
 const STORAGE_KEY_ORDER_SEQ = 'klil_golan_order_seq_v5';
 const STORAGE_KEY_CURRENT_CUST_SESSION = 'klil_golan_logged_customer_session_v2';
 const STORAGE_KEY_CURRENT_CUST_REMEMBER = 'klil_golan_logged_customer_remember_v2';
+
+function sanitizeSessionUser(u) {
+    if (!u || typeof u !== 'object') return u;
+    const copy = Object.assign({}, u);
+    delete copy.password;
+    return copy;
+}
+
+function reportSupabaseWriteError(contextLabel, err) {
+    if (!err) return;
+    console.error('[Supabase Write Error]', contextLabel, err);
+    if (typeof showToast === 'function') {
+        showToast(`⚠️ שגיאת סנכרון בענן (${contextLabel}) — הנתון נשמר מקומית.`, 'warning');
+    }
+}
 const STORAGE_KEY_FAVORITES = 'klil_golan_favorites_by_user_v1';
 const STORAGE_KEY_PROFILE_EDITS = 'klil_golan_profile_edits_v3';
 const STORAGE_KEY_PRIORITY_QR_MODE = 'klil_golan_priority_qr_mode_v1';
@@ -3803,7 +3818,7 @@ window.activateImpersonatedCustomerInCurrentTab = function(cust) {
     currentLoggedCustomer = { ...cust, isAdmin: false, _impersonatedTab: true };
     activePricingCustomerIdOverride = cust.id;
     try {
-        safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(currentLoggedCustomer), true);
+        safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(sanitizeSessionUser(currentLoggedCustomer)), true);
     } catch (e) {}
 
     const bIn = document.getElementById('businessName');
@@ -4951,7 +4966,7 @@ function applyIncomingMainPricePacket(pkt) {
             );
             if (refreshed) {
                 currentLoggedCustomer = refreshed;
-                try { safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(refreshed), true); } catch (e) {}
+                try { safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(sanitizeSessionUser(refreshed)), true); } catch (e) {}
             }
         }
         if (typeof renderCart === 'function') renderCart();
@@ -5198,7 +5213,7 @@ async function syncPricesFromFirebaseControl(forceRefresh = false) {
                 );
                 if (refreshed) {
                     currentLoggedCustomer = refreshed;
-                    try { safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(refreshed), true); } catch (e) {}
+                    try { safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(sanitizeSessionUser(refreshed)), true); } catch (e) {}
                 }
             }
         }
@@ -7408,8 +7423,8 @@ function handleCustomerLoginAfterSync(matchedAdmin, _unused, rememberMe) {
     isAdminAuthenticated = true;
     currentLoggedAdminUser = matchedAdmin;
     try {
-        safeSetStorage(STORAGE_KEY_CURRENT_ADMIN_SESSION, JSON.stringify(matchedAdmin), true);
-        safeSetStorage(STORAGE_KEY_CURRENT_ADMIN_SESSION, JSON.stringify(matchedAdmin), false);
+        safeSetStorage(STORAGE_KEY_CURRENT_ADMIN_SESSION, JSON.stringify(sanitizeSessionUser(matchedAdmin)), true);
+        safeSetStorage(STORAGE_KEY_CURRENT_ADMIN_SESSION, JSON.stringify(sanitizeSessionUser(matchedAdmin)), false);
     } catch (e) {}
     document.body.classList.add('admin-mode');
     const btnManage = document.getElementById('btnHeaderManage');
@@ -7421,8 +7436,8 @@ function handleCustomerLoginAfterSync(matchedAdmin, _unused, rememberMe) {
         isAdmin: true
     };
     try {
-        safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(currentLoggedCustomer), true);
-        if (rememberMe) safeSetStorage(STORAGE_KEY_CURRENT_CUST_REMEMBER, JSON.stringify(currentLoggedCustomer));
+        safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(sanitizeSessionUser(currentLoggedCustomer)), true);
+        if (rememberMe) safeSetStorage(STORAGE_KEY_CURRENT_CUST_REMEMBER, JSON.stringify(sanitizeSessionUser(currentLoggedCustomer)));
     } catch (e) {}
     recordAdminAuditLog('🔓 כניסת מנהל למערכת', matchedAdmin.fullName, `התחברות לממשק המנהל (${matchedAdmin.roleTitle || 'מנהל'})`, 'admin_user');
     refreshCustomerAuthUI();
@@ -7472,8 +7487,8 @@ async function handleCustomerLogin() {
         isAdminAuthenticated = true;
         currentLoggedAdminUser = matchedAdmin;
         try {
-            safeSetStorage(STORAGE_KEY_CURRENT_ADMIN_SESSION, JSON.stringify(matchedAdmin), true);
-            safeSetStorage(STORAGE_KEY_CURRENT_ADMIN_SESSION, JSON.stringify(matchedAdmin), false);
+            safeSetStorage(STORAGE_KEY_CURRENT_ADMIN_SESSION, JSON.stringify(sanitizeSessionUser(matchedAdmin)), true);
+            safeSetStorage(STORAGE_KEY_CURRENT_ADMIN_SESSION, JSON.stringify(sanitizeSessionUser(matchedAdmin)), false);
         } catch (e) {}
         document.body.classList.add('admin-mode');
         const btnManage = document.getElementById('btnHeaderManage');
@@ -7485,8 +7500,8 @@ async function handleCustomerLogin() {
             isAdmin: true
         };
         try {
-            safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(currentLoggedCustomer), true);
-            if (rememberMe) safeSetStorage(STORAGE_KEY_CURRENT_CUST_REMEMBER, JSON.stringify(currentLoggedCustomer));
+            safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(sanitizeSessionUser(currentLoggedCustomer)), true);
+            if (rememberMe) safeSetStorage(STORAGE_KEY_CURRENT_CUST_REMEMBER, JSON.stringify(sanitizeSessionUser(currentLoggedCustomer)));
         } catch (e) {}
         recordAdminAuditLog('🔓 כניסת מנהל למערכת', matchedAdmin.fullName, `התחברות לממשק המנהל (${matchedAdmin.roleTitle || 'מנהל'})`, 'admin_user');
         if (typeof window.ensureCatalogAndAdminUIReady === 'function') {
@@ -7571,9 +7586,9 @@ async function handleCustomerLogin() {
 
     currentLoggedCustomer = matched;
     try {
-        safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(matched), true);
+        safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(sanitizeSessionUser(matched)), true);
         if (rememberMe) {
-            safeSetStorage(STORAGE_KEY_CURRENT_CUST_REMEMBER, JSON.stringify(matched));
+            safeSetStorage(STORAGE_KEY_CURRENT_CUST_REMEMBER, JSON.stringify(sanitizeSessionUser(matched)));
         } else {
             safeRemoveStorage(STORAGE_KEY_CURRENT_CUST_REMEMBER);
         }
@@ -9702,7 +9717,7 @@ window.submitAdminLogin = async function() {
 
     isAdminAuthenticated = true;
     currentLoggedAdminUser = matchedAdmin;
-    try { safeSetStorage(STORAGE_KEY_CURRENT_ADMIN_SESSION, JSON.stringify(matchedAdmin), true); } catch (e) {}
+    try { safeSetStorage(STORAGE_KEY_CURRENT_ADMIN_SESSION, JSON.stringify(sanitizeSessionUser(matchedAdmin)), true); } catch (e) {}
     document.body.classList.add('admin-mode');
     document.getElementById('adminLoginModalOverlay').style.display = 'none';
     document.getElementById('profileManagerOverlay').style.display = 'flex';
@@ -10423,7 +10438,7 @@ async function approveCustomerRegistration(custId) {
                 approved: true,
                 active: true
             }).eq('username', c.username);
-        } catch (e) {}
+        } catch (e) { reportSupabaseWriteError('אישור לקוח', e); }
     }
 }
 
@@ -10732,7 +10747,7 @@ async function updateOrderStatusFromAdmin(orderNumber, newStatus) {
                 delivered_date: ord.deliveredDateIso || ord.deliveredDate || '',
                 updated_at: new Date().toISOString()
             }).eq('order_number', orderNumber);
-        } catch (e) {}
+        } catch (e) { reportSupabaseWriteError('עדכון סטטוס הזמנה', e); }
     }
 }
 
@@ -10774,7 +10789,7 @@ async function updateOrderDeliveredDateFromAdmin(orderNumber, isoDateVal) {
                 delivered_date: ord.deliveredDateIso || '',
                 updated_at: new Date().toISOString()
             }).eq('order_number', orderNumber);
-        } catch (e) {}
+        } catch (e) { reportSupabaseWriteError('עדכון תאריך אספקה', e); }
     }
 }
 
@@ -10801,7 +10816,7 @@ async function updateOrderSupplierNotesFromAdmin(orderNumber, val) {
                 supplier_notes: ord.supplierNotes,
                 updated_at: new Date().toISOString()
             }).eq('order_number', orderNumber);
-        } catch (e) {}
+        } catch (e) { reportSupabaseWriteError('עדכון הערת ספק', e); }
     }
 }
 
@@ -12319,7 +12334,7 @@ function saveEditedChatMessage(viewerRole, msgId, explicitNewText = null) {
 }
 window.saveEditedChatMessage = saveEditedChatMessage;
 
-function deleteChatMessage(viewerRole, msgId) {
+async function deleteChatMessage(viewerRole, msgId) {
     loadChatMessagesData(false);
     const msg = chatMessagesList.find(m => Number(m.id) === Number(msgId));
     if (!msg || msg.deleted) return false;
@@ -12348,7 +12363,12 @@ function deleteChatMessage(viewerRole, msgId) {
 
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
-        try { client.from('chat_messages').delete().eq('id', Number(msg.id)); } catch (e) {}
+        try {
+            const { error: delErr } = await client.from('chat_messages').delete().eq('id', Number(msg.id));
+            if (delErr) reportSupabaseWriteError('מחיקת הודעה', delErr);
+        } catch (e) {
+            reportSupabaseWriteError('מחיקת הודעה', e);
+        }
     }
     showToast('🗑️ ההודעה נמחקה!', 'info');
     return true;

@@ -323,37 +323,10 @@
                         updated_at: new Date().toISOString()
                     }, { onConflict: 'state_key' });
                 }
-            } catch (e) {}
+            } catch (e) { console.warn('KlilStorage Supabase push error:', e); }
         }
 
-        // 2. שידור ענן חי בין מכשירים (ntfy.sh) עם פיצול אוטומטי לחבילות
-        try {
-            const rawJson = JSON.stringify(pkt);
-            if (rawJson.length <= 3200) {
-                await fetch('https://ntfy.sh/' + STATE_CLOUD_TOPIC, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-                    body: rawJson
-                });
-            } else {
-                const chunkSize = 2800;
-                const total = Math.ceil(rawJson.length / chunkSize);
-                const groupId = 'st_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-                for (let i = 0; i < total; i++) {
-                    await fetch('https://ntfy.sh/' + STATE_CLOUD_TOPIC, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-                        body: JSON.stringify({
-                            op: 'chunk',
-                            groupId: groupId,
-                            idx: i,
-                            total: total,
-                            data: rawJson.slice(i * chunkSize, (i + 1) * chunkSize)
-                        })
-                    });
-                }
-            }
-        } catch (e) {}
+        // 2. שידור פרטי משתמשים/סיסמאות ל-ntfy.sh בוטל מטעמי אבטחה; הסנכרון מתבצע מול Supabase בלבד.
     }
 
     async function pullAllFromCloud(forceNow) {
@@ -376,31 +349,10 @@
                         anyChanged = true;
                     }
                 }
-            } catch (e) {}
+            } catch (e) { console.warn('KlilStorage Supabase pull error:', e); }
         }
 
-        // 2. משיכה מערוץ הסנכרון החי (עובד תמיד בין מחשבים וטלפונים!)
-        try {
-            const res = await fetch('https://ntfy.sh/' + STATE_CLOUD_TOPIC + '/json?poll=1&since=72h', {
-                method: 'GET',
-                cache: 'no-store'
-            });
-            if (res.ok) {
-                const txt = await res.text();
-                if (txt) {
-                    const lines = txt.trim().split(String.fromCharCode(10));
-                    for (let i = 0; i < lines.length; i++) {
-                        try {
-                            const ev = JSON.parse(lines[i]);
-                            if (ev && ev.event === 'message' && ev.message) {
-                                const pkt = JSON.parse(ev.message);
-                                if (applyCloudStatePacket(pkt)) anyChanged = true;
-                            }
-                        } catch (errLine) {}
-                    }
-                }
-            }
-        } catch (e) {}
+        // 2. משיכה מ-ntfy.sh בוטלה מטעמי אבטחה; מקור האמת בענן הוא Supabase בלבד.
 
         return anyChanged;
     }
@@ -415,6 +367,8 @@
     }
 
     function startRealtimeStream(forceRestart) {
+        // בוטל חיבור EventSource ל-ntfy.sh מטעמי אבטחה; הסנכרון מתבצע מול Supabase.
+        return;
         if (typeof window.EventSource !== 'function') return;
         if (_stateEventSource && !forceRestart) {
             if (_stateEventSource.readyState === 0 || _stateEventSource.readyState === 1) return;

@@ -7,7 +7,7 @@
 
   const BASE_IMG_URL = (typeof STORAGE_BASE_URL !== 'undefined' && STORAGE_BASE_URL)
     ? STORAGE_BASE_URL
-    : (window.STORAGE_BASE_URL || "https://qcuvyojflktthqjxsrim.supabase.co/storage/v1/object/public/product-images/");
+    : (window.STORAGE_BASE_URL || "https://ovmtaeqstvrmmecyskka.supabase.co/storage/v1/object/public/product-images/");
 
   function normStr(s) {
     return String(s ?? "").replace(/\s+/g, " ").trim();
