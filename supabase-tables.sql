@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS public.products (
     product_number TEXT UNIQUE,
     name TEXT NOT NULL,
     category TEXT DEFAULT '',
-    weight_per_meter NUMERIC DEFAULT 0,
+    weight_per_6m NUMERIC DEFAULT 0,
     image_url TEXT DEFAULT '',
     unit_price NUMERIC DEFAULT 0,
     active BOOLEAN DEFAULT TRUE,
@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS public.products (
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow anon access to products" ON public.products;
 CREATE POLICY "Allow anon access to products" ON public.products FOR ALL USING (true) WITH CHECK (true);
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS weight_per_6m NUMERIC DEFAULT 0;
 
 -- 6. עמודות מחיקה רכה (Soft Delete) ועדכון שרת
 ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
@@ -118,6 +119,7 @@ CREATE OR REPLACE FUNCTION public.next_order_number()
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
     seq_val BIGINT;
@@ -152,17 +154,50 @@ ON storage.objects FOR UPDATE
 USING (bucket_id = 'product-images');
 
 -- [תשתית מוכנה לעלייה לאוויר - Production RLS עם Supabase Auth]
--- בעת המעבר לעבודה אמיתית מול לקוחות, יש להחליף את מדיניות ה-USING (true) למעלה במדיניות הבאה:
+-- חשוב: יש להעביר קודם את ההתחברות באתר ל-Supabase Auth (ולקשר auth_user_id לכל לקוח) לפני הפעלת המדיניות הבאה!
+-- תפקיד מנהל נקרא מתוך app_metadata: (auth.jwt()->'app_metadata'->>'role') = 'admin'
 --
+-- ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS auth_user_id UUID REFERENCES auth.users(id);
 -- DROP POLICY IF EXISTS "Allow anon access to customers" ON public.customers;
 -- CREATE POLICY "Customers read own row" ON public.customers
---     FOR SELECT USING (auth.uid() IS NOT NULL AND (username = auth.jwt()->>'username' OR (auth.jwt()->>'role') = 'admin'));
+--     FOR SELECT USING (auth.uid() = auth_user_id OR (auth.jwt()->'app_metadata'->>'role') = 'admin');
+-- CREATE POLICY "Customers self register" ON public.customers
+--     FOR INSERT WITH CHECK (auth.uid() = auth_user_id AND approved = false);
+-- CREATE POLICY "Admins manage customers" ON public.customers
+--     FOR ALL USING ((auth.jwt()->'app_metadata'->>'role') = 'admin');
 --
 -- DROP POLICY IF EXISTS "Allow anon access to orders" ON public.orders;
 -- CREATE POLICY "Customers read own orders" ON public.orders
---     FOR SELECT USING (auth.uid() IS NOT NULL AND (customer_username = auth.jwt()->>'username' OR (auth.jwt()->>'role') = 'admin'));
+--     FOR SELECT USING (
+--         (auth.jwt()->'app_metadata'->>'role') = 'admin'
+--         OR EXISTS (SELECT 1 FROM public.customers c WHERE c.auth_user_id = auth.uid() AND c.username = orders.customer_username AND c.approved = true)
+--     );
 -- CREATE POLICY "Customers insert own orders" ON public.orders
---     FOR INSERT WITH CHECK (auth.uid() IS NOT NULL AND customer_username = auth.jwt()->>'username');
+--     FOR INSERT WITH CHECK (
+--         EXISTS (SELECT 1 FROM public.customers c WHERE c.auth_user_id = auth.uid() AND c.username = orders.customer_username AND c.approved = true)
+--     );
 -- CREATE POLICY "Admins manage orders" ON public.orders
---     FOR ALL USING ((auth.jwt()->>'role') = 'admin');
+--     FOR ALL USING ((auth.jwt()->'app_metadata'->>'role') = 'admin');
+--
+-- DROP POLICY IF EXISTS "Allow anon access to chat_messages" ON public.chat_messages;
+-- CREATE POLICY "Chat read own thread" ON public.chat_messages
+--     FOR SELECT USING (
+--         (auth.jwt()->'app_metadata'->>'role') = 'admin'
+--         OR EXISTS (SELECT 1 FROM public.customers c WHERE c.auth_user_id = auth.uid() AND c.username = chat_messages.thread_username)
+--     );
+-- CREATE POLICY "Chat insert own thread" ON public.chat_messages
+--     FOR INSERT WITH CHECK (
+--         (auth.jwt()->'app_metadata'->>'role') = 'admin'
+--         OR EXISTS (SELECT 1 FROM public.customers c WHERE c.auth_user_id = auth.uid() AND c.username = chat_messages.thread_username)
+--     );
+--
+-- DROP POLICY IF EXISTS "Allow anon access to products" ON public.products;
+-- CREATE POLICY "Authenticated read products" ON public.products
+--     FOR SELECT USING (auth.uid() IS NOT NULL AND deleted_at IS NULL);
+-- CREATE POLICY "Admins manage products" ON public.products
+--     FOR ALL USING ((auth.jwt()->'app_metadata'->>'role') = 'admin');
+--
+-- DROP POLICY IF EXISTS "Allow anon access to klil_app_state" ON public.klil_app_state;
+-- CREATE POLICY "Admins manage app state" ON public.klil_app_state
+--     FOR ALL USING ((auth.jwt()->'app_metadata'->>'role') = 'admin');
 -- =====================================================================

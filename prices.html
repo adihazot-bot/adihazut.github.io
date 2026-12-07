@@ -92,7 +92,21 @@
   <script>
   (function() {
     var SESSION_KEY = 'klil_golan_current_admin_session_v1';
-    var ADMINS_KEY = 'klil_golan_admin_users_v1';
+    var ADMINS_KEY = 'klil_golan_admin_users_v3';
+    function getKnownAdmins() {
+      var fallback = [
+        { username: 'יורם', password: '1111', fullName: 'יורם (מנהל ראשי)', role: 'super_admin', approved: true, active: true },
+        { username: 'moked@klil-golan.co.il', password: 'm12345', fullName: 'מוקד מעקב הזמנות', role: 'admin', approved: true, active: true }
+      ];
+      try {
+        var saved = localStorage.getItem(ADMINS_KEY);
+        if (saved) {
+          var arr = JSON.parse(saved);
+          if (Array.isArray(arr) && arr.length) return arr;
+        }
+      } catch (ex) {}
+      return fallback;
+    }
     function hideGate() {
       var el = document.getElementById('pricesAdminGateOverlay');
       if (el) el.style.display = 'none';
@@ -102,7 +116,12 @@
       if (raw) {
         var parsed = JSON.parse(raw);
         if (parsed && parsed.username && parsed.active !== false && parsed.approved !== false) {
-          hideGate();
+          var admins = getKnownAdmins();
+          var validAdmin = admins.find(function(a) {
+            return a && a.active !== false && a.approved !== false &&
+              String(a.username || '').trim().toLowerCase() === String(parsed.username || '').trim().toLowerCase();
+          });
+          if (validAdmin) hideGate();
         }
       }
     } catch (e) {}
@@ -111,17 +130,7 @@
       var u = (document.getElementById('pricesGateUser').value || '').trim();
       var p = (document.getElementById('pricesGatePass').value || '').trim();
       var errEl = document.getElementById('pricesGateErr');
-      var admins = [
-        { username: 'יורם', password: '1111', fullName: 'יורם (מנהל ראשי)', role: 'super_admin', approved: true, active: true },
-        { username: 'מוקד', password: 'm12345', fullName: 'מוקד הזמנות', role: 'admin', approved: true, active: true }
-      ];
-      try {
-        var saved = localStorage.getItem(ADMINS_KEY);
-        if (saved) {
-          var arr = JSON.parse(saved);
-          if (Array.isArray(arr) && arr.length) admins = arr;
-        }
-      } catch (ex) {}
+      var admins = getKnownAdmins();
       var match = admins.find(function(a) {
         return a && a.active !== false && a.approved !== false &&
           String(a.username || '').trim().toLowerCase() === u.toLowerCase() &&

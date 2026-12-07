@@ -5876,6 +5876,26 @@ function allocateNextUniqueOrderNumber() {
     };
 }
 
+async function allocateNextUniqueOrderNumberFromServer() {
+    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
+    if (client) {
+        try {
+            const { data, error } = await client.rpc('next_order_number');
+            if (!error && data && data.order_number && data.order_seq) {
+                const seqNum = Number(data.order_seq);
+                try { safeSetStorage(STORAGE_KEY_ORDER_SEQ, String(seqNum)); } catch (e) {}
+                return {
+                    orderNumber: String(data.order_number),
+                    orderSeq: seqNum
+                };
+            }
+        } catch (e) {
+            console.warn('[Supabase RPC next_order_number fallback]', e);
+        }
+    }
+    return allocateNextUniqueOrderNumber();
+}
+
 function getStageMeta(statusStr) {
     const norm = normalizeStatusToFiveStages(statusStr);
     return SUPPLIER_WORKFLOW_STAGES.find(st => st.id === norm) || SUPPLIER_WORKFLOW_STAGES[0];
@@ -5935,7 +5955,7 @@ async function syncCustomersAndOrdersWithSupabase() {
     } catch (e) {}
 
     try {
-        const { data: supaCusts, error: custErr } = await client.from('customers').select('*').order('id', { ascending: true });
+        const { data: supaCusts, error: custErr } = await client.from('customers').select('*').is('deleted_at', null).order('id', { ascending: true });
         if (!custErr && Array.isArray(supaCusts) && supaCusts.length > 0) {
             loadCustomersData();
             const byUser = new Map();
@@ -5978,7 +5998,7 @@ async function syncCustomersAndOrdersWithSupabase() {
     } catch (e) {}
 
     try {
-        const { data: supaOrders, error: ordErr } = await client.from('orders').select('*').order('id', { ascending: false }).limit(500);
+        const { data: supaOrders, error: ordErr } = await client.from('orders').select('*').is('deleted_at', null).order('id', { ascending: false }).limit(500);
         if (!ordErr && Array.isArray(supaOrders) && supaOrders.length > 0) {
             loadOrdersRepositoryData();
             const byNum = new Map();
@@ -7867,7 +7887,7 @@ async function saveOrUpdateOrderInRepository() {
     }
 
     if (!orderRecord) {
-        const alloc = allocateNextUniqueOrderNumber();
+        const alloc = await allocateNextUniqueOrderNumberFromServer();
         currentGeneratedOrderNumber = alloc.orderNumber;
         orderRecord = {
             id: Date.now(),
@@ -10600,6 +10620,15 @@ function confirmExecuteDeleteCustomer() {
     } catch (e) {}
     customersList = customersList.filter(x => String(x.id) !== String(custId));
     saveCustomersData();
+    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
+    if (client && c.username) {
+        client.from('customers').update({
+            deleted_at: new Date().toISOString(),
+            active: false
+        }).eq('username', c.username).then(({ error }) => {
+            if (error) reportSupabaseWriteError('מחיקת לקוח', error);
+        }).catch(err => reportSupabaseWriteError('מחיקת לקוח', err));
+    }
     recordAdminAuditLog('🗑️ מחיקת לקוח', c.businessName, `נמחק הלקוח "${c.businessName}" (משתמש: ${c.username}) לאחר אישור כפול`, 'customer');
     renderAdminCustomersList();
     if (typeof renderAdminPricesControlTable === 'function') renderAdminPricesControlTable();
@@ -10896,6 +10925,15 @@ function deleteOrderFromAdmin(orderNumber) {
 
     ordersRepository = ordersRepository.filter(o => o.orderNumber !== orderNumber);
     saveOrdersRepositoryData();
+    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
+    if (client) {
+        client.from('orders').update({
+            deleted_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+        }).eq('order_number', orderNumber).then(({ error }) => {
+            if (error) reportSupabaseWriteError('מחיקת הזמנה', error);
+        }).catch(err => reportSupabaseWriteError('מחיקת הזמנה', err));
+    }
     recordAdminAuditLog(
         '🗑️ מחיקת הזמנה',
         `הזמנה #${orderNumber}`,
@@ -11906,7 +11944,7 @@ async function syncChatMessagesWithSupabase() {
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (!client) return;
     try {
-        const { data: supaMsgs, error } = await client.from('chat_messages').select('*').order('id', { ascending: true }).limit(500);
+        const { data: supaMsgs, error } = await client.from('chat_messages').select('*').is('deleted_at', null).order('id', { ascending: true }).limit(500);
         if (!error && Array.isArray(supaMsgs) && supaMsgs.length > 0) {
             loadChatMessagesData(true);
             const byId = new Map();
@@ -12409,7 +12447,7 @@ async function deleteChatMessage(viewerRole, msgId) {
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
         try {
-            const { error: delErr } = await client.from('chat_messages').delete().eq('id', Number(msg.id));
+            const { error: delErr } = await client.from('chat_messages').update({ deleted_at: new Date().toISOString() }).eq('id', Number(msg.id));
             if (delErr) reportSupabaseWriteError('מחיקת הודעה', delErr);
         } catch (e) {
             reportSupabaseWriteError('מחיקת הודעה', e);

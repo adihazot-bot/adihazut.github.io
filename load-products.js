@@ -37,7 +37,7 @@
     }
 
     try {
-      const { data: products, error } = await client.from('products').select('*');
+      const { data: products, error } = await client.from('products').select('*').is('deleted_at', null);
       if (error || !Array.isArray(products)) {
         if (typeof window.applySavedProfileEdits === 'function') window.applySavedProfileEdits();
         return;
