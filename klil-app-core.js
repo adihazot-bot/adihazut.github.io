@@ -5471,11 +5471,11 @@ function selectPricingCustomerForOrder(custId) {
 }
 window.selectPricingCustomerForOrder = selectPricingCustomerForOrder;
 
-function isLargeBeamProfile(desc, cat, itemWeight6m) {
-    const d = String(desc || '').toLowerCase();
-    if (d.includes('קורה') && (d.includes('150') || d.includes('200') || d.includes('220') || d.includes('225') || d.includes('300') || d.includes('קודקוד'))) return true;
-    if (/\b(200x50|200x100|220x60|225x50|300x50|300x100|150x150|130x130|fg300|fg200)\b/i.test(d)) return true;
-    if (Number(itemWeight6m) >= 16) return true;
+function isLargeBeamProfile(desc, cat, itemWeight6m, itemId) {
+    const idStr = String(itemId || '').trim();
+    if (idStr === '79' || idStr === '80' || idStr === '85' || idStr === '88') return true;
+    const sku = String(cat || '').toUpperCase().trim();
+    if (sku === 'KGP1263' || sku === 'KGP1267' || sku === 'KGP1281' || sku === 'KGP1285') return true;
     return false;
 }
 
@@ -5523,7 +5523,7 @@ function detectPriceCodeForItem(item, defaultColor = 'לבן') {
         return (KLIL_PRICE_ITEMS_META[0] && KLIL_PRICE_ITEMS_META[0].key) ? KLIL_PRICE_ITEMS_META[0].key : preferred;
     };
 
-    if (isLargeBeamProfile(desc, cat, weight6m)) {
+    if (isLargeBeamProfile(desc, cat, weight6m, item?.itemId || item?.id)) {
         if (isRaw) return pickActive('BA00');
         if (!isWoodImp && !isWoodLocal && !isPass) return pickActive('BA40');
     }
@@ -8723,17 +8723,21 @@ window.printOrderClean = function() {
     printWin.document.write('<html dir="rtl" lang="he"><head><title>טופס הזמנה ו-QR ל-Priority - קליל גולן</title>');
     printWin.document.write(`
         <style>
-            body { font-family: Tahoma, sans-serif; padding: 18px; direction: rtl; color: #111; }
-            .order-header-with-side-qr { display: grid; grid-template-columns: 1fr 200px; gap: 14px; align-items: stretch; margin-bottom: 16px; }
-            .excel-meta-box { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; border: 1.5px solid #002060; border-radius: 8px; background: #f8fafc; font-size: 0.95rem; }
-            .order-side-qr-box { border: 2px solid #002060; border-radius: 8px; padding: 8px; text-align: center; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-            .order-side-qr-box img { width: 135px !important; height: 135px !important; max-width: 135px !important; max-height: 135px !important; object-fit: contain; }
-            table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
-            th, td { border: 1px solid #333; padding: 7px 6px; text-align: center; }
-            th { background-color: #002060; color: #fff; }
-            .order-financial-summary-card { margin-top: 14px; margin-right: auto; width: 360px; border: 2px solid #002060; border-radius: 8px; overflow: hidden; }
-            .order-financial-summary-row { display: flex; justify-content: space-between; padding: 7px 12px; border-bottom: 1px solid #cbd5e1; font-size: 0.92rem; }
-            .order-financial-summary-row.grand { background: #002060; color: #fff; font-weight: bold; font-size: 1.05rem; border-bottom: none; }
+            @page { size: A4 landscape; margin: 8mm; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            html, body { margin: 0; padding: 6px; width: 100%; max-width: 100%; font-family: Tahoma, sans-serif; direction: rtl; color: #111; }
+            .order-header-with-side-qr { display: grid; grid-template-columns: 1fr 175px; gap: 10px; align-items: stretch; margin-bottom: 12px; width: 100%; }
+            .excel-meta-box { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border: 1.5px solid #002060; border-radius: 8px; background: #f8fafc; font-size: 0.86rem; }
+            .order-side-qr-box { border: 2px solid #002060; border-radius: 8px; padding: 6px; text-align: center; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+            .order-side-qr-box img { width: 115px !important; height: 115px !important; max-width: 115px !important; max-height: 115px !important; object-fit: contain; }
+            table { width: 100%; max-width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 11px; table-layout: auto; }
+            th, td { border: 1px solid #333; padding: 4px 3px; text-align: center; word-break: break-word; overflow-wrap: anywhere; }
+            th { background-color: #002060; color: #fff; font-size: 11px; }
+            td img { max-width: 40px !important; max-height: 40px !important; object-fit: contain; }
+            tr { page-break-inside: avoid; break-inside: avoid; }
+            .order-financial-summary-card { margin-top: 12px; margin-right: auto; width: 340px; max-width: 100%; border: 2px solid #002060; border-radius: 8px; overflow: hidden; page-break-inside: avoid; break-inside: avoid; }
+            .order-financial-summary-row { display: flex; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid #cbd5e1; font-size: 0.88rem; }
+            .order-financial-summary-row.grand { background: #002060; color: #fff; font-weight: bold; font-size: 1rem; border-bottom: none; }
         </style>
     </head><body>`);
     printWin.document.write(modalBody.innerHTML);
