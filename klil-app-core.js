@@ -6262,6 +6262,7 @@ function injectCustomerAuthUI() {
         myOrdersBtn.onclick = openMyOrdersModal;
         myOrdersBtn.innerHTML = '📋 ההזמנות שלי (<span id="headerMyOrdersCount">0</span>)';
         headerActions.insertBefore(myOrdersBtn, document.getElementById('btnHeaderCatalog') || null);
+        if (typeof updateCustomerOrdersCountBadge === 'function') updateCustomerOrdersCountBadge();
 
         const myPriceHeaderBtn = document.createElement('button');
         myPriceHeaderBtn.type = 'button';
@@ -7523,6 +7524,7 @@ function refreshCustomerAuthUI() {
 }
 
 function updateCustomerOrdersCountBadge() {
+    if (typeof loadOrdersRepositoryData === 'function') loadOrdersRepositoryData();
     const myOrders = getOrdersForCurrentCustomer();
     const wBadge = document.getElementById('welcomeMyOrdersCount');
     const hBadge = document.getElementById('headerMyOrdersCount');
