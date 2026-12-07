@@ -8358,9 +8358,18 @@ function renderLargeOrderViewEditModal() {
         totW += Number(it.weight) || 0;
         const pInfo = calculateOrderItemPricing(it, pricingCust, o.defaultColor || 'לבן');
         const barcode = getProfileBarcodeCode(it.itemId, it.cat);
+        let itemImgSrc = it.imgSrc || '';
+        if (!itemImgSrc) {
+            const catRow = (it.itemId && document.querySelector(`.item-row[data-id="${it.itemId}"]`))
+                || Array.from(document.querySelectorAll('.item-row')).find(r => (it.desc && r.dataset.desc === it.desc) || (it.cat && r.dataset.cat === it.cat));
+            const catImg = catRow ? catRow.querySelector('.item-img') : null;
+            if (catImg && catImg.src) itemImgSrc = catImg.src;
+        }
+        if (!itemImgSrc && typeof DEFAULT_PROFILE_SVG !== 'undefined') itemImgSrc = DEFAULT_PROFILE_SVG;
         return `
             <tr style="border-bottom:1px solid #e2e8f0;">
                 <td style="padding:8px; text-align:center; font-weight:bold;">${idx + 1}</td>
+                <td style="padding:6px; text-align:center;">${itemImgSrc ? `<img src="${escapeXml(itemImgSrc)}" alt="${escapeXml(it.desc || '')}" style="width:48px; height:48px; object-fit:contain; border:1px solid #cbd5e1; border-radius:6px; background:#fff; padding:2px;">` : '-'}</td>
                 <td style="padding:8px; font-family:monospace; font-weight:bold; color:#002060;">${escapeXml(barcode)}</td>
                 <td style="padding:8px; font-weight:600;">${escapeXml(it.desc || '')}</td>
                 <td style="padding:8px; text-align:center;">
@@ -8411,6 +8420,7 @@ function renderLargeOrderViewEditModal() {
                         <thead>
                             <tr style="background:#002060; color:#fff;">
                                 <th style="padding:9px;">#</th>
+                                <th style="padding:9px;">תמונה</th>
                                 <th style="padding:9px;">מק״ט</th>
                                 <th style="padding:9px;">תיאור פרופיל</th>
                                 <th style="padding:9px;">יחידות</th>
