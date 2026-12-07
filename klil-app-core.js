@@ -1486,9 +1486,12 @@ async function hydrateAllProtectedDataFromVaultDB() {
             loadAdminAuditLogData();
             const _w = document.getElementById('welcome-screen');
             const _wVis = _w && _w.style.display !== 'none' && getComputedStyle(_w).display !== 'none';
-            if (!_wVis && typeof window.ensureCatalogAndAdminUIReady === 'function') window.ensureCatalogAndAdminUIReady();
-            else window._klilPendingCatalogEditsRefresh = true;
-    applySavedProfileEdits(true);
+            if (!_wVis && typeof window.ensureCatalogAndAdminUIReady === 'function') {
+                window.ensureCatalogAndAdminUIReady();
+                applySavedProfileEdits(true);
+            } else {
+                window._klilPendingCatalogEditsRefresh = true;
+            }
             updatePendingCustomersBadges();
             updateCustomerOrdersCountBadge();
             renderInlineOrdersPanel();
@@ -2997,6 +3000,10 @@ function saveProfileEditsMap(mapObj, skipCloudPush = false) {
 }
 
 function applySavedProfileEdits(forceEvenIfHidden = false) {
+    if (!window._klilCatalogAndAdminHydrated) {
+        window._klilPendingCatalogEditsRefresh = true;
+        return;
+    }
     const mainAppEl = document.getElementById('main-app');
     const mgrEl = document.getElementById('profileManagerOverlay');
     const isVisible = (mainAppEl && mainAppEl.style.display !== 'none') || (mgrEl && mgrEl.style.display === 'flex');
@@ -6602,7 +6609,9 @@ function ensureCatalogRowsHomeMetadata() {
             if (row._homeOrderIdx === undefined) row._homeOrderIdx = idx++;
         });
     });
-    _catalogHomeSectionsInitialized = true;
+    if (idx > 0) {
+        _catalogHomeSectionsInitialized = true;
+    }
 }
 
 function restoreCatalogRowsToHomeSections() {
@@ -7582,6 +7591,13 @@ async function handleCustomerLogin() {
 
 function handleCustomerLogout() {
     currentLoggedCustomer = null;
+    showOnlyFavoritesFilter = false;
+    const _sInLogout = document.getElementById('searchInput');
+    if (_sInLogout) _sInLogout.value = '';
+    const _bAllLogout = document.getElementById('btnFilterAllProfiles');
+    const _bFavLogout = document.getElementById('btnFilterFavProfiles');
+    if (_bAllLogout) _bAllLogout.classList.add('active');
+    if (_bFavLogout) _bFavLogout.classList.remove('active');
     activeEditingOrderNumber = null;
     activeEditingOrderRevision = 1;
     currentGeneratedOrderNumber = null;
@@ -7634,6 +7650,14 @@ window.startOrder = function() {
         return;
     }
     if (typeof window.ensureCatalogAndAdminUIReady === 'function') window.ensureCatalogAndAdminUIReady();
+    showOnlyFavoritesFilter = false;
+    const _sInStart = document.getElementById('searchInput');
+    if (_sInStart) _sInStart.value = '';
+    const _bAllStart = document.getElementById('btnFilterAllProfiles');
+    const _bFavStart = document.getElementById('btnFilterFavProfiles');
+    if (_bAllStart) _bAllStart.classList.add('active');
+    if (_bFavStart) _bFavStart.classList.remove('active');
+    if (typeof window.filterItems === 'function') window.filterItems();
     applySavedProfileEdits();
     loadOrdersRepositoryData();
     document.getElementById('welcome-screen').style.display = 'none';
