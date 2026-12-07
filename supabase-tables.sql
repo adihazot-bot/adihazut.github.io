@@ -131,6 +131,26 @@ END;
 $$;
 
 -- =====================================================================
+-- 8. דלי אחסון תמונות פרופילים (product-images) ב-Supabase Storage
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('product-images', 'product-images', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+DROP POLICY IF EXISTS "Public read product-images" ON storage.objects;
+CREATE POLICY "Public read product-images"
+ON storage.objects FOR SELECT
+USING (bucket_id = 'product-images');
+
+DROP POLICY IF EXISTS "Allow upload product-images" ON storage.objects;
+CREATE POLICY "Allow upload product-images"
+ON storage.objects FOR INSERT
+WITH CHECK (bucket_id = 'product-images');
+
+DROP POLICY IF EXISTS "Allow update product-images" ON storage.objects;
+CREATE POLICY "Allow update product-images"
+ON storage.objects FOR UPDATE
+USING (bucket_id = 'product-images');
+
 -- [תשתית מוכנה לעלייה לאוויר - Production RLS עם Supabase Auth]
 -- בעת המעבר לעבודה אמיתית מול לקוחות, יש להחליף את מדיניות ה-USING (true) למעלה במדיניות הבאה:
 --

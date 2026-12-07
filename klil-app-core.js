@@ -3078,10 +3078,13 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
             if (metaEl && typeof formatMetaText === 'function') {
                 metaEl.innerHTML = formatMetaText(row.dataset.cat || '', row.dataset.weight || '');
             }
-            if (item.customImgData && item.customImgData.startsWith('data:image/')) {
+            const customSrc = (item.customImgUrl && /^https?:\/\//i.test(item.customImgUrl))
+                ? item.customImgUrl
+                : ((item.customImgData && item.customImgData.startsWith('data:image/')) ? item.customImgData : '');
+            if (customSrc) {
                 const imgEl = row.querySelector('.item-img');
                 if (imgEl) {
-                    imgEl.src = item.customImgData;
+                    imgEl.src = customSrc;
                     imgEl.alt = row.dataset.desc;
                 }
             }
@@ -3094,7 +3097,7 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
                 desc: item.desc || '',
                 cat: item.cat || '',
                 weight: item.weight || 'מכירה לפי יחידה',
-                imgSrc: item.customImgData || DEFAULT_PROFILE_SVG
+                imgSrc: item.customImgUrl || item.customImgData || DEFAULT_PROFILE_SVG
             });
             targetSec.appendChild(newRow);
         }
@@ -3349,6 +3352,36 @@ window.saveProfileFromForm = async function() {
         delete mapObj.edits[originalId];
     }
     mapObj.deleted = mapObj.deleted.filter(x => String(x) !== String(newId));
+    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
+    let uploadedStorageUrl = '';
+    if (hasNewUploadedFile && client && client.storage) {
+        try {
+            const rawFile = fileInput.files[0];
+            const extMatch = String(rawFile.name || '').match(/\.([a-zA-Z0-9]+)$/);
+            const ext = extMatch ? extMatch[1].toLowerCase() : ((rawFile.type && rawFile.type.split('/')[1]) || 'png');
+            const safeSlug = String(newSku || newId || 'profile').replace(/[^a-zA-Z0-9_-]/g, '_') || 'profile';
+            const storagePath = `profile_${safeSlug}_${Date.now()}.${ext}`;
+            const { error: upErr } = await client.storage
+                .from('product-images')
+                .upload(storagePath, rawFile, { upsert: true, contentType: rawFile.type || 'image/png' });
+            if (upErr) {
+                reportSupabaseWriteError('העלאת תמונה ל-Supabase Storage', upErr);
+            } else {
+                const { data: pubData } = client.storage.from('product-images').getPublicUrl(storagePath);
+                if (pubData && pubData.publicUrl) {
+                    uploadedStorageUrl = pubData.publicUrl;
+                } else {
+                    const base = (typeof STORAGE_BASE_URL !== 'undefined' && STORAGE_BASE_URL)
+                        ? STORAGE_BASE_URL
+                        : (window.STORAGE_BASE_URL || 'https://ovmtaeqstvrmmecyskka.supabase.co/storage/v1/object/public/product-images/');
+                    uploadedStorageUrl = base + storagePath;
+                }
+            }
+        } catch (upEx) {
+            reportSupabaseWriteError('העלאת תמונה ל-Supabase Storage', upEx);
+        }
+    }
+
     const prevSaved = mapObj.edits[newId] || {};
     mapObj.edits[newId] = {
         id: newId,
@@ -3357,7 +3390,8 @@ window.saveProfileFromForm = async function() {
         weight: newWeight,
         catSecId: catSecId,
         catName: catName,
-        customImgData: hasNewUploadedFile ? currentUploadedImgData : (prevSaved.customImgData || '')
+        customImgUrl: uploadedStorageUrl || prevSaved.customImgUrl || '',
+        customImgData: uploadedStorageUrl ? '' : (hasNewUploadedFile ? currentUploadedImgData : (prevSaved.customImgData || ''))
     };
     saveProfileEditsMap(mapObj);
     applySavedProfileEdits();
@@ -3372,10 +3406,14 @@ window.saveProfileFromForm = async function() {
         );
     }
 
-    showToast(`✅ הפרופיל "${newDesc}" (#${newId}) עודכן ונשמר בהצלחה!`, 'success');
+    showToast(
+        uploadedStorageUrl
+            ? `✅ הפרופיל "${newDesc}" (#${newId}) והתמונה נשמרו בענן בהצלחה!`
+            : `✅ הפרופיל "${newDesc}" (#${newId}) עודכן ונשמר בהצלחה!`,
+        'success'
+    );
     switchMgrTab('list');
 
-    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
         try {
             const numWeight = parseFloat(newWeight) || 0;
@@ -3385,17 +3423,24 @@ window.saveProfileFromForm = async function() {
                 weight_per_6m: numWeight
             };
             if (catName) payload.category = catName;
+            if (uploadedStorageUrl) payload.image_url = uploadedStorageUrl;
 
+            let dbRes = null;
             if (supaId) {
-                await client.from('products').update(payload).eq('id', supaId);
+                dbRes = await client.from('products').update(payload).eq('id', supaId);
             } else if (oldDesc) {
-                await client.from('products').update(payload).eq('name', oldDesc);
+                dbRes = await client.from('products').update(payload).eq('name', oldDesc);
             } else if (oldSku) {
-                await client.from('products').update(payload).eq('product_number', oldSku);
+                dbRes = await client.from('products').update(payload).eq('product_number', oldSku);
             } else {
-                await client.from('products').insert(payload);
+                dbRes = await client.from('products').insert(payload);
             }
-        } catch (e) {}
+            if (dbRes && dbRes.error) {
+                reportSupabaseWriteError('עדכון פרופיל בטבלת products', dbRes.error);
+            }
+        } catch (e) {
+            reportSupabaseWriteError('עדכון פרופיל בטבלת products', e);
+        }
     }
     return true;
 };
