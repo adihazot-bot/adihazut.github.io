@@ -8383,7 +8383,7 @@ function renderLargeOrderViewEditModal() {
 
     const fin = calculateOrderFinancialTotals(o.items || [], pricingCust, o.defaultColor || 'לבן');
     ov.innerHTML = `
-        <div style="background:#ffffff; border-radius:14px; width:96vw; max-width:1160px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45); border:2px solid #002060;">
+        <div style="background:#ffffff; border-radius:14px; width:98vw; max-width:1420px; height:94vh; max-height:94vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45); border:2px solid #002060;">
             <div style="background:#002060; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                     <span style="font-size:1.15rem; font-weight:800;">👁️ צפייה ועריכת הזמנה #${escapeXml(o.orderNumber)}</span>
@@ -8431,7 +8431,7 @@ function renderLargeOrderViewEditModal() {
             </div>
             <div style="padding:12px 20px; background:#f1f5f9; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    ${!locked ? `<button type="button" onclick="saveLargeOrderViewEditModal()" style="background:#16a34a; color:#fff; border:none; padding:10px 20px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.95rem;">💾 שמור שינויים בהזמנה</button>` : ''}
+                    ${!locked ? `<button type="button" onclick="saveLargeOrderViewEditModal()" style="background:#16a34a; color:#fff; border:none; padding:10px 20px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.95rem;">💾 שמור ועדכן הזמנה</button>` : ''}
                     <button type="button" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')" style="background:#217346; color:#fff; border:none; padding:10px 16px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.92rem;">📊 טופס הזמנה / הדפסה</button>
                 </div>
                 <button type="button" onclick="closeLargeOrderViewEditModal()" style="background:#64748b; color:#fff; border:none; padding:10px 18px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.92rem;">סגור</button>
@@ -8649,7 +8649,7 @@ function buildCompactSidebarOrderCardHtml(o) {
         ${notesHtml}
         ${!locked ? `
             <div class="sidebar-actions-grid" style="margin-bottom:5px;">
-                <button type="button" class="sidebar-btn" style="background:#d35400;" onclick="toggleSidebarInlineOrderEdit('${escapeXml(o.orderNumber)}')">${isInlineEditingThis ? '✖️ סגור עריכה' : '✏️ ערוך כאן ישירות'}</button>
+                <button type="button" class="sidebar-btn" style="background:#d35400;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">✏️ ערוך הזמנה (חלון רחב)</button>
                 <button type="button" class="sidebar-btn" style="background:#0284c7;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', false)">🛒 טען לסל להוספה</button>
             </div>
         ` : `
@@ -8698,8 +8698,10 @@ function buildCustomerModalOrderCardHtml(o) {
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                 ${!locked
-                    ? `<button type="button" class="btn-mgr-edit" style="background:#d35400; padding:8px 12px;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', false)">✏️ שנה / ערוך הזמנה</button>`
-                    : `<span style="font-size:0.82rem; color:#6d28d9; font-weight:bold; padding:7px 10px; background:#f3e8ff; border:1px solid #c4b5fd; border-radius:8px;">🔒 בטיפול הספק - לא ניתן לשנות</span>`
+                    ? `<button type="button" class="btn-mgr-edit" style="background:#d35400; padding:8px 12px;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">✏️ צפה וערוך הזמנה (מסך רחב)</button>
+                       <button type="button" class="btn-mgr-edit" style="background:#0284c7; padding:8px 12px;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', false)">🛒 טען לסל להוספה</button>`
+                    : `<button type="button" class="btn-mgr-edit" style="background:#0f766e; padding:8px 12px;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">👁️ צפה בהזמנה</button>
+                       <span style="font-size:0.82rem; color:#6d28d9; font-weight:bold; padding:7px 10px; background:#f3e8ff; border:1px solid #c4b5fd; border-radius:8px;">🔒 בטיפול הספק - לא ניתן לשנות</span>`
                 }
                 <button type="button" class="btn-mgr-edit" style="background:#002060; padding:8px 12px;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)">📄 שכפל הזמנה קודמת</button>
                 <button type="button" class="btn-mgr-edit" style="background:#217346; padding:8px 12px;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 הצג / הדפס טופס הזמנה ו-QR</button>
