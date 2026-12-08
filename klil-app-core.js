@@ -5878,6 +5878,7 @@ function allocateNextUniqueOrderNumber() {
 
 async function allocateNextUniqueOrderNumberFromServer() {
     const localAlloc = allocateNextUniqueOrderNumber();
+    let bestSeq = localAlloc.orderSeq;
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
         try {
@@ -5885,7 +5886,7 @@ async function allocateNextUniqueOrderNumberFromServer() {
             if (!error && data && data.order_number && data.order_seq) {
                 const seqNum = Number(data.order_seq);
                 const existsLocally = ordersRepository.some(o => o.orderNumber === String(data.order_number));
-                if (!existsLocally && seqNum >= localAlloc.orderSeq) {
+                if (!existsLocally && seqNum >= bestSeq) {
                     try { safeSetStorage(STORAGE_KEY_ORDER_SEQ, String(seqNum)); } catch (e) {}
                     return {
                         orderNumber: String(data.order_number),
@@ -5896,8 +5897,22 @@ async function allocateNextUniqueOrderNumberFromServer() {
         } catch (e) {
             console.warn('[Supabase RPC next_order_number fallback]', e);
         }
+        // גיבוי: בדוק את המספר הגבוה ביותר בטבלת orders בענן כדי שלעולם לא נדרוס הזמנה קיימת
+        try {
+            const { data: topOrders } = await client.from('orders').select('order_seq, order_number').order('order_seq', { ascending: false }).limit(5);
+            if (Array.isArray(topOrders)) {
+                topOrders.forEach(r => {
+                    const s = Number(r.order_seq) || parseInt(String(r.order_number || '').replace(/\D/g, ''), 10) || 0;
+                    if (s >= bestSeq) bestSeq = s + 1;
+                });
+            }
+        } catch (e2) {}
     }
-    return localAlloc;
+    try { safeSetStorage(STORAGE_KEY_ORDER_SEQ, String(bestSeq)); } catch (e) {}
+    return {
+        orderNumber: 'KG-' + bestSeq,
+        orderSeq: bestSeq
+    };
 }
 
 function getStageMeta(statusStr) {
@@ -5959,7 +5974,12 @@ async function syncCustomersAndOrdersWithSupabase() {
     } catch (e) {}
 
     try {
-        const { data: supaCusts, error: custErr } = await client.from('customers').select('*').is('deleted_at', null).order('id', { ascending: true });
+        let { data: supaCusts, error: custErr } = await client.from('customers').select('*').is('deleted_at', null).order('id', { ascending: true });
+        if (custErr) {
+            const retryCust = await client.from('customers').select('*').order('id', { ascending: true });
+            supaCusts = retryCust.data;
+            custErr = retryCust.error;
+        }
         if (!custErr && Array.isArray(supaCusts) && supaCusts.length > 0) {
             loadCustomersData();
             const byUser = new Map();
@@ -6002,7 +6022,12 @@ async function syncCustomersAndOrdersWithSupabase() {
     } catch (e) {}
 
     try {
-        const { data: supaOrders, error: ordErr } = await client.from('orders').select('*').is('deleted_at', null).order('id', { ascending: false }).limit(500);
+        let { data: supaOrders, error: ordErr } = await client.from('orders').select('*').is('deleted_at', null).order('id', { ascending: false }).limit(500);
+        if (ordErr) {
+            const retryOrd = await client.from('orders').select('*').order('id', { ascending: false }).limit(500);
+            supaOrders = retryOrd.data;
+            ordErr = retryOrd.error;
+        }
         if (!ordErr && Array.isArray(supaOrders) && supaOrders.length > 0) {
             loadOrdersRepositoryData();
             const byNum = new Map();
@@ -8795,6 +8820,19 @@ function openMyOrdersModal() {
         return;
     }
     loadOrdersRepositoryData();
+    const titleSpan = document.getElementById('myOrdersModalTitleSpan');
+    if (titleSpan) {
+        if (currentLoggedCustomer && currentLoggedCustomer.businessName) {
+            const contactNote = (currentLoggedCustomer.contactName && currentLoggedCustomer.contactName !== currentLoggedCustomer.businessName)
+                ? ` (${currentLoggedCustomer.contactName})`
+                : '';
+            titleSpan.textContent = `📋 ההזמנות של: ${currentLoggedCustomer.businessName}${contactNote} — במאגר הספק`;
+        } else if (isAdminAuthenticated) {
+            titleSpan.textContent = '📋 כל ההזמנות במאגר הספק (תצוגת מנהל)';
+        } else {
+            titleSpan.textContent = '📋 ההזמנות שלי במאגר הספק - חיפוש ומיון לפי מס׳ הזמנה, לקוח או צבע + קוד QR';
+        }
+    }
     populateCustomerFilterDropdowns(getOrdersForCurrentCustomer());
     renderMyOrdersList();
     document.getElementById('myOrdersModalOverlay').style.display = 'flex';
@@ -12380,7 +12418,12 @@ async function syncChatMessagesWithSupabase() {
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (!client) return;
     try {
-        const { data: supaMsgs, error } = await client.from('chat_messages').select('*').is('deleted_at', null).order('id', { ascending: true }).limit(500);
+        let { data: supaMsgs, error } = await client.from('chat_messages').select('*').is('deleted_at', null).order('id', { ascending: true }).limit(500);
+        if (error) {
+            const retryMsg = await client.from('chat_messages').select('*').order('id', { ascending: true }).limit(500);
+            supaMsgs = retryMsg.data;
+            error = retryMsg.error;
+        }
         if (!error && Array.isArray(supaMsgs) && supaMsgs.length > 0) {
             loadChatMessagesData(true);
             const byId = new Map();
