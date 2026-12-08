@@ -3222,7 +3222,7 @@ window.renderMgrProfileList = function() {
     }
     const formTabBtn = document.getElementById('mgrTabFormBtn');
     if (formTabBtn) {
-        formTabBtn.style.display = canManage ? 'inline-block' : 'none';
+        formTabBtn.style.display = 'none';
     }
     let decisions = {};
     try {
@@ -6308,6 +6308,20 @@ function injectCustomerAuthUI() {
         const btnManage = document.getElementById('btnHeaderManage');
         if (btnManage) {
             btnManage.innerHTML = '🏭 ממשק ספק / ניהול';
+        }
+        const mainHdr = document.querySelector('#main-app .header');
+        if (mainHdr && !mainHdr.querySelector('.header-brand-top')) {
+            const h1El = mainHdr.querySelector('h1');
+            const imgEl = mainHdr.querySelector('img');
+            if (imgEl) {
+                imgEl.src = 'klil-logo-header.png';
+                imgEl.alt = 'קליל גולן';
+            }
+            const brandTop = document.createElement('div');
+            brandTop.className = 'header-brand-top';
+            if (imgEl) brandTop.appendChild(imgEl);
+            if (h1El) brandTop.appendChild(h1El);
+            mainHdr.insertBefore(brandTop, mainHdr.firstChild);
         }
 
 
@@ -9706,8 +9720,14 @@ function injectAdminTabsForCustomersAndOrders() {
             <div id="supplierCustomersKpiBar" class="supplier-kpi-grid"></div>
         </div>
 
-        <div class="mgr-form-card" style="margin-bottom:14px;">
-            <h3 id="custFormHeader" style="margin-top:0; color:#002060; border-bottom:2px solid #eef2f7; padding-bottom:8px;">➕ הוספת לקוח ידנית / עריכת פרטי לקוח וסיסמה</h3>
+        <div style="display:flex; justify-content:flex-start; align-items:center; gap:8px; margin-bottom:10px;">
+            <button type="button" id="btnToggleCustFormCard" onclick="toggleCustomerFormCard()" style="background:#002060; color:#fff; border:1px solid #001540; padding:7px 14px; border-radius:7px; font-size:0.85rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">➕ הוספת לקוח ידנית / עריכת לקוח</button>
+        </div>
+        <div class="mgr-form-card" id="custFormCardWrap" style="display:none; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
+                <h3 id="custFormHeader" style="margin:0; color:#002060; font-size:1rem;">➕ הוספת לקוח ידנית / עריכת פרטי לקוח וסיסמה</h3>
+                <button type="button" onclick="toggleCustomerFormCard(false)" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:4px 10px; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer;">✖️ סגור</button>
+            </div>
             <input type="hidden" id="custEditId" value="">
             <div class="mgr-form-grid">
                 <div class="mgr-field">
@@ -10393,7 +10413,7 @@ window.switchMgrTab = function(tab) {
     }
     const formTabBtn = document.getElementById('mgrTabFormBtn');
     if (formTabBtn) {
-        formTabBtn.style.display = currentAdminCanManageProfiles() ? 'inline-block' : 'none';
+        formTabBtn.style.display = 'none';
     }
     applySavedProfileEdits();
     if (typeof origSwitchMgrTab === 'function') {
@@ -10829,6 +10849,18 @@ function renderSupplierCustomersKpiBar() {
     `).join('');
 }
 
+function toggleCustomerFormCard(forceOpen) {
+    const wrap = document.getElementById('custFormCardWrap');
+    const btn = document.getElementById('btnToggleCustFormCard');
+    if (!wrap) return;
+    const shouldOpen = (typeof forceOpen === 'boolean') ? forceOpen : (wrap.style.display === 'none');
+    wrap.style.display = shouldOpen ? 'block' : 'none';
+    if (btn) {
+        btn.innerHTML = shouldOpen ? '✖️ סגור טופס הוספה / עריכה' : '➕ הוספת לקוח ידנית / עריכת לקוח';
+        btn.style.background = shouldOpen ? '#475569' : '#002060';
+    }
+}
+
 function resetCustomerForm() {
     document.getElementById('custEditId').value = '';
     document.getElementById('custFormHeader').textContent = '➕ הוספת לקוח ידנית / עריכת פרטי לקוח וסיסמה';
@@ -11003,6 +11035,7 @@ function editCustomerInAdmin(custId) {
         baseCb.checked = !hasAnyDefinedPrice(c.prices);
         if (typeof updateAttachBasePriceListBadge === 'function') updateAttachBasePriceListBadge();
     }
+    toggleCustomerFormCard(true);
     const formCard = document.getElementById('custFormHeader');
     if (formCard) formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
