@@ -3180,7 +3180,7 @@ function applyProfileImageApprovalDecisions(broadcastCloud = false) {
         const newSrc = imgEl.getAttribute('data-new-src') || imgEl.dataset.cachedNewSrc;
         if (!origSrc || !newSrc) return;
         const savedEdit = editsMap[pid] || null;
-        if (savedEdit && savedEdit.customImgData && savedEdit.customImgData.startsWith('data:image/')) {
+        if (savedEdit && ((savedEdit.customImgUrl && /^https?:\/\//i.test(savedEdit.customImgUrl)) || (savedEdit.customImgData && savedEdit.customImgData.startsWith('data:image/')))) {
             return;
         }
         if (decisions[pid] === false || (savedEdit && savedEdit.useOrigImg)) {
@@ -3390,6 +3390,7 @@ window.saveProfileFromForm = async function() {
         weight: newWeight,
         catSecId: catSecId,
         catName: catName,
+        useOrigImg: hasNewUploadedFile ? false : !!prevSaved.useOrigImg,
         customImgUrl: uploadedStorageUrl || prevSaved.customImgUrl || '',
         customImgData: uploadedStorageUrl ? '' : (hasNewUploadedFile ? currentUploadedImgData : (prevSaved.customImgData || ''))
     };
@@ -3427,13 +3428,19 @@ window.saveProfileFromForm = async function() {
 
             let dbRes = null;
             if (supaId) {
-                dbRes = await client.from('products').update(payload).eq('id', supaId);
-            } else if (oldDesc) {
-                dbRes = await client.from('products').update(payload).eq('name', oldDesc);
-            } else if (oldSku) {
-                dbRes = await client.from('products').update(payload).eq('product_number', oldSku);
-            } else {
-                dbRes = await client.from('products').insert(payload);
+                dbRes = await client.from('products').update(payload).eq('id', supaId).select('id');
+            }
+            if ((!dbRes || (!dbRes.error && (!dbRes.data || dbRes.data.length === 0))) && (oldDesc || newDesc)) {
+                dbRes = await client.from('products').update(payload).eq('name', oldDesc || newDesc).select('id');
+            }
+            if ((!dbRes || (!dbRes.error && (!dbRes.data || dbRes.data.length === 0))) && (oldSku || newSku)) {
+                dbRes = await client.from('products').update(payload).eq('product_number', oldSku || newSku).select('id');
+            }
+            if (!dbRes || (!dbRes.error && (!dbRes.data || dbRes.data.length === 0))) {
+                dbRes = await client.from('products').insert(payload).select('id');
+            }
+            if (dbRes && !dbRes.error && Array.isArray(dbRes.data) && dbRes.data[0] && dbRes.data[0].id && updatedRow) {
+                updatedRow.dataset.supaId = String(dbRes.data[0].id);
             }
             if (dbRes && dbRes.error) {
                 reportSupabaseWriteError('עדכון פרופיל בטבלת products', dbRes.error);
@@ -6303,14 +6310,7 @@ function injectCustomerAuthUI() {
             btnManage.innerHTML = '🏭 ממשק ספק / ניהול';
         }
 
-        const switchCustBtn = document.createElement('button');
-        switchCustBtn.type = 'button';
-        switchCustBtn.id = 'btnHeaderSwitchCust';
-        switchCustBtn.className = 'btn-manage-header';
-        switchCustBtn.style.backgroundColor = '#475569';
-        switchCustBtn.onclick = handleCustomerLogout;
-        switchCustBtn.innerHTML = '🚪 החלף לקוח';
-        headerActions.appendChild(switchCustBtn);
+
     }
 
     const stickyArea = document.querySelector('#main-app .top-sticky-area');
@@ -7884,17 +7884,13 @@ function updateActiveOrderBanner() {
             <div>
                 🏢 לקוח מחובר: <b>${escapeXml(custTitle)}</b>${contactPersonStr}${clientRefHtml}
             </div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                <button type="button" onclick="openMyPriceListModal()" style="background:#d97706; color:#fff; border:1px solid #fde68a; padding:4px 11px; border-radius:6px; font-size:0.82rem; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                    💰 המחירון שלי
-                </button>
-                <button type="button" onclick="openCustomerChatModal()" style="background:#128c7e; color:#fff; border:1px solid #86efac; padding:4px 11px; border-radius:6px; font-size:0.82rem; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
-                    <span>💬 צ'אט עם מנהל ההזמנות</span>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <button type="button" onclick="openCustomerChatModal()" style="background:#128c7e; color:#fff; border:1px solid rgba(255,255,255,0.35); padding:3px 10px; border-radius:6px; font-size:0.8rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                    <span>💬 צ'אט עם הספק</span>
                     <span id="bannerChatUnreadBadge" class="chat-unread-pill" style="display:none;">0</span>
                 </button>
-                <button type="button" id="btnBannerCustPriorityQr" onclick="openCustomerPriorityQrModal(currentLoggedCustomer ? currentLoggedCustomer.id : null)" style="background:#0f766e; color:#fff; border:1px solid #5eead4; padding:4px 10px; border-radius:6px; font-size:0.82rem; font-weight:bold; cursor:pointer;">🪪 QR כרטיס לקוח ל-Priority</button>
-                <button type="button" onclick="openMyOrdersModal()" style="background:#27ae60; color:#fff; border:none; padding:4px 10px; border-radius:6px; font-size:0.82rem; font-weight:bold; cursor:pointer;">📋 ההזמנות שלי (חיפוש לפי מס׳ הזמנה / לקוח / צבע)</button>
-                <button type="button" onclick="goBackToWelcomeScreen()" style="background:rgba(255,255,255,0.2); color:#fff; border:1px solid rgba(255,255,255,0.4); padding:4px 10px; border-radius:6px; font-size:0.82rem; cursor:pointer;">🏠 מסך פרטי לקוח</button>
+                <button type="button" id="btnBannerCustPriorityQr" onclick="openCustomerPriorityQrModal(currentLoggedCustomer ? currentLoggedCustomer.id : null)" style="background:rgba(255,255,255,0.14); color:#fff; border:1px solid rgba(255,255,255,0.35); padding:3px 9px; border-radius:6px; font-size:0.8rem; font-weight:600; cursor:pointer;">🪪 QR כרטיס לקוח</button>
+                <button type="button" onclick="goBackToWelcomeScreen()" style="background:rgba(255,255,255,0.14); color:#fff; border:1px solid rgba(255,255,255,0.35); padding:3px 9px; border-radius:6px; font-size:0.8rem; cursor:pointer;">🏠 פרטי לקוח</button>
             </div>
         `;
     }

@@ -1420,17 +1420,20 @@
        ========================================================= */
     @media (min-width: 769px) {
         .main-content-wrapper {
-            grid-template-columns: 1fr 355px !important;
-            max-width: 1280px !important;
-            gap: 20px !important;
+            grid-template-columns: 1fr 315px !important;
+            max-width: 1320px !important;
+            gap: 16px !important;
         }
     }
     .cart-section {
         box-sizing: border-box !important;
-        overflow: hidden !important;
-        max-height: calc(100vh - 145px) !important;
-        padding: 12px 14px !important;
-        border-radius: 12px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        max-height: calc(100vh - 125px) !important;
+        padding: 10px 12px !important;
+        border-radius: 10px !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
         display: flex !important;
         flex-direction: column !important;
     }
@@ -1442,20 +1445,23 @@
         flex-direction: column;
         flex: 1 1 auto;
         min-height: 0;
-        overflow: hidden;
+        overflow: visible;
     }
     #sidebarCartViewWrap > h2 {
         flex-shrink: 0 !important;
         margin-bottom: 6px !important;
         padding-bottom: 6px !important;
+        font-size: 1.02rem !important;
+        color: #002060 !important;
     }
     #cart-items {
-        flex: 0 1 auto !important;
-        max-height: 245px !important;
+        flex: 1 0 auto !important;
+        min-height: 150px !important;
+        max-height: 340px !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
         padding-left: 4px !important;
-        margin-bottom: 4px !important;
+        margin-bottom: 6px !important;
         border-bottom: 1px solid #e2e8f0;
     }
     #orderGeneralNotesBox {
@@ -1833,20 +1839,74 @@
        ========================================================= */
     #main-app .search-container {
         display: flex !important;
-        flex-direction: column !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
         align-items: center !important;
-        gap: 6px !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        padding: 8px 14px !important;
+        background: #ffffff !important;
+        border-bottom: 1px solid #e2e8f0 !important;
         box-sizing: border-box !important;
     }
     #main-app .search-container #searchInput {
-        width: 100% !important;
-        max-width: 680px !important;
+        flex: 1 1 200px !important;
+        min-width: 160px !important;
+        max-width: none !important;
+        height: 36px !important;
+        padding: 6px 12px !important;
+        font-size: 0.9rem !important;
+        border: 1.5px solid #cbd5e1 !important;
+        border-radius: 8px !important;
+        box-sizing: border-box !important;
+    }
+    #main-app .search-container #searchInput:focus {
+        border-color: #002060 !important;
+        outline: none !important;
+    }
+    #main-app .search-container .sticky-global-color-wrap {
+        flex: 0 0 auto !important;
+        height: 36px !important;
+        padding: 3px 10px !important;
+        border-radius: 8px !important;
+        border: 1.5px solid #cbd5e1 !important;
+        background: #f8fafc !important;
         box-sizing: border-box !important;
     }
     #main-app .search-container .fav-filter-bar {
-        margin-top: 2px !important;
-        width: 100% !important;
-        justify-content: center !important;
+        margin-top: 0 !important;
+        width: auto !important;
+        flex: 0 0 auto !important;
+        justify-content: flex-end !important;
+        flex-wrap: nowrap !important;
+        gap: 6px !important;
+    }
+    #main-app .search-container .btn-fav-filter {
+        padding: 6px 12px !important;
+        font-size: 0.84rem !important;
+        border-radius: 8px !important;
+        height: 36px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        white-space: nowrap !important;
+        box-sizing: border-box !important;
+    }
+    #main-app .search-container .btn-fav-filter.active {
+        background: #002060 !important;
+        color: #ffffff !important;
+        border-color: #002060 !important;
+        box-shadow: 0 2px 6px rgba(0, 32, 96, 0.25) !important;
+    }
+    #main-app .header {
+        background: linear-gradient(90deg, #001a4d 0%, #002060 60%, #0f2f76 100%) !important;
+        border-bottom: 2px solid #c9a227 !important;
+        padding: 8px 16px !important;
+    }
+    #main-app .header .header-actions button {
+        border-radius: 7px !important;
+        font-weight: 600 !important;
+        letter-spacing: 0.1px;
     }
 
     #customerChatModalOverlay {

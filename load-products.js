@@ -83,8 +83,19 @@
           if (metaEl && typeof window.formatMetaText === 'function') {
             metaEl.innerHTML = window.formatMetaText(row.dataset.cat || '', row.dataset.weight || '');
           }
+          let hasCustomSavedImg = false;
+          try {
+            const rawEdits = localStorage.getItem('klil_golan_profile_edits_v3');
+            if (rawEdits) {
+              const parsedEdits = JSON.parse(rawEdits);
+              const ed = parsedEdits && parsedEdits.edits && parsedEdits.edits[String(row.dataset.id || '')];
+              if (ed && (ed.customImgUrl || (ed.customImgData && ed.customImgData.startsWith('data:image/')))) {
+                hasCustomSavedImg = true;
+              }
+            }
+          } catch (ex) {}
           let imgEl = row.querySelector('.item-img');
-          if (product.image_url && imgEl) {
+          if (product.image_url && imgEl && !hasCustomSavedImg) {
             const cleanPath = String(product.image_url).trim();
             const fullUrl = /^https?:\/\//i.test(cleanPath) ? cleanPath : BASE_IMG_URL + cleanPath;
             imgEl.src = fullUrl;

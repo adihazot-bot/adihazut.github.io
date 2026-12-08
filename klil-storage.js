@@ -211,7 +211,18 @@
         // 4. עריכות והוספות פרופילים (profileEdits)
         if (bundle.profileEdits && typeof bundle.profileEdits === 'object') {
             const cur = readLocalKey(KEYS.PROFILE_EDITS, { edits: {}, deleted: [] });
-            const mergedEdits = { ...(cur.edits || {}), ...(bundle.profileEdits.edits || {}) };
+            const mergedEdits = { ...(cur.edits || {}) };
+            const incEdits = bundle.profileEdits.edits || {};
+            Object.keys(incEdits).forEach(k => {
+                const prevE = mergedEdits[k] || {};
+                const nextE = incEdits[k] || {};
+                mergedEdits[k] = {
+                    ...prevE,
+                    ...nextE,
+                    customImgUrl: nextE.customImgUrl || prevE.customImgUrl || '',
+                    customImgData: nextE.customImgData || prevE.customImgData || ''
+                };
+            });
             const mergedDeleted = Array.from(new Set([...(cur.deleted || []), ...(bundle.profileEdits.deleted || [])]));
             const mergedObj = { edits: mergedEdits, deleted: mergedDeleted };
             if (JSON.stringify(cur) !== JSON.stringify(mergedObj)) {
