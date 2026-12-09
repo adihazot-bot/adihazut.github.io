@@ -11181,12 +11181,11 @@ function executeDeleteOrderFromAdmin(orderNumber) {
     saveOrdersRepositoryData();
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
-        client.from('orders').update({
-            deleted_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-        }).eq('order_number', orderNumber).then(({ error }) => {
-            if (error) reportSupabaseWriteError('מחיקת הזמנה', error);
-        }).catch(err => reportSupabaseWriteError('מחיקת הזמנה', err));
+        // מחיקה דרך השרת המאובטח (klil-sync.js). אם אין חיבור, נשמרת בתור ונשלחת אחר כך.
+        if (window.KlilSync && typeof window.KlilSync.updateOrderFields === 'function') {
+            window.KlilSync.updateOrderFields(orderNumber, { deleted_at: new Date().toISOString() })
+                .catch(err => reportSupabaseWriteError('מחיקת הזמנה', err));
+        }
     }
     recordAdminAuditLog(
         '🗑️ מחיקת הזמנה',
@@ -12674,15 +12673,7 @@ async function deleteChatMessage(viewerRole, msgId) {
         deletedAtMs: msg.deletedAtMs
     });
 
-    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
-    if (client) {
-        try {
-            const { error: delErr } = await client.from('chat_messages').update({ deleted_at: new Date().toISOString() }).eq('id', Number(msg.id));
-            if (delErr) reportSupabaseWriteError('מחיקת הודעה', delErr);
-        } catch (e) {
-            reportSupabaseWriteError('מחיקת הודעה', e);
-        }
-    }
+    // המחיקה נשלחת לשרת דרך klil-sync.js (עוטף את הפונקציה הזאת ושולח את ההודעה המסומנת כמחוקה)
     showToast('🗑️ ההודעה נמחקה!', 'info');
     return true;
 }

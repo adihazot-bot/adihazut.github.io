@@ -58,6 +58,29 @@
     function getOrders() { return (typeof ordersRepository !== 'undefined' && Array.isArray(ordersRepository)) ? ordersRepository : []; }
     function setOrders(arr) { try { ordersRepository = arr; } catch (e) {} }
 
+    // ---------- קריאות שרת מאובטחות (טוקן מנהל או לקוח) ----------
+    function readTok(k) {
+        try { const v = window.sessionStorage.getItem(k); if (v) return v; } catch (e) {}
+        try { const w = window.localStorage.getItem(k); if (w) return w; } catch (e) {}
+        return '';
+    }
+    function authToken() {
+        const scope = getScope();
+        if (scope && scope.all) return readTok('klil_auth_admin_token_v1');
+        if (scope) return readTok('klil_auth_cust_token_v1');
+        return '';
+    }
+    // מחזיר { data, error } כמו supabase-js. data = rows / row מהשרת
+    async function srv(name, args) {
+        const c = getClient();
+        if (!c || typeof c.rpc !== 'function') return { data: null, error: new Error('no client') };
+        const res = await c.rpc(name, args);
+        if (res.error) return { data: null, error: res.error };
+        const d = res.data || {};
+        if (!d.ok) return { data: null, error: { message: 'server:' + (d.reason || 'error'), code: d.reason } };
+        return { data: d.rows !== undefined ? d.rows : (d.row ? [d.row] : []), error: null };
+    }
+
     // ---------- היקף הנתונים של המשתמש הנוכחי ----------
     function getScope() {
         try {
@@ -161,12 +184,10 @@
 
     // ---------- דחיפת הזמנה ----------
     async function upsertOrderRow(c, o) {
-        const select = 'order_number,revision,status,updated_at,deleted_at,delivered_date';
-        let res = await c.from('orders').upsert(orderToRow(o, !state.noOrderFinCols), { onConflict: 'order_number' }).select(select);
-        if (res.error && !state.noOrderFinCols && isMissingColumn(res.error)) {
-            state.noOrderFinCols = true; // המיגרציה עוד לא הורצה - ממשיכים בלי עמודות המע"מ
-            res = await c.from('orders').upsert(orderToRow(o, false), { onConflict: 'order_number' }).select(select);
-        }
+        const tok = authToken();
+        if (!tok) return { data: null, error: new Error('not logged in') };
+        const res = await srv('klil_orders_upsert', { p_token: tok, p: orderToRow(o, true) });
+        if (!res.error) ping('orders');
         return res;
     }
     async function pushOrder(order) {
@@ -192,8 +213,12 @@
         const local = getOrders().find(o => o.orderNumber === orderNumber);
         if (!c) { queueOrder(orderNumber); return { error: null, queued: true }; }
         try {
-            const res = await c.from('orders').update(fields).eq('order_number', orderNumber).select('order_number,revision,status,updated_at,deleted_at,delivered_date');
+            const tok = authToken();
+            if (!tok) throw new Error('not logged in');
+            const f = Object.assign({}, fields); delete f.updated_at; // השרת קובע את זמן העדכון
+            const res = await srv('klil_orders_update', { p_token: tok, p_order_number: orderNumber, p: f });
             if (res.error) throw res.error;
+            ping('orders');
             if (!res.data || res.data.length === 0) {
                 // ההזמנה לא קיימת בענן (נשארה רק במכשיר) - דוחפים אותה במלואה
                 if (local) return await pushOrder(local);
@@ -244,9 +269,9 @@
         let changed = false;
         try {
             // שלב 1: רשימת חתימות קלה (בלי items)
-            let q = c.from('orders').select('order_number,revision,status,updated_at,deleted_at,delivered_date').order('id', { ascending: false }).limit(2000);
-            q = applyScopeFilter(q, scope);
-            const { data: sigs, error } = await q;
+            const tok = authToken();
+            if (!tok) return false;
+            const { data: sigs, error } = await srv('klil_orders_sigs', { p_token: tok });
             if (error) throw error;
             state.lastOrderPullOk = new Date();
             const meta = getMeta();
@@ -279,7 +304,7 @@
             if (needFetch.length) {
                 for (let i = 0; i < needFetch.length; i += 100) {
                     const slice = needFetch.slice(i, i + 100);
-                    const { data: rows, error: e2 } = await c.from('orders').select('*').in('order_number', slice);
+                    const { data: rows, error: e2 } = await srv('klil_orders_get', { p_token: tok, p_numbers: slice });
                     if (e2) throw e2;
                     (rows || []).forEach(so => {
                         const prev = localMap.get(so.order_number);
@@ -401,15 +426,16 @@
     }
     async function pullChat(forceFull) {
         const c = getClient();
-        if (!c || _pullingChat) return false;
+        const chatTok = authToken();
+        if (!c || !chatTok || _pullingChat) return false;
         _pullingChat = true;
         state.lastChatPull = new Date();
         let changed = false;
         try {
             if (!_chatFullLoaded || forceFull) {
-                const { data, error } = await c.from('chat_messages').select('*').order('id', { ascending: false }).limit(400);
+                const { data, error } = await srv('klil_chat_list', { p_token: chatTok, p_after: null, p_after_id: 0, p_limit: 400 });
                 if (error) throw error;
-                const rows = (data || []).slice().reverse();
+                const rows = (data || []).slice();
                 state.cloudChat = rows.filter(r => !r.deleted_at).length;
                 trackChatRows(rows);
                 changed = applyChatRows(rows);
@@ -418,7 +444,7 @@
                 rescueLocalChat(rows);
             } else if (state.chatHasUpdatedAt && _chatCursor) {
                 // דלתא לפי שעון שרת: הודעות חדשות + עריכות/מחיקות/קריאה
-                const { data, error } = await c.from('chat_messages').select('*').gt('updated_at', cursorWithMargin()).order('updated_at', { ascending: true }).limit(300);
+                const { data, error } = await srv('klil_chat_list', { p_token: chatTok, p_after: cursorWithMargin(), p_after_id: 0, p_limit: 300 });;
                 if (error) {
                     if (isMissingColumn(error)) { state.chatHasUpdatedAt = false; }
                     throw error;
@@ -427,14 +453,14 @@
                 changed = applyChatRows(data);
             } else {
                 // בלי עמודת updated_at: הודעות חדשות לפי id + סנכרון מלא כל 15 שניות לעריכות/מחיקות
-                const { data, error } = await c.from('chat_messages').select('*').gt('id', _chatMaxId).order('id', { ascending: true }).limit(300);
+                const { data, error } = await srv('klil_chat_list', { p_token: chatTok, p_after: null, p_after_id: _chatMaxId, p_limit: 300 });
                 if (error) throw error;
                 trackChatRows(data);
                 changed = applyChatRows(data);
                 if (Date.now() - _lastChatFullReconcile > 15000) {
                     _lastChatFullReconcile = Date.now();
-                    const r2 = await c.from('chat_messages').select('*').order('id', { ascending: false }).limit(150);
-                    if (!r2.error) changed = applyChatRows((r2.data || []).slice().reverse()) || changed;
+                    const r2 = await srv('klil_chat_list', { p_token: chatTok, p_after: null, p_after_id: 0, p_limit: 150 });
+                    if (!r2.error) changed = applyChatRows((r2.data || []).slice()) || changed;
                 }
             }
             state.lastChatPullOk = new Date();
@@ -487,12 +513,11 @@
         const enqueue = () => { if (!_chatPending.includes(id)) { _chatPending.push(id); saveChatPending(); } };
         if (!c) { enqueue(); return; }
         try {
-            let res = await c.from('chat_messages').upsert(chatMsgToRow(msg, !state.noChatOptionalCols), { onConflict: 'id' });
-            if (res.error && !state.noChatOptionalCols && isMissingColumn(res.error)) {
-                state.noChatOptionalCols = true;
-                res = await c.from('chat_messages').upsert(chatMsgToRow(msg, false), { onConflict: 'id' });
-            }
+            const tok = authToken();
+            if (!tok) { enqueue(); return; }
+            const res = await srv('klil_chat_upsert', { p_token: tok, p: chatMsgToRow(msg, true) });
             if (res.error) throw res.error;
+            ping('chat');
             const k = _chatPending.indexOf(id);
             if (k >= 0) { _chatPending.splice(k, 1); saveChatPending(); }
         } catch (e) {
@@ -516,15 +541,20 @@
         const c = getClient();
         if (!c || !threadUser) return;
         try {
-            const col = readerRole === 'admin' ? 'read_by_admin' : 'read_by_customer';
-            const senderRole = readerRole === 'admin' ? 'customer' : 'admin';
-            const { error } = await c.from('chat_messages').update({ [col]: true }).eq('thread_username', threadUser).eq('sender_role', senderRole).eq(col, false);
+            const tok = authToken();
+            if (!tok) return;
+            const { error } = await srv('klil_chat_mark_read', { p_token: tok, p_thread: threadUser });
             if (error) throw error;
+            ping('chat');
         } catch (e) { logErr('pushRead', e); }
     }
 
     // ---------- ריל-טיים ----------
     let _rtSubscribed = false;
+    let _pingChannel = null;
+    function ping(kind) {
+        try { if (_pingChannel) _pingChannel.send({ type: 'broadcast', event: 'ping', payload: { kind: kind } }); } catch (e) {}
+    }
     let _orderPullTimer = null;
     function schedulePullOrders() {
         if (_orderPullTimer) return;
@@ -535,14 +565,15 @@
         if (!c || c.__klilRt || typeof c.channel !== 'function') return;
         c.__klilRt = true;
         try {
-            const ch = c.channel('klil-sync-' + Math.random().toString(36).slice(2, 8))
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => schedulePullOrders())
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, (payload) => {
-                    const row = payload && payload.new && payload.new.id ? payload.new : null;
-                    if (row) { trackChatRows([row]); applyChatRows([row]); } else { pullChat(); }
+            // ערוץ "צלצול" בלבד: לא עובר בו שום מידע, רק סימן שמשהו השתנה. הנתונים נמשכים מהשרת עם כניסה.
+            const ch = c.channel('klil-ping', { config: { broadcast: { self: false } } })
+                .on('broadcast', { event: 'ping' }, (msg) => {
+                    const kind = msg && msg.payload && msg.payload.kind;
+                    if (kind === 'orders') schedulePullOrders(); else pullChat();
                 })
                 .subscribe((status) => {
                     state.rt = status;
+                    _pingChannel = (status === 'SUBSCRIBED') ? ch : null;
                     _rtSubscribed = (status === 'SUBSCRIBED');
                     if (_rtSubscribed) { setChatStatus('connected'); pullChat(); schedulePullOrders(); }
                     else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') setChatStatus('connecting');
