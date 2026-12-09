@@ -329,7 +329,7 @@
         const client = hasValidSupabaseClient();
         if (client) {
             try {
-                const { data: rows, error } = await client.from(SUPABASE_STATE_TABLE).select('*').in('state_key', ['adminUsers','customers','orderSeq','profileEdits','favorites','auditLog','colorSkus']);
+                const { data: rows, error } = await client.from(SUPABASE_STATE_TABLE).select('*').in('state_key', ['orderSeq','profileEdits','favorites','auditLog','colorSkus']);
                 if (!error && Array.isArray(rows) && rows.length > 0) {
                     const bundle = {};
                     rows.forEach(r => {
@@ -403,8 +403,6 @@
 
     function pushFullSnapshot() {
         const bundle = {
-            adminUsers: readLocalKey(KEYS.ADMIN_USERS, []),
-            customers: readLocalKey(KEYS.CUSTOMERS, []),
             orderSeq: readLocalKey(KEYS.ORDER_SEQ, '1004'),
             profileEdits: readLocalKey(KEYS.PROFILE_EDITS, { edits: {}, deleted: [] }),
             favorites: readLocalKey(KEYS.FAVORITES, {}),

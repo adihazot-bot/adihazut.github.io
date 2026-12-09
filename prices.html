@@ -93,19 +93,11 @@
   (function() {
     var SESSION_KEY = 'klil_golan_current_admin_session_v1';
     var ADMINS_KEY = 'klil_golan_admin_users_v3';
-    function getKnownAdmins() {
-      var fallback = [
-        { username: 'יורם', password: '1111', fullName: 'יורם (מנהל ראשי)', role: 'super_admin', approved: true, active: true },
-        { username: 'moked@klil-golan.co.il', password: 'm12345', fullName: 'מוקד מעקב הזמנות', role: 'admin', approved: true, active: true }
-      ];
-      try {
-        var saved = localStorage.getItem(ADMINS_KEY);
-        if (saved) {
-          var arr = JSON.parse(saved);
-          if (Array.isArray(arr) && arr.length) return arr;
-        }
-      } catch (ex) {}
-      return fallback;
+    var TOKEN_KEY = 'klil_auth_admin_token_v1';
+    function hasAdminToken() {
+      try { if (sessionStorage.getItem(TOKEN_KEY)) return true; } catch (ex) {}
+      try { if (localStorage.getItem(TOKEN_KEY)) return true; } catch (ex) {}
+      return false;
     }
     function hideGate() {
       var el = document.getElementById('pricesAdminGateOverlay');
@@ -113,16 +105,9 @@
     }
     try {
       var raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
-      if (raw) {
+      if (raw && hasAdminToken()) {
         var parsed = JSON.parse(raw);
-        if (parsed && parsed.username && parsed.active !== false && parsed.approved !== false) {
-          var admins = getKnownAdmins();
-          var validAdmin = admins.find(function(a) {
-            return a && a.active !== false && a.approved !== false &&
-              String(a.username || '').trim().toLowerCase() === String(parsed.username || '').trim().toLowerCase();
-          });
-          if (validAdmin) hideGate();
-        }
+        if (parsed && parsed.username && parsed.active !== false && parsed.approved !== false) hideGate();
       }
     } catch (e) {}
     window.__unlockPricesAdminGate = function(e) {
@@ -130,26 +115,33 @@
       var u = (document.getElementById('pricesGateUser').value || '').trim();
       var p = (document.getElementById('pricesGatePass').value || '').trim();
       var errEl = document.getElementById('pricesGateErr');
-      var admins = getKnownAdmins();
-      var match = admins.find(function(a) {
-        return a && a.active !== false && a.approved !== false &&
-          String(a.username || '').trim().toLowerCase() === u.toLowerCase() &&
-          String(a.password || '') === p;
-      });
-      if (!match) {
-        if (errEl) {
-          errEl.textContent = 'שם משתמש או סיסמה שגויים';
-          errEl.style.display = 'block';
-        }
-        return false;
+      function fail(msg) {
+        if (errEl) { errEl.textContent = msg || 'שם משתמש או סיסמה שגויים'; errEl.style.display = 'block'; }
       }
-      var safeSession = Object.assign({}, match);
-      delete safeSession.password;
-      try {
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify(safeSession));
-        localStorage.setItem(SESSION_KEY, JSON.stringify(safeSession));
-      } catch (ex) {}
-      hideGate();
+      if (!u || !p) { fail('נא להזין שם משתמש וסיסמה'); return false; }
+      var url = 'https://ovmtaeqstvrmmecyskka.supabase.co/rest/v1/rpc/klil_admin_login';
+      var key = (typeof SUPABASE_PRICE_KEY !== 'undefined') ? SUPABASE_PRICE_KEY : '';
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': key, 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify({ p_username: u, p_password: p })
+      }).then(function(r) { return r.json(); }).then(function(d) {
+        if (!d || d.ok !== true) {
+          fail(d && d.reason === 'locked' ? 'יותר מדי ניסיונות. נסה שוב בעוד כ-15 דקות.' :
+               d && d.reason === 'pending' ? 'היוזר ממתין לאישור מנהל ראשי.' :
+               d && d.reason === 'blocked' ? 'היוזר חסום.' : 'שם משתמש או סיסמה שגויים');
+          return;
+        }
+        var safeSession = Object.assign({}, d.admin || {});
+        delete safeSession.password;
+        try {
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(safeSession));
+          localStorage.setItem(SESSION_KEY, JSON.stringify(safeSession));
+          sessionStorage.setItem(TOKEN_KEY, d.token);
+          localStorage.setItem(TOKEN_KEY, d.token);
+        } catch (ex) {}
+        hideGate();
+      }).catch(function() { fail('אין חיבור לשרת. נסה שוב.'); });
       return false;
     };
   })();
