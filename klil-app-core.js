@@ -4789,44 +4789,96 @@ function getMainSupabaseHeaders() {
     };
 }
 
-async function fetchMainPriceControlFromSupabase() {
+// === מחירון בשרת (Supabase) דרך פונקציות מאובטחות ===
+// מנהל: קורא ושומר את כל המחירון. לקוח מחובר: מקבל רק את המחירון שלו. בלי כניסה: כלום.
+// השירותים החיצוניים הישנים (Firebase, ntfy) כבר לא בשימוש, חוץ מקריאה חד-פעמית להעברת המחירון לשרת.
+function klilPriceTokens() {
+    const get = (k) => {
+        try { const v = window.sessionStorage.getItem(k); if (v) return v; } catch (e) {}
+        try { const w = window.localStorage.getItem(k); if (w) return w; } catch (e) {}
+        return '';
+    };
+    return { admin: get('klil_auth_admin_token_v1'), cust: get('klil_auth_cust_token_v1') };
+}
+async function klilPriceRpc(name, args) {
     try {
-        const url = `${SUPABASE_PRICE_URL_MAIN}/rest/v1/klil_app_state?state_key=eq.${SUPABASE_PRICE_STATE_KEY_MAIN}&select=state_value,updated_at`;
-        const res = await fetch(url, { headers: getMainSupabaseHeaders(), cache: 'no-store' });
+        const res = await fetch(`${SUPABASE_PRICE_URL_MAIN}/rest/v1/rpc/${name}`, {
+            method: 'POST',
+            headers: getMainSupabaseHeaders(),
+            body: JSON.stringify(args || {}),
+            cache: 'no-store'
+        });
         if (!res.ok) return null;
-        const rows = await res.json();
-        if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].state_value) {
-            if (rows[0].updated_at) _lastSyncedSupabasePriceUpdatedAt = String(rows[0].updated_at);
-            return rows[0].state_value;
-        }
-        return null;
+        return await res.json();
     } catch (e) {
         return null;
     }
 }
+let _klilPriceMigrationTried = false;
+async function migrateLegacyPricesToServer(adminTok) {
+    // פעם אחת: קוראים את המחירון מהמקום הישן ומעלים לשרת. שום דבר לא נמחק מהמקום הישן.
+    let legacy = null;
+    try { await _legacyPollMainPriceNtfyHistory(); } catch (e) {}
+    for (const baseUrl of PRICE_CONTROL_FIREBASE_URLS) {
+        try {
+            const res = await fetch(baseUrl + '/klil_golan_state.json?t=' + Date.now(), { cache: 'no-store' });
+            if (res.ok) {
+                const d = await res.json();
+                if (d && typeof d === 'object' && d.edits && Object.keys(d.edits).length) { legacy = d; break; }
+            }
+        } catch (e) {}
+    }
+    let state = null;
+    if (legacy) {
+        const r = await klilPriceRpc('klil_prices_admin_put', { p_token: adminTok, p: legacy });
+        if (r && r.ok) state = r.state;
+    }
+    // משלימים מהמחירים שבמכשיר (כולל עדכונים אחרונים), כך שכל שורה תגיע לשרת
+    setTimeout(async () => {
+        try {
+            const ok = await pushAllPricesToFirebaseControl();
+            if (ok) showToast('☁️ המחירון הועבר לשרת ויסונכרן מעכשיו בין כל המכשירים.', 'success');
+        } catch (e) {}
+    }, 1500);
+    return state;
+}
+async function fetchMainPriceControlFromSupabase() {
+    const t = klilPriceTokens();
+    if (t.admin) {
+        const r = await klilPriceRpc('klil_prices_admin_get', { p_token: t.admin });
+        if (r && r.ok) {
+            if (r.updatedAt) _lastSyncedSupabasePriceUpdatedAt = String(r.updatedAt);
+            if (r.empty && !_klilPriceMigrationTried) {
+                _klilPriceMigrationTried = true;
+                const migrated = await migrateLegacyPricesToServer(t.admin);
+                if (migrated) return migrated;
+            }
+            return r.state || {};
+        }
+        return {};
+    }
+    if (t.cust) {
+        const r = await klilPriceRpc('klil_prices_mine', { p_token: t.cust });
+        if (r && r.ok) {
+            if (r.updatedAt) _lastSyncedSupabasePriceUpdatedAt = String(r.updatedAt);
+            return r.state || {};
+        }
+    }
+    return {};
+}
 
 async function upsertMainPriceControlToSupabase(payload) {
-    try {
-        const url = `${SUPABASE_PRICE_URL_MAIN}/rest/v1/klil_app_state?on_conflict=state_key`;
-        const nowIso = new Date().toISOString();
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: getMainSupabaseHeaders(),
-            body: JSON.stringify({
-                state_key: SUPABASE_PRICE_STATE_KEY_MAIN,
-                state_value: payload,
-                updated_at: nowIso
-            }),
-            keepalive: true
-        });
-        if (res.ok) {
-            _lastSyncedSupabasePriceUpdatedAt = nowIso;
-            return true;
-        }
-        return false;
-    } catch (e) {
-        return false;
+    const t = klilPriceTokens();
+    if (!t.admin) return false;
+    const r = await klilPriceRpc('klil_prices_admin_put', { p_token: t.admin, p: payload });
+    if (r && r.ok) {
+        if (r.updatedAt) _lastSyncedSupabasePriceUpdatedAt = String(r.updatedAt);
+        return true;
     }
+    if (r && r.reason === 'auth' && typeof showToast === 'function') {
+        showToast('⚠️ החיבור כמנהל פג. צא והיכנס שוב כדי שהמחירים יישמרו בשרת.', 'error');
+    }
+    return false;
 }
 
 const PRICE_NTFY_TOPIC_MAIN = 'klil_golan_price_control_sync_v3_9c4e1b7a';
@@ -4947,6 +4999,7 @@ function applyIncomingMainPricePacket(pkt) {
 }
 
 async function publishMainPriceRowsToNtfy(rowItems, auditEntries = []) {
+    return false; // בוטל: שירות ציבורי. המחירון נשמר בשרת בלבד.
     if (!Array.isArray(rowItems) || rowItems.length === 0) return false;
     let okAny = false;
     const batchSize = 12;
@@ -4974,7 +5027,8 @@ async function publishMainPriceRowsToNtfy(rowItems, auditEntries = []) {
     return okAny;
 }
 
-async function pollMainPriceNtfyHistory() {
+async function pollMainPriceNtfyHistory() { return false; } // בוטל: המחירון נמשך מהשרת
+async function _legacyPollMainPriceNtfyHistory() {
     try {
         const res = await fetch('https://ntfy.sh/' + PRICE_NTFY_TOPIC_MAIN + '/json?poll=1&since=72h', { cache: 'no-store' });
         if (!res.ok) return false;
@@ -4998,6 +5052,7 @@ async function pollMainPriceNtfyHistory() {
 }
 
 function startMainPriceNtfyRealtimeStream() {
+    return; // בוטל: שירות ציבורי
     if (typeof window.EventSource !== 'function') return;
     if (_mainPriceNtfyEs && (_mainPriceNtfyEs.readyState === 0 || _mainPriceNtfyEs.readyState === 1)) return;
     if (_mainPriceNtfyEs) { try { _mainPriceNtfyEs.close(); } catch (e) {} }
@@ -5226,35 +5281,20 @@ window.addEventListener('focus', function() {
 let _fbFastCheckBusy = false;
 async function fastCheckFirebasePricesUpdate() {
     if (_fbFastCheckBusy || document.hidden) return;
+    const t = klilPriceTokens();
+    if (!t.admin && !t.cust) return;
     _fbFastCheckBusy = true;
     try {
-        const sbRes = await fetch(`${SUPABASE_PRICE_URL_MAIN}/rest/v1/klil_app_state?state_key=eq.${SUPABASE_PRICE_STATE_KEY_MAIN}&select=updated_at`, {
-            headers: getMainSupabaseHeaders(),
-            cache: 'no-store'
-        });
-        if (sbRes.ok) {
-            const rows = await sbRes.json();
-            if (Array.isArray(rows) && rows.length > 0 && rows[0].updated_at) {
-                if (String(rows[0].updated_at) !== String(_lastSyncedSupabasePriceUpdatedAt || '')) {
-                    await syncPricesFromFirebaseControl(true);
-                }
-                return;
-            }
-        }
-        const fbBaseUrl = await resolveFirebaseControlBaseUrl();
-        const tsRes = await fetch(fbBaseUrl + "/klil_golan_state/updatedAt.json?t=" + Date.now(), { cache: "no-store" });
-        if (tsRes.ok) {
-            const remoteTs = await tsRes.json();
-            if (remoteTs && String(remoteTs) !== String(_lastSyncedFirebaseUpdatedAt || "")) {
-                await syncPricesFromFirebaseControl(true);
-            }
+        const r = await klilPriceRpc('klil_prices_stamp', {});
+        if (r && r.ok && r.updatedAt && String(r.updatedAt) !== String(_lastSyncedSupabasePriceUpdatedAt || '')) {
+            await syncPricesFromFirebaseControl(true);
         }
     } catch (e) {
     } finally {
         _fbFastCheckBusy = false;
     }
 }
-setInterval(fastCheckFirebasePricesUpdate, 2500);
+setInterval(fastCheckFirebasePricesUpdate, 15000);
 
 async function pushAllPricesToFirebaseControl(touchedRowNums = null) {
     let ntfyPushed = false;
@@ -5281,16 +5321,8 @@ async function pushAllPricesToFirebaseControl(touchedRowNums = null) {
         if (rowsForNtfy.length > 0) {
             ntfyPushed = await publishMainPriceRowsToNtfy(rowsForNtfy, (priceControlAuditLog || []).slice(0, 15));
         }
-        const fbBaseUrl = await resolveFirebaseControlBaseUrl();
         let curState = await fetchMainPriceControlFromSupabase();
-        if (!curState || typeof curState !== 'object') {
-            try {
-                const getRes = await fetch(fbBaseUrl + "/klil_golan_state.json?t=" + Date.now(), { cache: "no-store" });
-                curState = (getRes.ok ? await getRes.json() : null) || {};
-            } catch (e) {
-                curState = {};
-            }
-        }
+        if (!curState || typeof curState !== 'object') curState = {};
         const edits = (curState.edits && typeof curState.edits === 'object') ? { ...curState.edits } : {};
         const editsUpdatedAt = (curState.editsUpdatedAt && typeof curState.editsUpdatedAt === 'object') ? { ...curState.editsUpdatedAt } : {};
         const touchedSet = Array.isArray(touchedRowNums) ? new Set(touchedRowNums.map(r => String(r))) : null;
@@ -5335,15 +5367,7 @@ async function pushAllPricesToFirebaseControl(touchedRowNums = null) {
             updatedAt: new Date().toISOString()
         };
         const sbOk = await upsertMainPriceControlToSupabase(payload);
-        let fbOk = false;
-        try {
-            const putRes = await fetch(fbBaseUrl + "/klil_golan_state.json", {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            });
-            fbOk = putRes.ok;
-        } catch (e) {}
+        const fbOk = false; // Firebase כבר לא בשימוש
         if (sbOk || fbOk) {
             _lastSyncedFirebaseUpdatedAt = String(payload.updatedAt || '');
             _localDirtyPriceRows.clear();

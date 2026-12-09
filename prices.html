@@ -887,9 +887,7 @@
     }
 
     function getCleanCloudEndpoint() {
-      const base = (state.cloudUrl || "").trim().replace(/\/+$/, "");
-      if (!base.startsWith("https://")) return "";
-      return `${base}/klil_golan_state.json`;
+      return ""; // Firebase כבר לא בשימוש: המחירון נשמר בשרת (Supabase) בלבד
     }
 
     function normBizForSync(s) {
@@ -948,44 +946,46 @@
       };
     }
 
-    async function fetchPriceControlFromSupabase() {
+    function klilAdminToken() {
+      try { const v = sessionStorage.getItem("klil_auth_admin_token_v1"); if (v) return v; } catch (e) {}
+      try { const w = localStorage.getItem("klil_auth_admin_token_v1"); if (w) return w; } catch (e) {}
+      return "";
+    }
+    async function klilPriceRpc(name, args) {
       try {
-        const url = `${SUPABASE_PRICE_URL}/rest/v1/klil_app_state?state_key=eq.${SUPABASE_PRICE_STATE_KEY}&select=state_value,updated_at`;
-        const res = await fetch(url, { headers: getSupabaseHeaders(), cache: "no-store" });
+        const res = await fetch(`${SUPABASE_PRICE_URL}/rest/v1/rpc/${name}`, {
+          method: "POST", headers: getSupabaseHeaders(), body: JSON.stringify(args || {}), cache: "no-store"
+        });
         if (!res.ok) return null;
-        const rows = await res.json();
-        if (Array.isArray(rows) && rows.length > 0 && rows[0] && rows[0].state_value) {
-          if (rows[0].updated_at) _lastSupabaseUpdatedAt = String(rows[0].updated_at);
-          return rows[0].state_value;
-        }
-        return null;
-      } catch (e) {
-        return null;
+        return await res.json();
+      } catch (e) { return null; }
+    }
+    let _noAdminWarned = false;
+    async function fetchPriceControlFromSupabase() {
+      const tok = klilAdminToken();
+      if (!tok) {
+        updateCloudBadge("נדרשת כניסת מנהל באתר", false);
+        if (!_noAdminWarned) { _noAdminWarned = true; try { showToast("כדי לראות ולעדכן מחירים מהשרת, היכנס קודם כמנהל באתר הראשי."); } catch (e) {} }
+        return {};
       }
+      const r = await klilPriceRpc("klil_prices_admin_get", { p_token: tok });
+      if (r && r.ok) {
+        if (r.updatedAt) _lastSupabaseUpdatedAt = String(r.updatedAt);
+        return r.state || {};
+      }
+      if (r && r.reason === "auth") updateCloudBadge("החיבור כמנהל פג - היכנס שוב באתר", false);
+      return {};
     }
 
     async function upsertPriceControlToSupabase(payload) {
-      try {
-        const url = `${SUPABASE_PRICE_URL}/rest/v1/klil_app_state?on_conflict=state_key`;
-        const nowIso = new Date().toISOString();
-        const res = await fetch(url, {
-          method: "POST",
-          headers: getSupabaseHeaders(),
-          body: JSON.stringify({
-            state_key: SUPABASE_PRICE_STATE_KEY,
-            state_value: payload,
-            updated_at: nowIso
-          }),
-          keepalive: true
-        });
-        if (res.ok) {
-          _lastSupabaseUpdatedAt = nowIso;
-          return true;
-        }
-        return false;
-      } catch (e) {
-        return false;
+      const tok = klilAdminToken();
+      if (!tok) return false;
+      const r = await klilPriceRpc("klil_prices_admin_put", { p_token: tok, p: payload });
+      if (r && r.ok) {
+        if (r.updatedAt) _lastSupabaseUpdatedAt = String(r.updatedAt);
+        return true;
       }
+      return false;
     }
 
     const PRICE_NTFY_TOPIC = "klil_golan_price_control_sync_v3_9c4e1b7a";
@@ -1065,6 +1065,7 @@
     }
 
     async function publishPriceRowsToNtfy(rowItems, auditEntries = []) {
+      return false; // בוטל: שירות ציבורי
       if (!Array.isArray(rowItems) || rowItems.length === 0) return false;
       let okAny = false;
       const batchSize = 12;
@@ -1093,6 +1094,7 @@
     }
 
     async function pollPriceNtfyHistory() {
+      return false; // בוטל: המחירון נמשך מהשרת
       try {
         const res = await fetch("https://ntfy.sh/" + PRICE_NTFY_TOPIC + "/json?poll=1&since=72h", { cache: "no-store" });
         if (!res.ok) return false;
@@ -1116,6 +1118,7 @@
     }
 
     function startPriceNtfyRealtimeStream() {
+      return; // בוטל: שירות ציבורי
       if (typeof window.EventSource !== "function") return;
       if (_priceNtfyEs && (_priceNtfyEs.readyState === 0 || _priceNtfyEs.readyState === 1)) return;
       if (_priceNtfyEs) { try { _priceNtfyEs.close(); } catch (e) {} }
@@ -2308,35 +2311,17 @@
         if (_cloudPollBusy || document.hidden || state.editMode) return;
         _cloudPollBusy = true;
         try {
-          const sbRes = await fetch(`${SUPABASE_PRICE_URL}/rest/v1/klil_app_state?state_key=eq.${SUPABASE_PRICE_STATE_KEY}&select=updated_at`, {
-            headers: getSupabaseHeaders(),
-            cache: "no-store"
-          });
-          if (sbRes.ok) {
-            const rows = await sbRes.json();
-            if (Array.isArray(rows) && rows.length > 0 && rows[0].updated_at) {
-              if (String(rows[0].updated_at) !== String(_lastSupabaseUpdatedAt || "")) {
-                await pullStateFromCloud(true);
-              }
-              return;
-            }
-          }
-          const base = (state.cloudUrl || "").trim().replace(/\/+$/, "");
-          if (base.startsWith("https://")) {
-            const tsRes = await fetch(`${base}/klil_golan_state/updatedAt.json?t=${Date.now()}`, { cache: "no-store" });
-            if (tsRes.ok) {
-              const remoteTs = await tsRes.json();
-              if (remoteTs && String(remoteTs) !== String(state.lastCloudUpdatedAt || "")) {
-                await pullStateFromCloud(true);
-              }
-            }
+          if (!klilAdminToken()) return;
+          const r = await klilPriceRpc("klil_prices_stamp", {});
+          if (r && r.ok && r.updatedAt && String(r.updatedAt) !== String(_lastSupabaseUpdatedAt || "")) {
+            await pullStateFromCloud(true);
           }
         } catch (e) {
         } finally {
           _cloudPollBusy = false;
         }
       }
-      setInterval(fastCheckCloudPricesUpdate, 2500);
+      setInterval(fastCheckCloudPricesUpdate, 15000);
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden && !state.editMode) {
           pullStateFromCloud(true);
