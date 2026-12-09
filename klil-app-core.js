@@ -9603,20 +9603,10 @@ function injectAdminTabsForCustomersAndOrders() {
             </div>
         </div>
 
-        <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px 20px; margin-bottom:16px;">
-            <h4 style="margin:0 0 8px 0; color:#002060; font-size:1rem;">✏️ עריכת מחירון ספציפי ללקוח (חיפוש חכם ומהיר)</h4>
-            <div style="font-size:0.82rem; color:#475569; margin-bottom:8px;">הקלד שם עסק, כינוי, מפתח פריוריטי, ח.פ או טלפון ולחץ על הלקוח מהרשימה לפתיחת עריכת המחירון שלו:</div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                <input type="text" id="adminPriceTabCustomerSearchInput" placeholder="🔍 חפש לקוח לעריכת מחירון (שם, מפתח, ח.פ, טלפון)..." oninput="renderAdminPriceTabCustomerSearchResults()" onfocus="renderAdminPriceTabCustomerSearchResults()" onkeydown="if(event.key==='Enter'){ const first=document.querySelector('#adminPriceTabCustomerSearchResults .smart-cust-hit'); if(first) first.click(); }" style="flex:1; min-width:240px; padding:9px 13px; border:1.5px solid #002060; border-radius:8px; font-size:0.94rem;">
-                <button type="button" onclick="document.getElementById('adminPriceTabCustomerSearchInput').value=''; renderAdminPriceTabCustomerSearchResults();" style="background:#e2e8f0; color:#334155; border:none; padding:9px 14px; border-radius:8px; font-weight:bold; cursor:pointer;">נקה</button>
-            </div>
-            <div id="adminPriceTabCustomerSearchResults" style="margin-top:8px; max-height:230px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc;"></div>
-        </div>
-
         <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px 20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
                 <div>
-                    <h4 style="margin:0; color:#002060; font-size:1.05rem;">📋 טבלת המחירונים המלאה של כל הלקוחות (<span id="adminPricesTableCount">0</span>)</h4>
+                    <h4 style="margin:0; color:#002060; font-size:1.05rem;">📋 מחירוני לקוחות: חיפוש, צפייה ועריכה (<span id="adminPricesTableCount">0</span>)</h4>
                     <div style="font-size:0.8rem; color:#475569; margin-top:2px;">כל המחירונים זמינים כאן ישירות לצפייה ועריכה גם בבדיקה מקומית על המחשב וגם באתר.</div>
                 </div>
                 <input type="text" id="adminPricesTableSearchInput" placeholder="🔍 חפש לקוח לפי שם, מפתח פריוריטי, ח.פ או טלפון..." oninput="renderAdminPricesControlTable()" style="flex:1; min-width:240px; max-width:380px; padding:8px 12px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem;">
@@ -11096,7 +11086,78 @@ async function updateOrderSupplierNotesFromAdmin(orderNumber, val) {
     }
 }
 
+let _pendingDeleteOrderNumber = null;
+
+// לחיצה על "מחק" לא מוחקת: קודם נפתח חלון אישור כפול (סימון תיבה ולחיצה נוספת).
+// הבדיקות (הרשאה וסטטוס "לא טופל") מבוצעות שוב בעת המחיקה עצמה.
 function deleteOrderFromAdmin(orderNumber) {
+    loadOrdersRepositoryData();
+    const ord = ordersRepository.find(o => o.orderNumber === orderNumber);
+    if (!ord) return false;
+    // ללא הרשאה או בסטטוס שאסור למחוק: הפונקציה המבצעת תחסום, תרשום בלוג ותציג הודעה
+    if (!currentAdminCanDeleteOrders() || getStageMeta(ord.status).id !== 'לא טופל') {
+        return executeDeleteOrderFromAdmin(orderNumber);
+    }
+    _pendingDeleteOrderNumber = orderNumber;
+    let ov = document.getElementById('confirmDeleteOrderModalOverlay');
+    if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'confirmDeleteOrderModalOverlay';
+        ov.style.cssText = 'position:fixed; inset:0; z-index:999999; background:rgba(15,23,42,0.72); display:flex; align-items:center; justify-content:center; padding:16px;';
+        ov.addEventListener('click', function (e) { if (e.target === ov) closeDeleteOrderConfirmModal(); });
+        document.body.appendChild(ov);
+    }
+    const itemsCount = ord.items ? ord.items.length : 0;
+    ov.innerHTML = `
+        <div style="background:#ffffff; border:2.5px solid #dc2626; border-radius:14px; width:100%; max-width:480px; box-shadow:0 20px 50px rgba(0,0,0,0.4); direction:rtl; overflow:hidden;">
+            <div style="background:#dc2626; color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-weight:bold; font-size:1.05rem;">⚠️ אישור כפול (Double Check) למחיקת הזמנה</span>
+                <button type="button" onclick="closeDeleteOrderConfirmModal()" style="background:transparent; color:#fff; border:none; font-size:1.2rem; cursor:pointer;">✕</button>
+            </div>
+            <div style="padding:18px;">
+                <div style="background:#fef2f2; border:1.5px solid #fca5a5; border-radius:10px; padding:12px 14px; margin-bottom:14px; color:#991b1b; font-size:0.92rem; line-height:1.5;">
+                    <b>האם אתה בטוח שברצונך למחוק הזמנה זו?</b><br>
+                    ההזמנה תימחק ולא ניתן יהיה לשחזר אותה.
+                </div>
+                <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:9px; padding:10px 14px; margin-bottom:14px; font-size:0.88rem; color:#1e293b; line-height:1.6;">
+                    <div>🔢 <b>הזמנה:</b> #${escapeXml(String(ord.orderNumber))}</div>
+                    <div>🏢 <b>לקוח:</b> ${escapeXml(ord.businessName || '-')}</div>
+                    <div>📁 <b>פרויקט:</b> ${escapeXml(ord.clientLabel || '-')}</div>
+                    <div>📦 <b>סוגי פרופילים:</b> ${itemsCount}</div>
+                </div>
+                <label style="display:flex; align-items:center; gap:9px; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:9px; padding:10px 12px; cursor:pointer; font-weight:bold; font-size:0.9rem; color:#92400e;">
+                    <input type="checkbox" id="confirmDeleteOrderCheckbox" onchange="var b=document.getElementById('btnConfirmExecuteDeleteOrder'); b.disabled=!this.checked; b.style.opacity=this.checked?'1':'0.5'; b.style.cursor=this.checked?'pointer':'not-allowed';" style="width:18px; height:18px;">
+                    <span>אני מאשר שברצוני למחוק את הזמנה #${escapeXml(String(ord.orderNumber))} לצמיתות</span>
+                </label>
+            </div>
+            <div style="padding:12px 18px; background:#f1f5f9; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; gap:10px;">
+                <button type="button" onclick="closeDeleteOrderConfirmModal()" style="flex:1; background:#475569; color:#fff; border:none; padding:10px 14px; border-radius:8px; font-weight:bold; cursor:pointer;">ביטול, אל תמחק</button>
+                <button type="button" id="btnConfirmExecuteDeleteOrder" disabled onclick="confirmExecuteDeleteOrder()" style="flex:1; background:#dc2626; color:#fff; border:none; padding:10px 14px; border-radius:8px; font-weight:bold; opacity:0.5; cursor:not-allowed;">🗑️ מחק הזמנה</button>
+            </div>
+        </div>
+    `;
+    ov.style.display = 'flex';
+    return false;
+}
+window.deleteOrderFromAdmin = deleteOrderFromAdmin;
+
+function closeDeleteOrderConfirmModal() {
+    _pendingDeleteOrderNumber = null;
+    const ov = document.getElementById('confirmDeleteOrderModalOverlay');
+    if (ov) ov.style.display = 'none';
+}
+window.closeDeleteOrderConfirmModal = closeDeleteOrderConfirmModal;
+
+function confirmExecuteDeleteOrder() {
+    const cb = document.getElementById('confirmDeleteOrderCheckbox');
+    const num = _pendingDeleteOrderNumber;
+    if (!num || !cb || !cb.checked) return false;
+    closeDeleteOrderConfirmModal();
+    return executeDeleteOrderFromAdmin(num);
+}
+window.confirmExecuteDeleteOrder = confirmExecuteDeleteOrder;
+
+function executeDeleteOrderFromAdmin(orderNumber) {
     loadOrdersRepositoryData();
     const ord = ordersRepository.find(o => o.orderNumber === orderNumber);
     if (!ord) return false;
