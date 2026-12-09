@@ -2886,22 +2886,8 @@
 
     /* =========================================================
        8. עיצוב ברור ומסודר של פקדי בחירת פרופיל (2x2 עם תוויות קבועות ליחידות, אורך במטר וצבע נבחר)
-       + סגירה נוחה של חלון הסל בטלפון + הסתרת QR לקוח מלקוחות + הסתרת לוגו צף של Netlify
+       + סגירה נוחה של חלון הסל בטלפון + הסתרת QR לקוח מלקוחות
        ========================================================= */
-    /* הסתרת אלמנטים צפים של Netlify אם מוזרקים לדף */
-    iframe[src*="netlify" i],
-    div[id*="netlify" i]:not(#main-app):not(#welcome-screen),
-    div[class*="netlify" i]:not(#main-app):not(#welcome-screen),
-    [data-netlify-deploy-drawer],
-    .netlify-drawer,
-    #netlify-identity-widget {
-        display: none !important;
-        visibility: hidden !important;
-        pointer-events: none !important;
-        width: 0 !important;
-        height: 0 !important;
-        opacity: 0 !important;
-    }
 
     /* הסתרת QR עצמי של לקוח וכפתור קובץ הקמת לקוח ל-Priority ממי שאינו מנהל */
     body:not(.admin-mode) #custLoggedPriorityQrBox,
@@ -3643,7 +3629,7 @@ window.__klilPendingCalls = window.__klilPendingCalls || [];
         </div>
         <div class="mgr-modal-body" style="padding: 18px; background: #f8fafc; text-align: right;">
             <div style="background:#ecfdf5; border:1.5px solid #34d399; color:#065f46; border-radius:10px; padding:12px 14px; font-size:0.88rem; margin-bottom:14px; line-height:1.5;">
-                🛡️ <b>הגנת נתונים אוטומטית פעילה:</b> כל הלקוחות, הפרופילים החדשים והערוכים, וכל היסטוריית ההזמנות נשמרים אוטומטית גם בזיכרון האתר וגם בכספת פנימית (IndexedDB), כך ששדרוג קבצי האתר ב-Netlify לא מוחק אותם.
+                🛡️ <b>הגנת נתונים אוטומטית פעילה:</b> כל הלקוחות, הפרופילים החדשים והערוכים, וכל היסטוריית ההזמנות נשמרים אוטומטית גם בזיכרון האתר וגם בכספת פנימית (IndexedDB), כך ששדרוג קבצי האתר ב-GitHub לא מוחק אותם.
             </div>
             <div id="klilVaultBackupStatsBox" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; background:#fff; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px; font-size:0.88rem; color:#002060; margin-bottom:14px;"></div>
             <div style="display:flex; flex-direction:column; gap:10px;">
@@ -4529,7 +4515,7 @@ function downloadExcelFileOnly() {
     document.getElementById('btnShareWhatsApp').style.display = 'flex';
 }
 
-const BASE_ORDER_URL = 'https://klilorder.netlify.app/';
+const BASE_ORDER_URL = 'https://adihazot-bot.github.io/adihazut.github.io/';
 
 function toB64Url(str) {
     const uint8 = new TextEncoder().encode(str);
@@ -5140,13 +5126,15 @@ function deleteCurrentlyEditedProfile() {
 window.deleteCurrentlyEditedProfile = deleteCurrentlyEditedProfile;
 
 </script>
-<script src="supabase-config.js?v=20261129_1940"></script>
-<script src="klil-storage.js?v=20261129_1940"></script>
-<script src="load-products.js?v=20261129_1940"></script>
-<script src="catalog-modal.js?v=20261129_1940"></script>
+<script src="supabase-js.umd.js?v=20261209_1"></script>
+<script src="supabase-config.js?v=20261209_1"></script>
+<script src="klil-storage.js?v=20261209_1"></script>
+<script src="load-products.js?v=20261209_1"></script>
+<script src="catalog-modal.js?v=20261209_1"></script>
 <!-- KLIL_AUTH_JS_START -->
-<script src="klil-catalog-data.js?v=20261129_1940" defer></script>
-<script src="klil-app-core.js?v=20261129_1940" defer></script>
+<script src="klil-catalog-data.js?v=20261209_1" defer></script>
+<script src="klil-app-core.js?v=20261209_1" defer></script>
 <!-- KLIL_AUTH_JS_END -->
+<script src="klil-sync.js?v=20261209_1" defer></script>
 </body>
 </html>

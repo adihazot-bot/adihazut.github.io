@@ -177,28 +177,7 @@
             }
         }
 
-        // 3. הזמנות (orders) + מונה רץ (orderSeq)
-        if (Array.isArray(bundle.orders) && bundle.orders.length > 0) {
-            const cur = readLocalKey(KEYS.ORDERS, []);
-            const merged = mergeArraysByKey(
-                cur,
-                bundle.orders,
-                o => String(o.orderNumber || o.id || '').trim().toUpperCase(),
-                (curItem, incItem) => {
-                    const revCur = Number(curItem.revision) || 1;
-                    const revInc = Number(incItem.revision) || 1;
-                    const tCur = Number(curItem._updatedAtMs) || 0;
-                    const tInc = Number(incItem._updatedAtMs) || 0;
-                    return (revInc > revCur) || (tInc >= tCur);
-                }
-            ).sort((a, b) => (Number(b.orderSeq) || 0) - (Number(a.orderSeq) || 0));
-            const oldJson = JSON.stringify(cur);
-            const newJson = JSON.stringify(merged);
-            if (oldJson !== newJson) {
-                writeLocalKey(KEYS.ORDERS, newJson);
-                changed = true;
-            }
-        }
+        // 3. הזמנות: מסונכרנות דרך טבלת orders (klil-sync.js) ולא כאן. נשאר רק מונה רץ (orderSeq)
         if (bundle.orderSeq) {
             const curSeq = parseInt(readLocalKey(KEYS.ORDER_SEQ, '1004'), 10) || 1004;
             const incSeq = parseInt(bundle.orderSeq, 10) || 1004;
@@ -342,7 +321,7 @@
 
     async function pullAllFromCloud(forceNow) {
         const now = Date.now();
-        if (!forceNow && (now - _lastStatePollMs < 4000)) return false;
+        if (!forceNow && (now - _lastStatePollMs < 8000)) return false;
         _lastStatePollMs = now;
         let anyChanged = false;
 
@@ -350,7 +329,7 @@
         const client = hasValidSupabaseClient();
         if (client) {
             try {
-                const { data: rows, error } = await client.from(SUPABASE_STATE_TABLE).select('*');
+                const { data: rows, error } = await client.from(SUPABASE_STATE_TABLE).select('*').in('state_key', ['adminUsers','customers','orderSeq','profileEdits','favorites','auditLog','colorSkus']);
                 if (!error && Array.isArray(rows) && rows.length > 0) {
                     const bundle = {};
                     rows.forEach(r => {
@@ -426,7 +405,6 @@
         const bundle = {
             adminUsers: readLocalKey(KEYS.ADMIN_USERS, []),
             customers: readLocalKey(KEYS.CUSTOMERS, []),
-            orders: readLocalKey(KEYS.ORDERS, []),
             orderSeq: readLocalKey(KEYS.ORDER_SEQ, '1004'),
             profileEdits: readLocalKey(KEYS.PROFILE_EDITS, { edits: {}, deleted: [] }),
             favorites: readLocalKey(KEYS.FAVORITES, {}),
@@ -436,7 +414,7 @@
         return publishStatePacketToCloud(bundle);
     }
 
-    setInterval(function() { if (!document.hidden) pullAllFromCloud(false); }, 4000);
+    setInterval(function() { if (!document.hidden) pullAllFromCloud(false); }, 10000);
 
     window.KlilStorage = {
         __initialized: true,
