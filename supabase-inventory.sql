@@ -149,3 +149,7 @@ GRANT EXECUTE ON FUNCTION public.klil_stock_list(TEXT, BIGINT) TO anon, authenti
 GRANT EXECUTE ON FUNCTION public.klil_stock_add(TEXT, JSONB) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.klil_stock_cancel(TEXT, BIGINT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.klil_stock_set_min(TEXT, JSONB) TO anon, authenticated;
+
+-- חסימת גישה ישירה לטבלאות המלאי (רק דרך הפונקציות למעלה)
+REVOKE ALL ON public.stock_movements FROM anon, authenticated;
+REVOKE ALL ON public.stock_settings FROM anon, authenticated;
