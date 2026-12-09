@@ -2889,6 +2889,16 @@
        + סגירה נוחה של חלון הסל בטלפון + הסתרת QR לקוח מלקוחות
        ========================================================= */
 
+    /* מנהל (כולל המנהל הראשי) הוא רק מנהל: אין לו כרטיס לקוח, הזמנות אישיות, מחירון אישי או תהליך הזמנה במסך הראשי.
+       הזמנה בשם לקוח נעשית ממרכז הניהול (פתיחת לקוח בלשונית נפרדת). */
+    body.admin-mode #custLoggedPriorityQrBox,
+    body.admin-mode #custLoggedContactSubLabel,
+    body.admin-mode .cust-only-home,
+    body.admin-mode #welcomeStep2InputsWrapper,
+    body.admin-mode #welcome-screen .btn-start {
+        display: none !important;
+    }
+
     /* הסתרת QR עצמי של לקוח וכפתור קובץ הקמת לקוח ל-Priority ממי שאינו מנהל */
     body:not(.admin-mode) #custLoggedPriorityQrBox,
     body:not(.admin-mode) #btnWelcomeCustPriorityQr,
@@ -3375,7 +3385,7 @@ window.__klilPendingCalls = window.__klilPendingCalls || [];
                     </div>
                     <div id="custLoggedPriorityQrBox" style="margin-top:8px; background:#ffffff; border:1.5px solid #0f766e; border-radius:8px; padding:8px 10px; display:flex; align-items:center; justify-content:space-between; gap:10px;"></div>
                 </div>
-                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:8px;">
+                <div class="cust-only-home" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:8px;">
                     <button type="button" onclick="openMyOrdersModal()" style="width:100%; background:#1a5276; color:#fff; border:none; padding:8px 10px; border-radius:8px; font-size:0.88rem; font-weight:bold; cursor:pointer; display:flex; justify-content:center; align-items:center; gap:5px;">
                         📋 ההזמנות שלי (<span id="welcomeMyOrdersCount">0</span>)
                     </button>
@@ -3384,7 +3394,7 @@ window.__klilPendingCalls = window.__klilPendingCalls || [];
                         🪪 QR כרטיס לקוח ל-Priority
                     </button>
                 </div>
-                <button type="button" onclick="openCustomerChatModal()" style="width:100%; background:#128c7e; color:#fff; border:none; padding:9px 12px; border-radius:8px; font-size:0.92rem; font-weight:bold; cursor:pointer; display:flex; justify-content:center; align-items:center; gap:8px;">
+                <button type="button" class="cust-only-home" onclick="openCustomerChatModal()" style="width:100%; background:#128c7e; color:#fff; border:none; padding:9px 12px; border-radius:8px; font-size:0.92rem; font-weight:bold; cursor:pointer; display:flex; justify-content:center; align-items:center; gap:8px;">
                     <span>💬 צ'אט אונליין מול מנהל ההזמנות</span>
                     <span id="welcomeChatUnreadBadge" class="chat-unread-pill" style="display:none;">0</span>
                 </button>
@@ -5116,16 +5126,16 @@ function deleteCurrentlyEditedProfile() {
 window.deleteCurrentlyEditedProfile = deleteCurrentlyEditedProfile;
 
 </script>
-<script src="supabase-js.umd.js?v=20261209_4"></script>
-<script src="supabase-config.js?v=20261209_4"></script>
-<script src="klil-storage.js?v=20261209_4"></script>
-<script src="load-products.js?v=20261209_4"></script>
-<script src="catalog-modal.js?v=20261209_4"></script>
+<script src="supabase-js.umd.js?v=20261209_5"></script>
+<script src="supabase-config.js?v=20261209_5"></script>
+<script src="klil-storage.js?v=20261209_5"></script>
+<script src="load-products.js?v=20261209_5"></script>
+<script src="catalog-modal.js?v=20261209_5"></script>
 <!-- KLIL_AUTH_JS_START -->
-<script src="klil-catalog-data.js?v=20261209_4" defer></script>
-<script src="klil-app-core.js?v=20261209_4" defer></script>
+<script src="klil-catalog-data.js?v=20261209_5" defer></script>
+<script src="klil-app-core.js?v=20261209_5" defer></script>
 <!-- KLIL_AUTH_JS_END -->
-<script src="klil-sync.js?v=20261209_4" defer></script>
-<script src="klil-auth.js?v=20261209_4" defer></script>
+<script src="klil-sync.js?v=20261209_5" defer></script>
+<script src="klil-auth.js?v=20261209_5" defer></script>
 </body>
 </html>
