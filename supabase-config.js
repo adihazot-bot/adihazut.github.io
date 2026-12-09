@@ -1,6 +1,7 @@
 // הגדרות חיבור ל-Supabase - קליל גולן
+// הערה: מפתח anon (JWT) ולא sb_publishable, כי הספרייה שולחת אותו גם ב-Authorization והשרת דוחה מפתח מהסוג החדש (401).
 const SUPABASE_URL = "https://ovmtaeqstvrmmecyskka.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_uhvTTuo8SDtM0YK2i7oZBw_pcvmnknQ";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXRhZXFzdHZybW1lY3lza2thIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NzM3MjksImV4cCI6MjExMTU0OTcyOX0.UJfktngfTDMFyMl-SUdtH_hRiUnJpiEdNnnm3hkJjfU";
 const STORAGE_BASE_URL = "https://ovmtaeqstvrmmecyskka.supabase.co/storage/v1/object/public/product-images/";
 
 window.SUPABASE_URL = SUPABASE_URL;
