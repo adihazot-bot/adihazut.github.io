@@ -242,7 +242,7 @@
         var s = document.createElement('style');
         s.id = 'klilInvCss';
         s.textContent = [
-            '#mgrTabInventory{direction:rtl;}',
+            '#mgrTabInventory{direction:rtl;flex:1 1 0%;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;box-sizing:border-box;}',
             '#mgrTabInventory .inv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px;}',
             '#mgrTabInventory .inv-kpi{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;}',
             '#mgrTabInventory .inv-kpi b{display:block;font-size:1.35rem;color:#002060;}',
