@@ -3364,40 +3364,7 @@ window.saveProfileFromForm = async function() {
     );
     switchMgrTab('list');
 
-    if (client) {
-        try {
-            const numWeight = parseFloat(newWeight) || 0;
-            const payload = {
-                name: newDesc,
-                product_number: newSku || null,
-                weight_per_6m: numWeight
-            };
-            if (catName) payload.category = catName;
-            if (uploadedStorageUrl) payload.image_url = uploadedStorageUrl;
-
-            let dbRes = null;
-            if (supaId) {
-                dbRes = await client.from('products').update(payload).eq('id', supaId).select('id');
-            }
-            if ((!dbRes || (!dbRes.error && (!dbRes.data || dbRes.data.length === 0))) && (oldDesc || newDesc)) {
-                dbRes = await client.from('products').update(payload).eq('name', oldDesc || newDesc).select('id');
-            }
-            if ((!dbRes || (!dbRes.error && (!dbRes.data || dbRes.data.length === 0))) && (oldSku || newSku)) {
-                dbRes = await client.from('products').update(payload).eq('product_number', oldSku || newSku).select('id');
-            }
-            if (!dbRes || (!dbRes.error && (!dbRes.data || dbRes.data.length === 0))) {
-                dbRes = await client.from('products').insert(payload).select('id');
-            }
-            if (dbRes && !dbRes.error && Array.isArray(dbRes.data) && dbRes.data[0] && dbRes.data[0].id && updatedRow) {
-                updatedRow.dataset.supaId = String(dbRes.data[0].id);
-            }
-            if (dbRes && dbRes.error) {
-                reportSupabaseWriteError('עדכון פרופיל בטבלת products', dbRes.error);
-            }
-        } catch (e) {
-            reportSupabaseWriteError('עדכון פרופיל בטבלת products', e);
-        }
-    }
+    // הפרופיל נשמר בשרת דרך klil-catalog-sync.js (טבלת catalog_profiles). טבלת products הישנה לא בשימוש.
     return true;
 };
 
