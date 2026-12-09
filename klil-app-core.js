@@ -12016,6 +12016,7 @@ function applyCloudChatPacket(pkt) {
 window.applyCloudChatPacket = applyCloudChatPacket;
 
 async function publishCloudChatPacket(pkt) {
+    return; // בוטל: ntfy.sh הוא שירות ציבורי. הצ'אט מסונכרן דרך השרת (klil-sync.js)
     try {
         const rawJson = JSON.stringify(pkt);
         if (rawJson.length <= 3200) {
@@ -12048,6 +12049,7 @@ async function publishCloudChatPacket(pkt) {
 }
 
 async function pollCloudChatMessages(sinceWindow = '12h') {
+    return false; // בוטל: הצ'אט נמשך מהשרת (klil-sync.js)
     const now = Date.now();
     if (now - _chatCloudLastPollTime < 8000) return; // מניעת הצפת בקשות 429!
     _chatCloudLastPollTime = now;
@@ -12082,6 +12084,7 @@ function scheduleCloudChatReconnect() {
 }
 
 function startCloudChatRealtimeStream(forceRestart = false) {
+    return; // בוטל: עדכון חי מגיע מהשרת (klil-sync.js)
     if (typeof window.EventSource !== 'function') return;
     if (_chatCloudEventSource && !forceRestart) {
         if (_chatCloudEventSource.readyState === 0 || _chatCloudEventSource.readyState === 1) return;
