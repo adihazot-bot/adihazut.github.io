@@ -9,8 +9,13 @@ window.STORAGE_BASE_URL = STORAGE_BASE_URL;
 
 if (typeof window.supabase !== 'undefined' && typeof window.supabase.createClient === 'function') {
     try {
-        window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+            realtime: { params: { eventsPerSecond: 20 } }
+        });
     } catch (e) {
         console.warn('Supabase client init warning:', e);
     }
 }
+
+if (!window.supabaseClient) { console.error('[Klil] ספריית Supabase לא נטענה - אין סנכרון ענן!'); }

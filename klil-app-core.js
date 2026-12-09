@@ -1287,7 +1287,7 @@ function safeRemoveStorage(key, useSession = false) {
 }
 // =========================================================
 // 0. כספת נתונים תמידית (IndexedDB + localStorage + מיגרציית גרסאות + גיבוי ושחזור מלא)
-// מבטיחה שכל שדרוג של האתר ב-Netlify לעולם לא יפגע בלקוחות, בפרופילים, בעדכונים ובהיסטוריית ההזמנות!
+// מבטיחה שכל שדרוג של האתר ב-GitHub לעולם לא יפגע בלקוחות, בפרופילים, בעדכונים ובהיסטוריית ההזמנות!
 // =========================================================
 const KLIL_PERSISTENT_VAULT_DB = 'klil_golan_persistent_vault_v1';
 const KLIL_VAULT_STORE = 'state_store';
@@ -5742,103 +5742,7 @@ function loadOrdersRepositoryData() {
         }
     } catch (e) {}
 
-    ordersRepository = [
-        {
-            id: 1001,
-            orderNumber: 'KG-1001',
-            orderSeq: 1001,
-            customerUsername: 'לקוח1',
-            businessName: 'אלומיניום הגולן בע״מ',
-            deliveryLocation: 'אזור תעשייה קצרין',
-            clientLabel: 'פרויקט וילה רמת הגולן',
-            defaultColor: 'לבן',
-            orderNotes: 'נא לתאם אספקה עם מנהל העבודה בטלפון לפני הגעה',
-            supplierNotes: '',
-            deliveredDate: '',
-            deliveredDateIso: '',
-            items: [
-                { itemId: '1', desc: 'תעלה 80X40X1.4', cat: 'KGA6001', qty: 10, length: 6, color: 'לבן', weight: 35.88, note: 'לפרויקט רמת הגולן - קומה א' },
-                { itemId: '2', desc: 'פינה לפנל 5', cat: 'KGA6002', qty: 5, length: 6, color: 'לבן', weight: 47.13, note: '' }
-            ],
-            totalUnits: 15,
-            totalWeight: 83.01,
-            status: 'לא טופל',
-            revision: 1,
-            createdAt: '09.11.2026, 10:15',
-            updatedAt: '09.11.2026, 10:15'
-        },
-        {
-            id: 1002,
-            orderNumber: 'KG-1002',
-            orderSeq: 1002,
-            customerUsername: 'לקוח1',
-            businessName: 'אלומיניום הגולן בע״מ',
-            deliveryLocation: 'אזור תעשייה קצרין',
-            clientLabel: 'פרויקט הרצליה פיתוח',
-            defaultColor: 'שחור 9005',
-            orderNotes: 'גמר שחור מגורען 9005',
-            supplierNotes: 'נשלח למצבעת הגליל - צפי חזרה יום ד׳',
-            deliveredDate: '',
-            deliveredDateIso: '',
-            items: [
-                { itemId: '3', desc: 'פרופיל פינה 54', cat: 'KGA6003', qty: 20, length: 6, color: 'שחור 9005', weight: 63.12, note: 'צבע שחור מגורען' }
-            ],
-            totalUnits: 20,
-            totalWeight: 63.12,
-            status: 'נשלח לצבע',
-            revision: 1,
-            createdAt: '08.11.2026, 14:30',
-            updatedAt: '09.11.2026, 09:00'
-        },
-        {
-            id: 1003,
-            orderNumber: 'KG-1003',
-            orderSeq: 1003,
-            customerUsername: 'לקוח2',
-            businessName: 'פרופילי הצפון בע״מ',
-            deliveryLocation: 'אזור תעשייה כרמיאל',
-            clientLabel: 'פרויקט נהריה הירוקה',
-            defaultColor: 'אפור 7016',
-            orderNotes: 'להעמיס למשאית בוקר',
-            supplierNotes: 'בליקוט במחסן',
-            deliveredDate: '',
-            deliveredDateIso: '',
-            items: [
-                { itemId: '4', desc: 'קודקוד 150', cat: 'KGA6004', qty: 30, length: 6, color: 'אפור 7016', weight: 52.20, note: '' }
-            ],
-            totalUnits: 30,
-            totalWeight: 52.20,
-            status: 'בטיפול',
-            revision: 1,
-            createdAt: '07.11.2026, 12:00',
-            updatedAt: '09.11.2026, 11:30'
-        },
-        {
-            id: 1004,
-            orderNumber: 'KG-1004',
-            orderSeq: 1004,
-            customerUsername: 'לקוח1',
-            businessName: 'אלומיניום הגולן בע״מ',
-            deliveryLocation: 'אזור תעשייה קצרין',
-            clientLabel: 'פרויקט כרמיאל מזרח',
-            defaultColor: 'לבן',
-            orderNotes: 'סופק במלואו לאתר הלקוח',
-            supplierNotes: 'סופק עם תעודת משלוח 44812',
-            deliveredDate: '05/11/2026',
-            deliveredDateIso: '2026-11-05',
-            items: [
-                { itemId: '1', desc: 'תעלה 80X40X1.4', cat: 'KGA6001', qty: 8, length: 6, color: 'לבן', weight: 28.70, note: '' }
-            ],
-            totalUnits: 8,
-            totalWeight: 28.70,
-            status: 'סופק',
-            revision: 1,
-            createdAt: '03.11.2026, 11:00',
-            updatedAt: '05.11.2026, 15:20'
-        }
-    ];
-    try { safeSetStorage(STORAGE_KEY_ORDER_SEQ, '1004'); } catch (e) {}
-    saveOrdersRepositoryData();
+    ordersRepository = [];
 }
 
 function saveOrdersRepositoryData(skipCloudPush = false) {
@@ -5847,10 +5751,7 @@ function saveOrdersRepositoryData(skipCloudPush = false) {
     try {
         safeSetStorage(STORAGE_KEY_ORDERS, JSON.stringify(ordersRepository));
     } catch (e) {}
-    if (!skipCloudPush && window.KlilStorage) {
-        const curSeq = safeGetStorage(STORAGE_KEY_ORDER_SEQ) || '1004';
-        window.KlilStorage.pushEntity('orders', ordersRepository, { orderSeq: curSeq });
-    }
+    // הזמנות מסונכרנות דרך טבלת orders ב-Supabase (KlilSync), לא דרך klil_app_state
 }
 
 function allocateNextUniqueOrderNumber() {
@@ -6029,50 +5930,7 @@ async function syncCustomersAndOrdersWithSupabase() {
     } catch (e) {}
 
     try {
-        let { data: supaOrders, error: ordErr } = await client.from('orders').select('*').is('deleted_at', null).order('id', { ascending: false }).limit(500);
-        if (ordErr) {
-            const retryOrd = await client.from('orders').select('*').order('id', { ascending: false }).limit(500);
-            supaOrders = retryOrd.data;
-            ordErr = retryOrd.error;
-        }
-        if (!ordErr && Array.isArray(supaOrders) && supaOrders.length > 0) {
-            loadOrdersRepositoryData();
-            const byNum = new Map();
-            ordersRepository.forEach(o => byNum.set(o.orderNumber, o));
-            supaOrders.forEach(so => {
-                const existingLocal = byNum.get(so.order_number);
-                if (existingLocal && (Number(existingLocal.revision) || 1) > (Number(so.revision) || 1)) {
-                    return; // שמור על הגרסה המקומית החדשה יותר ואל תדרוס!
-                }
-                const dIso = so.delivered_date || '';
-                byNum.set(so.order_number, {
-                    id: so.id,
-                    orderNumber: so.order_number,
-                    orderSeq: so.order_seq || parseInt(String(so.order_number).replace(/\D/g, ''), 10) || 1001,
-                    customerUsername: so.customer_username,
-                    businessName: so.business_name,
-                    deliveryLocation: so.delivery_location || '',
-                    clientLabel: so.client_label || '',
-                    defaultColor: so.default_color || 'לבן',
-                    orderNotes: so.order_notes || '',
-                    supplierNotes: so.supplier_notes || '',
-                    deliveredDateIso: dIso,
-                    deliveredDate: formatIsoDateToDisplay(dIso),
-                    items: Array.isArray(so.items) ? so.items : [],
-                    totalUnits: Number(so.total_units) || 0,
-                    totalWeight: Number(so.total_weight) || 0,
-                    status: normalizeStatusToFiveStages(so.status),
-                    revision: Number(so.revision) || 1,
-                    createdAt: so.created_at || new Date().toLocaleString('he-IL'),
-                    updatedAt: so.updated_at || new Date().toLocaleString('he-IL')
-                });
-            });
-            ordersRepository = Array.from(byNum.values()).sort((a, b) => (b.orderSeq || 0) - (a.orderSeq || 0));
-            saveOrdersRepositoryData();
-            updateCustomerOrdersCountBadge();
-            renderInlineOrdersPanel();
-            renderAdminOrdersRepository();
-        }
+        if (window.KlilSync && typeof window.KlilSync.pullOrders === 'function') await window.KlilSync.pullOrders(true);
     } catch (e) {}
 }
 
@@ -8032,29 +7890,7 @@ async function saveOrUpdateOrderInRepository() {
     saveOrdersRepositoryData();
     updateCustomerOrdersCountBadge();
 
-    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
-    if (client) {
-        try {
-            await client.from('orders').upsert({
-                order_number: orderRecord.orderNumber,
-                order_seq: orderRecord.orderSeq,
-                customer_username: orderRecord.customerUsername,
-                business_name: orderRecord.businessName,
-                delivery_location: orderRecord.deliveryLocation,
-                client_label: orderRecord.clientLabel,
-                default_color: orderRecord.defaultColor,
-                order_notes: orderRecord.orderNotes || '',
-                supplier_notes: orderRecord.supplierNotes || '',
-                delivered_date: orderRecord.deliveredDateIso || orderRecord.deliveredDate || '',
-                items: orderRecord.items,
-                total_units: orderRecord.totalUnits,
-                total_weight: orderRecord.totalWeight,
-                status: orderRecord.status,
-                revision: orderRecord.revision,
-                updated_at: new Date().toISOString()
-            }, { onConflict: 'order_number' });
-        } catch (e) {}
-    }
+    if (window.KlilSync) await window.KlilSync.pushOrder(orderRecord);
 
     return orderRecord;
 }
@@ -8260,7 +8096,7 @@ async function saveSidebarInlineOrderEdit() {
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
         try {
-            await client.from('orders').update({
+            await (window.KlilSync ? window.KlilSync.updateOrderFields(existing.orderNumber, {
                 client_label: existing.clientLabel,
                 order_notes: existing.orderNotes,
                 items: existing.items,
@@ -8268,7 +8104,7 @@ async function saveSidebarInlineOrderEdit() {
                 total_weight: existing.totalWeight,
                 revision: existing.revision,
                 updated_at: new Date().toISOString()
-            }).eq('order_number', existing.orderNumber);
+            }) : null);
         } catch (e) {}
     }
     return true;
@@ -8546,7 +8382,7 @@ async function saveLargeOrderViewEditModal() {
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
         try {
-            const { error } = await client.from('orders').update({
+            const { error } = await (window.KlilSync ? window.KlilSync.updateOrderFields(existing.orderNumber, {
                 client_label: existing.clientLabel,
                 order_notes: existing.orderNotes,
                 items: existing.items,
@@ -8554,7 +8390,7 @@ async function saveLargeOrderViewEditModal() {
                 total_weight: existing.totalWeight,
                 revision: existing.revision,
                 updated_at: new Date().toISOString()
-            }).eq('order_number', existing.orderNumber);
+            }) : null);
             if (error) reportSupabaseWriteError('עדכון הזמנה בחלון גדול', error);
         } catch (e) {
             reportSupabaseWriteError('עדכון הזמנה בחלון גדול', e);
@@ -9494,29 +9330,7 @@ async function saveSupplierEditedOrder() {
     closeSupplierOrderEditor();
     showToast(`✅ השינויים בהזמנה #${savedOrd.orderNumber} נשמרו בהצלחה! (ה-QR עודכן אוטומטית)`, 'success');
 
-    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
-    if (client) {
-        try {
-            await client.from('orders').upsert({
-                order_number: savedOrd.orderNumber,
-                order_seq: savedOrd.orderSeq,
-                customer_username: savedOrd.customerUsername,
-                business_name: savedOrd.businessName,
-                delivery_location: savedOrd.deliveryLocation,
-                client_label: savedOrd.clientLabel,
-                default_color: savedOrd.defaultColor,
-                order_notes: savedOrd.orderNotes || '',
-                supplier_notes: savedOrd.supplierNotes || '',
-                delivered_date: savedOrd.deliveredDateIso || savedOrd.deliveredDate || '',
-                items: savedOrd.items,
-                total_units: savedOrd.totalUnits,
-                total_weight: savedOrd.totalWeight,
-                status: savedOrd.status,
-                revision: savedOrd.revision,
-                updated_at: new Date().toISOString()
-            }, { onConflict: 'order_number' });
-        } catch (e) {}
-    }
+    if (window.KlilSync) await window.KlilSync.pushOrder(savedOrd);
 }
 
 const origBuildOrderSheetData = window.buildOrderSheetData;
@@ -11319,11 +11133,11 @@ async function updateOrderStatusFromAdmin(orderNumber, newStatus) {
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
         try {
-            await client.from('orders').update({
+            await (window.KlilSync ? window.KlilSync.updateOrderFields(orderNumber, {
                 status: newStatus,
                 delivered_date: ord.deliveredDateIso || ord.deliveredDate || '',
                 updated_at: new Date().toISOString()
-            }).eq('order_number', orderNumber);
+            }) : null);
         } catch (e) { reportSupabaseWriteError('עדכון סטטוס הזמנה', e); }
     }
 }
@@ -11361,11 +11175,11 @@ async function updateOrderDeliveredDateFromAdmin(orderNumber, isoDateVal) {
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
         try {
-            await client.from('orders').update({
+            await (window.KlilSync ? window.KlilSync.updateOrderFields(orderNumber, {
                 status: ord.status,
                 delivered_date: ord.deliveredDateIso || '',
                 updated_at: new Date().toISOString()
-            }).eq('order_number', orderNumber);
+            }) : null);
         } catch (e) { reportSupabaseWriteError('עדכון תאריך אספקה', e); }
     }
 }
@@ -11389,10 +11203,10 @@ async function updateOrderSupplierNotesFromAdmin(orderNumber, val) {
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
         try {
-            await client.from('orders').update({
+            await (window.KlilSync ? window.KlilSync.updateOrderFields(orderNumber, {
                 supplier_notes: ord.supplierNotes,
                 updated_at: new Date().toISOString()
-            }).eq('order_number', orderNumber);
+            }) : null);
         } catch (e) { reportSupabaseWriteError('עדכון הערת ספק', e); }
     }
 }
@@ -12548,38 +12362,6 @@ function loadChatMessagesData(forceReload = false) {
     } catch (e) {}
 
     chatMessagesList = [
-        {
-            id: 5001,
-            sentAtMs: 0,
-            threadUsername: 'לקוח1',
-            businessName: 'אלומיניום הגולן בע״מ',
-            senderRole: 'customer',
-            senderName: 'דוד כהן (אלומיניום הגולן בע״מ)',
-            messageType: 'text',
-            textContent: 'שלום, שלחתי את הזמנה #KG-1001. נשמח לעדכון לגבי מועד הליקוט והאספקה.',
-            orderNumber: 'KG-1001',
-            replyToId: null,
-            replyToPreview: '',
-            readByAdmin: true,
-            readByCustomer: true,
-            timestamp: '09/11/2026, 10:18'
-        },
-        {
-            id: 5002,
-            sentAtMs: 0,
-            threadUsername: 'לקוח1',
-            businessName: 'אלומיניום הגולן בע״מ',
-            senderRole: 'admin',
-            senderName: 'מוקד מעקב הזמנות (קליל גולן)',
-            messageType: 'text',
-            textContent: 'שלום דוד, ההזמנה #KG-1001 נקלטה במערכת. אנחנו מכינים אותה ונעדכן אותך מיד עם היציאה לאספקה!',
-            orderNumber: 'KG-1001',
-            replyToId: 5001,
-            replyToPreview: 'דוד כהן: שלום, שלחתי את הזמנה #KG-1001...',
-            readByAdmin: true,
-            readByCustomer: true,
-            timestamp: '09/11/2026, 10:22'
-        }
     ];
     _chatMessagesLoaded = true;
     flushChatMessagesToStorage(false);
