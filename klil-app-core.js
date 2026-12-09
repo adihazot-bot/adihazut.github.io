@@ -4860,7 +4860,7 @@ window.renderPriceControlAuditLogTable = function() {
 
 
 const SUPABASE_PRICE_URL_MAIN = 'https://ovmtaeqstvrmmecyskka.supabase.co';
-const SUPABASE_PRICE_KEY_MAIN = 'sb_publishable_uhvTTuo8SDtM0YK2i7oZBw_pcvmnknQ';
+const SUPABASE_PRICE_KEY_MAIN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXRhZXFzdHZybW1lY3lza2thIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NzM3MjksImV4cCI6MjExMTU0OTcyOX0.UJfktngfTDMFyMl-SUdtH_hRiUnJpiEdNnnm3hkJjfU';
 const SUPABASE_PRICE_STATE_KEY_MAIN = 'price_control_state';
 let _lastSyncedSupabasePriceUpdatedAt = '';
 
