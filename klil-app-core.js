@@ -10376,6 +10376,14 @@ function editAdminUserInManager(adminId) {
     if (a.approved === false) document.getElementById('adminFieldApprovalState').value = 'pending';
     else if (a.active === false) document.getElementById('adminFieldApprovalState').value = 'blocked';
     else document.getElementById('adminFieldApprovalState').value = 'approved';
+    // הטופס נמצא מעל הרשימה: גוללים אליו כדי שיהיה ברור שהעריכה נפתחה
+    try {
+        const card = document.getElementById('adminUserMasterFormCard');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const pwEl = document.getElementById('adminFieldPassword');
+        if (pwEl) setTimeout(() => { try { pwEl.focus({ preventScroll: true }); pwEl.select(); } catch (e) {} }, 350);
+        showToast('✏️ הטופס נפתח למעלה. הסיסמה בשדה "סיסמה": שנה ולחץ "שמור".', 'success');
+    } catch (e) {}
     return true;
 }
 window.editAdminUserInManager = editAdminUserInManager;
