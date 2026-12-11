@@ -325,12 +325,39 @@
         w.__klilCat = true;
         window.renderMgrProfileList = w;
     }
+    // המונה מתעדכן לבד ברגע שהקטלוג נטען או משתנה, בלי לחכות ללחיצה על הלשונית
+    var countTimer = null;
+    function updateCount() {
+        var btn = document.getElementById('mgrTabListBtn');
+        if (!btn) return;
+        var n = document.querySelectorAll('.item-row').length;
+        var txt = n ? '📋 רשימת פרופילים (' + n + ')' : '📋 רשימת פרופילים';
+        if (btn.textContent !== txt) btn.textContent = txt;
+    }
+    function scheduleCount() {
+        if (countTimer) return;
+        countTimer = setTimeout(function () { countTimer = null; updateCount(); }, 300);
+    }
+    function watchCount() {
+        updateCount();
+        try {
+            new MutationObserver(function (muts) {
+                for (var i = 0; i < muts.length; i++) {
+                    var m = muts[i];
+                    if (m.target && m.target.id === 'mgrTabListBtn') continue;
+                    if (m.addedNodes.length || m.removedNodes.length) { scheduleCount(); return; }
+                }
+            }).observe(document.body, { childList: true, subtree: true });
+        } catch (e) {}
+        window.addEventListener('load', updateCount);
+    }
 
     // ---------- הפעלה ----------
     var lastToken = '';
     function boot() {
         wrapSave();
         wrapCount();
+        watchCount();
         takeSnapshot();
         // משיכה מלאה בכל טעינת דף: השרת הוא מקור האמת
         lsSet(SINCE_KEY, null);
