@@ -8446,7 +8446,7 @@ function buildCompactSidebarOrderCardHtml(o) {
         <div class="sidebar-actions-grid">
             <button type="button" class="sidebar-btn" style="background:#0f766e;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">👁️ צפה בהזמנה</button>
             <button type="button" class="sidebar-btn" style="background:#217346;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 טופס הזמנה</button>
-            <button type="button" class="sidebar-btn" style="background:#002060; grid-column:span 2;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)">📄 שכפל הזמנה</button>
+            <button type="button" class="sidebar-btn" style="background:#002060; grid-column:span 2;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
         </div>
         ${inlineEditorHtml}
     `;
@@ -8491,7 +8491,7 @@ function buildCustomerModalOrderCardHtml(o) {
                     : `<button type="button" class="btn-mgr-edit" style="background:#0f766e; padding:8px 12px;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">👁️ צפה בהזמנה</button>
                        <span style="font-size:0.82rem; color:#6d28d9; font-weight:bold; padding:7px 10px; background:#f3e8ff; border:1px solid #c4b5fd; border-radius:8px;">🔒 בטיפול הספק - לא ניתן לשנות</span>`
                 }
-                <button type="button" class="btn-mgr-edit" style="background:#002060; padding:8px 12px;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)">📄 שכפל הזמנה קודמת</button>
+                <button type="button" class="btn-mgr-edit" style="background:#002060; padding:8px 12px;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
                 <button type="button" class="btn-mgr-edit" style="background:#217346; padding:8px 12px;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 הצג / הדפס טופס הזמנה ו-QR</button>
             </div>
         </div>
@@ -8797,7 +8797,7 @@ function loadOrderForEditing(orderNumber, asDuplicateNew = false) {
     renderInlineOrdersPanel();
 
     if (asDuplicateNew) {
-        showToast(`📄 ההזמנה #${ord.orderNumber} שוכפלה לסל כהזמנה חדשה! ערוך כמויות ולחץ "📤 שלח הזמנה לספק".`, 'success');
+        showToast(`🔁 ההזמנה #${ord.orderNumber} הועתקה לסל כהזמנה חדשה! ערוך כמויות ולחץ "📤 שלח הזמנה לספק".`, 'success');
     } else {
         showToast(`✏️ הזמנה #${ord.orderNumber} נטענה לעריכה (עדכון #${activeEditingOrderRevision}). שנה את הפריטים בסל ולחץ "📤 שלח עדכון הזמנה לספק".`, 'info');
     }
