@@ -300,12 +300,13 @@
             '</div>';
         h += '<div class="a-note" style="font-size:0.78rem;color:#64748b;margin:-6px 0 10px;">▲▼ השוואה לתקופה הקודמת באותו אורך.</div>';
 
-        var secs = [['profiles', '🏆 פרופילים'], ['colors', '🎨 צבעים'], ['customers', '👥 לקוחות'], ['lengths', '📏 אורכים'], ['stock', '📦 המלצות מלאי']];
+        var secs = [['profiles', '🏆 פרופילים'], ['colors', '🎨 צבעים'], ['customers', '👥 לקוחות'], ['lengths', '📏 אורכים'], ['stock', '📦 המלצות מלאי'], ['times', '⏱ זמני אספקה']];
         h += '<div class="a-bar">' + secs.map(function (s) {
             return '<button type="button" class="a-btn' + (st.section === s[0] ? ' on' : '') + '" onclick="KlilAnalytics.set(\'section\',\'' + s[0] + '\')">' + s[1] + '</button>';
         }).join('') + '</div>';
 
-        if (!cur.lines.length && st.section !== 'stock') {
+        if (st.section === 'times') h += secTimes(R);
+        else if (!cur.lines.length && st.section !== 'stock') {
             h += '<div class="a-card"><div class="empty">אין הזמנות בתקופה הזאת. נסה "הכול" או טווח אחר.</div></div>';
         } else if (st.section === 'profiles') h += secProfiles(cur, prev, tot);
         else if (st.section === 'colors') h += secColors(cur, prev, tot);
@@ -402,6 +403,106 @@
                 '<td>' + b + '</td><td>' + (r.need60 > 0 ? '<b>' + fmtKg(r.need60) + '</b>' : '–') + '</td></tr>';
         });
         return h + '</tbody></table></div></div>';
+    }
+
+    // ---------- זמני אספקה ----------
+    var STAGES = ['לא טופל', 'בטיפול', 'נשלח לצבע', 'מוכן לאספקה', 'סופק'];
+    function stageOf(s) {
+        try { if (typeof normalizeStatusToFiveStages === 'function') return normalizeStatusToFiveStages(s); } catch (e) {}
+        return String(s || '');
+    }
+    function timeline(o) {
+        // הפעם הראשונה שההזמנה הגיעה לכל שלב
+        var t = {};
+        var created = parseDate(o.createdAt);
+        if (created) t['לא טופל'] = created;
+        (Array.isArray(o.statusHistory) ? o.statusHistory : []).forEach(function (h) {
+            var st_ = stageOf(h && h.s), d = parseDate(h && h.at);
+            if (!d || !st_) return;
+            if (!t[st_] || d < t[st_]) t[st_] = d;
+        });
+        if (!t['סופק'] && stageOf(o.status) === 'סופק' && o.deliveredDateIso) {
+            var dd = parseDate(o.deliveredDateIso);
+            if (dd) t['סופק'] = dd;
+        }
+        return t;
+    }
+    function daysBetween(a, b) { return (a && b) ? Math.max(0, (b - a) / DAY) : null; }
+    function avg(arr) { return arr.length ? arr.reduce(function (x, y) { return x + y; }, 0) / arr.length : null; }
+    function median(arr) {
+        if (!arr.length) return null;
+        var a = arr.slice().sort(function (x, y) { return x - y; }), m = Math.floor(a.length / 2);
+        return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+    }
+    function dTxt(d) {
+        if (d == null) return '–';
+        if (d < 1) { var h = Math.round(d * 24); return h <= 0 ? 'פחות משעה' : h + ' שעות'; }
+        return fmt(d, 1) + ' ימים';
+    }
+    function nextAfter(t, stage) {
+        var i = STAGES.indexOf(stage), best = null;
+        for (var j = i + 1; j < STAGES.length; j++) if (t[STAGES[j]] && (!best || t[STAGES[j]] < best)) best = t[STAGES[j]];
+        return best;
+    }
+    function secTimes(R) {
+        var now = new Date();
+        var inPeriod = [], open = [];
+        getOrders().forEach(function (o) {
+            if (!o || !o.orderNumber) return;
+            var c = parseDate(o.createdAt);
+            if (!c) return;
+            var t = timeline(o), cur = stageOf(o.status);
+            var row = { o: o, c: c, t: t, cur: cur,
+                toStart: daysBetween(c, nextAfter(t, 'לא טופל')),
+                atPainter: t['נשלח לצבע'] ? daysBetween(t['נשלח לצבע'], nextAfter(t, 'נשלח לצבע')) : null,
+                total: daysBetween(c, t['סופק']) };
+            if (cur !== 'סופק') {
+                var since = null;
+                STAGES.forEach(function (s_) { if (t[s_] && (!since || t[s_] > since) && STAGES.indexOf(s_) <= STAGES.indexOf(cur)) since = t[s_]; });
+                row.age = daysBetween(c, now);
+                row.inStage = daysBetween(since || c, now);
+                open.push(row);
+            }
+            if (c >= R.start && c < R.end) inPeriod.push(row);
+        });
+        var tot = inPeriod.filter(function (r) { return r.total != null; }).map(function (r) { return r.total; });
+        var start = inPeriod.filter(function (r) { return r.toStart != null; }).map(function (r) { return r.toStart; });
+        var paint = inPeriod.filter(function (r) { return r.atPainter != null; }).map(function (r) { return r.atPainter; });
+        var h = '<div class="a-kpis">' +
+            '<div class="a-kpi"><b>' + dTxt(avg(tot)) + '</b><span>ממוצע מהזמנה עד אספקה (' + tot.length + ' הזמנות שסופקו)</span></div>' +
+            '<div class="a-kpi"><b>' + dTxt(median(tot)) + '</b><span>חציון מהזמנה עד אספקה</span></div>' +
+            '<div class="a-kpi"><b>' + dTxt(avg(start)) + '</b><span>ממוצע עד שמתחילים לטפל</span></div>' +
+            '<div class="a-kpi"><b>' + dTxt(avg(paint)) + '</b><span>ממוצע אצל הצבעי (' + paint.length + ')</span></div>' +
+            '<div class="a-kpi' + (open.length ? '' : '') + '"><b>' + open.length + '</b><span>הזמנות פתוחות עכשיו</span></div>' +
+            '</div>' +
+            '<div class="a-note" style="font-size:0.78rem;color:#64748b;margin:-6px 0 10px;">הזמנים נמדדים מרגע שינוי הסטטוס בממשק. המדידה התחילה ב-11.12.26, אז בהזמנות ישנות יותר חלק מהזמנים חסרים.</div>';
+
+        open.sort(function (a, b) { return b.age - a.age; });
+        h += '<div class="a-card"><h3>🕒 הזמנות פתוחות, מהוותיקה לחדשה</h3><div class="a-note">אדום = פתוחה יותר מ-7 ימים, כתום = יותר מ-3 ימים.</div>';
+        if (!open.length) h += '<div class="empty">אין הזמנות פתוחות. 👏</div>';
+        else {
+            h += '<div class="tbl-wrap"><table><thead><tr><th>הזמנה</th><th>לקוח</th><th>נפתחה</th><th>פתוחה כבר</th><th>שלב נוכחי</th><th>בשלב הזה כבר</th></tr></thead><tbody>';
+            open.forEach(function (r) {
+                var b = r.age > 7 ? 'b-red' : r.age > 3 ? 'b-amb' : 'b-ok';
+                h += '<tr class="' + (r.age > 7 ? 'warn' : '') + '"><td><b>' + esc(r.o.orderNumber) + '</b></td><td>' + esc(r.o.businessName || r.o.customerUsername || '') + '</td>' +
+                    '<td>' + dShort(r.c) + '</td><td><span class="badge ' + b + '">' + dTxt(r.age) + '</span></td><td>' + esc(r.cur) + '</td><td>' + dTxt(r.inStage) + '</td></tr>';
+            });
+            h += '</tbody></table></div>';
+        }
+        h += '</div>';
+
+        var done = inPeriod.filter(function (r) { return r.total != null; }).sort(function (a, b) { return b.total - a.total; });
+        h += '<div class="a-card"><h3>✅ הזמנות שסופקו בתקופה, מהאיטית למהירה</h3>';
+        if (!done.length) h += '<div class="empty">אין עדיין הזמנות שסופקו בתקופה הזאת.</div>';
+        else {
+            h += '<div class="tbl-wrap"><table><thead><tr><th>הזמנה</th><th>לקוח</th><th>נפתחה</th><th>עד שהתחילו לטפל</th><th>אצל הצבעי</th><th>סה״כ עד אספקה</th></tr></thead><tbody>';
+            done.forEach(function (r) {
+                h += '<tr><td><b>' + esc(r.o.orderNumber) + '</b></td><td>' + esc(r.o.businessName || '') + '</td><td>' + dShort(r.c) + '</td>' +
+                    '<td>' + dTxt(r.toStart) + '</td><td>' + dTxt(r.atPainter) + '</td><td><b>' + dTxt(r.total) + '</b></td></tr>';
+            });
+            h += '</tbody></table></div>';
+        }
+        return h + '</div>';
     }
 
     // ---------- ייצוא ----------

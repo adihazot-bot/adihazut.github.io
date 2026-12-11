@@ -168,7 +168,9 @@
             status: (typeof normalizeStatusToFiveStages === 'function') ? normalizeStatusToFiveStages(so.status) : so.status,
             revision: Number(so.revision) || 1,
             createdAt: so.created_at || new Date().toLocaleString('he-IL'),
-            updatedAt: so.updated_at || new Date().toLocaleString('he-IL')
+            updatedAt: so.updated_at || new Date().toLocaleString('he-IL'),
+            // מעברי סטטוס עם שעה (נכתב רק בשרת) — למעקב זמני אספקה
+            statusHistory: Array.isArray(so.status_history) ? so.status_history : ((prev && prev.statusHistory) || [])
         };
         // שדות כספיים: מהענן אם קיימים, אחרת משמרים מקומי (עמודות אופציונליות בטבלה)
         const pick = (cloudVal, localVal) => (cloudVal !== undefined && cloudVal !== null) ? Number(cloudVal) : localVal;
