@@ -3458,7 +3458,7 @@ window.__klilPendingCalls = window.__klilPendingCalls || [];
             
         <div class="settings-card">
             <label for="global-color">צבע ברירת מחדל להזמנה:</label>
-            <input type="text" id="global-color" value="לבן" placeholder="הכנס מקט/שם צבע" onchange="updateTotals()" onkeyup="updateTotals()" style="padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; width: 150px;">
+            <input type="text" id="global-color" list="klilColorList" autocomplete="off" value="לבן" placeholder="הכנס מקט/שם צבע" onchange="updateTotals()" onkeyup="updateTotals()" style="padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; width: 150px;">
         </div>
 
         
@@ -4895,7 +4895,7 @@ function createProfileRowElement(item) {
         <div class="item-controls">
             <input type="number" class="qty-input" min="0" placeholder="יחידות" onchange="updateTotals()" onkeyup="updateTotals()">
             <input type="number" class="length-input" value="6" min="0.5" step="0.5" placeholder="אורך" onchange="updateTotals()" onkeyup="updateTotals()">
-            <input type="text" class="color-input" placeholder="צבע (ברירת מחדל: לבן)">
+            <input type="text" class="color-input" list="klilColorList" autocomplete="off" placeholder="צבע (ברירת מחדל: לבן)">
             <button class="btn-add-cart" onclick="addToCart(this.closest('.item-row'))">➕ הוסף</button>
         </div>
     `;
@@ -5133,12 +5133,37 @@ window.deleteCurrentlyEditedProfile = deleteCurrentlyEditedProfile;
 <script src="catalog-modal.js?v=20261209_6"></script>
 <!-- KLIL_AUTH_JS_START -->
 <script src="klil-catalog-data.js?v=20261209_6" defer></script>
-<script src="klil-app-core.js?v=20261211_2" defer></script>
+<!-- רשימת צבעים קבועה להזמנה (אפשר עדיין לכתוב צבע אחר). שחור = 9005, לבן = 9016 -->
+<datalist id="klilColorList">
+    <option value="9016 לבן"></option>
+    <option value="9005 שחור"></option>
+    <option value="9010 לבן שבור"></option>
+    <option value="7016 אפור אנטרציט"></option>
+    <option value="9006 מטאלי"></option>
+    <option value="9007 מטאלי"></option>
+    <option value="1035 מטאלי"></option>
+    <option value="8017 חום"></option>
+    <option value="1015 שמנת"></option>
+    <option value="עץ"></option>
+    <option value="פסיבציה"></option>
+    <option value="גולמי (מילפיניש)"></option>
+</datalist>
+<script>
+// כל שדה צבע מקבל את רשימת הצבעים, גם שדות שנוצרים אחרי טעינת הדף
+document.addEventListener('focusin', function (ev) {
+    var el = ev.target;
+    if (!el || el.tagName !== 'INPUT') return;
+    if ((el.classList && el.classList.contains('color-input')) || el.id === 'global-color' || el.id === 'supAddProfileColor') {
+        if (!el.getAttribute('list')) { el.setAttribute('list', 'klilColorList'); el.setAttribute('autocomplete', 'off'); }
+    }
+});
+</script>
+<script src="klil-app-core.js?v=20261211_3" defer></script>
 <!-- KLIL_AUTH_JS_END -->
 <script src="klil-sync.js?v=20261211_2" defer></script>
 <script src="klil-auth.js?v=20261209_6" defer></script>
 <script src="klil-inventory.js?v=20261211_1" defer></script>
-<script src="klil-analytics.js?v=20261211_2" defer></script>
+<script src="klil-analytics.js?v=20261211_3" defer></script>
 <script src="klil-catalog-sync.js?v=20261211_1" defer></script>
 </body>
 </html>

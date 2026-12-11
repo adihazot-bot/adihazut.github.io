@@ -9133,7 +9133,8 @@ function renderSupplierOrderEditorBody() {
                 ${allProfileOptions}
             </select>
             <input type="number" id="supAddProfileQty" value="1" min="1" placeholder="כמות" style="width:70px; padding:7px; border:1px solid #002060; border-radius:6px; text-align:center;">
-            <input type="text" id="supAddProfileColor" value="${escapeXml(o.defaultColor || 'לבן')}" placeholder="צבע" style="width:90px; padding:7px; border:1px solid #002060; border-radius:6px;">
+            <input type="number" id="supAddProfileLength" value="6" min="0.5" max="20" step="0.5" placeholder="אורך (מ׳)" title="אורך במטר" style="width:70px; padding:7px; border:1px solid #002060; border-radius:6px; text-align:center;">
+            <input type="text" id="supAddProfileColor" list="klilColorList" autocomplete="off" value="${escapeXml(o.defaultColor || 'לבן')}" placeholder="צבע" style="width:90px; padding:7px; border:1px solid #002060; border-radius:6px;">
             <button type="button" onclick="addProfileToSupplierEditedOrder()" style="background:#002060; color:#fff; border:none; padding:8px 14px; border-radius:6px; font-weight:bold; cursor:pointer;">➕ הוסף לשורות ההזמנה</button>
         </div>
 
@@ -9183,17 +9184,19 @@ function addProfileToSupplierEditedOrder() {
     const selId = document.getElementById('supAddProfileSelect')?.value;
     const qty = Number(document.getElementById('supAddProfileQty')?.value) || 1;
     const color = (document.getElementById('supAddProfileColor')?.value || 'לבן').trim();
+    const lenRaw = Number(document.getElementById('supAddProfileLength')?.value);
+    const length = (lenRaw > 0 && lenRaw <= 20) ? lenRaw : 6;
     const rowEl = document.querySelector(`.item-row[data-id="${selId}"]`);
     if (!rowEl) return;
-    const baseW = parseFloat(rowEl.dataset.weight) || 0;
-    const calcW = baseW > 0 ? Number((baseW * qty).toFixed(2)) : 0;
+    const baseW = parseFloat(rowEl.dataset.weight) || 0; // משקל מוט מלא של 6 מ׳
+    const calcW = baseW > 0 ? Number((baseW / 6 * length * qty).toFixed(2)) : 0;
 
     supplierEditingOrderClone.items.push({
         itemId: selId,
         desc: rowEl.dataset.desc || '',
         cat: getProfileBarcodeCode(selId, rowEl.dataset.cat || ''),
         qty: qty,
-        length: 6,
+        length: length,
         color: color,
         weight: calcW,
         note: ''

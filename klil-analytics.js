@@ -23,14 +23,29 @@
     function fmt(v, d) { return num(v).toLocaleString('he-IL', { maximumFractionDigits: d == null ? 1 : d }); }
     function fmtKg(kg) { return Math.abs(kg) >= 1000 ? fmt(kg / 1000, 2) + ' טון' : fmt(kg, 0) + ' ק״ג'; }
     function pct(a, b) { return b ? Math.round(a / b * 1000) / 10 : 0; }
+    // צבע אחיד לניתוח: "שחור" = RAL 9005 ו"לבן" = RAL 9016, אלא אם נכתב קוד אחר.
+    // גימור (מט / מבריק / טקסטורה) נספר בנפרד, כי זה צבע אחר אצל הצבעי.
+    var NAMED_RAL = [[/(^|[\s(\-\/,])שחור($|[\s)\-\/,])/, '9005'], [/(^|[\s(\-\/,])לבן($|[\s)\-\/,])/, '9016']];
+    function finishOf(t) {
+        if (/(^|[\s(\-\/,])(מט|מאט|matt?e?)($|[\s)\-\/,])/i.test(t)) return 'מט';
+        if (/(^|[\s(\-\/,])(מבריק|gloss)($|[\s)\-\/,])/i.test(t)) return 'מבריק';
+        if (/טקסטור|מחוספס/.test(t)) return 'טקסטורה';
+        return '';
+    }
     function normColor(c) {
         var t = String(c == null ? '' : c).trim().replace(/\s+/g, ' ');
         if (!t) return 'ללא צבע';
         var low = t.toLowerCase();
         if (RAW_WORDS.some(function (w) { return low.indexOf(w) !== -1; })) return 'גולמי (מילפיניש)';
-        if (/^\d{4}$/.test(t)) return 'RAL ' + t;
+        var code = (t.match(/(?:^|\D)(\d{4})(?:\D|$)/) || [])[1] || '';
+        if (!code && !/שבור/.test(t)) {
+            for (var i = 0; i < NAMED_RAL.length; i++) if (NAMED_RAL[i][0].test(t)) { code = NAMED_RAL[i][1]; break; }
+        }
+        if (code) { var f = finishOf(t); return 'RAL ' + code + (f ? ' ' + f : ''); }
         return t.replace(/^ral\s*/i, 'RAL ');
     }
+    // תקופת המעקב הראשונה שנקבעה: חצי שנה מיום ראשון 13.12.2026
+    var TRACK_FROM = '2026-12-13', TRACK_TO = '2027-06-12';
     function isoDay(d) {
         var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
         return z.toISOString().slice(0, 10);
@@ -50,6 +65,46 @@
     }
     function getOrders() {
         try { return (typeof ordersRepository !== 'undefined' && Array.isArray(ordersRepository)) ? ordersRepository : []; } catch (e) { return []; }
+    }
+
+    // ---------- הזמנות מהשרת לתקופה (בלי מגבלת 2000 ההזמנות שנטענות למכשיר) ----------
+    var srv = { key: '', from: null, to: null, orders: null, loading: '', failed: '' };
+    function adminToken() {
+        var k = 'klil_auth_admin_token_v1';
+        try { var v = window.sessionStorage.getItem(k); if (v) return v; } catch (e) {}
+        try { var w = window.localStorage.getItem(k); if (w) return w; } catch (e) {}
+        return '';
+    }
+    function mapSrvOrder(r) {
+        try { if (window.KlilSync && typeof window.KlilSync._rowToOrder === 'function') return window.KlilSync._rowToOrder(r, null); } catch (e) {}
+        return { orderNumber: r.order_number, customerUsername: r.customer_username, businessName: r.business_name,
+            defaultColor: r.default_color || 'לבן', items: Array.isArray(r.items) ? r.items : [], createdAt: r.created_at, status: r.status };
+    }
+    function loadServer(from, to) {
+        var key = from.getTime() + '_' + to.getTime();
+        if (srv.key === key && srv.orders) return;
+        if (srv.loading === key || srv.failed === key) return;
+        var c = window.supabaseClient, tok = adminToken();
+        if (!c || typeof c.rpc !== 'function' || !tok) return;
+        srv.loading = key;
+        c.rpc('klil_sales_orders', { p_token: tok, p_from: from.toISOString(), p_to: to.toISOString() }).then(function (res) {
+            if (srv.loading !== key) return;
+            srv.loading = '';
+            var d = res && res.data;
+            if (res.error || !d || !d.ok) { srv.failed = key; return; }
+            srv.key = key; srv.from = from; srv.to = to;
+            srv.orders = (d.rows || []).map(mapSrvOrder);
+            render();
+        }, function () { if (srv.loading === key) { srv.loading = ''; srv.failed = key; } });
+    }
+    function ordersFor(from, to) {
+        if (srv.orders && srv.from <= from && srv.to >= to) return srv.orders;
+        return getOrders();
+    }
+    function sourceNote() {
+        if (srv.orders) return 'הנתונים נספרו בשרת מכל ההזמנות בתקופה.';
+        if (srv.loading) return 'טוען את כל ההזמנות מהשרת...';
+        return 'מוצגות ההזמנות שנטענו למכשיר (עד 2000 האחרונות).';
     }
     function profileMap() {
         var m = {};
@@ -72,6 +127,12 @@
             case '90': start = new Date(end.getTime() - 90 * DAY); break;
             case 'year': start = new Date(now.getFullYear(), 0, 1); break;
             case 'all': start = new Date(2000, 0, 1); break;
+            case 'track':
+                start = new Date(TRACK_FROM + 'T00:00:00');
+                var tEnd = new Date(new Date(TRACK_TO + 'T00:00:00').getTime() + DAY);
+                if (tEnd < end) end = tEnd;
+                if (end <= start) end = new Date(start.getTime() + DAY);
+                break;
             case 'custom':
                 start = st.from ? new Date(st.from + 'T00:00:00') : new Date(2000, 0, 1);
                 end = st.to ? new Date(new Date(st.to + 'T00:00:00').getTime() + DAY) : end;
@@ -104,7 +165,7 @@
     function collect(from, to) {
         var pm = profileMap();
         var res = { orders: [], lines: [] };
-        getOrders().forEach(function (o) {
+        ordersFor(from, to).forEach(function (o) {
             if (!o || !Array.isArray(o.items) || !o.items.length) return;
             var d = parseDate(o.createdAt);
             if (!d || d < from || d >= to) return;
@@ -269,6 +330,7 @@
         var root = document.getElementById('mgrTabAnalytics');
         if (!root) return;
         var R = range();
+        loadServer(R.prevStart, R.end);
         var cur = collect(R.start, R.end), prev = collect(R.prevStart, R.prevEnd);
         var totKg = cur.lines.reduce(function (t, l) { return t + l.kg; }, 0);
         var totM = cur.lines.reduce(function (t, l) { return t + l.meters; }, 0);
@@ -277,7 +339,7 @@
         var pCusts = {}; prev.lines.forEach(function (l) { pCusts[l.cust] = 1; });
         var tot = st.metric === 'kg' ? totKg : totM;
 
-        var presets = [['week', 'שבוע'], ['month', 'החודש'], ['30', '30 יום'], ['90', '3 חודשים'], ['year', 'השנה'], ['all', 'הכול'], ['custom', 'טווח...']];
+        var presets = [['week', 'שבוע'], ['month', 'החודש'], ['30', '30 יום'], ['90', '3 חודשים'], ['year', 'השנה'], ['all', 'הכול'], ['track', 'תקופת מעקב 13.12.26–12.6.27'], ['custom', 'טווח...']];
         var h = '<div class="a-bar">' + presets.map(function (p) {
             return '<button type="button" class="a-btn' + (st.preset === p[0] ? ' on' : '') + '" onclick="KlilAnalytics.set(\'preset\',\'' + p[0] + '\')">' + p[1] + '</button>';
         }).join('');
@@ -298,7 +360,7 @@
             '<div class="a-kpi"><b>' + Object.keys(custs).length + '</b><span>לקוחות שהזמינו</span> <i>' + trend(Object.keys(custs).length, Object.keys(pCusts).length) + '</i></div>' +
             '<div class="a-kpi"><b>' + (cur.orders.length ? fmtKg(totKg / cur.orders.length) : '–') + '</b><span>ממוצע להזמנה</span></div>' +
             '</div>';
-        h += '<div class="a-note" style="font-size:0.78rem;color:#64748b;margin:-6px 0 10px;">▲▼ השוואה לתקופה הקודמת באותו אורך.</div>';
+        h += '<div class="a-note" style="font-size:0.78rem;color:#64748b;margin:-6px 0 10px;">▲▼ השוואה לתקופה הקודמת באותו אורך. ' + esc(sourceNote()) + '</div>';
 
         var secs = [['profiles', '🏆 פרופילים'], ['colors', '🎨 צבעים'], ['customers', '👥 לקוחות'], ['lengths', '📏 אורכים'], ['stock', '📦 המלצות מלאי'], ['times', '⏱ זמני אספקה']];
         h += '<div class="a-bar">' + secs.map(function (s) {
