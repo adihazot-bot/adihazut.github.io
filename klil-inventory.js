@@ -449,8 +449,7 @@
             '</div>';
         html += '<div class="inv-actions">' +
             '<button type="button" class="inv-btn green" onclick="KlilInventory.open(\'receipt\')">📥 קבלת סחורה</button>' +
-            '<button type="button" class="inv-btn purple" onclick="KlilInventory.open(\'to_painter\')">🎨 שליחה לצבע</button>' +
-            '<button type="button" class="inv-btn teal" onclick="KlilInventory.open(\'from_painter\')">✅ חזרה מצבע</button>' +
+            '<button type="button" class="inv-btn purple" onclick="KlilInventory.open(\'to_painter\')" title="שליחה וקליטה מהמצבעה נעשות רק דרך תעודה, כדי שהמלאי לא ייספר פעמיים">🎨 מצבעות (תעודות)</button>' +
             '<button type="button" class="inv-btn orange" onclick="KlilInventory.openIssue()">📤 ניפוק לפי הזמנה</button>' +
             '<button type="button" class="inv-btn" onclick="KlilInventory.open(\'adjust\')">🔢 ספירה / תיקון</button>' +
             '<button type="button" class="inv-btn gray' + (st.view === 'stock' ? ' active' : '') + '" onclick="KlilInventory.setView(\'stock\')">📋 מצב מלאי</button>' +
@@ -620,6 +619,12 @@
     }
 
     function open(type) {
+        // שליחה לצבע וחזרה מצבע עוברות רק דרך תעודת מצבעה (לשונית מצבעות), כדי שהמלאי לא ייספר פעמיים
+        if (type === 'to_painter' || type === 'from_painter') {
+            if (typeof window.switchMgrTab === 'function' && window.KlilPaint) { window.switchMgrTab('paint'); return; }
+            try { if (typeof showToast === 'function') showToast('שליחה למצבעה וקליטה ממנה נעשות דרך לשונית "מצבעות".', 'info'); } catch (e) {}
+            return;
+        }
         var cfg = DLG[type];
         if (!cfg) return;
         if (!token()) { toast('⚠️ ' + reasonText('auth'), 'error'); return; }

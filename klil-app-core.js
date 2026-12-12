@@ -5710,16 +5710,7 @@ async function allocateNextUniqueOrderNumberFromServer() {
         } catch (e) {
             console.warn('[Supabase RPC next_order_number fallback]', e);
         }
-        // גיבוי: בדוק את המספר הגבוה ביותר בטבלת orders בענן כדי שלעולם לא נדרוס הזמנה קיימת
-        try {
-            const { data: topOrders } = await client.from('orders').select('order_seq, order_number').order('order_seq', { ascending: false }).limit(5);
-            if (Array.isArray(topOrders)) {
-                topOrders.forEach(r => {
-                    const s = Number(r.order_seq) || parseInt(String(r.order_number || '').replace(/\D/g, ''), 10) || 0;
-                    if (s >= bestSeq) bestSeq = s + 1;
-                });
-            }
-        } catch (e2) {}
+        // אין קריאה ישירה לטבלת orders מהדפדפן: הטבלה נעולה, והמספר מגיע רק מהשרת (next_order_number) או מהמאגר המקומי
     }
     try { safeSetStorage(STORAGE_KEY_ORDER_SEQ, String(bestSeq)); } catch (e) {}
     return {
