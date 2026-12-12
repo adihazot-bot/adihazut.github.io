@@ -450,7 +450,7 @@
             '<div class="inv-kpi' + (lowCount ? ' warn' : '') + '"><b>' + lowCount + '</b><span>מתחת למינימום</span></div>' +
             '</div>';
         html += '<div class="inv-actions">' +
-            '<button type="button" class="inv-btn green" onclick="KlilInventory.open(\'receipt\')">📥 קבלת סחורה</button>' +
+            (hasRes ? '<button type="button" class="inv-btn green" onclick="window.switchMgrTab(\'purchase\')" title="סחורה נכנסת רק דרך קליטה של הזמנת רכש">🛒 רכש וקליטה</button>' : '<button type="button" class="inv-btn green" onclick="KlilInventory.open(\'receipt\')">📥 קבלת סחורה</button>') +
             '<button type="button" class="inv-btn purple" onclick="KlilInventory.open(\'to_painter\')" title="שליחה וקליטה מהמצבעה נעשות רק דרך תעודה, כדי שהמלאי לא ייספר פעמיים">🎨 מצבעות (תעודות)</button>' +
             '<button type="button" class="inv-btn orange" onclick="KlilInventory.openIssue()">' + (hasRes ? '🚚 יציאה ללקוח' : '📤 ניפוק לפי הזמנה') + '</button>' +
             '<button type="button" class="inv-btn" onclick="KlilInventory.open(\'adjust\')">🔢 ספירה / תיקון</button>' +
@@ -473,7 +473,7 @@
                 '</tr></thead><tbody>';
             if (!shown.length) {
                 html += '<tr><td colspan="' + (hasRes ? 12 : 10) + '" style="text-align:center;padding:18px;color:#64748b;">' +
-                    (st.movements.length ? 'אין פרופילים שמתאימים לסינון.' : 'עוד אין תנועות מלאי. התחל ב"קבלת סחורה" או ב"ספירה / תיקון" כדי להזין את המלאי הקיים.') +
+                    (st.movements.length ? 'אין פרופילים שמתאימים לסינון.' : 'עוד אין תנועות מלאי. התחל ב"' + (hasRes ? 'רכש וקליטה' : 'קבלת סחורה') + '" או ב"ספירה / תיקון" כדי להזין את המלאי הקיים.') +
                     '</td></tr>';
             }
             function chipsOf(o, cls) {
