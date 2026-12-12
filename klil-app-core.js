@@ -12191,73 +12191,19 @@ setInterval(function() {
 }, 15000);
 
 async function syncChatMessagesWithSupabase() {
-    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
-    if (!client) return;
-    try {
-        let { data: supaMsgs, error } = await client.from('chat_messages').select('*').is('deleted_at', null).order('id', { ascending: true }).limit(500);
-        if (error) {
-            const retryMsg = await client.from('chat_messages').select('*').order('id', { ascending: true }).limit(500);
-            supaMsgs = retryMsg.data;
-            error = retryMsg.error;
-        }
-        if (!error && Array.isArray(supaMsgs) && supaMsgs.length > 0) {
-            loadChatMessagesData(true);
-            const byId = new Map();
-            chatMessagesList.forEach(m => byId.set(Number(m.id), m));
-            let changed = false;
-            supaMsgs.forEach(sm => {
-                if (sm.message_type === 'voice') return;
-                const idNum = Number(sm.id);
-                const canonicalCust = resolveCanonicalCustomerThread(sm.thread_username || sm.business_name);
-                if (!byId.has(idNum)) {
-                    byId.set(idNum, {
-                        id: idNum,
-                        sentAtMs: idNum > 1700000000000 ? idNum : Date.now(),
-                        threadUsername: canonicalCust.username,
-                        businessName: sm.business_name || canonicalCust.businessName,
-                        senderRole: sm.sender_role || 'customer',
-                        senderName: sm.sender_name || canonicalCust.businessName,
-                        messageType: 'text',
-                        textContent: sm.text_content || '',
-                        orderNumber: sm.order_number || '',
-                        replyToId: sm.reply_to_id || null,
-                        replyToPreview: sm.reply_to_preview || '',
-                        readByAdmin: !!sm.read_by_admin,
-                        readByCustomer: !!sm.read_by_customer,
-                        timestamp: sm.timestamp_display || ''
-                    });
-                    changed = true;
-                }
-            });
-            if (changed) {
-                chatMessagesList = Array.from(byId.values()).sort((a, b) => Number(a.id) - Number(b.id));
-                saveChatMessagesData(true, true);
-                if (!isChatEditingInProgress()) refreshOpenChatViews();
-            }
-        }
-    } catch (e) {}
+    // אין גישה ישירה לטבלת chat_messages מהדפדפן (הטבלה נעולה).
+    // הצ'אט נמשך דרך klil_chat_list עם טוקן התחברות (klil-sync.js מחליף את הפונקציה הזו).
+    if (typeof window.syncChatMessagesWithSupabase === 'function' && window.syncChatMessagesWithSupabase !== syncChatMessagesWithSupabase) {
+        return window.syncChatMessagesWithSupabase();
+    }
 }
 
 async function pushSingleChatMessageToSupabase(msg) {
-    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
-    if (!client || !msg) return;
-    try {
-        await client.from('chat_messages').upsert({
-            id: Number(msg.id),
-            thread_username: msg.threadUsername,
-            business_name: msg.businessName || '',
-            sender_role: msg.senderRole,
-            sender_name: msg.senderName || '',
-            message_type: msg.messageType || 'text',
-            text_content: msg.textContent || '',
-            order_number: msg.orderNumber || '',
-            reply_to_id: msg.replyToId || null,
-            reply_to_preview: msg.replyToPreview || '',
-            read_by_admin: !!msg.readByAdmin,
-            read_by_customer: !!msg.readByCustomer,
-            timestamp_display: msg.timestamp || ''
-        }, { onConflict: 'id' });
-    } catch (e) {}
+    // אין כתיבה ישירה לטבלת chat_messages מהדפדפן (הטבלה נעולה).
+    // ההודעה נשלחת דרך klil_chat_upsert עם טוקן התחברות (klil-sync.js מחליף את הפונקציה הזו).
+    if (typeof window.pushSingleChatMessageToSupabase === 'function' && window.pushSingleChatMessageToSupabase !== pushSingleChatMessageToSupabase) {
+        return window.pushSingleChatMessageToSupabase(msg);
+    }
 }
 
 function loadChatMessagesData(forceReload = false) {
