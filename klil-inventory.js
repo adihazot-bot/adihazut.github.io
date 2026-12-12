@@ -439,6 +439,8 @@
             return (parseFloat(a.p.id) || 0) - (parseFloat(b.p.id) || 0);
         });
 
+        var KP = window.KlilPurchase, hasRes = !!(KP && typeof KP.reservedFor === 'function');
+        if (hasRes && !KP._state.availLoaded && !st.__resReq) { st.__resReq = true; try { KP.loadAvail(); } catch (e) {} }
         var html = '';
         html += '<div class="inv-kpis">' +
             '<div class="inv-kpi"><b>' + fmt(totAvail) + '</b><span>מוטות זמינים במחסן (כל האורכים)</span></div>' +
@@ -450,7 +452,7 @@
         html += '<div class="inv-actions">' +
             '<button type="button" class="inv-btn green" onclick="KlilInventory.open(\'receipt\')">📥 קבלת סחורה</button>' +
             '<button type="button" class="inv-btn purple" onclick="KlilInventory.open(\'to_painter\')" title="שליחה וקליטה מהמצבעה נעשות רק דרך תעודה, כדי שהמלאי לא ייספר פעמיים">🎨 מצבעות (תעודות)</button>' +
-            '<button type="button" class="inv-btn orange" onclick="KlilInventory.openIssue()">📤 ניפוק לפי הזמנה</button>' +
+            '<button type="button" class="inv-btn orange" onclick="KlilInventory.openIssue()">' + (hasRes ? '🚚 יציאה ללקוח' : '📤 ניפוק לפי הזמנה') + '</button>' +
             '<button type="button" class="inv-btn" onclick="KlilInventory.open(\'adjust\')">🔢 ספירה / תיקון</button>' +
             '<button type="button" class="inv-btn gray' + (st.view === 'stock' ? ' active' : '') + '" onclick="KlilInventory.setView(\'stock\')">📋 מצב מלאי</button>' +
             '<button type="button" class="inv-btn gray' + (st.view === 'log' ? ' active' : '') + '" onclick="KlilInventory.setView(\'log\')">📜 יומן תנועות</button>' +
@@ -467,10 +469,10 @@
                 '<label><input type="checkbox" ' + (f.onlyLow ? 'checked' : '') + ' onchange="KlilInventory.setFilter(\'onlyLow\', this.checked)"> רק מתחת למינימום</label>' +
                 '</div>';
             html += '<div class="inv-table-wrap"><table><thead><tr>' +
-                '<th>#</th><th>פרופיל</th><th>אורך</th><th>גולמי</th><th>צבוע (לפי צבע)</th><th>אצל הצבעי</th><th>זמין</th><th>ק״ג</th><th>מינימום</th><th>מצב</th>' +
+                '<th>#</th><th>פרופיל</th><th>אורך</th><th>גולמי</th><th>צבוע (לפי צבע)</th><th>אצל הצבעי</th><th>זמין</th>' + (hasRes ? '<th title="שמור להזמנות לקוח">שמור</th><th title="זמין פחות שמור">פנוי</th>' : '') + '<th>ק״ג</th><th>מינימום</th><th>מצב</th>' +
                 '</tr></thead><tbody>';
             if (!shown.length) {
-                html += '<tr><td colspan="10" style="text-align:center;padding:18px;color:#64748b;">' +
+                html += '<tr><td colspan="' + (hasRes ? 12 : 10) + '" style="text-align:center;padding:18px;color:#64748b;">' +
                     (st.movements.length ? 'אין פרופילים שמתאימים לסינון.' : 'עוד אין תנועות מלאי. התחל ב"קבלת סחורה" או ב"ספירה / תיקון" כדי להזין את המלאי הקיים.') +
                     '</td></tr>';
             }
@@ -495,6 +497,8 @@
                         '<td>' + (chips || '–') + '</td>' +
                         '<td>' + (pchips || '–') + '</td>' +
                         '<td class="' + (ln.avail < 0 ? 'neg' : '') + '"><b>' + fmt(ln.avail) + '</b></td>' +
+                        (hasRes ? (function () { var rv = num(window.KlilPurchase.reservedFor(r.p.id, ln.len)), fr = r2(ln.avail - rv);
+                            return '<td style="color:#9a3412;font-weight:bold;">' + (rv ? fmt(rv) : '–') + '</td><td class="' + (fr < 0 ? 'neg' : '') + '" style="color:#166534;font-weight:bold;">' + fmt(fr) + '</td>'; })() : '') +
                         '<td>' + (r.p.weight6 ? fmt(ln.kg) : '–') + '</td>';
                     if (!i) {
                         html += '<td' + span + '><input class="min-in" type="number" min="0" step="1" value="' + (r.min || '') + '" placeholder="0" title="מינימום מוטות (כל האורכים יחד)" onchange="KlilInventory.saveMin(\'' + esc(r.p.id) + '\', this.value)">' +
@@ -744,10 +748,26 @@
         else if (btn) { btn.disabled = false; btn.textContent = '💾 שמור במלאי'; }
     }
 
-    // ---------- ניפוק לפי הזמנה ----------
+    // ---------- יציאה ללקוח (דרך מסך הרכש: מכבד שמירות, מאפשר חלקי, לא מנפק פעמיים) ----------
+    function openShipPicker() {
+        var orders = getOrders().filter(function (o) { return o && o.orderNumber && Array.isArray(o.items) && o.items.length && !o.deletedAt; })
+            .sort(function (a, b) { return (b.orderSeq || 0) - (a.orderSeq || 0); });
+        var opts = orders.map(function (o) { return '<option value="' + esc(o.orderNumber) + '">' + esc(o.orderNumber) + ' · ' + esc(o.businessName || '') + ' · ' + esc(o.status || '') + '</option>'; }).join('');
+        var d = document.createElement('div');
+        d.id = 'klilInvDialog';
+        d.innerHTML = '<div class="dlg"><div class="dlg-h"><span>🚚 יציאה ללקוח</span><button type="button" onclick="KlilInventory._close()">✕</button></div>' +
+            '<div class="dlg-b"><div class="help">בחר הזמנה. בחלון הבא מסמנים כמה יוצא מכל שורה (אפשר חלקי). המלאי יורד והשמירות של ההזמנה מנוצלות קודם.</div>' +
+            '<select id="invShipOrder"><option value="">בחר הזמנה...</option>' + opts + '</select></div>' +
+            '<div class="dlg-f"><button type="button" class="b ok" onclick="KlilInventory._goShip()">המשך</button><button type="button" class="b no" onclick="KlilInventory._close()">ביטול</button></div></div>';
+        d.addEventListener('click', function (e) { if (e.target === d) closeDialog(); });
+        document.body.appendChild(d);
+    }
+
+    // ---------- ניפוק לפי הזמנה (ישן, רק כשאין מסך רכש) ----------
     function openIssue() {
         if (!token()) { toast('⚠️ ' + reasonText('auth'), 'error'); return; }
         closeDialog();
+        if (window.KlilPurchase && typeof window.KlilPurchase.ship === 'function') { openShipPicker(); return; }
         var issued = issuedOrderRefs();
         var orders = getOrders().filter(function (o) { return o && o.orderNumber && Array.isArray(o.items) && o.items.length; })
             .sort(function (a, b) { return (b.orderSeq || 0) - (a.orderSeq || 0); });
@@ -856,6 +876,8 @@
         _submit: submit,
         _addLine: function (type) { document.getElementById('invLines').insertAdjacentHTML('beforeend', lineHtml(type)); },
         _issuePreview: issuePreview,
+        _goShip: function () { var v = (document.getElementById('invShipOrder') || {}).value; if (!v) { toast('בחר הזמנה', 'error'); return; } closeDialog(); window.KlilPurchase.ship(v); },
+        render: render,
         _submitIssue: submitIssue,
         _state: st
     };
