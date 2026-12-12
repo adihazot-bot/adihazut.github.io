@@ -640,7 +640,7 @@
             '<div class="dlg-b"><div class="help">' + cfg.help + '</div><div id="invLines">' + lineHtml(type) + '</div>' +
             '<button type="button" class="b add" onclick="KlilInventory._addLine(\'' + type + '\')">➕ שורה נוספת</button>' +
             '<div class="row2" style="margin-top:12px;"><div><label style="font-size:0.8rem;color:#475569;">' + esc(cfg.refLabel) + '</label><input id="invRef"></div>' +
-            '<div><label style="font-size:0.8rem;color:#475569;">הערה</label><input id="invNote"></div></div></div>' +
+            '<div><label style="font-size:0.8rem;color:#475569;">' + (type === 'adjust' ? 'הערה (חובה): למה יש הפרש' : 'הערה') + '</label><input id="invNote"' + (type === 'adjust' ? ' placeholder="למשל: ספירה שנתית, נמצא פגום"' : '') + '></div></div></div>' +
             '<div class="dlg-f"><button type="button" class="b ok" id="invSaveBtn" onclick="KlilInventory._submit(\'' + type + '\')">💾 שמור במלאי</button><button type="button" class="b no" onclick="KlilInventory._close()">ביטול</button></div></div>';
         d.addEventListener('click', function (e) { if (e.target === d) closeDialog(); });
         document.body.appendChild(d);
@@ -696,6 +696,7 @@
         var note = (document.getElementById('invNote') || {}).value || '';
         var bal = balances();
         var out = [], errs = [], warns = [];
+        if (type === 'adjust' && note.trim().length < 3) errs.push('בספירה / תיקון חובה לכתוב הערה שמסבירה את ההפרש (לפחות 3 תווים)');
         Array.prototype.forEach.call(lines, function (ln, i) {
             var n = i + 1;
             var profIn = ln.querySelector('.f-prof').value;
