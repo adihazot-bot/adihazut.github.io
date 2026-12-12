@@ -126,3 +126,23 @@ REVOKE ALL ON FUNCTION public.klil_po_gaps(text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.klil_po_close(text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.klil_po_gaps(text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.klil_po_close(text, text, text) TO anon, authenticated;
+
+-- העברת חוסרים להזמנת רכש חדשה (migration klil_po_carry_wrapper)
+CREATE OR REPLACE FUNCTION public.klil_po_carry(p_token text, p_po text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE a public.admin_users := public.klil_admin_from_token(p_token); r jsonb; v_total numeric;
+BEGIN
+    IF a.id IS NULL THEN RETURN jsonb_build_object('ok', FALSE, 'reason', 'auth'); END IF;
+    BEGIN
+        r := public.carry_shortages_to_new_po(p_po, COALESCE(a.data->>'fullName', a.username));
+        SELECT CASE WHEN bool_and(COALESCE(NULLIF(x->>'unit_price',''), NULLIF(x->>'price_per_kg',''), NULLIF(x->>'price','')) IS NOT NULL)
+                    THEN round(sum(CASE WHEN NULLIF(x->>'price_per_kg','') IS NOT NULL
+                                        THEN COALESCE(NULLIF(x->>'weight','')::numeric, 0) * (x->>'price_per_kg')::numeric
+                                        ELSE (x->>'qty')::numeric * COALESCE(NULLIF(x->>'unit_price',''), x->>'price')::numeric END), 2) END
+          INTO v_total FROM public.purchase_orders p, jsonb_array_elements(p.items) x WHERE p.po_number = r->>'new_po';
+        IF v_total IS NOT NULL THEN UPDATE public.purchase_orders SET total_amount = v_total WHERE po_number = r->>'new_po'; END IF;
+    EXCEPTION WHEN OTHERS THEN RETURN jsonb_build_object('ok', FALSE, 'reason', 'failed', 'detail', SQLERRM); END;
+    RETURN jsonb_build_object('ok', TRUE) || r;
+END; $$;
+REVOKE ALL ON FUNCTION public.klil_po_carry(text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.klil_po_carry(text, text) TO anon, authenticated;

@@ -421,13 +421,17 @@
             (info.cost_per_kg_ils != null ? ' · עלות לק״ג ₪' + fmt(info.cost_per_kg_ils, 2) + (info.cost_final ? ' (סופית)' : ' (זמנית)') : '') + '</div>';
         if (status === 'נסגר ידנית') {
             h += '<div class="card" style="background:#fef3c7;margin-top:10px"><b>נסגרה ידנית</b>' + (info.closed_by ? ' ע״י ' + esc(info.closed_by) : '') +
-                (info.closed_at ? ' · ' + esc(dShort(info.closed_at)) : '') + '<div>' + esc(info.close_note || '') + '</div></div>';
+                (info.closed_at ? ' · ' + esc(dShort(info.closed_at)) : '') + '<div>' + esc(info.close_note || '') + '</div>' +
+                (po.carried_to_po ? '<div>החוסרים עברו להזמנה <b>' + esc(po.carried_to_po) + '</b></div>' : '') + '</div>';
             return h + closeBtn();
         }
         if (status === 'התקבל חלקית') {
             h += '<div class="warn" style="margin-top:10px">סגירה ידנית: ההזמנה נסגרת עם מה שהגיע, ואי אפשר לקלוט ממנה יותר. כל עלויות ההובלה, המכס והנוספות נטענות על מה שהגיע, והעלות לק״ג הופכת לסופית.</div>' +
                 field('למה סוגרים (חובה)', '<textarea id="klilPurCloseNote" rows="2" style="width:100%;box-sizing:border-box" placeholder="למשל: הספק לא ישלים את החוסר" onchange="KlilPurchase.closeNote(this.value)">' + esc(d.note || '') + '</textarea>');
-            return h + busyBtns('🔒 סגירה ידנית', 'doClose', 'org');
+            var b = st.busy ? ' disabled' : '';
+            return h + '<div class="u-bar" style="margin-top:10px"><button class="u-btn org" onclick="KlilPurchase.doClose()"' + b + '>🔒 סגירה ידנית</button>' +
+                (shortN ? '<button class="u-btn go" onclick="KlilPurchase.doCarry()"' + b + ' title="סוגר את ההזמנה ופותח הזמנת רכש חדשה לאותו ספק רק עם השורות החסרות">➡️ העבר חוסרים להזמנה חדשה</button>' : '') +
+                '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>ביטול</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div>';
         }
         return h + closeBtn();
     }
@@ -443,6 +447,19 @@
         if (!r || !r.ok) { toast('ההזמנה לא נסגרה: ' + reasonText(r), 'error'); renderDlg(); return; }
         st.dlg = null; renderDlg();
         toast(d.no + ' נסגרה ידנית' + (r.cost_per_kg_ils != null ? '. עלות סופית לק״ג ₪' + fmt(r.cost_per_kg_ils, 2) : ''), 'success');
+        await refresh();
+    }
+
+    async function doCarry() {
+        var d = st.dlg; if (!d || d.kind !== 'gaps' || st.busy) return;
+        var n = d.rows.filter(function (g) { return g.gap === 'חוסר'; }).length;
+        if (!window.confirm('לסגור את ' + d.no + ' ולפתוח הזמנת רכש חדשה לאותו ספק עם ' + n + ' השורות החסרות? ההזמנה החדשה תיפתח כטיוטה.')) return;
+        st.busy = true; renderDlg();
+        var r = await rpc('klil_po_carry', { p_token: token(), p_po: d.no });
+        st.busy = false;
+        if (!r || !r.ok) { toast('החוסרים לא הועברו: ' + reasonText(r), 'error'); renderDlg(); return; }
+        st.dlg = null; renderDlg();
+        toast(d.no + ' נסגרה, ונפתחה ' + r.new_po + ' עם ' + r.lines + ' שורות חסרות (טיוטה)', 'success');
         await refresh();
     }
 
@@ -573,7 +590,9 @@
                 : badge(po.status);
             var perKg = po.cost_per_kg_ils != null ? '₪' + fmt(po.cost_per_kg_ils, 2) : '—';
             if (po.cost_per_kg_ils != null) perKg += po.cost_final ? '<div class="muted">סופי</div>' : '<div class="muted">זמני</div>';
-            h += '<tr><td class="num">' + esc(po.po_number) + '</td><td>' + esc(po.supplier_name || '') + '</td><td>' + originLabel(po.po_type) + '</td>' +
+            var links = (po.parent_po_number ? '<div class="muted">המשך של ' + esc(po.parent_po_number) + '</div>' : '') +
+                (po.carried_to_po ? '<div class="muted">חוסרים עברו ל-' + esc(po.carried_to_po) + '</div>' : '');
+            h += '<tr><td class="num">' + esc(po.po_number) + links + '</td><td>' + esc(po.supplier_name || '') + '</td><td>' + originLabel(po.po_type) + '</td>' +
                 '<td>' + statusCell + '</td><td>' + esc(dShort(po.order_date)) + '</td>' +
                 '<td class="' + (isLate(po) ? 'late' : '') + '">' + esc(dShort(po.expected_date) || '—') + (isLate(po) ? '<div class="late">באיחור</div>' : '') + '</td>' +
                 '<td>' + esc(po.customer_order_number || '') + '</td>' +
@@ -776,6 +795,7 @@
         var d = st.dlg, p = d.p, c = poCalc(p), locked = d.locked;
         var sups = st.suppliers.filter(function (s) { return s.active !== false || Number(s.id) === Number(p.supplier_id); });
         var h = '<h3>' + (p.id ? 'הזמנת רכש ' + esc(p.po_number) : 'הזמנת רכש חדשה') + '</h3>';
+        if (p.parent_po_number) h += '<div class="muted" style="margin-bottom:6px">המשך של ' + esc(p.parent_po_number) + ' (שורות שחסרו שם)</div>';
         if (locked) h += '<div class="warn">כבר נקלטה סחורה מההזמנה הזו: אפשר לעדכן תאריך, שער ועלויות, אבל לא פריטים.</div>';
         h += '<div class="grid">' +
             field('ספק', '<select onchange="KlilPurchase.set(\'p.supplier_id\', this.value)"><option value="">בחר ספק</option>' +
@@ -927,7 +947,7 @@
         newPo: function (orderNo) { openPo(null, orderNo || null); },
         editPo: function (no) { openPo(no); }, savePo: savePo, setStatus: setStatus,
         receive: openReceive, doReceive: doReceive, print: printPo,
-        gaps: openGaps, doClose: doClose, closeNote: function (v) { if (st.dlg && st.dlg.kind === 'gaps') st.dlg.note = v; },
+        gaps: openGaps, doClose: doClose, doCarry: doCarry, closeNote: function (v) { if (st.dlg && st.dlg.kind === 'gaps') st.dlg.note = v; },
         reserve: openReserve, doReserve: doReserve, release: release,
         ship: openShip, doShip: doShip,
         close: function () { if (!st.busy) { st.dlg = null; renderDlg(); } },
