@@ -1,0 +1,530 @@
+// =========================================================================
+// klil-admin-nav.js — מערכת הניהול: תפריט צד מימין, צבעים קלאסיים (כחול ותכלת),
+// ואישור שני לכל כפתור מחיקה.
+//  * לא משנה נתונים ולא מחליף שום פונקציה קיימת: התפריט קורא ל-switchMgrTab
+//    ולמסכי המשנה של כל מודול (KlilPurchase.view, KlilPaint.view, KlilInventory.setView).
+//  * שורת הלשוניות הישנה נשארת בדף אבל מוסתרת, כי מודולים קוראים ממנה מונים והרשאות.
+//  * פריט בתפריט מוצג רק אם הלשונית שלו קיימת ולא מוסתרת (למשל משתמשים: מנהל ראשי בלבד).
+// נטען אחרון.
+// =========================================================================
+(function (window, document) {
+    'use strict';
+    if (window.KlilAdminNav && window.KlilAdminNav.__init) return;
+
+    // ---------- מבנה התפריט: כל פעולה במקום אחד ----------
+    var SECTIONS = [
+        { key: 'customers', icon: '👥', title: 'לקוחות', items: [
+            { key: 'customers', label: 'לקוחות', tab: 'customers', badge: 'pendingCustomersTabBadge' },
+            { key: 'quotes', label: 'הצעות מחיר', tab: 'quotes' },
+            { key: 'orders', label: 'הזמנות', tab: 'orders' },
+            { key: 'ship', label: 'משלוחים (יציאה ללקוח)', tab: 'inventory', sub: function () {
+                if (!window.KlilInventory) return;
+                try { window.KlilInventory.setView('stock'); } catch (e) {}
+                setTimeout(function () { try { window.KlilInventory.openIssue(); } catch (e) {} }, 150);
+            } },
+            { key: 'prices', label: 'מחירונים', tab: 'prices' },
+            { key: 'analytics', label: 'דוחות מכירה', tab: 'analytics' }
+        ] },
+        { key: 'purchase', icon: '🚢', title: 'רכש', items: [
+            { key: 'po-open', label: 'הזמנות רכש פתוחות', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('open'); } },
+            { key: 'po-all', label: 'כל הזמנות הרכש', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('all'); } },
+            { key: 'suppliers', label: 'ספקים', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('suppliers'); } }
+        ] },
+        { key: 'stock', icon: '📦', title: 'מלאי', items: [
+            { key: 'stock', label: 'מלאי לפי מיקום', tab: 'inventory', sub: function () { window.KlilInventory && window.KlilInventory.setView('stock'); } },
+            { key: 'reserved', label: 'שריונים ופנוי', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('stock'); } },
+            { key: 'log', label: 'יומן תנועות', tab: 'inventory', sub: function () { window.KlilInventory && window.KlilInventory.setView('log'); } },
+            { key: 'count', label: 'ספירה / תיקון', tab: 'inventory', sub: function () {
+                if (!window.KlilInventory) return;
+                window.KlilInventory.setView('stock');
+                if (typeof window.KlilInventory.open === 'function') window.KlilInventory.open('adjust');
+            }, action: true }
+        ] },
+        { key: 'paint', icon: '🎨', title: 'מצבעות', items: [
+            { key: 'paint-open', label: 'תעודות פתוחות וקליטה', tab: 'paint', sub: function () { window.KlilPaint && window.KlilPaint.view('open'); } },
+            { key: 'paint-all', label: 'כל התעודות', tab: 'paint', sub: function () { window.KlilPaint && window.KlilPaint.view('all'); } }
+        ] },
+        { key: 'catalog', icon: '📐', title: 'קטלוג', items: [
+            { key: 'profiles', label: 'פרופילים', tab: 'list' }
+        ] },
+        { key: 'chat', icon: '💬', title: "צ'אט", items: [
+            { key: 'chat', label: "צ'אט לקוחות", tab: 'chat', badge: 'adminChatUnreadTabBadge' }
+        ] },
+        { key: 'settings', icon: '⚙️', title: 'הגדרות ומשתמשים', items: [
+            { key: 'admins', label: 'משתמשים ולוג', tab: 'admins', badge: 'pendingAdminsTabBadge' }
+        ] }
+    ];
+    // לשונית → מזהה הכפתור הישן שלה (בשביל נראות והרשאות)
+    var TAB_BTN = { customers: 'mgrTabCustomersBtn', quotes: 'mgrTabQuotesBtn', orders: 'mgrTabOrdersBtn', prices: 'mgrTabPricesBtn',
+        analytics: 'mgrTabAnalyticsBtn', purchase: 'mgrTabPurchaseBtn', inventory: 'mgrTabInventoryBtn', paint: 'mgrTabPaintBtn',
+        list: 'mgrTabListBtn', form: 'mgrTabFormBtn', chat: 'mgrTabChatBtn', admins: 'mgrTabAdminsBtn' };
+
+    var st = { current: null, open: {}, switching: false };
+
+    // ---------- עיצוב ----------
+    var CSS = [
+        // 5. "מחק (נעול)" לא עושה כלום, מוסתר
+        'button.btn-mgr-del[style*="not-allowed"]{display:none !important;}',
+        'button.kn-locked{background:#94a3b8 !important;cursor:not-allowed;}',
+        ':root{--kn-navy:#0b2a5b;--kn-blue:#1e5aa8;--kn-blue-d:#174a8b;--kn-sky:#e8f1fb;--kn-sky2:#d4e5f7;--kn-line:#d6dee8;--kn-bg:#f4f6f9;--kn-text:#1f2d3d;--kn-muted:#5b6b7e;--kn-red:#c0392b;--kn-green:#2e7d32;}',
+        /* פריסה: תפריט מימין, תוכן משמאל */
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal{display:grid!important;grid-template-columns:232px minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr) auto!important;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header{grid-column:1/-1;grid-row:1;}',
+        '#profileManagerOverlay .kn-logo{height:44px;width:auto;display:block;margin-inline-end:6px;}',
+        /* כפתורים כפולים שהוסרו (13.12): הפונקציה נשארת זמינה מהתפריט */
+        '#profileManagerOverlay .mgr-modal-header #headerQuickBtnPrices,#profileManagerOverlay .mgr-modal-header #headerQuickBtnAdmins,#profileManagerOverlay .mgr-modal-header button[onclick^="refreshSupplierOrdersNow"],#profileManagerOverlay .mgr-modal-header button[onclick="closeProfileManager()"]{display:none!important;}',
+        /* הועברו: קישור ללקוחות ללקוחות; סנכרון, לוג וגיבוי להגדרות */
+        '#profileManagerOverlay .mgr-modal-header button[onclick="copyCustomerPortalUrl()"],#profileManagerOverlay .mgr-modal-header #btnHeaderCloudSyncNow,#profileManagerOverlay .mgr-modal-header #btnHeaderToggleAuditDock,#profileManagerOverlay .mgr-modal-header #btnHeaderBackupVault{display:none!important;}',
+        '#mgrTabInventory button[onclick="window.switchMgrTab(\'purchase\')"],#mgrTabInventory button[onclick="KlilInventory.open(\'to_painter\')"],#mgrTabInventory button[onclick="KlilInventory.open(\'adjust\')"]{display:none!important;}',
+        '#profileManagerOverlay[data-kn-key="suppliers"] button[onclick="KlilPurchase.newPo()"],#profileManagerOverlay[data-kn-key="reserved"] button[onclick="KlilPurchase.newPo()"]{display:none!important;}',
+        '.kn-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#f1f5f9;border:1px solid #dbe3ee;border-radius:10px;padding:8px 12px;margin:0 0 12px;}',
+        '.kn-toolbar b{color:#0f2a5c;margin-inline-end:6px;}',
+        '.kn-toolbar button{background:#fff;color:#1e3a8a;border:1px solid #bfd2ee;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;}',
+        '.kn-toolbar button:hover{background:#e0ecfb;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-tabs{display:none!important;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>#klilAdminNav{grid-column:1;grid-row:2;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-body{grid-column:2;grid-row:2;min-width:0;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-footer{grid-column:1/-1;grid-row:3;}',
+        '#klilAdminNav{background:var(--kn-navy);color:#dbe7f6;overflow-y:auto;padding:10px 0 16px;font-size:0.93rem;border-left:1px solid #08214a;}',
+        '#klilAdminNav .kn-sec{margin:2px 0;}',
+        '#klilAdminNav .kn-head{display:flex;align-items:center;gap:9px;width:100%;background:none;border:none;color:#ffffff;font-weight:700;font-size:0.97rem;padding:10px 16px;cursor:pointer;text-align:right;font-family:inherit;}',
+        '#klilAdminNav .kn-head:hover{background:rgba(255,255,255,0.06);}',
+        '#klilAdminNav .kn-head .kn-arrow{margin-right:auto;font-size:0.7rem;opacity:0.6;transition:transform .15s;}',
+        '#klilAdminNav .kn-sec.open .kn-arrow{transform:rotate(-90deg);}',
+        '#klilAdminNav .kn-sec.has-active>.kn-head{color:#ffffff;}',
+        '#klilAdminNav .kn-head.kn-solo.active{background:var(--kn-sky);color:var(--kn-navy);box-shadow:inset -3px 0 0 #5aa0e6;}',
+        '#klilAdminNav .kn-items{display:none;padding:2px 0 6px;}',
+        '#klilAdminNav .kn-sec.open .kn-items{display:block;}',
+        '#klilAdminNav .kn-item{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;border-right:3px solid transparent;color:#c7d6ea;padding:8px 16px 8px 12px;padding-right:40px;cursor:pointer;text-align:right;font-size:0.9rem;font-family:inherit;}',
+        '#klilAdminNav .kn-item:hover{background:rgba(255,255,255,0.07);color:#fff;}',
+        '#klilAdminNav .kn-item.active{background:var(--kn-sky);color:var(--kn-navy);font-weight:700;border-right-color:#5aa0e6;}',
+        '#klilAdminNav .kn-badge{margin-right:auto;background:#5aa0e6;color:#fff;border-radius:10px;padding:0 7px;font-size:0.75rem;font-weight:700;}',
+        '#klilAdminNav .kn-item.active .kn-badge{background:var(--kn-blue);}',
+        /* כפתורי מסכי המשנה הישנים בתוך המודולים: עכשיו בתפריט, כדי שכל פעולה תהיה במקום אחד */
+        '#profileManagerOverlay.klil-nav-on #mgrTabPurchase button[onclick^="KlilPurchase.view"],#profileManagerOverlay.klil-nav-on #mgrTabPaint button[onclick^="KlilPaint.view"],#profileManagerOverlay.klil-nav-on #mgrTabInventory button[onclick^="KlilInventory.setView"]{display:none!important;}',
+        /* צבעים קלאסיים */
+        '#profileManagerOverlay.klil-classic,#profileManagerOverlay.klil-classic>.mgr-modal>.mgr-modal-body{background:var(--kn-bg)!important;color:var(--kn-text);}',
+        '#profileManagerOverlay.klil-classic .mgr-modal-body button,.klil-classic-dlg button{background:#ffffff!important;background-image:none!important;color:var(--kn-blue-d)!important;border:1px solid #b9cde4!important;box-shadow:none!important;text-shadow:none!important;border-radius:6px!important;}',
+        '#profileManagerOverlay.klil-classic .mgr-modal-body button:hover,.klil-classic-dlg button:hover{background:var(--kn-sky)!important;}',
+        /* פעולה ראשית: כחול מלא */
+        '#profileManagerOverlay.klil-classic .mgr-modal-body button:is([style*="#27ae60" i],[style*="#16a34a" i],[style*="#15803d" i],[style*="#059669" i],[style*="#2563eb" i],[style*="#1d4ed8" i],[style*="#0284c7" i],[style*="#002060" i],[style*="#0f766e" i]),#profileManagerOverlay.klil-classic .mgr-modal-body button:is(.primary,.u-primary,.p-primary,.green,.blue,.on,.active),.klil-classic-dlg button:is([style*="#27ae60" i],[style*="#16a34a" i],[style*="#2563eb" i],[style*="#002060" i],.primary,.u-primary,.p-primary,.green,.blue){background:var(--kn-blue)!important;color:#ffffff!important;border-color:var(--kn-blue)!important;}',
+        '#profileManagerOverlay.klil-classic .mgr-modal-body button:is([style*="#27ae60" i],[style*="#16a34a" i],[style*="#2563eb" i],[style*="#002060" i],.primary,.u-primary,.on,.active):hover{background:var(--kn-blue-d)!important;}',
+        /* מחיקה וביטול: אדום רק בטקסט */
+        '#profileManagerOverlay.klil-classic .mgr-modal-body button:is([style*="#dc2626" i],[style*="#e74c3c" i],[style*="#b91c1c" i],[style*="#ef4444" i],[style*="#c0392b" i],.red,.danger),.klil-classic-dlg button:is([style*="#dc2626" i],[style*="#b91c1c" i],.red,.danger){background:#ffffff!important;color:var(--kn-red)!important;border-color:#e3b3ae!important;}',
+        /* פסים ובאנרים צבעוניים בתוך המסכים: תכלת שקט */
+        '#profileManagerOverlay.klil-classic .mgr-modal-body :is(div,section,header,h2,h3,h4,th)[style*="gradient" i]{background:var(--kn-sky)!important;background-image:none!important;color:var(--kn-navy)!important;border-color:var(--kn-sky2)!important;box-shadow:none!important;}',
+        '#profileManagerOverlay.klil-classic .mgr-modal-body :is(div,section,header,h2,h3,h4)[style*="gradient" i] :is(h1,h2,h3,h4,b,strong,span:not([class*="badge"]):not([id*="Badge"]),div,p,label){color:var(--kn-navy)!important;}',
+        '#profileManagerOverlay.klil-classic .mgr-modal-body table th{background:#eef3f9!important;color:var(--kn-navy)!important;}',
+        '#profileManagerOverlay.klil-classic .mgr-modal-body table td{border-color:var(--kn-line)!important;}',
+        '#profileManagerOverlay.klil-classic .mgr-modal-body input,#profileManagerOverlay.klil-classic .mgr-modal-body select,#profileManagerOverlay.klil-classic .mgr-modal-body textarea{border:1px solid #c3cfdc!important;border-radius:6px!important;background:#fff!important;}',
+        '#profileManagerOverlay.klil-classic>.mgr-modal>.mgr-modal-footer{background:#fff!important;border-top:1px solid var(--kn-line)!important;}',
+        /* טלפון: התפריט עובר לשורה למעלה */
+        '@media (max-width:760px){#profileManagerOverlay.klil-nav-on>.mgr-modal{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto minmax(0,1fr) auto!important;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>#klilAdminNav{grid-column:1;grid-row:2;display:flex;overflow-x:auto;overflow-y:hidden;padding:4px;white-space:nowrap;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-body{grid-column:1;grid-row:3;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-footer{grid-row:4;}',
+        '#klilAdminNav .kn-sec{display:flex;align-items:center;margin:0;}#klilAdminNav .kn-head{padding:7px 10px;width:auto;}#klilAdminNav .kn-arrow{display:none;}',
+        '#klilAdminNav .kn-items{display:none!important;}#klilAdminNav .kn-sec.open .kn-items{display:flex!important;padding:0;}',
+        '#klilAdminNav .kn-item{width:auto;padding:6px 10px;border-right:none;border-bottom:3px solid transparent;}#klilAdminNav .kn-item.active{border-bottom-color:#5aa0e6;}}',
+        /* חלון אישור מחיקה */
+        '#klilDelConfirm{position:fixed;inset:0;background:rgba(11,42,91,0.35);display:flex;align-items:center;justify-content:center;z-index:99999;direction:rtl;}',
+        '#klilDelConfirm .kd-box{background:#fff;border-radius:10px;max-width:420px;width:92%;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,0.2);font-family:inherit;color:#1f2d3d;}',
+        '#klilDelConfirm h3{margin:0 0 8px;color:#0b2a5b;font-size:1.08rem;}',
+        '#klilDelConfirm .kd-item{background:#f4f6f9;border:1px solid #d6dee8;border-radius:6px;padding:8px 10px;margin:8px 0 14px;font-weight:700;word-break:break-word;}',
+        '#klilDelConfirm .kd-row{display:flex;gap:8px;justify-content:flex-start;}',
+        '#klilDelConfirm button{padding:8px 16px;border-radius:6px;font-weight:700;cursor:pointer;font-size:0.92rem;font-family:inherit;}',
+        '#klilDelConfirm .kd-yes{background:#c0392b;color:#fff;border:1px solid #c0392b;}',
+        '#klilDelConfirm .kd-no{background:#fff;color:#174a8b;border:1px solid #b9cde4;}'
+    ].join('\n');
+
+    function injectCss() {
+        if (document.getElementById('klilAdminNavCss')) return;
+        var s = document.createElement('style');
+        s.id = 'klilAdminNavCss';
+        s.textContent = CSS;
+        document.head.appendChild(s);
+    }
+
+    // ---------- תפריט ----------
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function tabAvailable(tab) {
+        var id = TAB_BTN[tab];
+        var b = id && document.getElementById(id);
+        if (!b) return false;
+        return b.style.display !== 'none' && !b.hidden;
+    }
+    function badgeText(id) {
+        var el = id && document.getElementById(id);
+        if (!el) return '';
+        var t = (el.textContent || '').trim();
+        if (!t || t === '0' || el.style.display === 'none') return '';
+        return t;
+    }
+    function findItem(key) {
+        for (var i = 0; i < SECTIONS.length; i++) for (var j = 0; j < SECTIONS[i].items.length; j++) {
+            if (SECTIONS[i].items[j].key === key) return { sec: SECTIONS[i], item: SECTIONS[i].items[j] };
+        }
+        return null;
+    }
+    function isMasterAdmin() {
+        try { return !!(currentLoggedAdminUser && (currentLoggedAdminUser.isMaster || currentLoggedAdminUser.is_master)); } catch (e) { return false; }
+    }
+    function toolbar(hostId, barId, html) {
+        var host = document.getElementById(hostId);
+        if (!host || document.getElementById(barId)) return;
+        var d = document.createElement('div');
+        d.id = barId; d.className = 'kn-toolbar'; d.innerHTML = html;
+        host.insertBefore(d, host.firstChild);
+    }
+    // ===== סקירת לקוחות, אישור יורם 13.12 10:53 (תצוגה מקדימה) =====
+    // 1. בלי שדה סיסמה בכרטיס לקוח ומנהל: הסיסמה שמורה רק בשרת ולכן הוצג undefined
+    function hidePasswordFields(root) {
+        var walker = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, null);
+        var hits = [], n;
+        while ((n = walker.nextNode())) {
+            if (/🔑\s*סיסמה( רשומה אצלנו)?:/.test(n.nodeValue) && n.nextSibling && n.nextSibling.nodeName === 'B') hits.push(n);
+        }
+        hits.forEach(function (t) {
+            var b = t.nextSibling;
+            if (b && b.parentNode) b.parentNode.removeChild(b);
+            t.nodeValue = t.nodeValue.replace(/\|?\s*🔑\s*סיסמה( רשומה אצלנו)?:\s*$/, '').replace(/[\u00a0\s]*\|[\u00a0\s]*$/, '');
+        });
+    }
+    // 2. העתקה לוואטסאפ: קישור ושם משתמש בלבד
+    function patchWhatsapp() {
+        if (window.__knWaPatched || typeof window.copyCustomerCredentialsForWhatsApp !== 'function') return;
+        window.__knWaPatched = true;
+        window.copyCustomerCredentialsForWhatsApp = function (custId) {
+            try { loadCustomersData(); } catch (e) {}
+            var list = (typeof customersList !== 'undefined') ? customersList : [];
+            var c = list.find(function (x) { return String(x.id) === String(custId); });
+            if (!c) return;
+            var user = (typeof normalizePhoneNoHyphen === 'function') ? normalizePhoneNoHyphen(c.username || '') : (c.username || '');
+            var msg = ['שלום ' + (c.contactName || c.businessName || '') + ',',
+                'פרטי הכניסה שלך למערכת הזמנות קליל גולן:',
+                '🔗 קישור לאתר: ' + (typeof SITE_PUBLIC_URL !== 'undefined' ? SITE_PUBLIC_URL : location.href),
+                '👤 שם משתמש: ' + user,
+                'אם אין לך סיסמה, אפשר לקבוע אחת באתר דרך "שכחתי סיסמה / סיסמה חדשה".'].join(String.fromCharCode(10));
+            var done = function () { try { showToast('📋 הקישור ושם המשתמש של "' + c.businessName + '" הועתקו.', 'success'); } catch (e) {} };
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(done).catch(function () { try { fallbackCopyText(msg, c.businessName); } catch (e) {} });
+            else { try { fallbackCopyText(msg, c.businessName); } catch (e) {} }
+        };
+    }
+    // 4. עריכת הזמנה ננעלת אחרי "סופק" (בשרת: טריגר שמוכן להעלאה, לא הופעל)
+    function patchOrderEdit() {
+        if (window.__knEditPatched || typeof window.openSupplierOrderEditorModal !== 'function') return;
+        window.__knEditPatched = true;
+        var orig = window.openSupplierOrderEditorModal;
+        window.openSupplierOrderEditorModal = function (orderNumber) {
+            try {
+                loadOrdersRepositoryData();
+                var o = ordersRepository.find(function (x) { return x.orderNumber === orderNumber; });
+                if (o && o.status === 'סופק') { showToast('ההזמנה ' + orderNumber + ' סופקה, ולכן אי אפשר לערוך את השורות שלה.', 'error'); return; }
+            } catch (e) {}
+            return orig.apply(this, arguments);
+        };
+    }
+    function markSuppliedEditButtons() {
+        var btns = document.querySelectorAll('button[onclick^="openSupplierOrderEditorModal("]');
+        for (var i = 0; i < btns.length; i++) {
+            var m = /openSupplierOrderEditorModal\('([^']+)'\)/.exec(btns[i].getAttribute('onclick') || '');
+            var o = null;
+            try { loadOrdersRepositoryData(); o = m && ordersRepository.find(function (x) { return x.orderNumber === m[1]; }); } catch (e) {}
+            var locked = !!(o && o.status === 'סופק');
+            btns[i].classList.toggle('kn-locked', locked);
+            if (locked) { btns[i].textContent = '🔒 סופקה, לא ניתן לערוך'; btns[i].title = 'ההזמנה סופקה, השורות נעולות'; }
+        }
+    }
+    // רכש, אישור יורם 13.12 11:02: אחרי קליטה ראשונה ננעלים ספק, סוג ומטבע (בשרת: טריגר מוכן, לא הופעל)
+    function poHeaderLock() {
+        var warns = document.querySelectorAll('.warn');
+        for (var i = 0; i < warns.length; i++) {
+            var w = warns[i];
+            if (w.textContent.indexOf('כבר נקלטה סחורה') < 0 || w.getAttribute('data-kn-po') === '1') continue;
+            w.setAttribute('data-kn-po', '1');
+            w.textContent = 'כבר נקלטה סחורה מההזמנה הזו: אפשר לעדכן תאריך, שער ועלויות. ספק, סוג, מטבע ופריטים נעולים.';
+            var box = w.parentNode;
+            var sels = box ? box.querySelectorAll('select[onchange*="p.supplier_id"], select[onchange*="p.currency"], select[onchange*="p.po_type"]') : [];
+            for (var j = 0; j < sels.length; j++) { sels[j].disabled = true; sels[j].title = 'נעול אחרי קליטה'; }
+        }
+    }
+    function watchPoDialog() {
+        if (window.__knPoObs || !window.MutationObserver) return;
+        window.__knPoObs = new MutationObserver(function () { try { poHeaderLock(); } catch (e) {} });
+        window.__knPoObs.observe(document.body, { childList: true, subtree: true });
+    }
+    // מלאי, אישור יורם 13.12 11:05 (בשרת: klil_stock_cancel חדש מוכן, לא הופעל)
+    // 1. ביטול ביומן: חסום לתנועה שנוצרה מתעודה, וחובה סיבה
+    var DOC_REF = /\b(PO|SH|GS|KL|BR)-\d+\b/;
+    function patchStockCancel() {
+        if (window.__knCancelPatched || !window.KlilInventory || typeof window.KlilInventory.cancel !== 'function') return;
+        window.__knCancelPatched = true;
+        var orig = window.KlilInventory.cancel;
+        window.KlilInventory.cancel = function (id) {
+            var btn = document.querySelector('button[onclick="KlilInventory.cancel(' + Number(id) + ')"]');
+            var row = btn && btn.closest('tr');
+            var m = row && DOC_REF.exec(row.textContent || '');
+            if (m || (row && /מצבעה|למצבע/.test(row.textContent || ''))) {
+                try { showToast('התנועה נוצרה מ' + (m ? ' ' + m[0] : 'תעודה') + '. מתקנים אותה דרך התעודה עצמה, לא ביומן.', 'error'); } catch (e) {}
+                return;
+            }
+            var origPrompt = window.prompt;
+            window.prompt = function (msg, def) {
+                var v = origPrompt.call(window, msg, def);
+                while (v !== null && String(v).trim().length < 3) v = origPrompt.call(window, 'חובה לכתוב סיבה לביטול (3 תווים לפחות).\n\n' + msg, v || '');
+                return v;
+            };
+            try { return orig.apply(this, arguments); } finally { window.prompt = origPrompt; }
+        };
+    }
+    // מצבעות: אי אפשר לפתוח תעודה מעבר למה שנשאר לשלוח בהזמנה
+    function patchPaintSend() {
+        if (window.__knPaintPatched || !window.KlilPaint || typeof window.KlilPaint.doSend !== 'function') return;
+        window.__knPaintPatched = true;
+        var orig = window.KlilPaint.doSend;
+        window.KlilPaint.doSend = function () {
+            var w = Array.prototype.some.call(document.querySelectorAll('.warn'), function (el) { return el.getAttribute('data-kn-over') === '1'; });
+            if (w) { try { showToast('אי אפשר לשלוח למצבעה יותר ממה שנשאר בהזמנה. תקנו את הכמות.', 'error'); } catch (e) {} return; }
+            return orig.apply(this, arguments);
+        };
+    }
+    function paintTidy() {
+        Array.prototype.forEach.call(document.querySelectorAll('.warn'), function (el) {
+            if (el.getAttribute('data-kn-over') === '1' || el.textContent.indexOf('נשלח יותר ממה שיש בהזמנה') < 0) return;
+            el.setAttribute('data-kn-over', '1');
+            el.textContent = 'בחלק מהשורות הכמות גבוהה ממה שנשאר לשלוח. אי אפשר לפתוח תעודה עד שמתקנים אותה.';
+        });
+    }
+    // 2. שחרור שריון: האישור מציין הזמנה ופרופיל
+    function patchRelease() {
+        if (window.__knReleasePatched || !window.KlilPurchase || typeof window.KlilPurchase.release !== 'function') return;
+        window.__knReleasePatched = true;
+        var orig = window.KlilPurchase.release;
+        window.KlilPurchase.release = function (id) {
+            var st = window.KlilPurchase._state || {};
+            var r = (st.reservations || []).find(function (x) { return Number(x.id) === Number(id); });
+            var what = r ? ('השמירה של הזמנה ' + r.order_number + ': ' + r.profile_id + (r.profile_desc ? ' ' + r.profile_desc : '') + ', ' + r.qty + ' מוטות' + (r.color ? ', ' + r.color : '')) : ('שמירה #' + id);
+            if (!window.confirm('לשחרר את ' + what + '?\nהכמות תחזור למלאי הפנוי.')) return;
+            var origConfirm = window.confirm;
+            window.confirm = function () { return true; };
+            try { return orig.apply(this, arguments); } finally { window.confirm = origConfirm; }
+        };
+    }
+    function customersTidy() {
+        try { patchStockCancel(); patchRelease(); patchPaintSend(); paintTidy(); } catch (e) {}
+        try { watchPoDialog(); poHeaderLock(); } catch (e) {}
+        try { hidePasswordFields(); } catch (e) {}
+        try { patchWhatsapp(); patchOrderEdit(); markSuppliedEditButtons(); } catch (e) {}
+    }
+
+    function ensureToolbars() {
+        customersTidy();
+        toolbar('mgrTabCustomers', 'knCustTools', '<button type="button" onclick="copyCustomerPortalUrl()">🔗 העתק קישור ללקוחות</button>');
+        if (isMasterAdmin()) toolbar('mgrTabAdmins', 'knSysTools', '<b>כלי מערכת:</b>'
+            + '<button type="button" onclick="triggerManualCloudSync()">☁️ סנכרן ענן</button>'
+            + '<button type="button" onclick="toggleGlobalAdminAuditDockVisibility()">📜 הצג / הסתר שורת לוג</button>'
+            + '<button type="button" onclick="openBackupVaultModal()">💾 גיבוי נתונים</button>');
+    }
+
+    function render() {
+        try { addLogo(); ensureToolbars(); } catch (e) {}
+        try { var ovk = document.getElementById('profileManagerOverlay'); if (ovk) ovk.setAttribute('data-kn-key', st.current || ''); } catch (e) {}
+        var nav = document.getElementById('klilAdminNav');
+        if (!nav) return;
+        var h = '';
+        SECTIONS.forEach(function (sec) {
+            var items = sec.items.filter(function (it) { return tabAvailable(it.tab); });
+            if (!items.length) return;
+            var hasActive = items.some(function (it) { return it.key === st.current; });
+            var open = st.open[sec.key] || hasActive;
+            h += '<div class="kn-sec' + (open ? ' open' : '') + (hasActive ? ' has-active' : '') + '" data-sec="' + sec.key + '">';
+            if (items.length === 1) {
+                var sb = badgeText(items[0].badge);
+                h += '<button type="button" class="kn-head kn-solo' + (hasActive ? ' active' : '') + '" data-key="' + items[0].key + '" onclick="KlilAdminNav.go(\'' + items[0].key + '\')">' +
+                    '<span>' + sec.icon + '</span><span>' + esc(sec.title) + '</span>' + (sb ? '<span class="kn-badge">' + esc(sb) + '</span>' : '') + '</button>';
+            } else {
+                h += '<button type="button" class="kn-head" onclick="KlilAdminNav.toggle(\'' + sec.key + '\')"><span>' + sec.icon + '</span><span>' + esc(sec.title) + '</span><span class="kn-arrow">◀</span></button>';
+                h += '<div class="kn-items">';
+                items.forEach(function (it) {
+                    var b = badgeText(it.badge);
+                    h += '<button type="button" class="kn-item' + (it.key === st.current ? ' active' : '') + '" data-key="' + it.key + '" onclick="KlilAdminNav.go(\'' + it.key + '\')">' +
+                        '<span>' + esc(it.label) + '</span>' + (b ? '<span class="kn-badge">' + esc(b) + '</span>' : '') + '</button>';
+                });
+                h += '</div>';
+            }
+            h += '</div>';
+        });
+        if (nav.innerHTML !== h) nav.innerHTML = h;
+    }
+    function go(key) {
+        var f = findItem(key);
+        if (!f) return;
+        st.current = key;
+        st.open[f.sec.key] = true;
+        st.switching = true;
+        try {
+            if (typeof window.switchMgrTab === 'function') window.switchMgrTab(f.item.tab);
+        } finally { st.switching = false; }
+        st.current = key;
+        if (f.item.sub) { try { f.item.sub(); } catch (e) {} }
+        render();
+    }
+    function toggle(secKey) {
+        st.open[secKey] = !st.open[secKey];
+        render();
+    }
+    // כשמסך נפתח מתוך כפתור אחר (למשל "צ'אט" בכותרת), התפריט מסמן את הפריט הנכון
+    function syncFromTab(tab) {
+        if (st.switching) return;
+        var cur = st.current && findItem(st.current);
+        if (cur && cur.item.tab === tab) { render(); return; }
+        var t = tab === 'form' ? 'list' : tab;
+        for (var i = 0; i < SECTIONS.length; i++) for (var j = 0; j < SECTIONS[i].items.length; j++) {
+            if (SECTIONS[i].items[j].tab === t) { st.current = SECTIONS[i].items[j].key; render(); return; }
+        }
+    }
+    function wrapSwitch() {
+        if (typeof window.switchMgrTab !== 'function' || window.switchMgrTab.__klilNav) return;
+        var orig = window.switchMgrTab;
+        var w = function (tab) {
+            var r = orig.apply(this, arguments);
+            try { syncFromTab(tab); } catch (e) {}
+            return r;
+        };
+        // שומר על הסימונים של עוטפים קודמים
+        Object.keys(orig).forEach(function (k) { try { w[k] = orig[k]; } catch (e) {} });
+        w.__klilNav = true;
+        window.switchMgrTab = w;
+    }
+    // לוגו החברה בפס העליון, לפני הכותרת
+    function addLogo() {
+        var h = document.querySelector('#profileManagerOverlay .mgr-modal-header');
+        if (!h || h.querySelector('.kn-logo')) return;
+        var title = [].slice.call(h.querySelectorAll('span')).filter(function (x) { return /מרכז ניהול|ניהול מערכת/.test(x.textContent); })[0];
+        var img = document.createElement('img');
+        img.className = 'kn-logo'; img.src = 'klil-logo-header.png'; img.alt = 'קליל גולן';
+        if (title) { title.textContent = title.textContent.replace(/^\s*🏭\s*/, ''); title.parentNode.insertBefore(img, title); }
+        else h.insertBefore(img, h.firstChild);
+    }
+
+    function mount() {
+        var ov = document.getElementById('profileManagerOverlay');
+        var modal = ov && ov.querySelector('.mgr-modal');
+        if (!modal) return false;
+        injectCss();
+        if (!document.getElementById('klilAdminNav')) {
+            var nav = document.createElement('nav');
+            nav.id = 'klilAdminNav';
+            nav.setAttribute('aria-label', 'תפריט מערכת הניהול');
+            var body = modal.querySelector('.mgr-modal-body');
+            modal.insertBefore(nav, body || null);
+        }
+        ov.classList.add('klil-nav-on', 'klil-classic');
+        addLogo();
+        if (!st.tidyTimer) st.tidyTimer = setInterval(function () { try { addLogo(); ensureToolbars(); } catch (e) {} }, 2000);
+        wrapSwitch();
+        render();
+        return true;
+    }
+
+    // ---------- אישור שני לכל מחיקה ----------
+    var DEL_RX = /מחק|מחיקה|🗑|הסר\b|הסרה|הסר /;
+    function isDeleteButton(b) {
+        if (!b || b.closest('#klilDelConfirm') || b.closest('#klilAdminNav')) return false;
+        var t = ((b.textContent || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.getAttribute('aria-label') || '')).trim();
+        return DEL_RX.test(t);
+    }
+    function inAdminArea(b) {
+        if (b.closest('#profileManagerOverlay')) return true;
+        // חלונות של מודולי הניהול נפתחים מחוץ למסך הניהול
+        var dlg = b.closest('[id^="klil"],[class*="klil"],[id*="Dlg"],[id*="dlg"],.mgr-modal-overlay');
+        if (dlg && !dlg.closest('#klilDelConfirm')) return true;
+        try { return !!(window.sessionStorage.getItem('klil_auth_admin_token_v1') || window.localStorage.getItem('klil_auth_admin_token_v1')); } catch (e) { return false; }
+    }
+    function itemName(b) {
+        var own = (b.getAttribute('data-name') || '').trim();
+        if (own) return own;
+        var row = b.closest('tr, .item-row, .mgr-item, .mgr-list-item, li, .card, [data-id]');
+        var txt = '';
+        if (row) {
+            var c = row.cloneNode(true);
+            c.querySelectorAll('button, select, input, textarea, script, style').forEach(function (x) { x.remove(); });
+            txt = (c.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!txt) {
+                var inp = row.querySelector('input[type=text], input:not([type])');
+                if (inp && inp.value) txt = inp.value;
+            }
+        }
+        if (!txt) {
+            var form = b.closest('.mgr-form-card, [role=dialog], .dlg, [id*="Dlg"]');
+            var ttl = form && form.querySelector('h2, h3, h4');
+            if (ttl) txt = ttl.textContent.replace(/\s+/g, ' ').trim();
+        }
+        if (!txt) {
+            var idEl = document.getElementById('mgrFieldDesc');
+            if (b.closest('#mgrTabForm') && idEl && idEl.value) txt = (document.getElementById('mgrFieldId') || {}).value + ' ' + idEl.value;
+        }
+        if (!txt) txt = (b.textContent || b.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+        return txt.length > 120 ? txt.slice(0, 117) + '...' : txt;
+    }
+    function askDelete(b) {
+        var old = document.getElementById('klilDelConfirm');
+        if (old) old.remove();
+        var w = document.createElement('div');
+        w.id = 'klilDelConfirm';
+        w.innerHTML = '<div class="kd-box" role="dialog" aria-modal="true"><h3>לאשר מחיקה?</h3>' +
+            '<div>הפריט שיימחק:</div><div class="kd-item"></div>' +
+            '<div class="kd-row"><button type="button" class="kd-yes">כן, למחוק</button><button type="button" class="kd-no">ביטול</button></div></div>';
+        w.querySelector('.kd-item').textContent = itemName(b) || 'הפריט הזה';
+        w.querySelector('.kd-no').onclick = function () { w.remove(); };
+        w.addEventListener('click', function (e) { if (e.target === w) w.remove(); });
+        w.querySelector('.kd-yes').onclick = function () {
+            w.remove();
+            b.__klilDelOk = true;
+            try { b.click(); } finally { b.__klilDelOk = false; }
+        };
+        document.body.appendChild(w);
+        try { w.querySelector('.kd-no').focus(); } catch (e) {}
+    }
+    function onClick(e) {
+        var b = e.target && e.target.closest && e.target.closest('button, [role=button], a.btn');
+        if (!b || b.__klilDelOk || b.disabled) return;
+        if (!isDeleteButton(b) || !inAdminArea(b)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        askDelete(b);
+    }
+
+    // ---------- הפעלה ----------
+    function boot() {
+        document.addEventListener('click', onClick, true);
+        var tries = 0;
+        (function tryMount() {
+            if (mount()) return;
+            if (++tries < 40) setTimeout(tryMount, 250);
+        })();
+        // מודולים מוסיפים לשוניות ומונים אחרי הטעינה: מרעננים את התפריט
+        setInterval(function () {
+            var ov = document.getElementById('profileManagerOverlay');
+            if (!ov || ov.style.display === 'none') return;
+            wrapSwitch();
+            render();
+        }, 1500);
+    }
+
+    window.KlilAdminNav = {
+        __init: true,
+        go: go,
+        toggle: toggle,
+        render: render,
+        mount: mount,
+        sections: SECTIONS,
+        _state: st,
+        _isDelete: isDeleteButton,
+        _itemName: itemName
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+})(window, document);
