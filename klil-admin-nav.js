@@ -45,7 +45,8 @@
             { key: 'paint-all', label: 'כל התעודות', tab: 'paint', sub: function () { window.KlilPaint && window.KlilPaint.view('all'); } }
         ] },
         { key: 'catalog', icon: '📐', title: 'קטלוג', items: [
-            { key: 'profiles', label: 'פרופילים', tab: 'list' }
+            { key: 'profiles', label: 'פרופילים', tab: 'list' },
+            { key: 'sku', label: 'מקטי ספקים', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('sku'); } }
         ] },
         { key: 'chat', icon: '💬', title: "צ'אט", items: [
             { key: 'chat', label: "צ'אט לקוחות", tab: 'chat', badge: 'adminChatUnreadTabBadge' }
@@ -76,7 +77,7 @@
         /* הועברו: קישור ללקוחות ללקוחות; סנכרון, לוג וגיבוי להגדרות */
         '#profileManagerOverlay .mgr-modal-header button[onclick="copyCustomerPortalUrl()"],#profileManagerOverlay .mgr-modal-header #btnHeaderCloudSyncNow,#profileManagerOverlay .mgr-modal-header #btnHeaderToggleAuditDock,#profileManagerOverlay .mgr-modal-header #btnHeaderBackupVault{display:none!important;}',
         '#mgrTabInventory button[onclick="window.switchMgrTab(\'purchase\')"],#mgrTabInventory button[onclick="KlilInventory.open(\'to_painter\')"],#mgrTabInventory button[onclick="KlilInventory.open(\'adjust\')"]{display:none!important;}',
-        '#profileManagerOverlay[data-kn-key="suppliers"] button[onclick="KlilPurchase.newPo()"],#profileManagerOverlay[data-kn-key="reserved"] button[onclick="KlilPurchase.newPo()"]{display:none!important;}',
+        '#profileManagerOverlay[data-kn-key="sku"] #mgrTabPurchase>.u-bar:first-child,#profileManagerOverlay[data-kn-key="suppliers"] button[onclick="KlilPurchase.newPo()"],#profileManagerOverlay[data-kn-key="reserved"] button[onclick="KlilPurchase.newPo()"]{display:none!important;}',
         '.kn-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#f1f5f9;border:1px solid #dbe3ee;border-radius:10px;padding:8px 12px;margin:0 0 12px;}',
         '.kn-toolbar b{color:#0f2a5c;margin-inline-end:6px;}',
         '.kn-toolbar button{background:#fff;color:#1e3a8a;border:1px solid #bfd2ee;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;}',
