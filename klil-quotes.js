@@ -54,19 +54,21 @@
     }
 
     // ---------- קטלוג ולקוחות ----------
-    function getProfiles() {
+    // פרופיל שסומן "לא פעיל" לא מוצע בבחירה להצעה חדשה, אבל שורות קיימות עדיין מוצאות אותו
+    function getProfiles(withInactive) {
         var rows = document.querySelectorAll('.item-row');
         var out = [];
         for (var i = 0; i < rows.length; i++) {
             var d = rows[i].dataset || {};
             if (!d.id) continue;
+            if (!withInactive && d.inactive === '1') continue;
             var img = rows[i].querySelector('img');
             out.push({ id: String(d.id), desc: d.desc || '', cat: d.cat || '', weight6: parseFloat(d.weight) || 0, img: img ? img.getAttribute('src') : '' });
         }
         return out;
     }
     function profileById(id) {
-        var list = getProfiles();
+        var list = getProfiles(true);
         for (var i = 0; i < list.length; i++) if (list[i].id === String(id)) return list[i];
         return null;
     }
@@ -250,6 +252,8 @@
         if (k === 'profile') {
             var p = findProfile(v);
             if (!p) { toast('הפרופיל לא נמצא בקטלוג', 'warning'); render(); return; }
+            var prow = document.querySelector('.item-row[data-id="' + String(p.id).replace(/"/g, '') + '"]');
+            if (prow && prow.dataset.inactive === '1' && String(it.itemId) !== String(p.id)) { toast('⏸️ פרופיל ' + p.id + ' סומן כלא פעיל. בחר את הפרופיל שנפתח במקומו.', 'warning'); render(); return; }
             it.itemId = p.id; it.cat = p.cat; it.desc = p.desc;
         } else if (k === 'customUnitPrice') {
             it.customUnitPrice = num(v) > 0 ? num(v) : '';

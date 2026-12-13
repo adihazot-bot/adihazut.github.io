@@ -95,6 +95,11 @@
             var cur = pending();
             ids.forEach(function (id) { if (cur[id] && JSON.stringify(cur[id]) === JSON.stringify(p[id])) delete cur[id]; });
             setPending(cur);
+            if (Array.isArray(r.locked) && r.locked.length) {
+                r.locked.forEach(function (x) { lockedSet[String(x.id)] = 1; });
+                var names = r.locked.map(function (x) { return '#' + x.id + (x.desc ? ' ' + x.desc : ''); }).join(', ');
+                toast('🔒 השינוי בפרופיל ' + names + ' לא נשמר: הפרופיל מופיע בהצעת מחיר או בהזמנה, ולכן אי אפשר למחוק אותו או לשנות מספר, מק״ט, משקל או מידות. אפשר לסמן אותו כלא פעיל ולפתוח פרופיל חדש במקומו.', 'error');
+            }
             return true;
         }
         st.lastError = r && r.reason;
@@ -304,6 +309,7 @@
         try {
             if (canManage()) await seedIfNeeded();
             await pull(full);
+            try { markRows(); } catch (e) {}
             if (canManage() && st.lastPullOk && st.serverNonEmpty && !lsGet(MIGRATED_KEY, false)) {
                 await offerLocalMigration(readLocalMap());
                 if (Object.keys(pending()).length) await pull(false);
@@ -352,17 +358,178 @@
         window.addEventListener('load', updateCount);
     }
 
+
+    // ---------- נעילת פרופיל שמופיע בהצעה או בהזמנה, וסימון "לא פעיל" ----------
+    // השרת חוסם מחיקה ושינוי של מספר, מק״ט, משקל ומידות. כאן רק מראים את זה בממשק.
+    var lockedSet = {};
+    async function loadLocked() {
+        var r = await rpc('klil_catalog_locked_ids', {});
+        if (Array.isArray(r)) { var m = {}; r.forEach(function (id) { m[String(id)] = 1; }); lockedSet = m; }
+    }
+    function isLocked(id) { return !!lockedSet[String(id)]; }
+    function isInactive(id) { var e = readLocalMap().edits[String(id)]; return !!(e && e.inactive); }
+    function rowName(id) {
+        var row = document.querySelector('.item-row[data-id="' + String(id).replace(/"/g, '') + '"]');
+        return '#' + id + (row && row.dataset.desc ? ' ' + row.dataset.desc : '');
+    }
+    function ensureLockCss() {
+        if (document.getElementById('klilProfileLockCss')) return;
+        var st2 = document.createElement('style');
+        st2.id = 'klilProfileLockCss';
+        st2.textContent = '.category-section .item-row[data-inactive="1"]{display:none!important}' +
+            '.mgr-item-row.klil-inactive{opacity:.6}' +
+            '.klil-lock-tag{display:inline-block;font-size:.78rem;font-weight:bold;padding:2px 8px;border-radius:6px;margin:2px 4px 2px 0;background:#e8f1fb;color:#0b2a5b;border:1px solid #9cc0e8}' +
+            '.klil-lock-tag.off{background:#f1f5f9;color:#475569;border-color:#cbd5e1}' +
+            '#klilLockNote{background:#e8f1fb;color:#0b2a5b;border:1px solid #9cc0e8;border-radius:8px;padding:8px 10px;margin:6px 0 10px;font-size:.88rem;font-weight:bold}';
+        document.head.appendChild(st2);
+    }
+    // מסמן את שורות הקטלוג: לא פעיל מוסתר מהקטלוג ומהבחירה להצעה או הזמנת רכש חדשה
+    function markRows() {
+        ensureLockCss();
+        var edits = readLocalMap().edits;
+        document.querySelectorAll('.item-row[data-id]').forEach(function (row) {
+            var e = edits[String(row.dataset.id)];
+            if (e && e.inactive) row.dataset.inactive = '1'; else if (row.dataset.inactive) delete row.dataset.inactive;
+            if (isLocked(row.dataset.id)) row.dataset.locked = '1'; else if (row.dataset.locked) delete row.dataset.locked;
+        });
+    }
+    function mgrRowId(r) {
+        var b = r.querySelector('button[onclick*="editProfileById"]') || r.querySelector('button[onclick*="deleteProfileById"]');
+        var m = b ? (b.getAttribute('onclick') || '').match(/'([^']+)'/) : null;
+        return m ? m[1] : '';
+    }
+    function decorateMgrList() {
+        ensureLockCss();
+        var manage = canManage();
+        document.querySelectorAll('#mgrItemsListContainer .mgr-item-row').forEach(function (r) {
+            var pid = mgrRowId(r);
+            if (!pid) return;
+            var locked = isLocked(pid), off = isInactive(pid);
+            r.classList.toggle('klil-inactive', off);
+            var info = r.querySelector('.mgr-item-info') || r;
+            var old = info.querySelector('.klil-lock-tags');
+            if (old) old.remove();
+            if (locked || off) {
+                var tags = document.createElement('div');
+                tags.className = 'klil-lock-tags';
+                tags.innerHTML = (off ? '<span class="klil-lock-tag off">⏸️ לא פעיל: לא מוצע בהזמנות חדשות</span>' : '') +
+                    (locked ? '<span class="klil-lock-tag">🔒 מופיע בהצעה או בהזמנה: מספר, מק״ט, משקל ומידות נעולים</span>' : '');
+                info.appendChild(tags);
+            }
+            var act = r.querySelector('.mgr-item-actions');
+            if (!act) return;
+            act.querySelectorAll('button[onclick*="deleteProfileById"]').forEach(function (b) { b.style.display = locked ? 'none' : ''; });
+            var tb = act.querySelector('.klil-active-toggle');
+            if (!manage) { if (tb) tb.remove(); return; }
+            if (!tb) {
+                tb = document.createElement('button');
+                tb.type = 'button';
+                tb.className = 'btn-mgr-edit klil-active-toggle';
+                act.appendChild(tb);
+            }
+            tb.textContent = off ? '▶️ החזר לפעיל' : '⏸️ סמן כלא פעיל';
+            tb.onclick = function () { setActive(pid, off); };
+        });
+    }
+    var busyActive = false;
+    async function setActive(pid, active) {
+        if (busyActive) return;
+        busyActive = true;
+        try {
+            var r = await rpc('klil_catalog_set_active', { p_token: token(), p_id: String(pid), p_active: !!active });
+            if (!r || !r.ok) {
+                toast(r && r.reason === 'auth' ? '⚠️ החיבור כמנהל פג. צא והיכנס שוב.' : '⚠️ לא הצלחתי לעדכן את הפרופיל. נסה שוב.', 'error');
+                return;
+            }
+            lsSet(SINCE_KEY, null);
+            await pull(true);
+            markRows();
+            refreshUi();
+            toast(active ? '▶️ הפרופיל ' + rowName(pid) + ' חזר להיות פעיל.' : '⏸️ הפרופיל ' + rowName(pid) + ' סומן כלא פעיל. הוא נשאר בהזמנות הקיימות ולא יוצע בהזמנות חדשות.', 'success');
+        } finally { busyActive = false; }
+    }
+    var LOCK_FIELDS = ['mgrFieldId', 'mgrFieldDesc', 'mgrFieldWeight', 'mgrFieldSku', 'mgrFieldUnitSale'];
+    function applyFormLock(pid) {
+        var locked = !!pid && isLocked(pid);
+        LOCK_FIELDS.forEach(function (fid) {
+            var el = document.getElementById(fid);
+            if (!el) return;
+            if (locked) { el.disabled = true; el.title = 'נעול: הפרופיל מופיע בהצעה או בהזמנה'; }
+            else if (el.title.indexOf('נעול') === 0) { el.disabled = false; el.title = ''; }
+        });
+        var note = document.getElementById('klilLockNote');
+        if (!locked) { if (note) note.remove(); return; }
+        if (!note) {
+            var idEl = document.getElementById('mgrFieldId');
+            var anchor = idEl && (idEl.closest('.form-group') || idEl.parentNode);
+            if (!anchor || !anchor.parentNode) return;
+            note = document.createElement('div');
+            note.id = 'klilLockNote';
+            anchor.parentNode.insertBefore(note, anchor);
+        }
+        note.textContent = '🔒 הפרופיל מופיע בהצעת מחיר או בהזמנה. מספר, מק״ט, משקל ומידות נעולים. אפשר לשנות קטגוריה ותמונה. אם יש טעות: סמן אותו כלא פעיל ופתח פרופיל חדש.';
+    }
+    function wrapLockUi() {
+        if (typeof window.renderMgrProfileList === 'function' && !window.renderMgrProfileList.__klilLock) {
+            var origList = window.renderMgrProfileList;
+            var wl = function () { var res = origList.apply(this, arguments); try { markRows(); decorateMgrList(); } catch (e) {} return res; };
+            wl.__klilLock = true; wl.__klilCat = origList.__klilCat;
+            window.renderMgrProfileList = wl;
+        }
+        if (typeof window.applySavedProfileEdits === 'function' && !window.applySavedProfileEdits.__klilLock) {
+            var origApply = window.applySavedProfileEdits;
+            var wa = function () { var res = origApply.apply(this, arguments); try { markRows(); } catch (e) {} return res; };
+            wa.__klilLock = true;
+            window.applySavedProfileEdits = wa;
+        }
+        if (typeof window.editProfileById === 'function' && !window.editProfileById.__klilLock) {
+            var origEdit = window.editProfileById;
+            var we = function (id) { var res = origEdit.apply(this, arguments); try { applyFormLock(id); } catch (e) {} return res; };
+            we.__klilLock = true;
+            window.editProfileById = we;
+        }
+        // פתיחת טופס "פרופיל חדש" משחררת את הנעילה בטופס
+        ['resetMgrForm'].forEach(function (fn) {
+            if (typeof window[fn] === 'function' && !window[fn].__klilLock) {
+                var o = window[fn];
+                var w = function () { var res = o.apply(this, arguments); try { applyFormLock(''); } catch (e) {} return res; };
+                w.__klilLock = true;
+                window[fn] = w;
+            }
+        });
+        if (typeof window.deleteProfileRow === 'function' && !window.deleteProfileRow.__klilLock) {
+            var origDel = window.deleteProfileRow;
+            var wd = function (row) {
+                var id = row && row.dataset ? String(row.dataset.id || '') : '';
+                if (id && isLocked(id)) {
+                    toast('🔒 אי אפשר למחוק את פרופיל ' + rowName(id) + ': הוא מופיע בהצעת מחיר או בהזמנה. אפשר לסמן אותו כלא פעיל.', 'error');
+                    return false;
+                }
+                return origDel.apply(this, arguments);
+            };
+            wd.__klilLock = true;
+            window.deleteProfileRow = wd;
+        }
+    }
+    async function refreshLocks() {
+        await loadLocked();
+        markRows();
+        try { decorateMgrList(); } catch (e) {}
+    }
+
     // ---------- הפעלה ----------
     var lastToken = '';
     function boot() {
         wrapSave();
         wrapCount();
+        wrapLockUi();
         watchCount();
         takeSnapshot();
         // משיכה מלאה בכל טעינת דף: השרת הוא מקור האמת
         lsSet(SINCE_KEY, null);
         lastToken = token();
-        cycle(true);
+        cycle(true).then(refreshLocks);
+        setInterval(refreshLocks, 120000);
         setInterval(function () {
             if (document.hidden) return;
             var t = token();
@@ -381,6 +548,9 @@
         pending: pending,
         status: function () { return { lastError: st.lastError, lastPullOk: st.lastPullOk, seeded: st.seeded, pending: Object.keys(pending()).length }; },
         _diff: diffMaps,
+        locked: function () { return Object.keys(lockedSet); },
+        refreshLocks: refreshLocks,
+        setActive: setActive,
         _readPristine: readPristineCatalog
     };
 

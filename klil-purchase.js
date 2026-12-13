@@ -79,12 +79,12 @@
     // ---------- קטלוג והזמנות מהאתר ----------
     var _cat = null;
     function catalog() {
-        if (_cat && _cat.length) return _cat;
+        // נבנה מחדש בכל קריאה, כדי שסימון "לא פעיל" ייכנס מיד
         var out = [], seen = {};
         document.querySelectorAll('.item-row[data-id]').forEach(function (el) {
             var id = el.getAttribute('data-id');
             if (!id || seen[id]) return; seen[id] = 1;
-            out.push({ id: id, cat: el.getAttribute('data-cat') || '', desc: el.getAttribute('data-desc') || '', weight: num(el.getAttribute('data-weight')) });
+            out.push({ id: id, cat: el.getAttribute('data-cat') || '', desc: el.getAttribute('data-desc') || '', weight: num(el.getAttribute('data-weight')), inactive: el.getAttribute('data-inactive') === '1' });
         });
         _cat = out;
         return out;
@@ -826,7 +826,7 @@
         h += '</tbody></table></div>';
         if (!locked) {
             h += '<div class="u-bar" style="margin-top:8px"><input id="klilPurAdd" list="klilPurCat" placeholder="הוסף פרופיל: מספר, מק״ט או שם" style="min-width:300px" onchange="KlilPurchase.addItem(this.value)">' +
-                '<datalist id="klilPurCat">' + catalog().map(function (x) { return '<option value="' + esc(catLabel(x)) + '"></option>'; }).join('') + '</datalist>' +
+                '<datalist id="klilPurCat">' + catalog().filter(function (x) { return !x.inactive; }).map(function (x) { return '<option value="' + esc(catLabel(x)) + '"></option>'; }).join('') + '</datalist>' +
                 (catalog().length ? '' : '<span class="muted">הקטלוג עוד לא נטען בדף</span>') + '</div>';
         }
         // עלויות
