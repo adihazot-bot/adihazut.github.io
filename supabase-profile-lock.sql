@@ -1,0 +1,9 @@
+-- 13.12.2026 (Yoram): profile linked to any quote or order is locked.
+-- Locked: profile code (cat), weight, id, delete. Open: desc, category, image, inactive flag.
+-- Applied as migrations klil_profile_lock_linked + klil_profile_lock_scope_weight_code.
+-- Objects: klil_profile_is_linked(text), klil_profile_lock_changed(...), trigger klil_catalog_profiles_lock_trg
+--   on catalog_profiles (BEFORE UPDATE OR DELETE, bypass only with set_config('klil.allow_profile_change','on',true)),
+--   klil_catalog_save now skips locked rows (returns "locked": [...]) and touches updated_at so clients re-pull,
+--   klil_catalog_set_active(token, id, active) sets/clears data.inactive, klil_catalog_locked_ids() for the admin UI.
+-- One-time fix before the lock (his yes): KGP1044 (#66) weight 2.604/6m; QT-1001 + KG-1012 recalculated
+--   (520.8 kg, 17,707.20 + VAT 3,187.30 = 20,894.50, was 23,301.70); GS-1001 + stock_movements #315 to 520.8 kg.
