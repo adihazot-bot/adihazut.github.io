@@ -407,6 +407,25 @@
         else h.insertBefore(img, h.firstChild);
     }
 
+    // תאריך ושעת העדכון האחרון של האתר, בפס העליון של מרכז הניהול
+    function addVersion() {
+        var h = document.querySelector('#profileManagerOverlay .mgr-modal-header');
+        var src = document.getElementById('klilBuildVersionBadge');
+        if (!h || !src) return;
+        var t = (src.textContent || '').replace(/^\s*גרסת מערכת:\s*/, '').trim();
+        if (!t || t === '…') return;
+        var el = document.getElementById('knVersion');
+        if (!el) {
+            el = document.createElement('span');
+            el.id = 'knVersion';
+            el.style.cssText = 'font-size:0.8rem;color:#c7d6ea;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:12px;padding:3px 10px;white-space:nowrap;font-weight:600;';
+            el.title = 'התאריך והשעה של העדכון האחרון שעלה לאתר';
+            h.appendChild(el);
+        }
+        var txt = '🕒 עודכן: ' + t;
+        if (el.textContent !== txt) el.textContent = txt;
+    }
+
     function mount() {
         var ov = document.getElementById('profileManagerOverlay');
         var modal = ov && ov.querySelector('.mgr-modal');
@@ -420,8 +439,8 @@
             modal.insertBefore(nav, body || null);
         }
         ov.classList.add('klil-nav-on', 'klil-classic');
-        addLogo();
-        if (!st.tidyTimer) st.tidyTimer = setInterval(function () { try { addLogo(); ensureToolbars(); } catch (e) {} }, 2000);
+        addLogo(); addVersion();
+        if (!st.tidyTimer) st.tidyTimer = setInterval(function () { try { addLogo(); addVersion(); ensureToolbars(); } catch (e) {} }, 2000);
         wrapSwitch();
         render();
         return true;
