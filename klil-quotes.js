@@ -14,6 +14,7 @@
     var VAT = 0.18;
     var WEIGHT_NOTE = 'המשקל בהצעה תיאורטי. החיוב לפי משקל בפועל בעת האספקה.';
     var STATUS = {
+        'טיוטה': { cls: 'q-no', label: 'טיוטה (שמירה אוטומטית)' },
         'פתוחה': { cls: 'q-open', label: 'פתוחה' },
         'נשלחה': { cls: 'q-sent', label: 'נשלחה ללקוח' },
         'אושרה': { cls: 'q-ok', label: 'אושרה, הפכה להזמנה' },
@@ -34,6 +35,20 @@
     function fmt(v, d) { return num(v).toLocaleString('he-IL', { maximumFractionDigits: d == null ? 2 : d }); }
     function dShort(v) { try { return new Date(v).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }); } catch (e) { return ''; } }
     function toast(msg, type) { try { if (typeof showToast === 'function') showToast(msg, type || 'info'); else alert(msg); } catch (e) {} }
+    // תוקף הצעה: שבועיים מיום ההכנה (יורם 14.12.2026)
+    function isoDay(d) { var x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); }
+    function plus14(from) { var d = from ? new Date(from) : new Date(); d.setDate(d.getDate() + 14); return isoDay(d); }
+    function validUntil(r) { return (r && r.valid_until) ? String(r.valid_until).slice(0, 10) : (r && r.created_at ? plus14(r.created_at) : ''); }
+    function isExpired(r) { var v = validUntil(r); return !!v && isoDay(new Date()) > v; }
+    function isOpenValid(r) { return (r.status === 'פתוחה' || r.status === 'נשלחה') && !isExpired(r); }
+    function updateNavBadge() {
+        try {
+            var el = document.getElementById('klilQuotesNavBadge');
+            if (!el) { el = document.createElement('span'); el.id = 'klilQuotesNavBadge'; el.hidden = true; document.body.appendChild(el); }
+            var n = st.rows.filter(isOpenValid).length;
+            el.textContent = n > 0 ? String(n) : '';
+        } catch (e) {}
+    }
     function token() {
         try { var v = window.sessionStorage.getItem(TOKEN_ADMIN); if (v) return v; } catch (e) {}
         try { var w = window.localStorage.getItem(TOKEN_ADMIN); if (w) return w; } catch (e) {}
@@ -115,11 +130,183 @@
         return out;
     }
 
+    // אורכים לכל פרופיל (מהשרת; ברירת מחדל 6 מ׳)
+    function lengthsOf(id) {
+        var KC = window.KlilColors;
+        var L = (KC && typeof KC.lengthsFor === 'function') ? KC.lengthsFor(id) : [6];
+        L = (L || []).map(Number).filter(function (x) { return x > 0; });
+        return L.length ? L : [6];
+    }
+    function lengthSelect(it, i, dis) {
+        var L = lengthsOf(it.itemId).slice(), cur = num(it.length) || 6;
+        var extra = L.indexOf(cur) === -1 ? '<option value="' + cur + '" selected>' + fmt(cur) + ' מ׳ (לא ברשימה)</option>' : '';
+        return '<select onchange="KlilQuotes.line(' + i + ',\'length\',this.value)"' + dis + '>' + extra + L.map(function (l) {
+            return '<option value="' + l + '"' + (cur === l ? ' selected' : '') + '>' + fmt(l) + ' מ׳</option>';
+        }).join('') + '</select>';
+    }
+    function codeSelect(it, i, dis) {
+        var meta = (window.KLIL_PRICE_ITEMS_META || []).filter(function (m) { return m && m.key && m.key !== 'PASS_IMPORT'; });
+        var cur = it.codeManual ? String(it.priceCode || '') : '';
+        return '<select title="קוד מחירון לשורה" style="font-size:0.72rem;max-width:120px" onchange="KlilQuotes.line(' + i + ',\'code\',this.value)"' + dis + '>' +
+            '<option value=""' + (cur ? '' : ' selected') + '>לפי הצבע' + (!cur && it._code ? ' (' + esc(it._code) + ')' : '') + '</option>' +
+            meta.map(function (m) { return '<option value="' + esc(m.key) + '"' + (cur === m.key ? ' selected' : '') + '>' + esc(m.code) + ' · ' + esc(m.label) + '</option>'; }).join('') + '</select>';
+    }
+
+    // ---------- בחירה עם חיפוש: פרופיל וצבע ----------
+    var combo = { el: null, kind: '', i: -1, items: [], idx: -1 };
+    function comboBox() {
+        var b = document.getElementById('klilQCombo');
+        if (!b) {
+            b = document.createElement('div'); b.id = 'klilQCombo';
+            b.style.cssText = 'position:fixed;z-index:100000;background:#fff;border:1px solid #94a3b8;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:280px;overflow-y:auto;display:none;direction:rtl;font-size:0.9rem;min-width:240px';
+            document.body.appendChild(b);
+        }
+        return b;
+    }
+    function comboList(kind, text) {
+        var toks = String(text || '').toLowerCase().split(/\s+/).filter(Boolean);
+        var hit = function (hay) { hay = hay.toLowerCase(); for (var k = 0; k < toks.length; k++) if (hay.indexOf(toks[k]) === -1) return false; return true; };
+        if (kind === 'cust') {
+            return customers().filter(function (c) { return hit((c.businessName || '') + ' ' + (c.username || '')); }).slice(0, 200).map(function (c) {
+                return { value: c.businessName || '', html: '<b>' + esc(c.businessName || '') + '</b> <span style="color:#94a3b8">' + esc(c.username || '') + '</span>' };
+            });
+        }
+        if (kind === 'prof') {
+            return getProfiles().filter(function (p) { return hit(p.id + ' ' + p.cat + ' ' + p.desc); }).slice(0, 200).map(function (p) {
+                return { value: p.id, html: '<b>' + esc(p.cat) + '</b> ' + esc(p.desc) + ' <span style="color:#94a3b8">#' + esc(p.id) + '</span>' };
+            });
+        }
+        var KC = window.KlilColors, list = KC ? KC.list() : [];
+        return list.filter(function (c) { return hit(c.name + ' ' + (c.aliases || []).join(' ') + ' ' + c.group + ' ' + KC.groupLabel(c.group)); }).map(function (c) {
+            return { value: c.name, html: esc(c.name) + ' <span style="color:#64748b;font-size:0.8rem">· ' + esc(KC.groupLabel(c.group)) + '</span>' };
+        });
+    }
+    function comboShow(el, kind, i) {
+        if (!el || el.disabled) return;
+        combo.el = el; combo.kind = kind; combo.i = i; combo.idx = -1;
+        var text = el.dataset.typed === '1' ? el.value : '';
+        combo.items = comboList(kind, text);
+        var b = comboBox(), r = el.getBoundingClientRect();
+        var extra = (kind !== 'prof' && kind !== 'cust' && text.trim() && !(window.KlilColors && window.KlilColors.find(text.trim())))
+            ? '<div data-new="1" style="padding:7px 10px;cursor:pointer;color:#0369a1;border-top:1px solid #e2e8f0">➕ צבע חדש: <b>' + esc(text.trim()) + '</b></div>' : '';
+        b.innerHTML = (combo.items.length ? combo.items.map(function (x, k) {
+            return '<div data-k="' + k + '" style="padding:7px 10px;cursor:pointer;border-bottom:1px solid #f1f5f9">' + x.html + '</div>';
+        }).join('') : '<div style="padding:8px 10px;color:#94a3b8">לא נמצא' + (kind === 'prof' ? ' פרופיל' : '') + '</div>') + extra;
+        b.style.top = Math.min(r.bottom + 2, window.innerHeight - 120) + 'px';
+        b.style.right = Math.max(4, window.innerWidth - r.right) + 'px';
+        b.style.width = Math.max(r.width, kind === 'prof' ? 340 : 240) + 'px';
+        b.style.display = 'block';
+        Array.prototype.forEach.call(b.children, function (d) {
+            d.onmousedown = function (ev) {
+                ev.preventDefault();
+                if (d.dataset.new) comboPick(null, el.value.trim());
+                else if (d.dataset.k) comboPick(combo.items[Number(d.dataset.k)].value);
+            };
+        });
+    }
+    function comboHide() { var b = document.getElementById('klilQCombo'); if (b) b.style.display = 'none'; }
+    function comboPick(value, newColor) {
+        var kind = combo.kind, i = combo.i;
+        comboHide(); combo.el = null;
+        if (newColor) return addNewColor(newColor, kind, i);
+        if (kind === 'cust') changeCustomer(value);
+        else if (kind === 'prof') setLine(i, 'profile', value);
+        else if (kind === 'color') setLine(i, 'color', value);
+        else if (kind === 'dcolor') setField('default_color', value);
+    }
+    function comboInput(el, kind, i) { el.dataset.typed = '1'; comboShow(el, kind, i); }
+    function comboKey(ev, el, kind, i) {
+        var b = comboBox();
+        if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+            if (b.style.display !== 'block') comboShow(el, kind, i);
+            var n = combo.items.length; if (!n) return;
+            combo.idx = (combo.idx + (ev.key === 'ArrowDown' ? 1 : n - 1)) % n;
+            Array.prototype.forEach.call(b.querySelectorAll('[data-k]'), function (d) { d.style.background = Number(d.dataset.k) === combo.idx ? '#e0f2fe' : ''; });
+            var cur = b.querySelector('[data-k="' + combo.idx + '"]'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+            ev.preventDefault();
+        } else if (ev.key === 'Enter') {
+            ev.preventDefault();
+            combo.el = el; combo.kind = kind; combo.i = i;
+            if (combo.idx >= 0 && combo.items[combo.idx]) return comboPick(combo.items[combo.idx].value);
+            var t = el.value.trim();
+            if (kind === 'prof') { if (combo.items.length === 1) comboPick(combo.items[0].value); else if (findProfile(t)) comboPick(findProfile(t).id); return; }
+            if (kind === 'cust') { if (combo.items.length === 1) comboPick(combo.items[0].value); return; }
+            commitColorText(t, kind, i);
+        } else if (ev.key === 'Escape') { comboHide(); render(); }
+    }
+    function comboBlur(el, kind, i) {
+        setTimeout(function () {
+            if (combo.el && combo.el !== el) return;
+            comboHide();
+            if (el.dataset.typed !== '1') return;
+            var t = el.value.trim();
+            if (kind === 'cust') {
+                var cl = comboList('cust', t), exact = cl.filter(function (x) { return x.value === t; });
+                if (exact.length) return changeCustomer(exact[0].value);
+                if (t && cl.length === 1) return changeCustomer(cl[0].value);
+                return render();
+            }
+            if (kind === 'prof') {
+                var items = comboList('prof', t);
+                if (t && items.length === 1) return setLine(i, 'profile', items[0].value);
+                return render();
+            }
+            commitColorText(t, kind, i);
+        }, 160);
+    }
+    function commitColorText(t, kind, i) {
+        comboHide();
+        var KC = window.KlilColors;
+        if (!t) { if (kind === 'color') setLine(i, 'color', ''); else render(); return; }
+        var hit = KC ? KC.find(t) : null;
+        if (hit) { if (kind === 'color') setLine(i, 'color', hit.name); else setField('default_color', hit.name); return; }
+        addNewColor(t, kind, i);
+    }
+    // החלפת לקוח בהצעה פתוחה: עם שאלה, והמחירים מחושבים מחדש לפי המחירון של הלקוח החדש
+    function changeCustomer(name) {
+        if (!st.edit || locked()) return;
+        var cur = st.edit.business_name || '';
+        if (!name || name === cur) { render(); return; }
+        if (cur && st.edit.status === 'נשלחה') { toast('ההצעה כבר נשלחה ל' + cur + '. ללקוח אחר: פתח הצעה חדשה.', 'warning'); render(); return; }
+        var hasLines = (st.edit.items || []).some(function (it) { return it.itemId; });
+        if (cur && hasLines && !window.confirm('להחליף את הלקוח בהצעה מ"' + cur + '" ל"' + name + '"?\n\nהמחירים יחושבו מחדש לפי המחירון של הלקוח החדש. מחיר שהוזן ידנית נשאר.')) { render(); return; }
+        (st.edit.items || []).forEach(function (it) { if (!(num(it.customUnitPrice) > 0)) it.unitPrice = 0; });
+        if (cur) st.edit.delivery_location = '';
+        setField('business_name', name);
+    }
+
+    // צבע חדש: נכנס לרשימה עם קוד מחיר שבוחרים פעם אחת
+    async function addNewColor(name, kind, i) {
+        var meta = (window.KLIL_PRICE_ITEMS_META || []).filter(function (m) { return m && m.key && m.key !== 'PASS_IMPORT'; });
+        var codes = meta.map(function (m) { return m.code; }).join(', ');
+        var ans = window.prompt('צבע חדש: "' + name + '"\nבאיזה קוד מחירון לתמחר אותו?\n(' + codes + ')', 'A40');
+        if (ans === null) { render(); return; }
+        var a = String(ans).trim().toUpperCase().replace(/\s+/g, '');
+        var m = meta.find(function (x) { return x.key.toUpperCase() === a || String(x.code).toUpperCase().replace(/\s+/g, '') === a; });
+        if (!m) { toast('הקוד ' + ans + ' לא נמצא במחירונים', 'warning'); render(); return; }
+        var KC = window.KlilColors;
+        var r = KC && KC.addColor ? await KC.addColor(name, m.key) : { ok: false };
+        if (!r || !r.ok) toast('הצבע לא נשמר ברשימה (' + reasonText(r || {}) + ')', 'warning');
+        else toast('הצבע "' + name + '" נוסף לרשימה עם קוד ' + m.code, 'success');
+        if (r && r.ok) { if (kind === 'color') setLine(i, 'color', name); else setField('default_color', name); }
+        else render();
+    }
+    function colorInput(value, placeholder, kind, i, dis) {
+        var KC = window.KlilColors, v = String(value || '').trim(), hit = KC && v ? KC.find(v) : null;
+        var label = hit ? hit.name : v;
+        var sub = hit ? KC.groupLabel(hit.group) : (v ? 'לא ברשימה' : '');
+        return '<input data-kq="' + kind + '" value="' + esc(label) + '" placeholder="' + esc(placeholder) + '" autocomplete="off" style="max-width:190px"' +
+            ' onfocus="KlilQuotes.cShow(this,\'' + kind + '\',' + i + ')" oninput="KlilQuotes.cInput(this,\'' + kind + '\',' + i + ')"' +
+            ' onkeydown="KlilQuotes.cKey(event,this,\'' + kind + '\',' + i + ')" onblur="KlilQuotes.cBlur(this,\'' + kind + '\',' + i + ')"' + dis + '>' +
+            (sub ? '<div style="font-size:0.72rem;color:' + (hit ? '#64748b' : '#b45309') + '">' + esc(sub) + '</div>' : '');
+    }
+
     // ---------- תמחור שורה (אותו מנוע של ההזמנות) ----------
     function linePrice(it, cust, defColor, keepCode) {
         var manual = num(it.customUnitPrice);
         var probe = { itemId: it.itemId, cat: it.cat, desc: it.desc, color: it.color, length: it.length, qty: it.qty, weight: it.weight };
         if (keepCode) { probe.priceCode = it.priceCode; probe.unitType = it.unitType; probe.unitPrice = it.unitPrice; }
+        else if (it.codeManual && it.priceCode) { probe.priceCode = it.priceCode; probe.codeManual = true; }
         if (manual > 0) probe.customUnitPrice = manual;
         try {
             if (typeof window.calculateOrderItemPricing === 'function') return window.calculateOrderItemPricing(probe, cust, defColor || 'לבן');
@@ -129,7 +316,8 @@
     }
     function recalc(q) {
         var cust = findCustomer(q), units = 0, kg = 0, sub = 0;
-        var keep = !!(q.order_number || q.status === 'אושרה');
+        // הצעה שנשלחה ללקוח שומרת את המחירים שלה; שינוי במחירון חל רק על הצעות חדשות
+        var keep = !!(q.order_number || q.status === 'אושרה' || q.status === 'נשלחה');
         (q.items || []).forEach(function (it) {
             var p = profileById(it.itemId);
             var w6 = p ? p.weight6 : (num(it.qty) && num(it.length) ? num(it.weight) / (num(it.qty) * num(it.length) / 6) : 0);
@@ -154,6 +342,7 @@
                 var o = { itemId: String(it.itemId), cat: it.cat || '', desc: it.desc || '', color: it.color || '', length: num(it.length) || 6,
                     qty: num(it.qty), weight: r3(it.weight), priceCode: it.priceCode || '', unitType: it.unitType || 'kg',
                     unitPrice: r2(it.unitPrice), note: it.note || '' };
+                if (it.codeManual) o.codeManual = true;
                 if (num(it.customUnitPrice) > 0) o.customUnitPrice = r2(it.customUnitPrice);
                 return o;
             }),
@@ -177,7 +366,7 @@
         st.loading = true; st.error = ''; render();
         var r = await rpc('klil_quotes_list', { p_token: token() });
         st.loading = false;
-        if (r.ok) { st.rows = r.rows || []; st.loaded = true; } else st.error = reasonText(r);
+        if (r.ok) { st.rows = r.rows || []; st.loaded = true; updateNavBadge(); } else st.error = reasonText(r);
         render();
     }
     async function save(silent) {
@@ -190,11 +379,47 @@
         var r = await rpc('klil_quotes_save', { p_token: token(), p: body });
         st.busy = false;
         if (!r.ok) { toast('ההצעה לא נשמרה: ' + reasonText(r), 'error'); render(); return null; }
-        st.edit = fromRow(r.row);
-        upsertRow(r.row);
+        st.edit = fromRow(r.row); st.dirty = false; dropLocalDraft();
+        upsertRow(r.row); updateNavBadge();
         if (!silent) toast('הצעה ' + r.row.quote_number + ' נשמרה', 'success');
         render();
         return r.row;
+    }
+    // ---------- שמירה אוטומטית (יורם 14.12.2026) ----------
+    var DRAFT_KEY = 'klil_quote_draft_v1', autoT = null;
+    function canAutoSave() {
+        var q = st.edit;
+        return !!(q && !locked() && q.business_name && (q.items || []).some(function (it) { return it.itemId && num(it.qty) > 0; }));
+    }
+    function keepLocalDraft() {
+        try { if (st.edit && !st.edit.quote_number) localStorage.setItem(DRAFT_KEY, JSON.stringify(st.edit)); } catch (e) {}
+    }
+    function dropLocalDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
+    function markDirty() {
+        st.dirty = true; keepLocalDraft();
+        clearTimeout(autoT);
+        autoT = setTimeout(autoSave, 1500);
+    }
+    async function autoSave() {
+        clearTimeout(autoT);
+        if (!st.dirty || st.busy || !canAutoSave()) return false;
+        var q = recalc(st.edit), body = cleanForSave(q);
+        if (!body.items.length) return false;
+        if (!q.quote_number || q.status === 'טיוטה') body.draft = true; // טיוטה לא נספרת עד שמירה ידנית
+        var ed = st.edit;
+        st.autoBusy = true;
+        var r = await rpc('klil_quotes_save', { p_token: token(), p: body });
+        st.autoBusy = false;
+        if (!r || !r.ok) return false;
+        upsertRow(r.row); updateNavBadge(); dropLocalDraft();
+        if (st.edit === ed) {
+            ed.quote_number = r.row.quote_number; ed.status = r.row.status; ed.created_at = r.row.created_at;
+            var again = cleanForSave(recalc(ed)); if (body.draft) again.draft = true;
+            if (JSON.stringify(again) === JSON.stringify(body)) st.dirty = false; else markDirty();
+            var a = document.activeElement, typing = a && a.closest && a.closest('#mgrTabQuotes') && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
+            if (!typing) render(); else { var t = document.getElementById('klilQAutoMark'); if (t) t.textContent = '✓ נשמר אוטומטית ' + r.row.quote_number; }
+        }
+        return true;
     }
     function upsertRow(row) {
         var i = st.rows.findIndex(function (x) { return x.quote_number === row.quote_number; });
@@ -234,33 +459,45 @@
 
     // ---------- עריכה ----------
     function newQuote() {
-        st.edit = { quote_number: '', status: 'פתוחה', customer_username: '', business_name: '', delivery_location: '', default_color: '', notes: '', valid_until: '', items: [] };
+        st.dirty = false;
+        var d = null;
+        try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) {}
+        if (d && !d.quote_number && ((d.items || []).some(function (it) { return it.itemId; }) || d.business_name)) {
+            if (window.confirm('יש הצעה שלא נשמרה' + (d.business_name ? ' ל' + d.business_name : '') + '. להמשיך ממנה?\n\nביטול = הצעה חדשה ריקה (הטיוטה תימחק).')) { st.edit = d; st.dirty = true; render(); markDirty(); return; }
+            dropLocalDraft();
+        }
+        st.edit = { quote_number: '', status: 'פתוחה', customer_username: '', business_name: '', delivery_location: '', default_color: '', notes: '', valid_until: plus14(), items: [] };
         addLine(); render();
     }
     function open(qn) {
         var row = st.rows.find(function (x) { return x.quote_number === qn; });
-        if (row) { st.edit = fromRow(row); render(); }
+        if (row) { st.dirty = false; st.edit = fromRow(row); if (!st.edit.valid_until) st.edit.valid_until = validUntil(row); render(); }
     }
     function locked() { return !!(st.edit && (st.edit.order_number || st.edit.status === 'אושרה')); }
     function addLine() {
         if (!st.edit || locked()) return;
         st.edit.items.push({ itemId: '', cat: '', desc: '', color: st.edit.default_color || '', length: 6, qty: '', weight: 0, note: '' });
+        setTimeout(function () { var ins = document.querySelectorAll('#mgrTabQuotes input[data-kq="prof"]'); if (ins.length) ins[ins.length - 1].focus(); }, 30);
         render();
     }
-    function delLine(i) { if (!locked()) { st.edit.items.splice(i, 1); render(); } }
+    function delLine(i) { if (!locked()) { st.edit.items.splice(i, 1); markDirty(); render(); } }
     function setField(k, v) {
         if (!st.edit || locked()) return;
+        markDirty();
+        var prevDefault = st.edit.default_color || '';
         st.edit[k] = v;
         if (k === 'business_name') {
             var c = customers().find(function (x) { return String(x.businessName || '') === v; });
             if (c) { st.edit.customer_username = c.username || ''; if (!st.edit.delivery_location) st.edit.delivery_location = c.deliveryLocation || ''; }
             else st.edit.customer_username = '';
         }
-        if (k === 'default_color') st.edit.items.forEach(function (it) { if (!it.color) it.color = v; });
+        // שורות שהולכות לפי צבע ברירת המחדל משתנות איתו; שורה שקיבלה צבע משלה נשארת
+        if (k === 'default_color') st.edit.items.forEach(function (it) { if (!it.color || it.color === prevDefault) it.color = v; });
         render();
     }
     function setLine(i, k, v) {
         if (!st.edit || locked()) return;
+        markDirty();
         var it = st.edit.items[i];
         if (!it) return;
         if (k === 'profile') {
@@ -269,6 +506,10 @@
             var prow = document.querySelector('.item-row[data-id="' + String(p.id).replace(/"/g, '') + '"]');
             if (prow && prow.dataset.inactive === '1' && String(it.itemId) !== String(p.id)) { toast('⏸️ פרופיל ' + p.id + ' סומן כלא פעיל. בחר את הפרופיל שנפתח במקומו.', 'warning'); render(); return; }
             it.itemId = p.id; it.cat = p.cat; it.desc = p.desc;
+            var L = lengthsOf(p.id);
+            if (L.indexOf(num(it.length)) === -1) it.length = L.indexOf(6) !== -1 ? 6 : L[0];
+        } else if (k === 'code') {
+            it.codeManual = !!v; it.priceCode = v || '';
         } else if (k === 'customUnitPrice') {
             it.customUnitPrice = num(v) > 0 ? num(v) : '';
         } else it[k] = (k === 'qty' || k === 'length') ? num(v) : v;
@@ -278,7 +519,12 @@
     // ---------- הדפסה / תמונה ללקוח ----------
     function printQuote() {
         if (!st.edit) return;
-        var q = recalc(st.edit);
+        var html = quoteHtml(recalc(st.edit));
+        var w = window.open('', '_blank');
+        if (!w) { toast('הדפדפן חסם חלון חדש. אפשר חלונות קופצים לאתר', 'warning'); return; }
+        w.document.open(); w.document.write(html); w.document.close();
+    }
+    function quoteHtml(q) {
         var logo = (document.querySelector('img[src*="klil-logo-header"]') || {}).src || 'klil-logo-header.png';
         var rows = (q.items || []).filter(function (it) { return it.itemId; }).map(function (it) {
             var p = profileById(it.itemId) || {};
@@ -312,9 +558,7 @@
             '<div class="note">' + WEIGHT_NOTE + '</div>' +
             '<div class="noprint" style="margin-top:20px"><button onclick="window.print()" style="padding:10px 18px;font-size:16px">🖨️ הדפס / שמור PDF</button></div>' +
             '</body></html>';
-        var w = window.open('', '_blank');
-        if (!w) { toast('הדפדפן חסם חלון חדש. אפשר חלונות קופצים לאתר', 'warning'); return; }
-        w.document.open(); w.document.write(html); w.document.close();
+        return html;
     }
 
     // ---------- תצוגה ----------
@@ -411,8 +655,9 @@
 
     function renderList() {
         if (st.gp) return renderGeneral();
-        var h = '<div class="q-bar"><button class="q-btn pri" onclick="KlilQuotes.new()">➕ הצעה חדשה</button><button class="q-btn" onclick="KlilQuotes.gpOpen()">📏 מחירון כללי</button>' +
-            ['active:פתוחות ונשלחו', 'approved:אושרו', 'closed:נדחו / בוטלו', 'all:הכול'].map(function (x) {
+        if (st.len) return renderLengths();
+        var h = '<div class="q-bar"><button class="q-btn pri" onclick="KlilQuotes.new()">➕ הצעה חדשה</button><button class="q-btn" onclick="KlilQuotes.gpOpen()">📏 מחירון כללי</button><button class="q-btn" onclick="KlilQuotes.lenOpen()">📐 אורכים לפרופיל</button>' +
+            ['active:טיוטות, פתוחות ונשלחו', 'approved:אושרו', 'closed:נדחו / בוטלו', 'all:הכול'].map(function (x) {
                 var p = x.split(':'); return '<button class="q-btn' + (st.filter === p[0] ? ' on' : '') + '" onclick="KlilQuotes.filter(\'' + p[0] + '\')">' + p[1] + '</button>';
             }).join('') +
             '<input type="text" placeholder="🔍 מספר הצעה, לקוח או הזמנה" value="' + esc(st.q) + '" oninput="KlilQuotes.search(this.value)" style="min-width:220px">' +
@@ -421,7 +666,7 @@
         if (st.error) return h + '<div class="warn">' + esc(st.error) + '</div>';
         var q = st.q.trim().toLowerCase();
         var rows = st.rows.filter(function (r) {
-            if (st.filter === 'active' && !(r.status === 'פתוחה' || r.status === 'נשלחה')) return false;
+            if (st.filter === 'active' && !(r.status === 'פתוחה' || r.status === 'נשלחה' || r.status === 'טיוטה')) return false;
             if (st.filter === 'approved' && r.status !== 'אושרה') return false;
             if (st.filter === 'closed' && !(r.status === 'נדחתה' || r.status === 'בוטלה')) return false;
             if (q && [r.quote_number, r.business_name, r.order_number].join(' ').toLowerCase().indexOf(q) === -1) return false;
@@ -436,7 +681,7 @@
         rows.forEach(function (r) {
             h += '<tr class="clk" onclick="KlilQuotes.open(\'' + esc(r.quote_number) + '\')"><td><b>' + esc(r.quote_number) + '</b></td><td>' + dShort(r.created_at) + '</td>' +
                 '<td>' + esc(r.business_name) + '</td><td>' + fmt(r.total_weight, 1) + ' ק״ג</td><td>' + money(r.total_with_vat) + '</td>' +
-                '<td>' + badge(r.status) + '</td><td>' + (r.order_number ? '<b>' + esc(r.order_number) + '</b>' : '–') + '</td></tr>';
+                '<td>' + badge(r.status) + ((r.status === 'פתוחה' || r.status === 'נשלחה') && isExpired(r) ? ' <span style="color:#b91c1c;font-weight:bold;font-size:0.8rem">לא בתוקף</span>' : '') + '</td><td>' + (r.order_number ? '<b>' + esc(r.order_number) + '</b>' : '–') + '</td></tr>';
         });
         return h + '</tbody></table></div>';
     }
@@ -455,23 +700,27 @@
         h += '<datalist id="klilQCust">' + custOpts + '</datalist><datalist id="klilQProf">' + profOpts + '</datalist><datalist id="klilQColor">' + colorOpts + '</datalist>';
 
         h += '<div class="card grid">' +
-            '<div><label>לקוח</label><input list="klilQCust" value="' + esc(q.business_name) + '" onchange="KlilQuotes.set(\'business_name\',this.value)"' + dis + '></div>' +
+            '<div><label>לקוח</label><input data-kq="cust" value="' + esc(q.business_name) + '" placeholder="🔍 חפש לקוח" autocomplete="off"' +
+                ' onfocus="KlilQuotes.cShow(this,\'cust\',-1)" oninput="KlilQuotes.cInput(this,\'cust\',-1)" onkeydown="KlilQuotes.cKey(event,this,\'cust\',-1)" onblur="KlilQuotes.cBlur(this,\'cust\',-1)"' + dis + '></div>' +
             '<div><label>כתובת אספקה</label><input value="' + esc(q.delivery_location) + '" onchange="KlilQuotes.set(\'delivery_location\',this.value)"' + dis + '></div>' +
-            '<div><label>צבע ברירת מחדל</label>' + colorSelect(q.default_color, 'בחר צבע', "KlilQuotes.set('default_color',this.value)", dis) + '</div>' +
-            '<div><label>בתוקף עד</label><input type="date" value="' + esc(q.valid_until || '') + '" onchange="KlilQuotes.set(\'valid_until\',this.value)"' + dis + '></div>' +
+            '<div><label>צבע ברירת מחדל</label>' + colorInput(q.default_color, 'בחר או הקלד צבע', 'dcolor', -1, dis) + '</div>' +
+            '<div><label>בתוקף עד</label><input type="date" value="' + esc(q.valid_until || '') + '" onchange="KlilQuotes.set(\'valid_until\',this.value)"' + dis + '>' +
+            (q.quote_number && isExpired(q) && (q.status === 'פתוחה' || q.status === 'נשלחה') ? '<div style="color:#b91c1c;font-size:0.78rem;font-weight:bold">לא בתוקף</div>' : '') + '</div>' +
             '</div>';
 
         h += '<div class="card wrap"><table><thead><tr><th>פרופיל</th><th>צבע</th><th>אורך</th><th>מוטות</th><th>משקל</th><th>מחיר</th><th>סה״כ</th><th></th></tr></thead><tbody>';
         q.items.forEach(function (it, i) {
             var pLabel = it.itemId ? (it.itemId + ' - ' + (it.desc || '')) : '';
-            h += '<tr><td><input list="klilQProf" value="' + esc(pLabel) + '" placeholder="מספר או שם פרופיל" style="min-width:190px" onchange="KlilQuotes.line(' + i + ',\'profile\',this.value)"' + dis + '>' +
+            h += '<tr><td><input data-kq="prof" value="' + esc(pLabel) + '" placeholder="🔍 חפש מק״ט, מספר או שם" autocomplete="off" style="min-width:210px"' +
+                ' onfocus="KlilQuotes.cShow(this,\'prof\',' + i + ')" oninput="KlilQuotes.cInput(this,\'prof\',' + i + ')"' +
+                ' onkeydown="KlilQuotes.cKey(event,this,\'prof\',' + i + ')" onblur="KlilQuotes.cBlur(this,\'prof\',' + i + ')"' + dis + '>' +
                 (it.cat ? '<div style="font-size:0.75rem;color:#64748b">' + esc(it.cat) + '</div>' : '') + '</td>' +
-                '<td>' + colorSelect(it.color, q.default_color ? 'כמו ברירת המחדל' : 'בחר צבע', "KlilQuotes.line(" + i + ",'color',this.value)", dis) + '</td>' +
-                '<td><select onchange="KlilQuotes.line(' + i + ',\'length\',this.value)"' + dis + '>' + [5, 6, 7, 8].map(function (l) { return '<option value="' + l + '"' + (num(it.length || 6) === l ? ' selected' : '') + '>' + l + ' מ׳</option>'; }).join('') + '</select></td>' +
+                '<td>' + colorInput(it.color, q.default_color ? 'כמו ברירת המחדל' : 'בחר או הקלד צבע', 'color', i, dis) + '</td>' +
+                '<td>' + lengthSelect(it, i, dis) + '</td>' +
                 '<td><input type="number" min="0" step="1" value="' + esc(it.qty) + '" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'qty\',this.value)"' + dis + '></td>' +
                 '<td>' + fmt(it.weight, 2) + ' ק״ג</td>' +
                 '<td><input type="number" min="0" step="0.1" value="' + esc(num(it.customUnitPrice) > 0 ? it.customUnitPrice : '') + '" placeholder="' + esc(fmt(it.unitPrice, 2)) + '" title="ריק = לפי מחירון הלקוח" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'customUnitPrice\',this.value)"' + dis + '>' +
-                '<div style="font-size:0.72rem;color:#64748b">' + esc(it._unitLabel || '') + (it._code ? ' · ' + esc(it._code) : '') + (num(it.customUnitPrice) > 0 ? ' · ידני' : '') + (it.itemId && !(num(it.unitPrice) > 0) ? '<div style="color:#b91c1c;font-weight:bold">אין מחיר</div>' : '') + '</div></td>' +
+                '<div style="font-size:0.72rem;color:#64748b">' + esc(it._unitLabel || '') + (num(it.customUnitPrice) > 0 ? ' · ידני' : '') + '<div>' + codeSelect(it, i, dis) + '</div>' + (it.itemId && !(num(it.unitPrice) > 0) ? '<div style="color:#b91c1c;font-weight:bold">אין מחיר</div>' : '') + '</div></td>' +
                 '<td><b>' + money(it._line) + '</b></td>' +
                 '<td>' + (lock ? '' : '<button class="q-btn del" onclick="KlilQuotes.delLine(' + i + ')" title="מחק שורה">✕</button>') + '</td></tr>';
         });
@@ -492,6 +741,8 @@
             a += '<button class="q-btn go" onclick="KlilQuotes.convert()"' + b + '>✅ אשר והפוך להזמנה</button>';
         }
         a += '<button class="q-btn" onclick="KlilQuotes.print()">🖨️ הדפסה / PDF ללקוח</button>';
+        if (q.business_name) a += '<button class="q-btn" onclick="KlilQuotes.sendChat()"' + b + '>💬 שלח לצ׳אט של הלקוח</button>';
+        if (q.business_name) a += '<button class="q-btn" style="background:#dcfce7;border-color:#16a34a;color:#166534" onclick="KlilQuotes.whatsapp()"' + b + '>🟢 וואטסאפ ללקוח</button>';
         if (!lock && q.quote_number) {
             if (q.status !== 'נשלחה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'נשלחה\')"' + b + '>📤 סמן שנשלחה</button>';
             if (q.status !== 'נדחתה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'נדחתה\')"' + b + '>👎 הלקוח דחה</button>';
@@ -499,9 +750,96 @@
             a += '<button class="q-btn del" onclick="KlilQuotes.status(\'מחק\')"' + b + '>🗑️ מחק</button>';
         }
         if (st.busy) a += '<span style="color:#64748b">שומר…</span>';
+        else if (!lock) a += '<span id="klilQAutoMark" style="color:#64748b;font-size:0.8rem">' + (st.dirty ? (canAutoSave() ? 'נשמר אוטומטית בעוד רגע…' : 'שמירה אוטומטית אחרי שבוחרים לקוח ושורה עם כמות') : (q.quote_number ? '✓ שמור' : '')) + '</span>';
         return a + '</div>';
     }
 
+
+    // ---------- אורכים לכל פרופיל (מה שמוצע בהצעה) ----------
+    function renderLengths() {
+        var KC = window.KlilColors, map = KC && KC.lengthsMap ? KC.lengthsMap() : {};
+        var h = '<div class="q-bar"><button class="q-btn" onclick="KlilQuotes.lenClose()">→ חזרה לרשימה</button><b style="font-size:1.1rem;color:#002060">📐 אורכים לפרופיל</b>' +
+            '<input type="text" placeholder="🔍 חפש פרופיל" value="' + esc(st.lenQ || '') + '" oninput="KlilQuotes._state.lenQ=this.value;KlilQuotes.lenOpen();var i=document.querySelector(\'#mgrTabQuotes .q-bar input[type=text]\');if(i){i.focus();i.setSelectionRange(this.value.length,this.value.length);}" style="min-width:200px"></div>' +
+            '<div class="card" style="font-size:0.85rem;color:#475569">בהצעת מחיר כל פרופיל מציע רק את האורכים שלו. פרופיל בלי שורה כאן: 6 מ׳. כותבים אורכים עם פסיק, למשל 6,7.</div>';
+        var toks = String(st.lenQ || '').toLowerCase().split(/\s+/).filter(Boolean);
+        var list = getProfiles().filter(function (p) { var hay = (p.id + ' ' + p.cat + ' ' + p.desc).toLowerCase(); return toks.every(function (t) { return hay.indexOf(t) !== -1; }); });
+        h += '<div class="card wrap"><table><thead><tr><th>פרופיל</th><th>אורכים (מ׳)</th><th></th></tr></thead><tbody>';
+        list.forEach(function (p) {
+            var L = map[p.id] || [6];
+            h += '<tr><td><b>' + esc(p.cat) + '</b> ' + esc(p.desc) + ' <span style="color:#94a3b8">#' + esc(p.id) + '</span></td>' +
+                '<td><input id="klilLen_' + esc(p.id) + '" value="' + esc(L.join(',')) + '" style="width:110px"></td>' +
+                '<td><button class="q-btn" onclick="KlilQuotes.lenSave(\'' + esc(p.id) + '\')">שמור</button></td></tr>';
+        });
+        return h + '</tbody></table></div>';
+    }
+    async function lenSave(id) {
+        var el = document.getElementById('klilLen_' + id);
+        var arr = String(el ? el.value : '').split(/[,\s]+/).map(Number).filter(function (x) { return x > 0 && x <= 20; });
+        if (!arr.length) { toast('כתוב לפחות אורך אחד', 'warning'); return; }
+        var KC = window.KlilColors;
+        var r = KC && KC.saveLengths ? await KC.saveLengths(id, arr) : { ok: false };
+        if (r && r.ok) toast('האורכים של ' + id + ' נשמרו: ' + arr.join(', ') + ' מ׳', 'success');
+        else toast('לא נשמר: ' + reasonText(r || {}), 'error');
+        render();
+    }
+
+    // ---------- שליחת ההצעה לצ'אט של הלקוח ----------
+    // נשלחת כהודעת טקסט: הודעות טקסט נשמרות בשרת ומגיעות ללקוח גם אם הוא לא מחובר באותו רגע
+    function quoteChatText(q) {
+        var lines = ['📝 הצעת מחיר ' + q.quote_number + ' · קליל גולן', 'לכבוד: ' + (q.business_name || '')];
+        (q.items || []).filter(function (it) { return it.itemId; }).forEach(function (it, k) {
+            lines.push((k + 1) + '. ' + ((it.cat || '') + ' ' + (it.desc || '')).trim() + ' · צבע ' + (it.color || q.default_color || '') +
+                ' · ' + fmt(it.qty, 0) + ' מוטות × ' + fmt(it.length || 6) + ' מ׳ · ' + fmt(it.unitPrice, 2) + ' ' + (it._unitLabel || '₪/ק״ג') + ' · ' + money(it._line));
+        });
+        lines.push('סה״כ לפני מע״מ: ' + money(q.subtotal_before_vat));
+        lines.push('מע״מ 18%: ' + money(q.vat_amount));
+        lines.push('סה״כ לתשלום: ' + money(q.total_with_vat));
+        if (q.valid_until) lines.push('בתוקף עד ' + dShort(q.valid_until));
+        if (q.notes) lines.push(q.notes);
+        lines.push(WEIGHT_NOTE);
+        return lines.join('\n');
+    }
+    async function sendToChat() {
+        if (!st.edit || st.busy) return;
+        var cust = findCustomer(st.edit);
+        if (!cust) { toast('הלקוח לא נמצא ברשימת הלקוחות, אין לו צ׳אט', 'warning'); return; }
+        if (st.dirty || !st.edit.quote_number) { var saved = await save(true); if (!saved) return; }
+        var q = recalc(st.edit);
+        if (!window.confirm('לשלוח את הצעת מחיר ' + q.quote_number + ' לצ׳אט של ' + (cust.businessName || cust.username) + '?\n\nההצעה תישלח כהודעה בצ׳אט שלו, והסטטוס יעבור ל"נשלחה" (המחירים בה ננעלים).')) return;
+        var ok = typeof window.klilSendQuoteToChat === 'function' ? window.klilSendQuoteToChat(cust.username, quoteChatText(q), null, q.quote_number) : false;
+        if (!ok) { toast('ההצעה לא נשלחה לצ׳אט', 'error'); return; }
+        toast('הצעה ' + q.quote_number + ' נשלחה לצ׳אט של ' + (cust.businessName || cust.username), 'success');
+        if (q.status === 'פתוחה') await setStatus('נשלחה'); else render();
+    }
+
+    // ---------- וואטסאפ: פותח וואטסאפ עם ההצעה, יורם לוחץ שלח בעצמו (14.12.2026) ----------
+    function waPhone(cust) {
+        var cands = [cust && cust.phone, cust && cust.username, cust && cust.contactPhone];
+        for (var i = 0; i < cands.length; i++) {
+            var m = String(cands[i] || '').replace(/[^0-9+]/g, ' ').match(/\+?\d[\d ]{7,}/);
+            if (!m) continue;
+            var d = m[0].replace(/\D/g, '');
+            if (/^972\d{8,9}$/.test(d)) return d;
+            if (/^0\d{8,9}$/.test(d)) return '972' + d.slice(1);
+        }
+        return '';
+    }
+    function waText(q) {
+        var t = quoteChatText(q).split('\n');
+        t[0] = '*' + t[0] + '*';
+        return t.join('\n');
+    }
+    async function openWhatsApp() {
+        if (!st.edit || st.busy) return;
+        var cust = findCustomer(st.edit);
+        var ph = cust ? waPhone(cust) : '';
+        if (!ph) { toast('אין טלפון נייד בכרטיס הלקוח, אי אפשר לפתוח וואטסאפ. הוסף טלפון בכרטיס הלקוח.', 'warning'); return; }
+        var win = window.open('', '_blank'); // נפתח מיד כדי שהדפדפן לא יחסום
+        if (st.dirty || !st.edit.quote_number) { var saved = await save(true); if (!saved) { try { win && win.close(); } catch (e) {} return; } }
+        var url = 'https://wa.me/' + ph + '?text=' + encodeURIComponent(waText(recalc(st.edit)));
+        if (win) win.location.href = url; else window.location.href = url;
+        toast('וואטסאפ נפתח עם ההצעה. ההודעה יוצאת רק כשלוחצים שלח בוואטסאפ.', 'info');
+    }
 
     // ---------- מחירון כללי: מחיר אחד למטר לכל הלקוחות ----------
     function renderGeneral() {
@@ -559,7 +897,21 @@
         refresh: refresh,
         new: newQuote,
         open: open,
-        back: function () { st.edit = null; render(); },
+        back: async function () {
+            comboHide();
+            if (st.dirty && st.edit && !locked()) {
+                if (canAutoSave()) { var ok = await autoSave(); if (ok) toast('ההצעה ' + (st.edit.quote_number || '') + ' נשמרה', 'success'); else keepLocalDraft(); }
+                else if ((st.edit.items || []).some(function (it) { return it.itemId; }) || st.edit.business_name) { keepLocalDraft(); toast('ההצעה עוד בלי לקוח או כמות, אז שמרתי אותה כטיוטה במכשיר. "➕ הצעה חדשה" ממשיך ממנה.', 'info'); }
+            }
+            clearTimeout(autoT); st.edit = null; st.dirty = false; render();
+        },
+        cShow: comboShow, cInput: comboInput, cKey: comboKey, cBlur: comboBlur,
+        sendChat: sendToChat,
+        whatsapp: openWhatsApp,
+        _waPhone: waPhone, _waText: function () { return waText(recalc(st.edit)); },
+        lenOpen: function () { st.len = true; render(); },
+        lenClose: function () { st.len = false; render(); },
+        lenSave: lenSave,
         gpOpen: function () { st.gp = true; if (window.KlilColors) window.KlilColors.loadGeneral().then(render); render(); },
         gpClose: function () { st.gp = false; render(); },
         gpSave: gpSave,
@@ -577,6 +929,14 @@
         _state: st
     };
 
+    async function bgRefresh() {
+        if (!token() || st.loading || document.hidden) return;
+        var r = await rpc('klil_quotes_list', { p_token: token() });
+        if (r && r.ok) { st.rows = r.rows || []; st.loaded = true; updateNavBadge(); if (!st.edit) render(); }
+    }
+    setTimeout(bgRefresh, 4000);
+    setInterval(bgRefresh, 120000);
+    setInterval(updateNavBadge, 60000);
     function boot() { wrapSwitch(); ensureUi(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();

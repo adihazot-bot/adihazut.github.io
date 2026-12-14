@@ -15,8 +15,8 @@
     var SECTIONS = [
         { key: 'customers', icon: '👥', title: 'לקוחות', items: [
             { key: 'customers', label: 'לקוחות', tab: 'customers', badge: 'pendingCustomersTabBadge' },
-            { key: 'quotes', label: 'הצעות מחיר', tab: 'quotes' },
-            { key: 'orders', label: 'הזמנות', tab: 'orders' },
+            { key: 'quotes', label: 'הצעות מחיר', tab: 'quotes', badge: 'klilQuotesNavBadge' },
+            { key: 'orders', label: 'הזמנות', tab: 'orders', badge: 'klilOrdersNavBadge' },
             { key: 'ship', label: 'משלוחים (יציאה ללקוח)', tab: 'inventory', sub: function () {
                 if (!window.KlilInventory) return;
                 try { window.KlilInventory.setView('stock'); } catch (e) {}

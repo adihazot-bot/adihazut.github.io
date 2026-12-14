@@ -2526,7 +2526,7 @@ let supplierSelectedCustomer = null;
 let supplierSelectedColor = null;
 let supplierSelectedOrderNum = null;
 let supplierOrderSortAsc = false;
-let activeSupplierStatusFilter = 'all';
+let activeSupplierStatusFilter = 'open'; // שלב ב' 14.12.2026: ברירת מחדל - הזמנות שלא סופקו במלואן
 let activeSupplierCustomerFilter = 'all';
 
 const SITE_PUBLIC_URL = 'https://adihazot-bot.github.io/adihazut.github.io/';
@@ -3565,8 +3565,17 @@ const DEFAULT_KLIL_PRICE_ITEMS_META = [
     { key: 'BA40', code: 'BA40', label: 'קורות גדולות צבוע', unitType: 'kg' },
     { key: 'M40', code: 'M40', label: 'מחורץ צבוע יח׳ 6 מ׳', unitType: 'unit6m' },
     { key: 'MT40', code: 'MT40', label: 'מסרק טריקה 6 מ׳ אנודייז', unitType: 'unit6m' },
-    { key: 'PASS_IMPORT', code: 'יבוא פסיבציה', label: 'פסיבציה יבוא', unitType: 'kg' }
+    { key: 'PASS_IMPORT', code: 'יבוא פסיבציה', label: 'פסיבציה יבוא', unitType: 'kg' },
+    { key: 'AN220', code: 'AN220', label: 'אנודייז', unitType: 'kg', keywords: ['אנודייז', 'אנודיז'] }
 ];
+// קודים שחייבים להיות ברשימה (יורם 14.12.2026: AN220 אנודייז, לפי ק״ג)
+function klilEnsureRequiredCodes(list) {
+    const out = Array.isArray(list) ? list.slice() : [];
+    DEFAULT_KLIL_PRICE_ITEMS_META.filter(d => d.key === 'AN220').forEach(d => {
+        if (!out.some(x => x && x.key === d.key)) out.push({ ...d });
+    });
+    return out;
+}
 let KLIL_PRICE_ITEMS_META = DEFAULT_KLIL_PRICE_ITEMS_META.map(x => ({ ...x }));
 window.KLIL_PRICE_ITEMS_META = KLIL_PRICE_ITEMS_META;
 
@@ -3582,7 +3591,7 @@ function loadColorSkusMeta() {
                         key: String(x.key || x.code).trim(),
                         code: String(x.code || x.key).trim(),
                         label: String(x.label || x.code || x.key).trim(),
-                        unitType: x.unitType === 'unit6m' ? 'unit6m' : 'kg',
+                        unitType: (x.unitType === 'unit6m' || x.unitType === 'perm') ? x.unitType : 'kg',
                         keywords: Array.isArray(x.keywords) ? x.keywords : (typeof x.keywords === 'string' && x.keywords.trim() ? x.keywords.split(',').map(s => s.trim()).filter(Boolean) : [])
                     }));
                 if (cleaned.length > 0) {
@@ -3606,7 +3615,7 @@ function saveColorSkusMeta(list) {
             key: String(x.key || x.code).trim(),
             code: String(x.code || x.key).trim(),
             label: String(x.label || x.code || x.key).trim(),
-            unitType: x.unitType === 'unit6m' ? 'unit6m' : 'kg',
+            unitType: (x.unitType === 'unit6m' || x.unitType === 'perm') ? x.unitType : 'kg',
             keywords: Array.isArray(x.keywords) ? x.keywords : []
         }));
     if (cleaned.length === 0) return;
@@ -3618,8 +3627,63 @@ function saveColorSkusMeta(list) {
     if (window.KlilStorage && typeof window.KlilStorage.pushEntity === 'function') {
         try { window.KlilStorage.pushEntity('colorSkus', cleaned); } catch (e) {}
     }
+    // שלב ב' (14.12.2026): הקודים נשמרים בשרת, כדי שכל המכשירים וכל הלקוחות יראו אותם
+    try {
+        if (window.KlilColors && typeof window.KlilColors.saveCodes === 'function') {
+            window.KlilColors.saveCodes(cleaned, window.getBasePriceListTemplate ? window.getBasePriceListTemplate() : null).then(function (r) {
+                if (r && r.reason === 'auth' && typeof showToast === 'function') showToast('⚠️ הקוד נשמר רק במכשיר הזה. היכנס כמנהל כדי שיישמר בשרת.', 'error');
+            });
+        }
+    } catch (e) {}
 }
 window.saveColorSkusMeta = saveColorSkusMeta;
+
+// קודים שהגיעו מהשרת: נשמרים במכשיר בלי לשלוח בחזרה
+window.applyServerPriceCodes = function (codes, base) {
+    const cleaned = klilEnsureRequiredCodes((Array.isArray(codes) ? codes : []).filter(x => x && (x.key || x.code))).map(x => ({
+        key: String(x.key || x.code).trim(),
+        code: String(x.code || x.key).trim(),
+        label: String(x.label || x.code || x.key).trim(),
+        unitType: (x.unitType === 'unit6m' || x.unitType === 'perm') ? x.unitType : 'kg',
+        keywords: Array.isArray(x.keywords) ? x.keywords : []
+    }));
+    const hasServerCodes = Array.isArray(codes) && codes.length > 0;
+    let changedAny = hasServerCodes && JSON.stringify(cleaned) !== JSON.stringify(KLIL_PRICE_ITEMS_META);
+    if (changedAny) {
+        KLIL_PRICE_ITEMS_META = cleaned;
+        window.KLIL_PRICE_ITEMS_META = KLIL_PRICE_ITEMS_META;
+        try { safeSetStorage(STORAGE_KEY_COLOR_SKUS, JSON.stringify(cleaned)); } catch (e) {}
+    }
+    if (base && typeof base === 'object' && Object.keys(base).length) {
+        let cur0 = {};
+        try { cur0 = JSON.parse(safeGetStorage(STORAGE_KEY_BASE_PRICE_TEMPLATE) || '{}') || {}; } catch (e) {}
+        // לפני שהקודים עלו לשרת: מה שבמכשיר נשאר, והשרת רק משלים
+        const nb = normalizePriceKeysObj(hasServerCodes ? base : Object.assign({}, base, cur0));
+        let cur = {};
+        try { cur = JSON.parse(safeGetStorage(STORAGE_KEY_BASE_PRICE_TEMPLATE) || '{}') || {}; } catch (e) {}
+        if (JSON.stringify(cur) !== JSON.stringify(nb)) {
+            try { safeSetStorage(STORAGE_KEY_BASE_PRICE_TEMPLATE, JSON.stringify(nb)); } catch (e) {}
+            changedAny = true;
+        }
+    }
+    if (changedAny) { try { refreshAllColorSkuDependentUIs(); } catch (e) {} }
+    return changedAny;
+};
+window.getLocalPriceCodesForServer = function () {
+    return { codes: klilEnsureRequiredCodes(loadColorSkusMeta()).map(x => ({ ...x })), base: window.getBasePriceListTemplate ? window.getBasePriceListTemplate() : {} };
+};
+window.setAdminColorSkuUnit = function (key, unit) {
+    loadColorSkusMeta();
+    const u = (unit === 'unit6m' || unit === 'perm') ? unit : 'kg';
+    const target = KLIL_PRICE_ITEMS_META.find(m => m.key === key);
+    if (!target || target.unitType === u) return;
+    const unitTxt = x => x === 'unit6m' ? 'יח׳ 6 מ׳' : (x === 'perm' ? 'למטר' : 'ק״ג');
+    if (!confirm(`לשנות את יחידת התמחור של ${target.code} מ-${unitTxt(target.unitType)} ל-${unitTxt(u)}?\n\nהצעות שכבר יצאו לא משתנות.`)) { refreshAllColorSkuDependentUIs(); return; }
+    const before = target.unitType;
+    saveColorSkusMeta(KLIL_PRICE_ITEMS_META.map(m => m.key === key ? { ...m, unitType: u } : m));
+    recordAdminAuditLog('🎨 שינוי יחידת תמחור', target.code, `${unitTxt(before)} → ${unitTxt(u)}`, 'price');
+    refreshAllColorSkuDependentUIs();
+};
 
 function refreshAllColorSkuDependentUIs() {
     if (typeof renderAdminColorSkusManager === 'function') renderAdminColorSkusManager();
@@ -3636,7 +3700,7 @@ window.renderAdminColorSkusManager = function() {
     if (countEl) countEl.textContent = String(KLIL_PRICE_ITEMS_META.length);
     if (!wrap) return;
     wrap.innerHTML = KLIL_PRICE_ITEMS_META.map((m, idx) => {
-        const unitTxt = m.unitType === 'unit6m' ? 'יחידת 6 מ׳' : 'ק״ג';
+        const unitTxt = m.unitType === 'unit6m' ? 'יחידת 6 מ׳' : (m.unitType === 'perm' ? 'למטר' : 'ק״ג');
         const kwTxt = (Array.isArray(m.keywords) && m.keywords.length > 0) ? m.keywords.join(', ') : '';
         return `
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#f8fafc; border:1.5px solid #bae6fd; border-radius:9px; padding:8px 11px;">
@@ -3644,7 +3708,11 @@ window.renderAdminColorSkusManager = function() {
                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                         <span style="background:#002060; color:#fff; padding:2px 8px; border-radius:6px; font-weight:bold; font-size:0.84rem; direction:ltr;">${escapeXml(m.code)}</span>
                         <span style="font-weight:bold; color:#0f172a; font-size:0.86rem;">${escapeXml(m.label)}</span>
-                        <span style="font-size:0.74rem; color:#0284c7; background:#e0f2fe; padding:1px 7px; border-radius:10px; font-weight:bold;">${unitTxt}</span>
+                        <select onchange="setAdminColorSkuUnit('${escapeXml(m.key)}', this.value)" title="יחידת תמחור" style="font-size:0.74rem; color:#0284c7; background:#e0f2fe; padding:1px 4px; border-radius:10px; font-weight:bold; border:1px solid #bae6fd;">
+                            <option value="kg"${m.unitType === 'kg' ? ' selected' : ''}>ק״ג</option>
+                            <option value="unit6m"${m.unitType === 'unit6m' ? ' selected' : ''}>יחידת 6 מ׳</option>
+                            <option value="perm"${m.unitType === 'perm' ? ' selected' : ''}>למטר</option>
+                        </select>
                     </div>
                     ${kwTxt ? `<div style="font-size:0.73rem; color:#64748b; margin-top:3px;">זיהוי אוטומטי: ${escapeXml(kwTxt)}</div>` : ''}
                 </div>
@@ -3658,7 +3726,7 @@ window.addAdminColorSku = function() {
     loadColorSkusMeta();
     const codeRaw = (document.getElementById('newColorSkuCode')?.value || '').trim();
     const labelRaw = (document.getElementById('newColorSkuLabel')?.value || '').trim();
-    const unitType = document.getElementById('newColorSkuUnit')?.value === 'unit6m' ? 'unit6m' : 'kg';
+    const unitRaw = document.getElementById('newColorSkuUnit')?.value; const unitType = (unitRaw === 'unit6m' || unitRaw === 'perm') ? unitRaw : 'kg';
     const defPriceRaw = (document.getElementById('newColorSkuDefaultPrice')?.value || '').trim();
     const kwRaw = (document.getElementById('newColorSkuKeywords')?.value || '').trim();
 
@@ -3692,7 +3760,7 @@ window.addAdminColorSku = function() {
         const el = document.getElementById(id);
         if (el) el.value = '';
     });
-    recordAdminAuditLog('🎨 הוספת מק״ט צבע', codeRaw, `${newSku.label} (${unitType === 'unit6m' ? 'יח׳ 6 מ׳' : 'ק״ג'})`, 'price');
+    recordAdminAuditLog('🎨 הוספת מק״ט צבע', codeRaw, `${newSku.label} (${unitType === 'unit6m' ? 'יח׳ 6 מ׳' : (unitType === 'perm' ? 'למטר' : 'ק״ג')})`, 'price');
     refreshAllColorSkuDependentUIs();
     showToast(`✅ מק״ט הצבע "${codeRaw}" נוסף בהצלחה!`, 'success');
 };
@@ -3874,8 +3942,12 @@ window.getBasePriceListTemplate = function() {
 };
 
 window.saveBasePriceListTemplate = function(pricesObj) {
+    const nb = normalizePriceKeysObj(pricesObj || {});
     try {
-        safeSetStorage(STORAGE_KEY_BASE_PRICE_TEMPLATE, JSON.stringify(normalizePriceKeysObj(pricesObj || {})));
+        safeSetStorage(STORAGE_KEY_BASE_PRICE_TEMPLATE, JSON.stringify(nb));
+    } catch (e) {}
+    try {
+        if (window.KlilColors && typeof window.KlilColors.saveCodes === 'function') window.KlilColors.saveCodes(loadColorSkusMeta().map(x => ({ ...x })), nb);
     } catch (e) {}
 };
 
@@ -4130,10 +4202,9 @@ function buildCustomerPriceListShareText(cust) {
         `--------------------------------`
     ];
     KLIL_PRICE_ITEMS_META.forEach(m => {
-        const val = prices[m.key];
-        if (val !== null && val !== undefined && val !== '' && !isNaN(Number(val))) {
-            const unitTxt = m.unitType === 'unit6m' ? 'ליחידת 6 מ׳' : 'לק״ג';
-            lines.push(`• *${m.code}* (${m.label}): *${Number(val).toFixed(2)} ₪* ${unitTxt}`);
+        const pv = klilPriceForKey(prices, m.key);
+        if (pv) {
+            lines.push(`• *${m.code}* (${m.label}): *${pv.val.toFixed(2)} ₪* ${klilUnitText(m)}`);
         }
     });
     lines.push(`--------------------------------`);
@@ -4213,9 +4284,10 @@ window.openMyPriceListModal = function(explicitCustId = null) {
     }
 
     const rowsHtml = KLIL_PRICE_ITEMS_META.map(m => {
-        const val = prices[m.key];
-        const hasVal = val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
-        const unitText = m.unitType === 'unit6m' ? 'ליחידת 6 מ׳' : 'לק״ג';
+        const pv = klilPriceForKey(prices, m.key);
+        const val = pv ? pv.val : null;
+        const hasVal = !!pv;
+        const unitText = klilUnitText(m);
         return `
             <tr style="border-bottom:1px solid #e2e8f0;">
                 <td style="padding:10px 8px; font-weight:bold; color:#002060; white-space:nowrap;">${escapeXml(m.code)}</td>
@@ -4528,6 +4600,19 @@ window.manualSyncFromPriceControlClick = async function() {
         showToast('המערכת כבר מעודכנת מול בקרת המחירים בענן.', 'info');
     }
 };
+
+// מחיר ללקוח לקוד: מחיר הלקוח, ואם אין לו - מחיר הבסיס של המחירון (מסומן כבסיס)
+function klilPriceForKey(prices, key) {
+    const ok = v => v !== null && v !== undefined && v !== '' && !isNaN(Number(v));
+    if (prices && ok(prices[key])) return { val: Number(prices[key]), isBase: false };
+    try {
+        const base = window.getBasePriceListTemplate ? window.getBasePriceListTemplate() : {};
+        if (base && ok(base[key])) return { val: Number(base[key]), isBase: true };
+    } catch (e) {}
+    return null;
+}
+window.klilPriceForKey = klilPriceForKey;
+function klilUnitText(m) { return m.unitType === 'unit6m' ? 'ליחידת 6 מ׳' : (m.unitType === 'perm' ? 'למטר' : 'לק״ג'); }
 
 function normalizePriceKeysObj(rawPrices) {
     const src = (rawPrices && typeof rawPrices === 'object') ? { ...rawPrices } : {};
@@ -5466,11 +5551,11 @@ function detectPriceCodeForItem(item, defaultColor = 'לבן') {
     const weight6m = (wt > 0 && qty > 0 && len > 0) ? (wt / (qty * (len / 6))) : 0;
 
     if (desc.includes('מסרק') && desc.includes('טריקה')) return 'MT40';
-    if (desc.includes('מחורץ') || cat === 'KGP1312' || wt <= 0) return 'M40';
+    if (desc.includes('מחורץ') || cat === 'KGP1312') return 'M40';
 
     // רשימת צבעים סגורה (14.12.2026): צבע מהרשימה קובע את קבוצת המחיר במחירון הלקוח
     const listGroup = (window.KlilColors && typeof window.KlilColors.group === 'function') ? window.KlilColors.group(item?.color || defaultColor) : null;
-    if (listGroup === 'ANOD') return 'ANOD';
+    if (listGroup === 'ANOD') return (KLIL_PRICE_ITEMS_META || []).some(m => m && m.key === 'AN220') ? 'AN220' : 'ANOD';
     if (listGroup) {
         const hasKey = (k) => (KLIL_PRICE_ITEMS_META || []).some(m => m && m.key === k);
         if (isLargeBeamProfile(desc, cat, weight6m, item?.itemId || item?.id)) {
@@ -5479,6 +5564,8 @@ function detectPriceCodeForItem(item, defaultColor = 'לבן') {
         }
         if (hasKey(listGroup)) return listGroup;
     }
+    // שורה בלי משקל (למשל לפני שהוזנה כמות) ובלי צבע מהרשימה: כמו קודם
+    if (wt <= 0) return 'M40';
 
     const isRaw = col.includes('מיל') || col.includes('ללא ציפוי') || col.includes('ללא צבע') || col.includes('בלי ציפוי') || col.includes('טבעי') || col.includes('גולמי') || col.includes('יבוא מחסן') || col.includes('mill finish') || col.includes('m.f') || /(?:^|[\s\-\/,])mf(?:$|[\s\-\/,])/i.test(col) || col === 'a00' || col === '00';
     const isPass = col.includes('פסיבצי') || col.includes('פאסיבצי') || col.includes('passiv') || col === 'a01' || col === 'ao1' || col === 'a20' || col.includes('אילגון') || col.includes('כסף') || col.includes('ברונזה');
@@ -5522,8 +5609,9 @@ window.detectPriceCodeForItem = detectPriceCodeForItem;
 
 function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
     // מחירון כללי (14.12.2026): מחיר אחד למטר לכל הלקוחות. שורה = מחיר למטר × אורך × כמות
-    const genPerM = (window.KlilColors && typeof window.KlilColors.perM === 'function') ? window.KlilColors.perM(item?.itemId || item?.id) : 0;
-    if (genPerM > 0 || item?.unitType === 'perm') {
+    // קוד שנבחר ידנית בשורה גובר על המחירון הכללי
+    const genPerM = (!item?.codeManual && window.KlilColors && typeof window.KlilColors.perM === 'function') ? window.KlilColors.perM(item?.itemId || item?.id) : 0;
+    if (genPerM > 0 || (item?.unitType === 'perm' && !item?.priceCode)) {
         let up = Number(item?.customUnitPrice);
         if (!(up > 0)) up = genPerM > 0 ? genPerM : (Number(item?.unitPrice) || 0);
         const gq = Number(item?.qty) || 0, gl = Number(item?.length) || 6;
@@ -5549,6 +5637,14 @@ function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
         if ((pVal === null || pVal === undefined || pVal === '') && codeKey === 'PASS_IMPORT') {
             pVal = prices['A01'];
         }
+        // אין ללקוח מחיר לקוד: מחיר הבסיס של המחירון (למשל קוד חדש שנוסף)
+        if (pVal === null || pVal === undefined || pVal === '' || isNaN(Number(pVal))) {
+            try {
+                const base = window.getBasePriceListTemplate ? window.getBasePriceListTemplate() : {};
+                const bv = base ? base[codeKey] : null;
+                if (bv !== null && bv !== undefined && bv !== '' && !isNaN(Number(bv))) pVal = Number(bv);
+            } catch (e) {}
+        }
         unitPrice = (pVal !== null && pVal !== undefined && !isNaN(Number(pVal))) ? Number(pVal) : 0;
     }
     const qty = Number(item?.qty) || 0;
@@ -5559,6 +5655,8 @@ function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
     if (unitPrice > 0) {
         if (meta.unitType === 'unit6m') {
             lineSubtotal = unitPrice * qty * (len / 6);
+        } else if (meta.unitType === 'perm') {
+            lineSubtotal = unitPrice * qty * len;
         } else {
             lineSubtotal = unitPrice * weight;
         }
@@ -5569,7 +5667,7 @@ function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
         displayCode: meta.code,
         label: meta.label,
         unitType: meta.unitType,
-        unitLabel: meta.unitType === 'unit6m' ? '₪/יח׳ 6מ׳' : '₪/ק״ג',
+        unitLabel: meta.unitType === 'unit6m' ? '₪/יח׳ 6מ׳' : (meta.unitType === 'perm' ? '₪/מ׳' : '₪/ק״ג'),
         unitPrice: Number(unitPrice.toFixed(2)),
         lineSubtotal: Number(lineSubtotal.toFixed(2))
     };
@@ -9584,6 +9682,7 @@ function injectAdminTabsForCustomersAndOrders() {
                         <select id="newColorSkuUnit" style="width:100%; box-sizing:border-box; padding:7px 9px; border:1.5px solid #cbd5e1; border-radius:7px; font-size:0.86rem; background:#fff;">
                             <option value="kg">לפי ק״ג (kg)</option>
                             <option value="unit6m">ליחידת 6 מ׳ (unit6m)</option>
+                            <option value="perm">למטר (perm)</option>
                         </select>
                     </div>
                     <div>
@@ -10907,12 +11006,12 @@ function renderAdminCustomersList() {
                     ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.join(', '))}</b></div>` : ''}
                     ${hasAnyDefinedPrice(c.prices) ? `
                         <div class="cust-prices-grid-mini">
-                            ${KLIL_PRICE_ITEMS_META.filter(m => c.prices[m.key] !== null && c.prices[m.key] !== undefined).map(m => `
-                                <div class="cust-price-chip">
+                            ${KLIL_PRICE_ITEMS_META.filter(m => klilPriceForKey(c.prices, m.key)).map(m => { const pv = klilPriceForKey(c.prices, m.key); return `
+                                <div class="cust-price-chip"${pv.isBase ? ' title="מחיר בסיס של המחירון (ללקוח אין מחיר משלו)"' : ''}>
                                     <span style="font-weight:bold; color:#002060;">${escapeXml(m.code)}</span>
-                                    <b style="color:#15803d;">${Number(c.prices[m.key]).toFixed(1)} ₪</b>
+                                    <b style="color:${pv.isBase ? '#64748b' : '#15803d'};">${pv.val.toFixed(1)} ₪${pv.isBase ? ' <small>(בסיס)</small>' : ''}</b>
                                 </div>
-                            `).join('')}
+                            `; }).join('')}
                         </div>
                     ` : `<div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
                 </div>
@@ -10981,6 +11080,18 @@ function clearSupplierDrilldown() {
     supplierSelectedOrderNum = null;
     renderAdminOrdersRepository();
 }
+
+// מונה הזמנות פתוחות לתפריט הימני
+function klilUpdateOrdersNavBadge() {
+    try {
+        let el = document.getElementById('klilOrdersNavBadge');
+        if (!el) { el = document.createElement('span'); el.id = 'klilOrdersNavBadge'; el.hidden = true; document.body.appendChild(el); }
+        const n = (ordersRepository || []).filter(o => getStageMeta(o.status).id !== 'סופק').length;
+        el.textContent = n > 0 ? String(n) : '';
+    } catch (e) {}
+}
+window.klilUpdateOrdersNavBadge = klilUpdateOrdersNavBadge;
+setInterval(klilUpdateOrdersNavBadge, 3000);
 
 function setSupplierStatusFilter(stId) {
     activeSupplierStatusFilter = stId;
@@ -11225,14 +11336,16 @@ function renderSupplierKpiDashboard() {
     const kpiEl = document.getElementById('supplierKpiDashboard');
     if (!kpiEl) return;
 
-    const counts = { all: ordersRepository.length };
+    const counts = { all: ordersRepository.length, open: 0 };
     SUPPLIER_WORKFLOW_STAGES.forEach(st => counts[st.id] = 0);
     ordersRepository.forEach(o => {
         const stId = getStageMeta(o.status).id;
         counts[stId] = (counts[stId] || 0) + 1;
+        if (stId !== 'סופק') counts.open++;
     });
 
     const cards = [
+        { key: 'open', num: counts.open, label: '📂 פתוחות (לא סופקו)', color: '#b45309' },
         { key: 'all', num: counts.all, label: '📋 כל ההזמנות', color: '#002060' },
         ...SUPPLIER_WORKFLOW_STAGES.map(st => ({
             key: st.id,
@@ -11382,7 +11495,8 @@ function renderAdminOrdersRepository() {
 
     const baseFiltered = ordersRepository.filter(o => {
         const meta = getStageMeta(o.status);
-        if (activeSupplierStatusFilter !== 'all' && meta.id !== activeSupplierStatusFilter) return false;
+        if (activeSupplierStatusFilter === 'open') { if (meta.id === 'סופק') return false; }
+        else if (activeSupplierStatusFilter !== 'all' && meta.id !== activeSupplierStatusFilter) return false;
         if (!q) return true;
         const colorsStr = getOrderColorsList(o).join(' ');
         return `${o.orderNumber} ${o.businessName} ${o.clientLabel} ${o.customerUsername} ${meta.id} ${colorsStr} ${o.deliveredDate || ''} ${o.orderNotes || ''} ${o.supplierNotes || ''}`.toLowerCase().includes(q);
@@ -13108,6 +13222,43 @@ function sendAdminChatMessage(voicePayload = null) {
     return true;
 }
 window.sendAdminChatMessage = sendAdminChatMessage;
+
+// שליחת הצעת מחיר לצ'אט של הלקוח (שלב ב' 14.12.2026): הודעת מנהל עם תמונת ההצעה
+window.klilSendQuoteToChat = function (username, text, attachment, quoteNumber) {
+    if (!isAdminAuthenticated) { showToast('צריך להיות מחובר כמנהל', 'error'); return false; }
+    loadChatMessagesData(true);
+    const cust = resolveCanonicalCustomerThread(username);
+    if (!cust || !cust.username) return false;
+    const adminSender = currentLoggedAdminUser && currentLoggedAdminUser.fullName
+        ? `${currentLoggedAdminUser.fullName} (קליל גולן)` : 'מנהל הזמנות (קליל גולן)';
+    const nowMs = Date.now();
+    const newMsg = {
+        id: nowMs + Math.floor(Math.random() * 1000),
+        sentAtMs: nowMs,
+        threadUsername: cust.username,
+        businessName: cust.businessName,
+        senderRole: 'admin',
+        senderName: adminSender,
+        messageType: attachment ? 'image' : 'text',
+        textContent: String(text || ''),
+        attachment: attachment || null,
+        orderNumber: '',
+        quoteNumber: quoteNumber || '',
+        replyToId: null,
+        replyToPreview: '',
+        readByAdmin: true,
+        readByCustomer: false,
+        timestamp: getFastChatTimestamp()
+    };
+    chatMessagesList.push(newMsg);
+    saveChatMessagesData(true, true, cust.username);
+    try { renderAdminChatSidebar(); } catch (e) {}
+    try { if (!isChatEditingInProgress()) renderCustomerChatMessages(); } catch (e) {}
+    publishCloudChatPacket({ op: 'upsert', msg: newMsg });
+    pushSingleChatMessageToSupabase(newMsg);
+    setTimeout(() => recordAdminAuditLog('📝 הצעת מחיר נשלחה לצ׳אט', cust.businessName || cust.username, String(text || '').slice(0, 90), 'info'), 5);
+    return true;
+};
 
 function refreshOpenChatViews() {
     if (isChatEditingInProgress()) return;

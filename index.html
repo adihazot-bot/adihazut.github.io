@@ -4884,9 +4884,12 @@ function getNextProfileId() {
     let maxId = 0;
     document.querySelectorAll('.item-row').forEach(r => {
         const n = parseInt(r.dataset.id, 10);
-        if (!isNaN(n) && n > maxId) maxId = n;
+        // 1001-1003 נכנסו מחוץ לרצף (14.12.2026): הרצף ממשיך מהמספר הרגיל הגבוה ביותר
+        if (!isNaN(n) && n < 1000 && n > maxId) maxId = n;
     });
-    return String(maxId + 1);
+    let next = maxId + 1;
+    while (document.querySelector('.item-row[data-id="' + next + '"]')) next++;
+    return String(next);
 }
 
 function handleMgrImgUpload(input) {
@@ -5180,17 +5183,17 @@ document.addEventListener('focusin', function (ev) {
     }
 });
 </script>
-<script src="klil-colors.js?v=20261214_1" defer></script>
-<script src="klil-app-core.js?v=20261214_1" defer></script>
+<script src="klil-colors.js?v=20261214_2" defer></script>
+<script src="klil-app-core.js?v=20261214_2" defer></script>
 <!-- KLIL_AUTH_JS_END -->
 <script src="klil-sync.js?v=20261211_2" defer></script>
 <script src="klil-auth.js?v=20261209_6" defer></script>
 <script src="klil-inventory.js?v=20261212_5" defer></script>
 <script src="klil-analytics.js?v=20261211_3" defer></script>
-<script src="klil-quotes.js?v=20261214_2" defer></script>
+<script src="klil-quotes.js?v=20261214_3" defer></script>
 <script src="klil-paint.js?v=20261212_1" defer></script>
 <script src="klil-purchase.js?v=20261214_2" defer></script>
 <script src="klil-catalog-sync.js?v=20261213_1" defer></script>
-<script src="klil-admin-nav.js?v=20261213_3" defer></script>
+<script src="klil-admin-nav.js?v=20261214_1" defer></script>
 </body>
 </html>

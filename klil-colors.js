@@ -26,10 +26,11 @@
         { name: 'עץ מקומי', group: 'A60', aliases: ['עץ בארץ', 'A60'] },
         { name: 'עץ יבוא', group: 'V60', aliases: ['עץ ייבוא', 'V60'] },
         { name: 'פסיבציה', group: 'A01', aliases: ['פאסיבציה', 'A01'] },
-        { name: 'אנודייז שחור', group: 'ANOD', aliases: ['אנודייז', 'אנודיז שחור', 'אנודייז שחור'] }
+        { name: 'אנודייז שחור', group: 'AN220', aliases: ['אנודייז', 'אנודיז שחור', 'אנודייז שחור'] }
     ];
     var general = {};   // profile_id -> { cat, price_per_m, note }
-    var GROUP_LABEL = { A00: 'ללא ציפוי', A40: 'RAL', A50_A70: 'מטאלי / מגורען', A01: 'פסיבציה', A60: 'עץ מקומי', V60: 'עץ יבוא', ANOD: 'אנודייז' };
+    var lengths = {};   // profile_id -> [6,7] (שלב ב': אורכים לכל פרופיל, ברירת מחדל 6)
+    var GROUP_LABEL = { A00: 'ללא ציפוי', A40: 'RAL', A50_A70: 'מטאלי / מגורען', A01: 'פסיבציה', A60: 'עץ מקומי', V60: 'עץ יבוא', ANOD: 'אנודייז', AN220: 'אנודייז' };
 
     function norm(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
     function find(color) {
@@ -62,7 +63,51 @@
         var r = await rpc('klil_colors_list');
         if (r && r.ok && Array.isArray(r.colors) && r.colors.length) colors = r.colors;
         await loadGeneral();
+        await loadLengths();
+        await loadCodes();
         changed();
+    }
+    async function loadLengths() {
+        var t = tokens(), tok = t.admin || t.cust;
+        if (!tok) return;
+        var r = await rpc('klil_profile_lengths_get', { p_token: tok });
+        if (r && r.ok && r.lengths && typeof r.lengths === 'object') {
+            var l = {};
+            Object.keys(r.lengths).forEach(function (k) { var a = (r.lengths[k] || []).map(Number).filter(function (x) { return x > 0; }); if (a.length) l[k] = a; });
+            lengths = l;
+        }
+    }
+    async function saveLengths(profileId, arr) {
+        var r = await rpc('klil_profile_lengths_save', { p_token: tokens().admin, p_profile: String(profileId), p_lengths: arr });
+        if (r && r.ok) { await loadLengths(); changed(); }
+        return r || { ok: false, reason: 'error' };
+    }
+    // מק"טי המחירון (A40, MT40, PT30 ...) ומחירון הבסיס נשמרים בשרת, כך שכל מכשיר וכל לקוח רואים אותם
+    var codesPushed = false;
+    async function loadCodes() {
+        var t = tokens(), tok = t.admin || t.cust;
+        if (!tok) return;
+        var r = await rpc('klil_price_codes_get', { p_token: tok });
+        if (!r || !r.ok) return;
+        var hasCodes = Array.isArray(r.codes) && r.codes.length > 0;
+        if (typeof window.applyServerPriceCodes === 'function' && (hasCodes || (r.base && Object.keys(r.base).length))) window.applyServerPriceCodes(r.codes || [], r.base || {});
+        if (!hasCodes && t.admin && !codesPushed && typeof window.getLocalPriceCodesForServer === 'function') {
+            // פעם ראשונה: מעלים את מה שיש במכשיר של המנהל (כולל קודים שהוסיף, כמו PT30), ומשלימים מחירי בסיס מהשרת
+            codesPushed = true;
+            var loc = window.getLocalPriceCodesForServer();
+            if (loc && loc.codes && loc.codes.length) await saveCodes(loc.codes, Object.assign({}, r.base || {}, loc.base || {}));
+        }
+    }
+    async function saveCodes(codes, base) {
+        var t = tokens();
+        if (!t.admin) return { ok: false, reason: 'auth' };
+        var r = await rpc('klil_price_codes_save', { p_token: t.admin, p_codes: codes, p_base: base || null });
+        return r || { ok: false, reason: 'error' };
+    }
+    async function addColor(name, group) {
+        var r = await rpc('klil_colors_add', { p_token: tokens().admin, p_name: String(name || ''), p_group: String(group || '') });
+        if (r && r.ok) { var l = await rpc('klil_colors_list'); if (l && l.ok && Array.isArray(l.colors) && l.colors.length) colors = l.colors; changed(); }
+        return r || { ok: false, reason: 'error' };
     }
     async function loadGeneral() {
         var t = tokens(), tok = t.admin || t.cust;
@@ -90,7 +135,18 @@
         list: function () { return colors.slice(); },
         find: find,
         group: function (color) { var c = find(color); return c ? c.group : null; },
-        groupLabel: function (g) { return GROUP_LABEL[g] || g || ''; },
+        groupLabel: function (g) {
+            if (GROUP_LABEL[g]) return GROUP_LABEL[g];
+            var m = (window.KLIL_PRICE_ITEMS_META || []).find(function (x) { return x && x.key === g; });
+            return m ? (m.code + (m.label && m.label !== m.code ? ' ' + m.label : '')) : (g || '');
+        },
+        lengthsFor: function (profileId) { var a = lengths[String(profileId)]; return a && a.length ? a.slice() : [6]; },
+        lengthsMap: function () { return JSON.parse(JSON.stringify(lengths)); },
+        saveLengths: saveLengths,
+        loadLengths: loadLengths,
+        loadCodes: loadCodes,
+        saveCodes: saveCodes,
+        addColor: addColor,
         perM: function (profileId) { var g = general[String(profileId)]; return g ? g.price_per_m : 0; },
         general: function () { return Object.keys(general).map(function (k) { return Object.assign({ profile_id: k }, general[k]); }); },
         load: load,
@@ -105,5 +161,10 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
     // אחרי התחברות (מנהל או לקוח) המחירון הכללי נטען שוב
-    window.addEventListener('storage', function () { loadGeneral().then(changed); });
+    window.addEventListener('storage', function (e) {
+        if (e && e.key && !/klil_auth_(admin|cust)_token/.test(e.key)) return;
+        loadGeneral().then(loadLengths).then(loadCodes).then(changed);
+    });
+    // שינוי מקודים או מחירון בסיס במכשיר אחר מגיע תוך דקה
+    setInterval(function () { if (!document.hidden) loadGeneral().then(loadLengths).then(loadCodes).then(changed); }, 60000);
 })(window);
