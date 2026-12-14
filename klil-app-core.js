@@ -13101,6 +13101,7 @@ function klilRejectReasonPick(qt) {
             if (el.value === '3') other.focus();
         }));
         wrap.querySelector('#klilRejCancel').addEventListener('click', () => done(null));
+        wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') done(null); });
         wrap.addEventListener('click', (e) => { if (e.target === wrap) done(null); });
         wrap.querySelector('#klilRejOk').addEventListener('click', () => {
             const sel = wrap.querySelector('input[name="klilRejR"]:checked');
