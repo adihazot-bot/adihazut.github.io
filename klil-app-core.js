@@ -12625,7 +12625,8 @@ function buildWhatsAppBubbleHtml(msg, viewerRole) {
     // הצעת מחיר שהמנהל שלח: ללקוח יש כפתורי אישור / דחייה / תיקון (14.12.2026)
     const qtLatest = qtNum ? (window._klilQtLatest || {})[qtNum] : null;
     // מנהל רואה את אותו כרטיס מפורט, בלי כפתורי הלקוח
-    const qtAdmin = viewerRole !== 'customer';
+    // מנהל שצופה במסך הלקוח (בלי כניסת לקוח) רואה את הכרטיס בלי כפתורי הלקוח
+    const qtAdmin = viewerRole !== 'customer' || (!klilCustToken() && !!klilAdminToken());
     const quoteActHtml = (qtNum && !isCustMsg)
         ? (qtLatest && Number(qtLatest) !== Number(msg.id)
             ? `<div style="margin:4px 0 2px 0; color:#64748b; font-size:0.78rem;">נשלחה גרסה חדשה של ההצעה הזאת בהמשך הצ׳אט.</div>`
@@ -13130,7 +13131,7 @@ async function klilQuoteChatAct(qt, kind) {
         if (!text) { showToast('צריך לכתוב מה לתקן', 'error'); return; }
     }
     const tok = klilCustToken(), c = window.supabaseClient;
-    if (!tok || !c) { showToast('צריך להתחבר מחדש', 'error'); return; }
+    if (!tok || !c) { showToast(klilAdminToken() ? 'הכפתורים האלה עובדים רק אצל הלקוח, כשהוא מחובר לחשבון שלו' : 'צריך להתחבר מחדש', 'error'); return; }
     let d = null;
     try { const r = await c.rpc('klil_quote_customer_respond', { p_token: tok, p_quote: qt, p_kind: kind, p_text: text }); d = r && r.data; } catch (e) {}
     if (!d || !d.ok) {
