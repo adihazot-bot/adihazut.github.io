@@ -790,6 +790,8 @@
 
         return h;
     }
+    // הצעה שאושרה והפכה להזמנה (או נסגרה/בוטלה) לא נשלחת שוב; שינוי אחרי אישור עובר דרך "הזמנה מעודכנת"
+    function quoteDone(q) { return !!(q && (q.order_number || ['אושרה', 'סגורה', 'בוטלה'].indexOf(q.status) >= 0)); }
     function actionBar(q, lock) {
         var b = st.busy ? ' disabled' : '';
         var a = '<div class="q-bar q-act">';
@@ -798,7 +800,7 @@
             a += '<button class="q-btn go" onclick="KlilQuotes.convert()"' + b + '>✅ אשר והפוך להזמנה</button>';
         }
         a += '<button class="q-btn" onclick="KlilQuotes.print()">🖨️ הדפסה / PDF ללקוח</button>';
-        if (q.business_name) {
+        if (q.business_name && !quoteDone(q)) {
             var sl = sendLog(q), last = sl.length ? sl[sl.length - 1] : null;
             a += '<button class="q-btn" onclick="KlilQuotes.sendChat()"' + b + '>' + (wasSent(q) ? '🔁 שלח שוב לצ׳אט' : '💬 שלח לצ׳אט של הלקוח') + '</button>';
             if (last) a += '<span style="color:#475569;font-size:0.8rem">נשלחה ' + sl.length + ' פעמים, אחרונה ' + esc(new Date(last.at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '</span>';
@@ -894,11 +896,13 @@
             ? 'לשלוח שוב את הצעת מחיר ' + q.quote_number + ' לצ׳אט של ' + (cust.businessName || cust.username) + '?\n\nכבר נשלחה ' + times + ' פעמים. הלקוח יראה: "' + note + '"\nהכפתורים יופיעו רק על ההודעה החדשה.'
             : 'לשלוח את הצעת מחיר ' + q.quote_number + ' לצ׳אט של ' + (cust.businessName || cust.username) + '?\n\nההצעה תישלח כהודעה בצ׳אט שלו, עם כפתורים ללקוח: אשר (הופך להזמנה), דחה, בקש תיקון. הסטטוס יעבור ל"נשלחה".';
         if (!window.confirm(ask)) return;
+        if (quoteDone(q)) { toast('הצעה ' + q.quote_number + ' כבר אושרה והפכה להזמנה. שינוי עכשיו עובר דרך "הזמנה מעודכנת".', 'error'); return; }
+        var m = await rpc('klil_quote_mark_sent', { p_token: token(), p_quote: q.quote_number, p_sig: quoteSig(q), p_note: note });
+        if (m && m.reason === 'done') { toast('הצעה ' + q.quote_number + ' כבר אושרה והפכה להזמנה. אי אפשר לשלוח אותה שוב.', 'error'); return; }
+        if (m && m.ok && m.row) { upsertRow(m.row); st.edit.status_history = m.row.status_history; }
         var text = '📝 הצעת מחיר ' + q.quote_number + ' · ' + (q.business_name || '') + ' · סה״כ לתשלום ' + money(q.total_with_vat) + (note ? '\n' + note : '');
         var ok = typeof window.klilSendQuoteToChat === 'function' ? window.klilSendQuoteToChat(cust.username, text, null, q.quote_number) : false;
         if (!ok) { toast('ההצעה לא נשלחה לצ׳אט', 'error'); return; }
-        var m = await rpc('klil_quote_mark_sent', { p_token: token(), p_quote: q.quote_number, p_sig: quoteSig(q), p_note: note });
-        if (m && m.ok && m.row) { upsertRow(m.row); st.edit.status_history = m.row.status_history; }
         toast('הצעה ' + q.quote_number + (times ? ' נשלחה שוב' : ' נשלחה') + ' לצ׳אט של ' + (cust.businessName || cust.username), 'success');
         if (q.status === 'פתוחה') await setStatus('נשלחה'); else render();
     }
