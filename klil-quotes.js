@@ -323,7 +323,8 @@
         var s = document.createElement('style');
         s.id = 'klilQuotesCss';
         s.textContent = [
-            '#mgrTabQuotes{padding:4px 2px;direction:rtl}',
+            '#mgrTabQuotes{padding:4px 8px 24px;direction:rtl;flex:1 1 0%;min-height:0;overflow-y:auto;box-sizing:border-box}',
+            '#mgrTabQuotes .q-act{position:sticky;top:0;z-index:6;background:#f1f5f9;padding:8px 0;border-bottom:1px solid #cbd5e1}',
             '#mgrTabQuotes .q-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}',
             '#mgrTabQuotes .q-btn{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 12px;font-size:0.88rem;cursor:pointer;color:#0f172a}',
             '#mgrTabQuotes .q-btn.on,#mgrTabQuotes .q-btn.pri{background:#002060;color:#fff;border-color:#002060;font-weight:bold}',
@@ -444,6 +445,7 @@
         var q = recalc(st.edit), lock = locked(), dis = lock || st.busy ? ' disabled' : '';
         var h = '<div class="q-bar"><button class="q-btn" onclick="KlilQuotes.back()">→ חזרה לרשימה</button>' +
             '<b style="font-size:1.1rem;color:#002060">' + (q.quote_number ? 'הצעת מחיר ' + esc(q.quote_number) : 'הצעת מחיר חדשה') + '</b> ' + (q.quote_number ? badge(q.status) : '') + '</div>';
+        h += actionBar(q, lock);
         if (lock) h += '<div class="ok">✅ ההצעה אושרה והפכה להזמנה <b>' + esc(q.order_number || '') + '</b>. היא נעולה לשינויים. שינויים נעשים מעכשיו בהזמנה.</div>';
         if (!lock && q.business_name && !q._custFound) h += '<div class="warn">הלקוח לא נמצא ברשימת הלקוחות, אז אין מחירון אוטומטי. הזן מחיר ידני בכל שורה.</div>';
 
@@ -480,22 +482,26 @@
         h += '<div class="card"><label>הערות ללקוח</label><textarea rows="2" style="width:100%;box-sizing:border-box" onchange="KlilQuotes.set(\'notes\',this.value)"' + dis + '>' + esc(q.notes || '') + '</textarea>' +
             '<div style="font-size:0.78rem;color:#64748b;margin-top:4px">' + WEIGHT_NOTE + '</div></div>';
 
-        var b = st.busy ? ' disabled' : '';
-        h += '<div class="q-bar">';
-        if (!lock) {
-            h += '<button class="q-btn pri" onclick="KlilQuotes.save()"' + b + '>💾 שמור הצעה</button>';
-            h += '<button class="q-btn go" onclick="KlilQuotes.convert()"' + b + '>✅ אשר והפוך להזמנה</button>';
-        }
-        h += '<button class="q-btn" onclick="KlilQuotes.print()">🖨️ הדפסה / PDF ללקוח</button>';
-        if (!lock && q.quote_number) {
-            if (q.status !== 'נשלחה') h += '<button class="q-btn" onclick="KlilQuotes.status(\'נשלחה\')"' + b + '>📤 סמן שנשלחה</button>';
-            if (q.status !== 'נדחתה') h += '<button class="q-btn" onclick="KlilQuotes.status(\'נדחתה\')"' + b + '>👎 הלקוח דחה</button>';
-            if (q.status === 'נדחתה' || q.status === 'בוטלה') h += '<button class="q-btn" onclick="KlilQuotes.status(\'פתוחה\')"' + b + '>↩️ פתח מחדש</button>';
-            h += '<button class="q-btn del" onclick="KlilQuotes.status(\'מחק\')"' + b + '>🗑️ מחק</button>';
-        }
-        if (st.busy) h += '<span style="color:#64748b">שומר…</span>';
-        return h + '</div>';
+        return h;
     }
+    function actionBar(q, lock) {
+        var b = st.busy ? ' disabled' : '';
+        var a = '<div class="q-bar q-act">';
+        if (!lock) {
+            a += '<button class="q-btn pri" onclick="KlilQuotes.save()"' + b + '>💾 שמור הצעה</button>';
+            a += '<button class="q-btn go" onclick="KlilQuotes.convert()"' + b + '>✅ אשר והפוך להזמנה</button>';
+        }
+        a += '<button class="q-btn" onclick="KlilQuotes.print()">🖨️ הדפסה / PDF ללקוח</button>';
+        if (!lock && q.quote_number) {
+            if (q.status !== 'נשלחה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'נשלחה\')"' + b + '>📤 סמן שנשלחה</button>';
+            if (q.status !== 'נדחתה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'נדחתה\')"' + b + '>👎 הלקוח דחה</button>';
+            if (q.status === 'נדחתה' || q.status === 'בוטלה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'פתוחה\')"' + b + '>↩️ פתח מחדש</button>';
+            a += '<button class="q-btn del" onclick="KlilQuotes.status(\'מחק\')"' + b + '>🗑️ מחק</button>';
+        }
+        if (st.busy) a += '<span style="color:#64748b">שומר…</span>';
+        return a + '</div>';
+    }
+
 
     // ---------- מחירון כללי: מחיר אחד למטר לכל הלקוחות ----------
     function renderGeneral() {
@@ -542,7 +548,7 @@
         var root = document.getElementById('mgrTabQuotes');
         if (!root || root.style.display === 'none') return;
         // החלון של הניהול נגלל בפנים: שומרים את מיקום הגלילה כדי שהמסך לא יקפוץ בכל שינוי
-        var box = root.closest('.mgr-modal-body') || document.scrollingElement;
+        var box = root;
         var y = box ? box.scrollTop : 0;
         root.innerHTML = st.edit ? renderEdit() : renderList();
         if (box) box.scrollTop = y;
