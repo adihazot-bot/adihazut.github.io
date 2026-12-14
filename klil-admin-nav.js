@@ -41,6 +41,11 @@
             }, action: true }
         ] },
         { key: 'paint', icon: '🎨', title: 'מצבעות', items: [
+            { key: 'paint-new', label: 'שליחה חדשה למצבעה', tab: 'paint', sub: function () {
+                if (!window.KlilPaint) return;
+                window.KlilPaint.view('open');
+                window.KlilPaint.send('');
+            }, action: true },
             { key: 'paint-open', label: 'תעודות פתוחות וקליטה', tab: 'paint', sub: function () { window.KlilPaint && window.KlilPaint.view('open'); } },
             { key: 'paint-all', label: 'כל התעודות', tab: 'paint', sub: function () { window.KlilPaint && window.KlilPaint.view('all'); } }
         ] },
@@ -368,6 +373,9 @@
         } finally { st.switching = false; }
         st.current = key;
         if (f.item.sub) { try { f.item.sub(); } catch (e) {} }
+        if (f.item.action) { // כפתור פעולה (פותח חלון): הסימון נשאר על הרשימה של אותו מסך
+            for (var a = 0; a < f.sec.items.length; a++) if (!f.sec.items[a].action && f.sec.items[a].tab === f.item.tab) { st.current = f.sec.items[a].key; break; }
+        }
         render();
     }
     function toggle(secKey) {
@@ -381,7 +389,7 @@
         if (cur && cur.item.tab === tab) { render(); return; }
         var t = tab === 'form' ? 'list' : tab;
         for (var i = 0; i < SECTIONS.length; i++) for (var j = 0; j < SECTIONS[i].items.length; j++) {
-            if (SECTIONS[i].items[j].tab === t) { st.current = SECTIONS[i].items[j].key; render(); return; }
+            if (SECTIONS[i].items[j].tab === t && !SECTIONS[i].items[j].action) { st.current = SECTIONS[i].items[j].key; render(); return; }
         }
     }
     function wrapSwitch() {
