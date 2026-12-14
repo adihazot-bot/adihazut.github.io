@@ -9531,6 +9531,14 @@ function injectAdminTabsForCustomersAndOrders() {
                 </div>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                     <input type="text" id="adminOrdersSearchInput" placeholder="🔍 חפש מס' הזמנה (KG-...), שם לקוח, צבע או פרויקט..." oninput="renderAdminOrdersRepository()" style="min-width:260px; padding:8px 12px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem;">
+                    <select id="adminOrdersColorFilter" onchange="renderAdminOrdersRepository()" title="סינון לפי צבע" style="padding:8px 10px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem; background:#fff;"><option value="">🎨 כל הצבעים</option></select>
+                    <select id="adminOrdersSortSelect" onchange="renderAdminOrdersRepository()" title="מיון" style="padding:8px 10px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem; background:#fff;">
+                        <option value="">↕️ מיון: לפי התצוגה</option>
+                        <option value="amount_desc">💰 סכום: מהגבוה לנמוך</option>
+                        <option value="amount_asc">💰 סכום: מהנמוך לגבוה</option>
+                        <option value="date_desc">📅 תאריך: מהחדש לישן</option>
+                        <option value="date_asc">📅 תאריך: מהישן לחדש</option>
+                    </select>
                 </div>
             </div>
 
@@ -11492,8 +11500,21 @@ function renderAdminOrdersRepository() {
     const listEl = document.getElementById('adminOrdersListContainer');
     if (!listEl) return;
     const q = (document.getElementById('adminOrdersSearchInput')?.value || '').toLowerCase().trim();
+    const colorSel = document.getElementById('adminOrdersColorFilter');
+    const sortSel = document.getElementById('adminOrdersSortSelect');
+    if (colorSel) {
+        const allColors = new Set();
+        ordersRepository.forEach(o => getOrderColorsList(o).forEach(c => c && allColors.add(String(c))));
+        const cur = colorSel.value;
+        colorSel.innerHTML = '<option value="">🎨 כל הצבעים</option>' + [...allColors].sort((a, b) => a.localeCompare(b, 'he'))
+            .map(c => `<option value="${escapeXml(c)}">${escapeXml(c)}</option>`).join('');
+        colorSel.value = allColors.has(cur) ? cur : '';
+    }
+    const colorF = colorSel ? colorSel.value : '';
+    const sortF = sortSel ? sortSel.value : '';
 
     const baseFiltered = ordersRepository.filter(o => {
+        if (colorF && !getOrderColorsList(o).map(String).includes(colorF)) return false;
         const meta = getStageMeta(o.status);
         if (activeSupplierStatusFilter === 'open') { if (meta.id === 'סופק') return false; }
         else if (activeSupplierStatusFilter !== 'all' && meta.id !== activeSupplierStatusFilter) return false;
@@ -11506,6 +11527,27 @@ function renderAdminOrdersRepository() {
 
     if (baseFiltered.length === 0) {
         listEl.innerHTML = '<div style="text-align:center; padding:35px; color:#777; background:#fff; border-radius:10px; border:1px dashed #cbd5e1; font-size:1rem;">לא נמצאו הזמנות התואמות לסינון הנוכחי.</div>';
+        return;
+    }
+
+    if (sortF || colorF) {
+        const amt = o => {
+            if (o.totalWithVat != null && !isNaN(Number(o.totalWithVat))) return Number(o.totalWithVat);
+            try { return Number(calculateOrderFinancialTotals(o.items || [], getPricingCustomerForActiveOrder(o), o.defaultColor || 'לבן').totalWithVat) || 0; } catch (e) { return 0; }
+        };
+        const seq = o => Number(o.orderSeq) || parseInt(String(o.orderNumber).replace(/\D/g, ''), 10) || 0;
+        const tm = o => { const t = Date.parse(o.createdAt); return isNaN(t) ? seq(o) : t; };
+        const cmp = {
+            amount_desc: (a, b) => amt(b) - amt(a), amount_asc: (a, b) => amt(a) - amt(b),
+            date_desc: (a, b) => tm(b) - tm(a) || seq(b) - seq(a), date_asc: (a, b) => tm(a) - tm(b) || seq(a) - seq(b)
+        }[sortF] || ((a, b) => seq(b) - seq(a));
+        const sorted = [...baseFiltered].sort(cmp);
+        const sortLabel = sortSel && sortF ? sortSel.options[sortSel.selectedIndex].text : '';
+        const hdr = document.createElement('div');
+        hdr.style.cssText = 'font-size:0.95rem; color:#002060; margin-bottom:10px; font-weight:bold;';
+        hdr.textContent = `${q ? '🔍 "' + q + '" · ' : ''}${colorF ? '🎨 ' + colorF + ' · ' : ''}${sortLabel ? sortLabel + ' · ' : ''}${sorted.length} הזמנות`;
+        listEl.appendChild(hdr);
+        sorted.forEach(o => listEl.appendChild(buildSupplierDetailedOrderCardElement(o)));
         return;
     }
 
