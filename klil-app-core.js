@@ -11443,6 +11443,7 @@ function buildSupplierDetailedOrderCardElement(o) {
                     <button type="button" class="btn-mgr-edit" style="background:#128c7e; padding:8px 14px; font-size:0.88rem;" onclick="openAdminChatForCustomerOrder('${escapeXml(o.customerUsername || o.businessName)}', '${escapeXml(o.orderNumber)}')">💬 צ'אט עם הלקוח על הזמנה זו</button>
                     <button type="button" class="btn-mgr-edit" style="background:#6d28d9; padding:8px 14px; font-size:0.88rem;" onclick="openPriorityOrderQrModal('${escapeXml(o.orderNumber)}')">📱 סרוק QR ל-Priority</button>
                     <button type="button" class="btn-mgr-edit" style="background:#217346; padding:8px 14px; font-size:0.88rem;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">🖨️ צפה בטופס הזמנה / הדפסה</button>
+                    ${(window.KlilPaint && meta.id !== 'סופק' && meta.id !== 'בוטל') ? `<button type="button" class="btn-mgr-edit" style="background:#7c3aed; padding:8px 14px; font-size:0.88rem;" onclick="KlilPaint.send('${escapeXml(o.orderNumber)}')">🎨 שלח למצבעה</button>` : ''}
                     <div style="display:flex; gap:6px;">
                         <button type="button" class="btn-mgr-edit" style="background:#d35400; padding:7px 12px; font-size:0.85rem; flex:1;" onclick="openSupplierOrderEditorModal('${escapeXml(o.orderNumber)}')">✏️ ערוך הזמנה</button>
                         ${!currentAdminCanDeleteOrders()

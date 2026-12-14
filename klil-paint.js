@@ -88,6 +88,18 @@
         });
         return out;
     }
+    // הזמנה שסופקה או בוטלה לא נשלחת למצבעה; שורה שכבר נשלחה כולה (כולל מה שחזר ונקלט) לא נשלחת שוב
+    function orderClosed(o) { var s = String((o && o.status) || '').trim(); return s === 'סופק' || s === 'בוטל' || s === 'בוטלה'; }
+    function leftPerLine(o) {
+        var sent = sentPerLine(o.orderNumber), out = {};
+        (o.items || []).forEach(function (it, i) { out[i] = Math.max(0, num(it.qty) - num(sent[i])); });
+        return out;
+    }
+    function canPaint(o) {
+        if (!o || o.deletedAt || o.deleted || orderClosed(o)) return false;
+        var left = leftPerLine(o);
+        return Object.keys(left).some(function (k) { return left[k] > 0; });
+    }
     function rowsFor(orderNo) { return st.rows.filter(function (d) { return d.order_number === orderNo; }); }
     function atShop(d) { return Math.max(0, num(d.total_units) - num(d.received_units)); }
 
@@ -107,8 +119,8 @@
         var o = findOrder(orderNo);
         st.dlg = { kind: 'send', orderNo: o ? o.orderNumber : String(orderNo || '').trim(), shop: (st.shops[0] && st.shops[0].code) || '', notes: '', qty: {} };
         if (o) {
-            var sent = sentPerLine(o.orderNumber);
-            (o.items || []).forEach(function (it, i) { st.dlg.qty[i] = Math.max(0, num(it.qty) - num(sent[i])); });
+            var left = orderClosed(o) ? {} : leftPerLine(o);
+            (o.items || []).forEach(function (it, i) { st.dlg.qty[i] = num(left[i]); });
         }
         if (!st.loaded) refresh().then(function () { if (st.dlg && st.dlg.kind === 'send') openSend(st.dlg.orderNo); });
         renderDlg();
@@ -118,9 +130,11 @@
         if (!d || st.busy) return;
         var o = findOrder(d.orderNo);
         if (!o) { toast('ההזמנה לא נמצאה', 'error'); return; }
+        if (orderClosed(o)) { toast('ההזמנה ' + o.orderNumber + ' כבר סופקה. אי אפשר לשלוח אותה למצבעה.', 'error'); return; }
         if (!d.shop) { toast('צריך לבחור מצבעה', 'error'); return; }
-        var lines = [];
-        Object.keys(d.qty).forEach(function (k) { var q = num(d.qty[k]); if (q > 0) lines.push({ i: Number(k), qty: q }); });
+        var lines = [], leftNow = leftPerLine(o), tooMuch = false;
+        Object.keys(d.qty).forEach(function (k) { var q = num(d.qty[k]); if (q > 0) { if (q > num(leftNow[k])) tooMuch = true; lines.push({ i: Number(k), qty: q }); } });
+        if (tooMuch) { toast('בחלק מהשורות מנסים לשלוח יותר ממה שנשאר לשלוח. שורה שכבר נשלחה כולה לא נשלחת שוב.', 'error'); return; }
         if (!lines.length) { toast('לא נבחרו מוטות לשליחה', 'error'); return; }
         st.busy = true; renderDlg();
         var r = await rpc('klil_paint_send', { p_token: token(), p_shop: d.shop, p_order: o.orderNumber, p_lines: lines, p_notes: d.notes || '' });
@@ -356,7 +370,7 @@
         var list = rowsFor(orderNo);
         var h = '<div class="card klil-paint" id="klilOrderPaint" data-order="' + esc(orderNo) + '">' +
             '<div class="p-bar" style="justify-content:space-between;margin-bottom:6px"><b style="color:#002060">🎨 מצבעה להזמנה הזו</b>' +
-            '<button class="p-btn go sm" onclick="KlilPaint.send(\'' + jsq(orderNo) + '\')">🎨 שלח למצבעה</button></div>';
+            (canPaint(findOrder(orderNo)) ? '<button class="p-btn go sm" onclick="KlilPaint.send(\'' + jsq(orderNo) + '\')">🎨 שלח למצבעה</button>' : '') + '</div>';
         if (st.error) h += '<div class="warn">' + esc(st.error) + '</div>';
         else if (!st.loaded) h += '<div class="muted">טוען…</div>';
         else h += tableHtml(list, false);
@@ -426,7 +440,7 @@
         var d = st.dlg, o = findOrder(d.orderNo), b = st.busy ? ' disabled' : '';
         var h = '<h3>🎨 שליחה למצבעה</h3><div class="p-bar">' +
             '<label>הזמנה <input list="klilPaintOrders" value="' + esc(d.orderNo) + '" onchange="KlilPaint.dlgSet(\'orderNo\',this.value)" style="width:120px"></label>' +
-            '<datalist id="klilPaintOrders">' + orders().filter(function (x) { return !x.deletedAt && !x.deleted; }).slice(-80).reverse().map(function (x) {
+            '<datalist id="klilPaintOrders">' + orders().filter(canPaint).slice(-80).reverse().map(function (x) {
                 return '<option value="' + esc(x.orderNumber) + '">' + esc(orderCustomer(x)) + '</option>';
             }).join('') + '</datalist>' +
             '<label>מצבעה <select onchange="KlilPaint.dlgSet(\'shop\',this.value)">' + st.shops.map(function (s) {
@@ -434,7 +448,11 @@
             }).join('') + '</select></label></div>';
         if (!o) return h + '<div class="warn">' + (d.orderNo ? 'ההזמנה ' + esc(d.orderNo) + ' לא נמצאה במאגר.' : 'צריך לבחור הזמנה.') + '</div>' +
             '<div class="p-bar"><button class="p-btn" onclick="KlilPaint.close()">סגור</button></div>';
-        var sent = sentPerLine(o.orderNumber), tu = 0, tw = 0;
+        if (orderClosed(o)) return h + '<div class="warn">ההזמנה ' + esc(o.orderNumber) + ' כבר סופקה. אי אפשר לשלוח אותה למצבעה.</div>' +
+            '<div class="p-bar"><button class="p-btn" onclick="KlilPaint.close()">סגור</button></div>';
+        var sent = sentPerLine(o.orderNumber), left = leftPerLine(o), tu = 0, tw = 0;
+        if (!canPaint(o)) return h + '<div class="warn">כל השורות בהזמנה ' + esc(o.orderNumber) + ' כבר נשלחו למצבעה. אין מה לשלוח שוב.</div>' +
+            '<div class="p-bar"><button class="p-btn" onclick="KlilPaint.close()">סגור</button></div>';
         h += '<div class="muted" style="margin-bottom:6px">לקוח: <b>' + esc(orderCustomer(o)) + '</b> · אפשר לשלוח רק חלק מהשורות או מהכמות</div>';
         h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>צבע</th><th>אורך</th><th>בהזמנה</th><th>כבר נשלח</th><th>לשלוח עכשיו</th><th>משקל</th></tr></thead><tbody>';
         (o.items || []).forEach(function (it, i) {
@@ -443,12 +461,12 @@
             h += '<tr><td><b>' + esc(it.cat || it.itemId || '') + '</b><div class="muted">' + esc(it.desc || '') + '</div></td>' +
                 '<td><b>' + esc(it.color || o.defaultColor || '') + '</b></td><td>' + fmt(it.length || 6, 1) + ' מ׳</td><td>' + fmt(it.qty, 0) + '</td>' +
                 '<td>' + fmt(sent[i] || 0, 0) + '</td>' +
-                '<td><input type="number" min="0" step="1" value="' + esc(q) + '" style="width:80px" onchange="KlilPaint.dlgQty(' + i + ',this.value)"></td>' +
+                '<td>' + (num(left[i]) > 0 ? '<input type="number" min="0" max="' + num(left[i]) + '" step="1" value="' + esc(q) + '" style="width:80px" onchange="KlilPaint.dlgQty(' + i + ',this.value)">' : '✓ נשלח') + '</td>' +
                 '<td>' + fmt(w, 1) + ' ק״ג</td></tr>';
         });
         h += '</tbody></table></div>';
         var over = (o.items || []).some(function (it, i) { return num(d.qty[i]) + num(sent[i]) > num(it.qty); });
-        if (over) h += '<div class="warn">שים לב: בחלק מהשורות נשלח יותר ממה שיש בהזמנה.</div>';
+        if (over) h += '<div class="warn">בחלק מהשורות מנסים לשלוח יותר ממה שנשאר. זה לא יישמר.</div>';
         h += '<div style="margin:10px 0"><label class="muted">הערה למצבעה</label><textarea rows="2" style="width:100%;box-sizing:border-box" onchange="KlilPaint.dlgSet(\'notes\',this.value)">' + esc(d.notes) + '</textarea></div>';
         h += '<div class="p-bar"><b>' + fmt(tu, 0) + ' מוטות · ' + fmt(r3(tw), 1) + ' ק״ג</b>' +
             '<button class="p-btn go" onclick="KlilPaint.doSend()"' + b + '>✅ פתח תעודה והדפס</button>' +
