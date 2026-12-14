@@ -50,6 +50,8 @@
     function reasonText(r) {
         var d = String(r && (r.detail || r.reason) || '');
         if (r && r.reason === 'auth') return 'צריך להתחבר שוב כמנהל';
+        if (r && r.reason === 'no_cancel') return 'תעודה שיצאה למצבעה לא מבוטלת';
+        if (/already supplied/.test(d)) return 'ההזמנה כבר סופקה';
         if (/already partly received/.test(d)) return 'כבר נקלטו מוטות מהתעודה הזו, אי אפשר לבטל אותה';
         if (/nothing to receive/.test(d)) return 'אין מה לקלוט, הכול כבר התקבל';
         if (/nothing to send/.test(d)) return 'לא נבחרו מוטות לשליחה';
@@ -174,7 +176,7 @@
     }
     async function cancel(no) {
         if (st.busy) return;
-        if (!window.confirm('לבטל את תעודה ' + no + '? הכמות תחזור במלאי ל"גולמי".')) return;
+        toast('תעודה שיצאה למצבעה לא מבוטלת.', 'error'); return;
         st.busy = true;
         var r = await rpc('klil_paint_cancel', { p_token: token(), p_number: no });
         st.busy = false;
@@ -269,7 +271,7 @@
                 '<td>' + fmt(d.received_units, 0) + '</td><td><b>' + (d.status === 'בוטל' ? 0 : fmt(atShop(d), 0)) + '</b></td><td>' + badge(d.status) + '</td><td style="white-space:nowrap">' +
                 (open ? '<button class="p-btn sm go" onclick="KlilPaint.receive(\'' + jsq(d.dispatch_number) + '\')">📥 קליטה</button> ' : '') +
                 '<button class="p-btn sm" onclick="KlilPaint.print(\'' + jsq(d.dispatch_number) + '\')">🖨️</button>' +
-                (d.status === 'נשלח' && num(d.received_units) === 0 ? ' <button class="p-btn sm del" title="ביטול תעודה" onclick="KlilPaint.cancel(\'' + jsq(d.dispatch_number) + '\')">✕</button>' : '') +
+                '' +
                 '</td></tr>';
         });
         return h + '</tbody></table></div>';

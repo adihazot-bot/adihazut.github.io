@@ -11118,6 +11118,11 @@ async function updateOrderStatusFromAdmin(orderNumber, newStatus) {
     const ord = ordersRepository.find(o => o.orderNumber === orderNumber);
     if (!ord) return;
     const prevStatus = getStageMeta(ord.status).id;
+    if (prevStatus === newStatus) return;
+    if (!(prevStatus === 'לא טופל' && newStatus === 'בטיפול')) {
+        showToast('הסטטוס הזה משתנה אוטומטית. ידנית אפשר רק להעביר מ"לא טופל" ל"בטיפול".', 'error');
+        return;
+    }
     ord.status = newStatus;
     if (newStatus === 'סופק' && !ord.deliveredDateIso) {
         const todayIso = new Date().toISOString().slice(0, 10);
@@ -11158,8 +11163,10 @@ async function updateOrderDeliveredDateFromAdmin(orderNumber, isoDateVal) {
     const prevDate = ord.deliveredDate || 'טרם סופק';
     ord.deliveredDateIso = isoDateVal || '';
     ord.deliveredDate = formatIsoDateToDisplay(isoDateVal || '');
-    if (isoDateVal && ord.status !== 'סופק') {
-        ord.status = 'סופק';
+    if (isoDateVal && getStageMeta(ord.status).id !== 'סופק') {
+        showToast('ההזמנה עוד לא סופקה. "סופק" נקבע אוטומטית כשיוצאת תעודת משלוח או חשבונית.', 'error');
+        renderAdminOrdersRepository();
+        return;
     }
     ord.updatedAt = new Date().toLocaleString('he-IL', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
     saveOrdersRepositoryData();
@@ -11401,11 +11408,18 @@ function buildSupplierDetailedOrderCardElement(o) {
         </tr>`;
     }).join('');
 
-    const stageButtonsHtml = SUPPLIER_WORKFLOW_STAGES.map(st => `
+    // רק "לא טופל" ← "בטיפול" ידני. שאר הסטטוסים נקבעים אוטומטית (תעודת מצבעה, קליטה, תעודת משלוח/חשבונית)
+    const stageButtonsHtml = SUPPLIER_WORKFLOW_STAGES.map(st => {
+        const manualOk = meta.id === 'לא טופל' && st.id === 'בטיפול';
+        if (meta.id !== st.id && !manualOk) return `
+        <button type="button" class="stage-pill-btn" disabled style="opacity:0.45; cursor:not-allowed;" title="הסטטוס הזה משתנה אוטומטית">
+            ${st.shortLabel}
+        </button>`;
+        return `
         <button type="button" class="stage-pill-btn ${meta.id === st.id ? 'active-stage' : ''}" onclick="updateOrderStatusFromAdmin('${escapeXml(o.orderNumber)}', '${escapeXml(st.id)}')">
             ${st.shortLabel}
-        </button>
-    `).join('');
+        </button>`;
+    }).join('');
 
     const div = document.createElement('div');
     div.className = 'supplier-order-card';
