@@ -95,6 +95,18 @@
         }
         return null;
     }
+    // רשימת צבעים סגורה (14.12.2026). צבע ישן שלא ברשימה נשאר ומסומן "לא ברשימה"
+    function colorSelect(value, emptyLabel, onchange, dis) {
+        var KC = window.KlilColors, list = KC ? KC.list() : [];
+        var v = String(value || '').trim(), hit = KC && v ? KC.find(v) : null;
+        var sel = hit ? hit.name : v;
+        var o = '<option value=""' + (v ? '' : ' selected') + '>' + esc(emptyLabel) + '</option>';
+        if (v && !hit) o += '<option value="' + esc(v) + '" selected>' + esc(v) + ' (לא ברשימה)</option>';
+        o += list.map(function (c) {
+            return '<option value="' + esc(c.name) + '"' + (c.name === sel ? ' selected' : '') + '>' + esc(c.name) + ' · ' + esc(KC.groupLabel(c.group)) + '</option>';
+        }).join('');
+        return '<select style="max-width:190px" onchange="' + onchange + '"' + dis + '>' + o + '</select>';
+    }
     function knownColors() {
         var dl = document.getElementById('klilColorList');
         var out = [];
@@ -104,9 +116,10 @@
     }
 
     // ---------- תמחור שורה (אותו מנוע של ההזמנות) ----------
-    function linePrice(it, cust, defColor) {
+    function linePrice(it, cust, defColor, keepCode) {
         var manual = num(it.customUnitPrice);
-        var probe = { itemId: it.itemId, cat: it.cat, desc: it.desc, color: it.color, length: it.length, qty: it.qty, weight: it.weight, priceCode: it.priceCode };
+        var probe = { itemId: it.itemId, cat: it.cat, desc: it.desc, color: it.color, length: it.length, qty: it.qty, weight: it.weight };
+        if (keepCode) { probe.priceCode = it.priceCode; probe.unitType = it.unitType; probe.unitPrice = it.unitPrice; }
         if (manual > 0) probe.customUnitPrice = manual;
         try {
             if (typeof window.calculateOrderItemPricing === 'function') return window.calculateOrderItemPricing(probe, cust, defColor || 'לבן');
@@ -116,11 +129,12 @@
     }
     function recalc(q) {
         var cust = findCustomer(q), units = 0, kg = 0, sub = 0;
+        var keep = !!(q.order_number || q.status === 'אושרה');
         (q.items || []).forEach(function (it) {
             var p = profileById(it.itemId);
             var w6 = p ? p.weight6 : (num(it.qty) && num(it.length) ? num(it.weight) / (num(it.qty) * num(it.length) / 6) : 0);
             it.weight = r3(w6 * num(it.qty) * (num(it.length) || 6) / 6);
-            var pr = linePrice(it, cust, q.default_color);
+            var pr = linePrice(it, cust, q.default_color, keep);
             it.unitPrice = pr.unitPrice; it.unitType = pr.unitType; it.priceCode = pr.codeKey || it.priceCode || '';
             it._line = pr.lineSubtotal; it._unitLabel = pr.unitLabel; it._code = pr.displayCode || '';
             units += num(it.qty); kg += it.weight; sub += pr.lineSubtotal;
@@ -395,7 +409,8 @@
     function badge(s) { var m = STATUS[s] || { cls: 'q-no', label: s || '' }; return '<span class="badge ' + m.cls + '">' + esc(m.label) + '</span>'; }
 
     function renderList() {
-        var h = '<div class="q-bar"><button class="q-btn pri" onclick="KlilQuotes.new()">➕ הצעה חדשה</button>' +
+        if (st.gp) return renderGeneral();
+        var h = '<div class="q-bar"><button class="q-btn pri" onclick="KlilQuotes.new()">➕ הצעה חדשה</button><button class="q-btn" onclick="KlilQuotes.gpOpen()">📏 מחירון כללי</button>' +
             ['active:פתוחות ונשלחו', 'approved:אושרו', 'closed:נדחו / בוטלו', 'all:הכול'].map(function (x) {
                 var p = x.split(':'); return '<button class="q-btn' + (st.filter === p[0] ? ' on' : '') + '" onclick="KlilQuotes.filter(\'' + p[0] + '\')">' + p[1] + '</button>';
             }).join('') +
@@ -440,7 +455,7 @@
         h += '<div class="card grid">' +
             '<div><label>לקוח</label><input list="klilQCust" value="' + esc(q.business_name) + '" onchange="KlilQuotes.set(\'business_name\',this.value)"' + dis + '></div>' +
             '<div><label>כתובת אספקה</label><input value="' + esc(q.delivery_location) + '" onchange="KlilQuotes.set(\'delivery_location\',this.value)"' + dis + '></div>' +
-            '<div><label>צבע ברירת מחדל</label><input list="klilQColor" value="' + esc(q.default_color) + '" onchange="KlilQuotes.set(\'default_color\',this.value)"' + dis + '></div>' +
+            '<div><label>צבע ברירת מחדל</label>' + colorSelect(q.default_color, 'בחר צבע', "KlilQuotes.set('default_color',this.value)", dis) + '</div>' +
             '<div><label>בתוקף עד</label><input type="date" value="' + esc(q.valid_until || '') + '" onchange="KlilQuotes.set(\'valid_until\',this.value)"' + dis + '></div>' +
             '</div>';
 
@@ -449,12 +464,12 @@
             var pLabel = it.itemId ? (it.itemId + ' - ' + (it.desc || '')) : '';
             h += '<tr><td><input list="klilQProf" value="' + esc(pLabel) + '" placeholder="מספר או שם פרופיל" style="min-width:190px" onchange="KlilQuotes.line(' + i + ',\'profile\',this.value)"' + dis + '>' +
                 (it.cat ? '<div style="font-size:0.75rem;color:#64748b">' + esc(it.cat) + '</div>' : '') + '</td>' +
-                '<td><input list="klilQColor" value="' + esc(it.color || '') + '" placeholder="' + esc(q.default_color || 'צבע') + '" style="width:120px" onchange="KlilQuotes.line(' + i + ',\'color\',this.value)"' + dis + '></td>' +
+                '<td>' + colorSelect(it.color, q.default_color ? 'כמו ברירת המחדל' : 'בחר צבע', "KlilQuotes.line(" + i + ",'color',this.value)", dis) + '</td>' +
                 '<td><select onchange="KlilQuotes.line(' + i + ',\'length\',this.value)"' + dis + '>' + [5, 6, 7, 8].map(function (l) { return '<option value="' + l + '"' + (num(it.length || 6) === l ? ' selected' : '') + '>' + l + ' מ׳</option>'; }).join('') + '</select></td>' +
                 '<td><input type="number" min="0" step="1" value="' + esc(it.qty) + '" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'qty\',this.value)"' + dis + '></td>' +
                 '<td>' + fmt(it.weight, 2) + ' ק״ג</td>' +
                 '<td><input type="number" min="0" step="0.1" value="' + esc(num(it.customUnitPrice) > 0 ? it.customUnitPrice : '') + '" placeholder="' + esc(fmt(it.unitPrice, 2)) + '" title="ריק = לפי מחירון הלקוח" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'customUnitPrice\',this.value)"' + dis + '>' +
-                '<div style="font-size:0.72rem;color:#64748b">' + esc(it._unitLabel || '') + (it._code ? ' · ' + esc(it._code) : '') + (num(it.customUnitPrice) > 0 ? ' · ידני' : '') + '</div></td>' +
+                '<div style="font-size:0.72rem;color:#64748b">' + esc(it._unitLabel || '') + (it._code ? ' · ' + esc(it._code) : '') + (num(it.customUnitPrice) > 0 ? ' · ידני' : '') + (it.itemId && !(num(it.unitPrice) > 0) ? '<div style="color:#b91c1c;font-weight:bold">אין מחיר</div>' : '') + '</div></td>' +
                 '<td><b>' + money(it._line) + '</b></td>' +
                 '<td>' + (lock ? '' : '<button class="q-btn del" onclick="KlilQuotes.delLine(' + i + ')" title="מחק שורה">✕</button>') + '</td></tr>';
         });
@@ -482,6 +497,47 @@
         return h + '</div>';
     }
 
+    // ---------- מחירון כללי: מחיר אחד למטר לכל הלקוחות ----------
+    function renderGeneral() {
+        var KC = window.KlilColors, rows = KC ? KC.general() : [];
+        var h = '<div class="q-bar"><button class="q-btn" onclick="KlilQuotes.gpClose()">→ חזרה לרשימה</button><b style="font-size:1.1rem;color:#002060">📏 מחירון כללי</b></div>' +
+            '<div class="card" style="font-size:0.85rem;color:#475569">מחיר אחד למטר לכל הלקוחות. בהצעה ובהזמנה: מחיר למטר × אורך × כמות. פרופיל שנמצא כאן לא נלקח מהמחירון של הלקוח.</div>';
+        h += '<div class="card wrap"><table><thead><tr><th>פרופיל</th><th>מחיר למטר</th><th>הערה</th><th></th></tr></thead><tbody>';
+        if (!rows.length) h += '<tr><td colspan="4" class="empty">אין עדיין פרופילים במחירון הכללי</td></tr>';
+        rows.forEach(function (r) {
+            var p = profileById(r.profile_id) || {};
+            h += '<tr><td><b>' + esc(r.cat || p.cat || '') + '</b> ' + esc(p.desc || '') + '<div style="font-size:0.75rem;color:#64748b">' + esc(r.profile_id) + '</div></td>' +
+                '<td><b>' + fmt(r.price_per_m, 2) + ' ₪</b></td><td>' + esc(r.note || '') + '</td>' +
+                '<td><button class="q-btn del" onclick="KlilQuotes.gpDel(\'' + esc(r.profile_id) + '\')">מחק</button></td></tr>';
+        });
+        var profOpts = getProfiles().map(function (p) { return '<option value="' + esc(p.id + ' - ' + p.desc) + '">' + esc(p.cat) + '</option>'; }).join('');
+        h += '</tbody></table></div><div class="card grid"><datalist id="klilGpProf">' + profOpts + '</datalist>' +
+            '<div><label>פרופיל</label><input id="klilGpProfIn" list="klilGpProf" placeholder="מספר או שם פרופיל"></div>' +
+            '<div><label>מחיר למטר (₪)</label><input id="klilGpPrice" type="number" min="0" step="0.1"></div>' +
+            '<div><label>הערה</label><input id="klilGpNote"></div>' +
+            '<div style="align-self:end"><button class="q-btn pri" onclick="KlilQuotes.gpSave()">שמור</button></div></div>';
+        return h;
+    }
+    async function gpSave() {
+        var p = findProfile((document.getElementById('klilGpProfIn') || {}).value);
+        var price = num((document.getElementById('klilGpPrice') || {}).value);
+        var note = ((document.getElementById('klilGpNote') || {}).value || '').trim();
+        if (!p) { toast('בחר פרופיל מהרשימה', 'warning'); return; }
+        if (!(price > 0)) { toast('הזן מחיר למטר', 'warning'); return; }
+        var r = await window.KlilColors.saveGeneral(p.id, price, note);
+        if (r && r.ok) toast('נשמר: ' + (p.cat || p.id) + ' ' + fmt(price, 2) + ' ₪ למטר', 'success'); else toast(reasonText(r), 'error');
+        render();
+    }
+    async function gpDel(id) {
+        var p = profileById(id) || {};
+        var name = (p.cat ? p.cat + ' ' : '') + (p.desc || id);
+        if (!window.confirm('למחוק את ' + name + ' מהמחירון הכללי? אחרי המחיקה המחיר שלו יילקח מהמחירון של כל לקוח.')) return;
+        var r = await window.KlilColors.deleteGeneral(id);
+        if (r && r.ok) toast('נמחק מהמחירון הכללי: ' + name, 'success'); else toast(reasonText(r), 'error');
+        render();
+    }
+    window.addEventListener('klil-colors-changed', function () { render(); });
+
     function render() {
         var root = document.getElementById('mgrTabQuotes');
         if (!root || root.style.display === 'none') return;
@@ -498,6 +554,10 @@
         new: newQuote,
         open: open,
         back: function () { st.edit = null; render(); },
+        gpOpen: function () { st.gp = true; if (window.KlilColors) window.KlilColors.loadGeneral().then(render); render(); },
+        gpClose: function () { st.gp = false; render(); },
+        gpSave: gpSave,
+        gpDel: gpDel,
         filter: function (f) { st.filter = f; render(); },
         search: function (v) { st.q = v; render(); var i = document.querySelector('#mgrTabQuotes .q-bar input[type=text]'); if (i) { i.focus(); i.setSelectionRange(v.length, v.length); } },
         set: setField,

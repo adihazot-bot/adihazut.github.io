@@ -5468,6 +5468,18 @@ function detectPriceCodeForItem(item, defaultColor = 'לבן') {
     if (desc.includes('מסרק') && desc.includes('טריקה')) return 'MT40';
     if (desc.includes('מחורץ') || cat === 'KGP1312' || wt <= 0) return 'M40';
 
+    // רשימת צבעים סגורה (14.12.2026): צבע מהרשימה קובע את קבוצת המחיר במחירון הלקוח
+    const listGroup = (window.KlilColors && typeof window.KlilColors.group === 'function') ? window.KlilColors.group(item?.color || defaultColor) : null;
+    if (listGroup === 'ANOD') return 'ANOD';
+    if (listGroup) {
+        const hasKey = (k) => (KLIL_PRICE_ITEMS_META || []).some(m => m && m.key === k);
+        if (isLargeBeamProfile(desc, cat, weight6m, item?.itemId || item?.id)) {
+            if (listGroup === 'A00' && hasKey('BA00')) return 'BA00';
+            if ((listGroup === 'A40' || listGroup === 'A50_A70') && hasKey('BA40')) return 'BA40';
+        }
+        if (hasKey(listGroup)) return listGroup;
+    }
+
     const isRaw = col.includes('מיל') || col.includes('ללא ציפוי') || col.includes('ללא צבע') || col.includes('בלי ציפוי') || col.includes('טבעי') || col.includes('גולמי') || col.includes('יבוא מחסן') || col.includes('mill finish') || col.includes('m.f') || /(?:^|[\s\-\/,])mf(?:$|[\s\-\/,])/i.test(col) || col === 'a00' || col === '00';
     const isPass = col.includes('פסיבצי') || col.includes('פאסיבצי') || col.includes('passiv') || col === 'a01' || col === 'ao1' || col === 'a20' || col.includes('אילגון') || col.includes('כסף') || col.includes('ברונזה');
     const isWoodImp = (col.includes('עץ') && (col.includes('יבוא') || col.includes('ייבוא'))) || col === 'v60';
@@ -5509,7 +5521,21 @@ function detectPriceCodeForItem(item, defaultColor = 'לבן') {
 window.detectPriceCodeForItem = detectPriceCodeForItem;
 
 function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
+    // מחירון כללי (14.12.2026): מחיר אחד למטר לכל הלקוחות. שורה = מחיר למטר × אורך × כמות
+    const genPerM = (window.KlilColors && typeof window.KlilColors.perM === 'function') ? window.KlilColors.perM(item?.itemId || item?.id) : 0;
+    if (genPerM > 0 || item?.unitType === 'perm') {
+        let up = Number(item?.customUnitPrice);
+        if (!(up > 0)) up = genPerM > 0 ? genPerM : (Number(item?.unitPrice) || 0);
+        const gq = Number(item?.qty) || 0, gl = Number(item?.length) || 6;
+        return { codeKey: 'GEN', displayCode: 'כללי', label: 'מחירון כללי', unitType: 'perm', unitLabel: '₪/מ׳',
+                 unitPrice: Number(up.toFixed(2)), lineSubtotal: Number((up * gq * gl).toFixed(2)) };
+    }
     let codeKey = detectPriceCodeForItem(item, defaultColor);
+    if (codeKey === 'ANOD') {
+        const ap = Number(item?.customUnitPrice) > 0 ? Number(item.customUnitPrice) : 0;
+        return { codeKey: 'ANOD', displayCode: 'ANOD', label: 'אנודייז', unitType: 'kg', unitLabel: '₪/ק״ג',
+                 unitPrice: Number(ap.toFixed(2)), lineSubtotal: Number((ap * (Number(item?.weight) || 0)).toFixed(2)) };
+    }
     if (codeKey === 'RAW_IMPORT') codeKey = 'A00';
     if (codeKey === 'A20') codeKey = 'A01';
     const meta = KLIL_PRICE_ITEMS_META.find(m => m.key === codeKey) || KLIL_PRICE_ITEMS_META[0];
