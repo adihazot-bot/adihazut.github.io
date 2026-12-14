@@ -12624,10 +12624,12 @@ function buildWhatsAppBubbleHtml(msg, viewerRole) {
         : '';
     // הצעת מחיר שהמנהל שלח: ללקוח יש כפתורי אישור / דחייה / תיקון (14.12.2026)
     const qtLatest = qtNum ? (window._klilQtLatest || {})[qtNum] : null;
-    const quoteActHtml = (qtNum && !isCustMsg && viewerRole === 'customer')
+    // מנהל רואה את אותו כרטיס מפורט, בלי כפתורי הלקוח
+    const qtAdmin = viewerRole !== 'customer';
+    const quoteActHtml = (qtNum && !isCustMsg)
         ? (qtLatest && Number(qtLatest) !== Number(msg.id)
             ? `<div style="margin:4px 0 2px 0; color:#64748b; font-size:0.78rem;">נשלחה גרסה חדשה של ההצעה הזאת בהמשך הצ׳אט.</div>`
-            : `<div class="klil-qt-act" data-qt="${escapeXml(qtNum)}" style="margin:6px 0 2px 0;">${klilQuoteActInner(qtNum)}</div>`)
+            : `<div class="klil-qt-act" data-qt="${escapeXml(qtNum)}"${qtAdmin ? ' data-admin="1"' : ''} style="margin:6px 0 2px 0;">${klilQuoteActInner(qtNum, qtAdmin)}</div>`)
         : '';
 
     const quotedHtml = msg.replyToPreview
@@ -12823,12 +12825,20 @@ function appendSingleBubbleToCanvas(canvasId, msg, viewerRole) {
     }
     const existing = canvas.querySelector(`.wa-msg-row[data-msg-id="${msg.id}"]`);
     if (existing) return;
+    const qtN = String(msg.orderNumber || '');
+    if (/^QT-\d+$/.test(qtN) && msg.senderRole !== 'customer') {
+        window._klilQtLatest = window._klilQtLatest || {};
+        window._klilQtLatest[qtN] = msg.id;
+        canvas.querySelectorAll('.klil-qt-act[data-qt="' + qtN + '"]').forEach(el => { el.outerHTML = '<div style="margin:4px 0 2px 0; color:#64748b; font-size:0.78rem;">נשלחה גרסה חדשה של ההצעה הזאת בהמשך הצ׳אט.</div>'; });
+        delete _klilQtStates[qtN];
+    }
     const temp = document.createElement('div');
     temp.innerHTML = buildWhatsAppBubbleHtml(msg, viewerRole).trim();
     const node = temp.firstElementChild;
     if (node) {
         canvas.appendChild(node);
         canvas.scrollTop = canvas.scrollHeight;
+        try { if (node.querySelector('.klil-qt-act')) klilQuoteChatSync(canvas, true); } catch (e) {}
     }
 }
 
@@ -12992,7 +13002,8 @@ function klilQtImg(id) {
 function klilQuoteCardHtml(q, forPrint) {
     const rows = (q.items || []).map(it => {
         const img = klilQtImg(it.itemId);
-        const lt = it.lineTotal != null ? it.lineTotal : (it.unitType === 'kg' || !it.unitType ? (Number(it.weight) || 0) * (Number(it.unitPrice) || 0) : null);
+        const up = Number(it.unitPrice) || 0, qn = Number(it.qty) || 0, ln = Number(it.length) || 6;
+        const lt = it.lineTotal != null ? it.lineTotal : (it.unitType === 'perm' ? up * qn * ln : it.unitType === 'unit6m' ? up * qn * ln / 6 : (Number(it.weight) || 0) * up);
         return `<tr>
             <td style="width:${forPrint ? 110 : 56}px; padding:4px;">${img ? `<img src="${escapeXml(img)}" style="width:100%; max-height:${forPrint ? 70 : 40}px; object-fit:contain;">` : ''}</td>
             <td style="padding:4px;"><b>${escapeXml(((it.cat || '') + ' ' + (it.desc || '')).trim())}</b><div style="font-weight:bold;">צבע ${escapeXml(it.color || '')}</div><div style="color:#667781; font-size:0.85em;">אורך ${klilQtNum(it.length || 6)} מ׳</div></td>
@@ -13026,7 +13037,12 @@ function klilQuoteChatPrint(qt) {
     w.document.close();
 }
 window.klilQuoteChatPrint = klilQuoteChatPrint;
-function klilQuoteActInner(qt) {
+function klilAdminToken() {
+    try { const v = window.sessionStorage.getItem('klil_auth_admin_token_v1'); if (v) return v; } catch (e) {}
+    try { const w = window.localStorage.getItem('klil_auth_admin_token_v1'); if (w) return w; } catch (e) {}
+    return '';
+}
+function klilQuoteActInner(qt, admin) {
     const s = _klilQtStates[qt];
     const box = (txt, bg, col) => `<div style="background:${bg}; color:${col}; border-radius:8px; padding:6px 10px; font-weight:bold; font-size:0.84rem; margin-top:6px;">${txt}</div>`;
     if (!s) return `<div style="color:#64748b; font-size:0.78rem;">טוען הצעה…</div>`;
@@ -13034,7 +13050,8 @@ function klilQuoteActInner(qt) {
     const pdf = s.items ? `<button type="button" onclick="klilQuoteChatPrint('${escapeXml(qt)}')" style="background:#fff; color:#002060; border:1px solid #94a3b8; border-radius:8px; padding:6px 10px; font-size:0.8rem; cursor:pointer;">🖨️ PDF / הדפסה</button>` : '';
     if (s.order_number || s.status === 'אושרה') return card + box(`✅ ההצעה אושרה${s.order_number ? ' · הזמנה ' + escapeXml(s.order_number) : ''}`, '#dcfce7', '#166534') + `<div style="margin-top:6px;">${pdf}</div>`;
     if (s.status === 'נדחתה' || s.status === 'סגורה') return card + box('❌ ההצעה נדחתה', '#fee2e2', '#991b1b');
-    if (!s.open) return card + box('⏳ ההצעה כבר לא בתוקף. אפשר לבקש הצעה מעודכנת בצ׳אט.', '#f1f5f9', '#475569');
+    if (!s.open) return card + box(admin ? '⏳ ההצעה כבר לא בתוקף' : '⏳ ההצעה כבר לא בתוקף. אפשר לבקש הצעה מעודכנת בצ׳אט.', '#f1f5f9', '#475569');
+    if (admin) return card + box('⏳ ממתינה לתשובת הלקוח (אשר / דחה / בקש תיקון)', '#fef9c3', '#854d0e') + (pdf ? `<div style="margin-top:6px;">${pdf}</div>` : '');
     const btn = (kind, label, bg) => `<button type="button" onclick="klilQuoteChatAct('${escapeXml(qt)}','${kind}')" style="background:${bg}; color:#fff; border:none; border-radius:8px; padding:7px 12px; font-weight:bold; font-size:0.84rem; cursor:pointer;">${label}</button>`;
     return card + `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">${btn('approve', '✅ אשר הצעה', '#16a34a')}${btn('fix', '✏️ בקש תיקון', '#d97706')}${btn('reject', '❌ דחה', '#dc2626')}${pdf}</div>`;
 }
@@ -13046,7 +13063,8 @@ async function klilQuoteChatSync(canvas, force) {
     const nums = Array.from(new Set(els.map(e => e.getAttribute('data-qt'))));
     const missing = nums.some(n => !_klilQtStates[n]);
     if (!force && !missing && Date.now() - _klilQtSyncAt < 30000) return;
-    const tok = klilCustToken(), c = window.supabaseClient;
+    const isAdm = els.some(e => e.getAttribute('data-admin') === '1');
+    const tok = isAdm ? klilAdminToken() : klilCustToken(), c = window.supabaseClient;
     if (!tok || !c || typeof c.rpc !== 'function') return;
     _klilQtSyncAt = Date.now();
     try {
@@ -13055,7 +13073,7 @@ async function klilQuoteChatSync(canvas, force) {
         if (!rows) return;
         nums.forEach(n => { _klilQtStates[n] = rows[n] || { status: 'לא נמצאה', open: false }; });
     } catch (e) { return; }
-    root.querySelectorAll('.klil-qt-act[data-qt]').forEach(el => { el.innerHTML = klilQuoteActInner(el.getAttribute('data-qt')); });
+    root.querySelectorAll('.klil-qt-act[data-qt]').forEach(el => { el.innerHTML = klilQuoteActInner(el.getAttribute('data-qt'), el.getAttribute('data-admin') === '1'); });
 }
 window.klilQuoteChatSync = klilQuoteChatSync;
 async function klilQuoteChatAct(qt, kind) {
@@ -13317,8 +13335,12 @@ function renderAdminChatFullView() {
         ? `<div style="text-align:center; margin-bottom:6px;"><button type="button" onclick="loadMoreOlderMessagesForThread('${escapeXml(cust.username)}')" style="background:#ffffff; color:#002060; border:1px solid #cbd5e1; padding:5px 14px; border-radius:14px; font-size:0.78rem; font-weight:bold; cursor:pointer;">⬆️ טען עוד ${sliceStart} הודעות ישנות</button></div>`
         : '';
 
+    const qtLatestA = {};
+    allMsgs.forEach(m => { const n = String(m.orderNumber || ''); if (m.senderRole !== 'customer' && /^QT-\d+$/.test(n) && (!qtLatestA[n] || Number(m.id) > Number(qtLatestA[n]))) qtLatestA[n] = m.id; });
+    window._klilQtLatest = qtLatestA;
     canvasEl.innerHTML = loadMoreHtml + visibleMsgs.map(m => buildWhatsAppBubbleHtml(m, 'admin')).join('');
     canvasEl.scrollTop = canvasEl.scrollHeight;
+    try { klilQuoteChatSync(canvasEl); } catch (e) {}
 }
 
 function sendAdminChatMessage(voicePayload = null) {
