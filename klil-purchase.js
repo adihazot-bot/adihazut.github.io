@@ -350,7 +350,8 @@
     }
     function shippedPerLine(orderNo) {
         var out = {};
-        (st.ord.no === orderNo ? st.ord.ships : []).forEach(function (s) {
+        var src = (st.ord.no === orderNo && st.ord.loaded) ? st.ord.ships : ((st.shipsCache || {})[orderNo] || []);
+        src.forEach(function (s) {
             if (s.status === 'בוטל') return;
             (s.items || []).forEach(function (x) { var k = x.line != null ? x.line : -1; out[k] = (out[k] || 0) + num(x.qty); });
         });
@@ -394,9 +395,15 @@
         if (!r || !r.ok) { toast('השחרור לא בוצע: ' + reasonText(r), 'error'); return; }
         toast('השמירה שוחררה', 'success'); loadAvail(); if (st.ord.no) loadOrder(st.ord.no);
     }
-    function openShip(orderNo) {
+    async function openShip(orderNo) {
         var o = findOrder(orderNo); if (!o) { toast('ההזמנה לא נמצאה', 'error'); return; }
+        var b = await rpc('klil_order_shipments', { p_token: token(), p_order: o.orderNumber });
+        if (!b || !b.ok) { toast('לא הצלחתי לטעון מה כבר יצא בהזמנה הזאת. נסה שוב.', 'error'); return; }
+        st.shipsCache = st.shipsCache || {}; st.shipsCache[o.orderNumber] = b.rows || [];
+        if (st.ord.no === o.orderNumber) st.ord.ships = b.rows || [];
         var shipped = shippedPerLine(o.orderNumber);
+        var anyLeft = (o.items || []).some(function (it, i) { return num(it.qty) - num(shipped[i]) > 0; });
+        if (!anyLeft) { toast('הזמנה ' + o.orderNumber + ' כבר סופקה במלואה. אין מה להוציא.', 'info'); return; }
         st.dlg = { kind: 'ship', orderNo: o.orderNumber, qty: {}, kg: {}, state: {} };
         (o.items || []).forEach(function (it, i) {
             st.dlg.state[i] = lineColor(o, it) ? 'painted' : 'raw';
@@ -411,6 +418,7 @@
         var lines = [];
         (o.items || []).forEach(function (it, i) {
             var q = num(d.qty[i]); if (!(q > 0)) return;
+            if (num(it.qty) - num(shippedPerLine(o.orderNumber)[i]) <= 0) return;
             lines.push({ i: i, qty: q, weightKg: num(d.kg[i]) > 0 ? num(d.kg[i]) : null, color: d.state[i] === 'raw' ? '' : lineColor(o, it) });
         });
         if (!lines.length) { toast('לא סומנו מוטות ליציאה', 'error'); return; }
@@ -1113,7 +1121,7 @@
     function shipHtml() {
         var d = st.dlg, o = findOrder(d.orderNo);
         if (!o) return '<div class="warn">ההזמנה לא נמצאה</div>';
-        var shipped = shippedPerLine(o.orderNumber), tu = 0;
+        var shipped = shippedPerLine(o.orderNumber), tu = 0, doneLines = 0;
         var h = '<h3>🚚 יציאה ללקוח: ' + esc(o.orderNumber) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(orderCustomer(o)) +
             ' · אפשר להוציא רק חלק. המלאי יורד עכשיו, והשמירות של ההזמנה מנוצלות קודם.</div>';
         if (!st.availLoaded) h += '<div class="muted">טוען מלאי…</div>';
@@ -1123,6 +1131,7 @@
             var a = availRow(it.itemId, len, stt, c);
             var can = (a ? num(a.available) : 0) + ownReserved(o.orderNumber, it.itemId, len, stt, c);
             var left = Math.max(0, num(it.qty) - num(shipped[i])), q = num(d.qty[i]);
+            if (left <= 0) { doneLines++; return; }
             tu += q;
             var theo = num(it.qty) ? num(it.weight) * q / num(it.qty) : 0;
             h += '<tr><td><b>' + esc(it.cat || it.itemId) + '</b><div class="muted">' + esc(it.desc || '') + '</div></td><td>' + fmt(len, 1) + ' מ׳</td>' +
@@ -1132,7 +1141,9 @@
                 '<td>' + (left > 0 ? '<input type="number" min="0" step="0.1" style="width:90px" value="' + esc(d.kg[i] || '') + '" placeholder="' + (theo ? fmt(theo, 1) : '') + '" onchange="KlilPurchase.dlgKg(' + i + ',this.value)"> ק״ג' : '') + '</td></tr>';
         });
         h += '</tbody></table></div>';
+        if (doneLines) h += '<div class="muted" style="margin-top:6px">' + doneLines + ' שורות כבר יצאו במלואן ולא מוצגות.</div>';
         var short = (o.items || []).some(function (it, i) {
+            if (num(it.qty) - num(shipped[i]) <= 0) return false;
             var stt = d.state[i], c = stt === 'raw' ? '' : lineColor(o, it), len = num(it.length) || 6, a = availRow(it.itemId, len, stt, c);
             return num(d.qty[i]) > (a ? num(a.available) : 0) + ownReserved(o.orderNumber, it.itemId, len, stt, c);
         });

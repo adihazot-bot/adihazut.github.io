@@ -751,8 +751,9 @@
 
     // ---------- יציאה ללקוח (דרך מסך הרכש: מכבד שמירות, מאפשר חלקי, לא מנפק פעמיים) ----------
     function openShipPicker() {
-        var orders = getOrders().filter(function (o) { return o && o.orderNumber && Array.isArray(o.items) && o.items.length && !o.deletedAt; })
+        var orders = getOrders().filter(function (o) { return o && o.orderNumber && Array.isArray(o.items) && o.items.length && !o.deletedAt && String(o.status || '') !== 'סופק'; })
             .sort(function (a, b) { return (b.orderSeq || 0) - (a.orderSeq || 0); });
+        if (!orders.length) { toast('אין הזמנות פתוחות ליציאה. כל ההזמנות סופקו.', 'info'); return; }
         var opts = orders.map(function (o) { return '<option value="' + esc(o.orderNumber) + '">' + esc(o.orderNumber) + ' · ' + esc(o.businessName || '') + ' · ' + esc(o.status || '') + '</option>'; }).join('');
         var d = document.createElement('div');
         d.id = 'klilInvDialog';
