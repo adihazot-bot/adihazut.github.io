@@ -12578,8 +12578,11 @@ function buildWhatsAppBubbleHtml(msg, viewerRole) {
         ? `<span class="wa-order-tag" onclick="viewOrderInExcelDirectly('${escapeXml(msg.orderNumber)}')" title="לחץ לצפייה בטופס הזמנה #${escapeXml(msg.orderNumber)}">📦 #${escapeXml(msg.orderNumber)}</span>`
         : '';
     // הצעת מחיר שהמנהל שלח: ללקוח יש כפתורי אישור / דחייה / תיקון (14.12.2026)
+    const qtLatest = qtNum ? (window._klilQtLatest || {})[qtNum] : null;
     const quoteActHtml = (qtNum && !isCustMsg && viewerRole === 'customer')
-        ? `<div class="klil-qt-act" data-qt="${escapeXml(qtNum)}" style="margin:6px 0 2px 0;">${klilQuoteActInner(qtNum)}</div>`
+        ? (qtLatest && Number(qtLatest) !== Number(msg.id)
+            ? `<div style="margin:4px 0 2px 0; color:#64748b; font-size:0.78rem;">נשלחה גרסה חדשה של ההצעה הזאת בהמשך הצ׳אט.</div>`
+            : `<div class="klil-qt-act" data-qt="${escapeXml(qtNum)}" style="margin:6px 0 2px 0;">${klilQuoteActInner(qtNum)}</div>`)
         : '';
 
     const quotedHtml = msg.replyToPreview
@@ -12609,7 +12612,7 @@ function buildWhatsAppBubbleHtml(msg, viewerRole) {
     }
 
     const textHtml = msg.textContent
-        ? `<div class="wa-msg-text-body" data-msg-text-id="${msg.id}" style="font-size:0.92rem;">${escapeXml(msg.textContent)}</div>`
+        ? `<div class="wa-msg-text-body" data-msg-text-id="${msg.id}" style="font-size:0.92rem;${qtNum ? ' white-space:pre-line;' : ''}">${escapeXml(msg.textContent)}</div>`
         : `<div class="wa-msg-text-body" data-msg-text-id="${msg.id}" style="font-size:0.86rem;"></div>`;
 
     const isRead = isCustMsg ? !!msg.readByAdmin : !!msg.readByCustomer;
@@ -12919,6 +12922,9 @@ function renderCustomerChatMessages() {
         ? `<div style="text-align:center; margin-bottom:6px;"><button type="button" onclick="loadMoreOlderMessagesForThread('${escapeXml(threadUser)}')" style="background:#ffffff; color:#002060; border:1px solid #cbd5e1; padding:5px 14px; border-radius:14px; font-size:0.78rem; font-weight:bold; cursor:pointer;">⬆️ טען עוד ${sliceStart} הודעות ישנות</button></div>`
         : '';
 
+    const qtLatest = {};
+    allMsgs.forEach(m => { const n = String(m.orderNumber || ''); if (m.senderRole !== 'customer' && /^QT-\d+$/.test(n) && (!qtLatest[n] || Number(m.id) > Number(qtLatest[n]))) qtLatest[n] = m.id; });
+    window._klilQtLatest = qtLatest;
     canvas.innerHTML = loadMoreHtml + visibleMsgs.map(m => buildWhatsAppBubbleHtml(m, 'customer')).join('');
     canvas.scrollTop = canvas.scrollHeight;
     try { klilQuoteChatSync(canvas); } catch (e) {}
