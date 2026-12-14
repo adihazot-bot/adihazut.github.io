@@ -440,7 +440,8 @@
     }
     async function closeRejected() {
         if (!st.edit || !st.edit.quote_number || st.edit.status !== 'נדחתה') return;
-        var reason = window.prompt('סגירת הצעה ' + st.edit.quote_number + ' שנדחתה.\nמה הסיבה? (חובה)', '');
+        var rr = rejectReason(st.edit);
+        var reason = window.prompt('סגירת הצעה ' + st.edit.quote_number + ' שנדחתה.' + (rr ? '\nסיבת הלקוח: ' + rr : '') + '\nמה הסיבה? (חובה)', rr);
         if (reason === null) return;
         reason = String(reason).trim();
         if (!reason) { toast('צריך לכתוב סיבה כדי לסגור', 'warning'); return; }
@@ -737,7 +738,7 @@
         rows.forEach(function (r) {
             h += '<tr class="clk" onclick="KlilQuotes.open(\'' + esc(r.quote_number) + '\')"><td><b>' + esc(r.quote_number) + '</b></td><td>' + dShort(r.created_at) + '</td>' +
                 '<td>' + esc(r.business_name) + '</td><td>' + fmt(r.total_weight, 1) + ' ק״ג</td><td>' + money(r.total_with_vat) + '</td>' +
-                '<td>' + badge(r.status) + ((r.status === 'פתוחה' || r.status === 'נשלחה') && isExpired(r) ? ' <span style="color:#b91c1c;font-weight:bold;font-size:0.8rem">לא בתוקף</span>' : '') + '</td><td>' + (r.order_number ? '<b>' + esc(r.order_number) + '</b>' : '–') + '</td></tr>';
+                '<td>' + badge(r.status) + ((r.status === 'פתוחה' || r.status === 'נשלחה') && isExpired(r) ? ' <span style="color:#b91c1c;font-weight:bold;font-size:0.8rem">לא בתוקף</span>' : '') + ((r.status === 'נדחתה' || r.status === 'סגורה') && rejectReason(r) ? '<div style="color:#b91c1c;font-size:0.8rem">סיבה: ' + esc(rejectReason(r)) + '</div>' : '') + '</td><td>' + (r.order_number ? '<b>' + esc(r.order_number) + '</b>' : '–') + '</td></tr>';
         });
         return h + '</tbody></table></div>';
     }
@@ -745,7 +746,7 @@
     function renderEdit() {
         var q = recalc(st.edit), lock = locked(), dis = lock || st.busy ? ' disabled' : '';
         var h = '<div class="q-bar"><button class="q-btn" onclick="KlilQuotes.back()">→ חזרה לרשימה</button>' +
-            '<b style="font-size:1.1rem;color:#002060">' + (q.quote_number ? 'הצעת מחיר ' + esc(q.quote_number) : 'הצעת מחיר חדשה') + '</b> ' + (q.quote_number ? badge(q.status) : '') + '</div>';
+            '<b style="font-size:1.1rem;color:#002060">' + (q.quote_number ? 'הצעת מחיר ' + esc(q.quote_number) : 'הצעת מחיר חדשה') + '</b> ' + (q.quote_number ? badge(q.status) : '') + '</div>' + ((q.status === 'נדחתה' || q.status === 'סגורה') && rejectReason(q) ? '<div style="color:#b91c1c;font-weight:bold;margin:4px 0">סיבת הדחייה של הלקוח: ' + esc(rejectReason(q)) + '</div>' : '');
         h += actionBar(q, lock);
         if (lock) h += '<div class="ok">✅ ההצעה אושרה והפכה להזמנה <b>' + esc(q.order_number || '') + '</b>. היא נעולה לשינויים. שינויים נעשים מעכשיו בהזמנה.</div>';
         if (!lock && q.business_name && !q._custFound) h += '<div class="warn">הלקוח לא נמצא ברשימת הלקוחות, אז אין מחירון אוטומטי. הזן מחיר ידני בכל שורה.</div>';
@@ -861,6 +862,10 @@
     }
     // ---------- שליחה לצ'אט, כולל שליחה חוזרת (14.12.2026) ----------
     var SENT = 'נשלח לצ\'אט';
+    function rejectReason(q) {
+        var h = (q.status_history || []).filter(function (x) { return x && x.s === 'נדחתה' && x.note; });
+        return h.length ? String(h[h.length - 1].note) : '';
+    }
     function sendLog(q) { return (q.status_history || []).filter(function (h) { return h && h.s === SENT; }); }
     function wasSent(q) { return sendLog(q).length > 0 || q.status === 'נשלחה' || (q.status_history || []).some(function (h) { return h && h.s === 'נשלחה'; }); }
     function quoteSig(q) {

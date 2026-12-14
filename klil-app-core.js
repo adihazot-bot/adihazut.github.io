@@ -13076,14 +13076,53 @@ async function klilQuoteChatSync(canvas, force) {
     root.querySelectorAll('.klil-qt-act[data-qt]').forEach(el => { el.innerHTML = klilQuoteActInner(el.getAttribute('data-qt'), el.getAttribute('data-admin') === '1'); });
 }
 window.klilQuoteChatSync = klilQuoteChatSync;
+const KLIL_REJECT_REASONS = ['לא מעוניין', 'יקר לי מדי', 'זמן אספקה ארוך מדי', 'אחר'];
+function klilRejectReasonPick(qt) {
+    return new Promise((resolve) => {
+        const old = document.getElementById('klilRejectBox'); if (old) old.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'klilRejectBox';
+        wrap.setAttribute('style', 'position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:100000; display:flex; align-items:center; justify-content:center; direction:rtl;');
+        const opts = KLIL_REJECT_REASONS.map((r, i) => `<label style="display:flex; gap:8px; align-items:center; padding:8px 4px; cursor:pointer; font-size:0.95rem;"><input type="radio" name="klilRejR" value="${i}"> ${escapeXml(r)}</label>`).join('');
+        wrap.innerHTML = `<div style="background:#fff; color:#222; border-radius:12px; padding:18px; width:min(92vw,360px); box-shadow:0 8px 30px rgba(0,0,0,0.25);">
+            <div style="font-weight:bold; margin-bottom:8px;">למה לדחות את הצעת מחיר ${escapeXml(qt)}?</div>
+            ${opts}
+            <textarea id="klilRejOther" maxlength="300" placeholder="כתבו את הסיבה" style="display:none; width:100%; box-sizing:border-box; min-height:60px; margin-top:6px; border:1px solid #ccc; border-radius:8px; padding:6px; font:inherit;"></textarea>
+            <div style="display:flex; gap:8px; justify-content:flex-start; margin-top:12px;">
+              <button type="button" id="klilRejOk" style="background:#c62828; color:#fff; border:none; border-radius:8px; padding:8px 14px; font-weight:bold; cursor:pointer;">דחה את ההצעה</button>
+              <button type="button" id="klilRejCancel" style="background:#eee; color:#333; border:none; border-radius:8px; padding:8px 14px; cursor:pointer;">ביטול</button>
+            </div></div>`;
+        document.body.appendChild(wrap);
+        const other = wrap.querySelector('#klilRejOther');
+        const done = (v) => { wrap.remove(); resolve(v); };
+        wrap.querySelectorAll('input[name="klilRejR"]').forEach((el) => el.addEventListener('change', () => {
+            other.style.display = (el.value === '3' && el.checked) ? 'block' : 'none';
+            if (el.value === '3') other.focus();
+        }));
+        wrap.querySelector('#klilRejCancel').addEventListener('click', () => done(null));
+        wrap.addEventListener('click', (e) => { if (e.target === wrap) done(null); });
+        wrap.querySelector('#klilRejOk').addEventListener('click', () => {
+            const sel = wrap.querySelector('input[name="klilRejR"]:checked');
+            if (!sel) { showToast('צריך לבחור סיבה', 'error'); return; }
+            const i = Number(sel.value);
+            if (i === 3) {
+                const t = String(other.value || '').trim();
+                if (!t) { showToast('צריך לכתוב את הסיבה', 'error'); other.focus(); return; }
+                done('אחר: ' + t);
+            } else done(KLIL_REJECT_REASONS[i]);
+        });
+    });
+}
+window.klilRejectReasonPick = klilRejectReasonPick;
 async function klilQuoteChatAct(qt, kind) {
     let text = '';
     if (kind === 'approve') {
         if (!window.confirm('לאשר את הצעת מחיר ' + qt + '?\n\nההצעה תהפוך מיד להזמנה.')) return;
     } else if (kind === 'reject') {
-        const v = window.prompt('לדחות את הצעת מחיר ' + qt + '?\nאפשר לכתוב סיבה (לא חובה):', '');
+        const v = await klilRejectReasonPick(qt);
         if (v === null) return;
         text = String(v).trim();
+        if (!text) { showToast('צריך לבחור סיבה לדחייה', 'error'); return; }
     } else {
         const v = window.prompt('מה לתקן בהצעת מחיר ' + qt + '?', '');
         if (v === null) return;
@@ -13095,7 +13134,7 @@ async function klilQuoteChatAct(qt, kind) {
     let d = null;
     try { const r = await c.rpc('klil_quote_customer_respond', { p_token: tok, p_quote: qt, p_kind: kind, p_text: text }); d = r && r.data; } catch (e) {}
     if (!d || !d.ok) {
-        const m = { already_approved: 'ההצעה כבר אושרה', closed: 'ההצעה כבר סגורה או לא בתוקף', need_text: 'צריך לכתוב מה לתקן', not_found: 'ההצעה לא נמצאה', auth: 'צריך להתחבר מחדש', too_many: 'נשלחו יותר מדי תגובות להצעה הזאת' };
+        const m = { already_approved: 'ההצעה כבר אושרה', closed: 'ההצעה כבר סגורה או לא בתוקף', need_text: (kind === 'reject' ? 'צריך לכתוב סיבה לדחייה' : 'צריך לכתוב מה לתקן'), not_found: 'ההצעה לא נמצאה', auth: 'צריך להתחבר מחדש', too_many: 'נשלחו יותר מדי תגובות להצעה הזאת' };
         showToast(m[d && d.reason] || 'התגובה לא נשלחה, נסה שוב', 'error');
     } else {
         showToast(kind === 'approve' ? ('ההצעה אושרה. נפתחה הזמנה ' + (d.order_number || '')) : kind === 'reject' ? 'ההצעה נדחתה' : 'בקשת התיקון נשלחה', 'success');
