@@ -261,8 +261,10 @@
         var total = priced ? r2(p.items.reduce(function (t, x) { return t + (x.ptype === 'kg' ? lineKg(x) : num(x.qty)) * num(x.price); }, 0)) : num(p.total_amount);
         var rate = p.currency === 'ILS' ? 1 : num(p.exchange_rate);
         var kg = r3(p.items.reduce(function (t, x) { return t + lineKg(x); }, 0));
-        var landed = rate ? r2(total * rate + num(p.freight_cost) + num(p.customs_cost) + num(p.other_costs)) : 0;
-        return { priced: priced, total: total, rate: rate, kg: kg, landed: landed, perKg: kg > 0 && landed ? r3(landed / kg) : 0 };
+        // עלויות נלוות במטבע ההזמנה, מומרות בשער ההזמנה כמו הסחורה
+        var extras = r2(num(p.freight_cost) + num(p.customs_cost) + num(p.other_costs));
+        var landed = rate ? r2((total + extras) * rate) : 0;
+        return { priced: priced, total: total, extras: extras, all: r2(total + extras), rate: rate, kg: kg, landed: landed, perKg: kg > 0 && landed ? r3(landed / kg) : 0 };
     }
     async function savePo() {
         var d = st.dlg; if (!d || st.busy) return;
@@ -462,7 +464,7 @@
             return h + closeBtn();
         }
         if (status === 'התקבל חלקית') {
-            h += '<div class="warn" style="margin-top:10px">סגירה ידנית: ההזמנה נסגרת עם מה שהגיע, ואי אפשר לקלוט ממנה יותר. כל עלויות ההובלה, המכס והנוספות נטענות על מה שהגיע, והעלות לק״ג הופכת לסופית.</div>' +
+            h += '<div class="warn" style="margin-top:10px">סגירה ידנית: ההזמנה נסגרת עם מה שהגיע, ואי אפשר לקלוט ממנה יותר. כל העלויות הנלוות (הובלה ימית, מכס, הובלה יבשתית ופריקה) נטענות על מה שהגיע, והעלות לק״ג הופכת לסופית.</div>' +
                 field('למה סוגרים (חובה)', '<textarea id="klilPurCloseNote" rows="2" style="width:100%;box-sizing:border-box" placeholder="למשל: הספק לא ישלים את החוסר" onchange="KlilPurchase.closeNote(this.value)">' + esc(d.note || '') + '</textarea>');
             var b = st.busy ? ' disabled' : '';
             return h + '<div class="u-bar" style="margin-top:10px"><button class="u-btn org" onclick="KlilPurchase.doClose()"' + b + '>🔒 סגירה ידנית</button>' +
@@ -1036,11 +1038,12 @@
         h += '<div class="grid" style="margin-top:10px">' +
             (c.priced ? field('סכום ההזמנה', '<input disabled value="' + esc(money(c.total, p.currency)) + '">')
                       : field('סכום ההזמנה (' + esc(p.currency) + ')', inp('p.total_amount', p.total_amount, 'number', ' step="0.01" min="0"'))) +
-            field('הובלה (₪)', inp('p.freight_cost', p.freight_cost, 'number', ' step="0.01" min="0"')) +
-            field('מכס (₪)', inp('p.customs_cost', p.customs_cost, 'number', ' step="0.01" min="0"')) +
-            field('עלויות נוספות (₪)', inp('p.other_costs', p.other_costs, 'number', ' step="0.01" min="0"')) +
+            field('הובלה ימית (' + esc(p.currency) + ')', inp('p.freight_cost', p.freight_cost, 'number', ' step="0.01" min="0"')) +
+            field('מכס (' + esc(p.currency) + ')', inp('p.customs_cost', p.customs_cost, 'number', ' step="0.01" min="0"')) +
+            field('הובלה יבשתית ופריקת מכולה (' + esc(p.currency) + ')', inp('p.other_costs', p.other_costs, 'number', ' step="0.01" min="0"')) +
             '</div>';
         h += '<div class="card" style="background:#f1f5f9"><b>' + fmt(p.items.reduce(function (t, x) { return t + num(x.qty); }, 0), 0) + ' מוטות · ' + fmt(c.kg, 1) + ' ק״ג תיאורטי</b>' +
+            (c.extras ? ' · סך הכול כולל עלויות נלוות <b>' + esc(money(c.all, p.currency)) + '</b>' : '') +
             (c.landed ? ' · עלות נחתת משוערת <b>₪' + fmt(c.landed, 0) + '</b>' + (c.perKg ? ' · <b>₪' + fmt(c.perKg, 2) + ' לק״ג</b> (לפי משקל תיאורטי)' : '') : '') +
             '<div class="muted">העלות לק״ג הסופית מחושבת בקליטה לפי המשקל בפועל.</div></div>';
         h += field('הערות', '<textarea rows="2" style="width:100%;box-sizing:border-box" onchange="KlilPurchase.set(\'p.notes\', this.value)">' + esc(p.notes || '') + '</textarea>');
