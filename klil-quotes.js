@@ -19,7 +19,8 @@
         'נשלחה': { cls: 'q-sent', label: 'נשלחה ללקוח' },
         'אושרה': { cls: 'q-ok', label: 'אושרה, הפכה להזמנה' },
         'נדחתה': { cls: 'q-no', label: 'נדחתה' },
-        'בוטלה': { cls: 'q-no', label: 'בוטלה' }
+        'בוטלה': { cls: 'q-no', label: 'בוטלה' },
+        'סגורה': { cls: 'q-no', label: 'נדחתה, נסגרה' }
     };
     var st = { rows: [], loaded: false, loading: false, error: '', filter: 'active', q: '', edit: null, busy: false };
 
@@ -341,7 +342,7 @@
             items: (q.items || []).filter(function (it) { return it.itemId && num(it.qty) > 0; }).map(function (it) {
                 var o = { itemId: String(it.itemId), cat: it.cat || '', desc: it.desc || '', color: it.color || '', length: num(it.length) || 6,
                     qty: num(it.qty), weight: r3(it.weight), priceCode: it.priceCode || '', unitType: it.unitType || 'kg',
-                    unitPrice: r2(it.unitPrice), note: it.note || '' };
+                    unitPrice: r2(it.unitPrice), note: it.note || '', lineTotal: r2(it._line), unitLabel: it._unitLabel || '' };
                 if (it.codeManual) o.codeManual = true;
                 if (num(it.customUnitPrice) > 0) o.customUnitPrice = r2(it.customUnitPrice);
                 return o;
@@ -437,6 +438,60 @@
         st.edit = status === 'מחק' ? null : fromRow(r.row);
         render();
     }
+    async function closeRejected() {
+        if (!st.edit || !st.edit.quote_number || st.edit.status !== 'נדחתה') return;
+        var reason = window.prompt('סגירת הצעה ' + st.edit.quote_number + ' שנדחתה.\nמה הסיבה? (חובה)', '');
+        if (reason === null) return;
+        reason = String(reason).trim();
+        if (!reason) { toast('צריך לכתוב סיבה כדי לסגור', 'warning'); return; }
+        st.busy = true; render();
+        var r = await rpc('klil_quote_close', { p_token: token(), p_quote: st.edit.quote_number, p_reason: reason });
+        st.busy = false;
+        if (!r.ok) { toast(r.reason === 'not_rejected' ? 'אפשר לסגור רק הצעה שנדחתה' : reasonText(r), 'error'); render(); return; }
+        upsertRow(r.row); st.edit = fromRow(r.row);
+        toast('הצעה ' + r.row.quote_number + ' נסגרה', 'success');
+        render();
+    }
+
+    // ---------- תגובות לקוחות מהצ'אט ----------
+    var KIND = { approve: '✅ אישר', reject: '❌ דחה', fix: '✏️ ביקש תיקון' };
+    function respBox() {
+        var list = (st.resp || []).filter(function (x) { return !x.seen_at; });
+        if (!list.length) return '';
+        var h = '<div class="card" style="border:2px solid #f59e0b;background:#fffbeb"><b style="color:#92400e">📨 תגובות לקוחות להצעות (' + list.length + ')</b>' +
+            '<button class="q-btn" style="margin-inline-start:8px" onclick="KlilQuotes.respSeen()">סמן הכול כנקרא</button>';
+        list.slice(0, 20).forEach(function (x) {
+            h += '<div style="margin-top:6px;padding-top:6px;border-top:1px solid #fde68a">' +
+                '<b>' + esc(x.quote_number) + '</b> · ' + esc(x.business_name || '') + ' · ' + (KIND[x.kind] || esc(x.kind)) +
+                (x.order_number ? ' · הזמנה <b>' + esc(x.order_number) + '</b>' : '') +
+                (x.text ? '<div style="color:#475569">' + esc(x.text) + '</div>' : '') +
+                ' <button class="q-btn" onclick="KlilQuotes.open(\'' + esc(x.quote_number) + '\')">פתח</button>' +
+                ' <button class="q-btn" onclick="KlilQuotes.respSeen(' + Number(x.id) + ')">נקרא</button></div>';
+        });
+        return h + '</div>';
+    }
+    var respToastMax = -1;
+    async function loadResp() {
+        if (!token()) return;
+        var r = await rpc('klil_quote_responses_list', { p_token: token() });
+        if (!r || !r.ok) return;
+        st.resp = r.rows || [];
+        var unseen = st.resp.filter(function (x) { return !x.seen_at; });
+        var maxId = unseen.reduce(function (m, x) { return Math.max(m, Number(x.id) || 0); }, 0);
+        if (respToastMax >= 0 && maxId > respToastMax) {
+            var x = unseen[0];
+            toast('📨 ' + (x.business_name || '') + ' ' + (KIND[x.kind] || '') + ' את הצעה ' + x.quote_number, 'info');
+        }
+        respToastMax = Math.max(respToastMax, maxId, 0);
+        updateNavBadge();
+    }
+    async function respSeen(id) {
+        var r = await rpc('klil_quote_responses_seen', { p_token: token(), p_id: id || null });
+        if (!r.ok) { toast(reasonText(r), 'error'); return; }
+        (st.resp || []).forEach(function (x) { if (!id || Number(x.id) === Number(id)) x.seen_at = new Date().toISOString(); });
+        updateNavBadge(); if (!st.edit) render();
+    }
+
     async function convert() {
         if (!st.edit) return;
         var q = recalc(st.edit);
@@ -473,7 +528,7 @@
         var row = st.rows.find(function (x) { return x.quote_number === qn; });
         if (row) { st.dirty = false; st.edit = fromRow(row); if (!st.edit.valid_until) st.edit.valid_until = validUntil(row); render(); }
     }
-    function locked() { return !!(st.edit && (st.edit.order_number || st.edit.status === 'אושרה')); }
+    function locked() { return !!(st.edit && (st.edit.order_number || st.edit.status === 'אושרה' || st.edit.status === 'סגורה')); }
     function addLine() {
         if (!st.edit || locked()) return;
         st.edit.items.push({ itemId: '', cat: '', desc: '', color: st.edit.default_color || '', length: 6, qty: '', weight: 0, note: '' });
@@ -657,18 +712,19 @@
         if (st.gp) return renderGeneral();
         if (st.len) return renderLengths();
         var h = '<div class="q-bar"><button class="q-btn pri" onclick="KlilQuotes.new()">➕ הצעה חדשה</button><button class="q-btn" onclick="KlilQuotes.gpOpen()">📏 מחירון כללי</button><button class="q-btn" onclick="KlilQuotes.lenOpen()">📐 אורכים לפרופיל</button>' +
-            ['active:טיוטות, פתוחות ונשלחו', 'approved:אושרו', 'closed:נדחו / בוטלו', 'all:הכול'].map(function (x) {
+            ['active:פתוחות, נשלחו ונדחו', 'approved:אושרו', 'closed:נסגרו / בוטלו', 'all:הכול'].map(function (x) {
                 var p = x.split(':'); return '<button class="q-btn' + (st.filter === p[0] ? ' on' : '') + '" onclick="KlilQuotes.filter(\'' + p[0] + '\')">' + p[1] + '</button>';
             }).join('') +
             '<input type="text" placeholder="🔍 מספר הצעה, לקוח או הזמנה" value="' + esc(st.q) + '" oninput="KlilQuotes.search(this.value)" style="min-width:220px">' +
             '<button class="q-btn" onclick="KlilQuotes.refresh()">🔄 רענן</button></div>';
         if (st.loading) return h + '<div class="empty">טוען הצעות…</div>';
         if (st.error) return h + '<div class="warn">' + esc(st.error) + '</div>';
+        h += respBox();
         var q = st.q.trim().toLowerCase();
         var rows = st.rows.filter(function (r) {
-            if (st.filter === 'active' && !(r.status === 'פתוחה' || r.status === 'נשלחה' || r.status === 'טיוטה')) return false;
+            if (st.filter === 'active' && !(r.status === 'פתוחה' || r.status === 'נשלחה' || r.status === 'טיוטה' || r.status === 'נדחתה')) return false;
             if (st.filter === 'approved' && r.status !== 'אושרה') return false;
-            if (st.filter === 'closed' && !(r.status === 'נדחתה' || r.status === 'בוטלה')) return false;
+            if (st.filter === 'closed' && !(r.status === 'סגורה' || r.status === 'בוטלה')) return false;
             if (q && [r.quote_number, r.business_name, r.order_number].join(' ').toLowerCase().indexOf(q) === -1) return false;
             return true;
         });
@@ -742,10 +798,10 @@
         }
         a += '<button class="q-btn" onclick="KlilQuotes.print()">🖨️ הדפסה / PDF ללקוח</button>';
         if (q.business_name) a += '<button class="q-btn" onclick="KlilQuotes.sendChat()"' + b + '>💬 שלח לצ׳אט של הלקוח</button>';
-        if (q.business_name) a += '<button class="q-btn" style="background:#dcfce7;border-color:#16a34a;color:#166534" onclick="KlilQuotes.whatsapp()"' + b + '>🟢 וואטסאפ ללקוח</button>';
         if (!lock && q.quote_number) {
             if (q.status !== 'נשלחה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'נשלחה\')"' + b + '>📤 סמן שנשלחה</button>';
             if (q.status !== 'נדחתה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'נדחתה\')"' + b + '>👎 הלקוח דחה</button>';
+            if (q.status === 'נדחתה') a += '<button class="q-btn del" onclick="KlilQuotes.closeRejected()"' + b + '>🔒 סגור עם סיבה</button>';
             if (q.status === 'נדחתה' || q.status === 'בוטלה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'פתוחה\')"' + b + '>↩️ פתח מחדש</button>';
             a += '<button class="q-btn del" onclick="KlilQuotes.status(\'מחק\')"' + b + '>🗑️ מחק</button>';
         }
@@ -805,8 +861,8 @@
         if (!cust) { toast('הלקוח לא נמצא ברשימת הלקוחות, אין לו צ׳אט', 'warning'); return; }
         if (st.dirty || !st.edit.quote_number) { var saved = await save(true); if (!saved) return; }
         var q = recalc(st.edit);
-        if (!window.confirm('לשלוח את הצעת מחיר ' + q.quote_number + ' לצ׳אט של ' + (cust.businessName || cust.username) + '?\n\nההצעה תישלח כהודעה בצ׳אט שלו, והסטטוס יעבור ל"נשלחה" (המחירים בה ננעלים).')) return;
-        var ok = typeof window.klilSendQuoteToChat === 'function' ? window.klilSendQuoteToChat(cust.username, quoteChatText(q), null, q.quote_number) : false;
+        if (!window.confirm('לשלוח את הצעת מחיר ' + q.quote_number + ' לצ׳אט של ' + (cust.businessName || cust.username) + '?\n\nההצעה תישלח כהודעה בצ׳אט שלו, עם כפתורים ללקוח: אשר (הופך להזמנה), דחה, בקש תיקון. הסטטוס יעבור ל"נשלחה".')) return;
+        var ok = typeof window.klilSendQuoteToChat === 'function' ? window.klilSendQuoteToChat(cust.username, '📝 הצעת מחיר ' + q.quote_number + ' · ' + (q.business_name || '') + ' · סה״כ לתשלום ' + money(q.total_with_vat), null, q.quote_number) : false;
         if (!ok) { toast('ההצעה לא נשלחה לצ׳אט', 'error'); return; }
         toast('הצעה ' + q.quote_number + ' נשלחה לצ׳אט של ' + (cust.businessName || cust.username), 'success');
         if (q.status === 'פתוחה') await setStatus('נשלחה'); else render();
@@ -897,6 +953,9 @@
         refresh: refresh,
         new: newQuote,
         open: open,
+        closeRejected: closeRejected,
+        respSeen: respSeen,
+        _loadResp: function () { return loadResp(); },
         back: async function () {
             comboHide();
             if (st.dirty && st.edit && !locked()) {
@@ -932,10 +991,13 @@
     async function bgRefresh() {
         if (!token() || st.loading || document.hidden) return;
         var r = await rpc('klil_quotes_list', { p_token: token() });
-        if (r && r.ok) { st.rows = r.rows || []; st.loaded = true; updateNavBadge(); if (!st.edit) render(); }
+        if (r && r.ok) { st.rows = r.rows || []; st.loaded = true; updateNavBadge(); }
+        await loadResp();
+        if (!st.edit && r && r.ok) render();
     }
     setTimeout(bgRefresh, 4000);
     setInterval(bgRefresh, 120000);
+    setInterval(function () { if (!document.hidden && token()) loadResp().then(function () { if (!st.edit && st.loaded) render(); }); }, 45000);
     setInterval(updateNavBadge, 60000);
     function boot() { wrapSwitch(); ensureUi(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

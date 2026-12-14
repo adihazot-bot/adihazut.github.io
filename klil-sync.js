@@ -361,6 +361,7 @@
             messageType: 'text',
             textContent: sm.text_content || (isText ? '' : '📎 קובץ מצורף (נשלח ממכשיר אחר)'),
             orderNumber: sm.order_number || '',
+            quoteNumber: /^QT-\d+$/.test(String(sm.order_number || '')) ? String(sm.order_number) : '',
             replyToId: sm.reply_to_id || null,
             replyToPreview: sm.reply_to_preview || '',
             readByAdmin: !!sm.read_by_admin,
