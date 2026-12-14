@@ -799,7 +799,7 @@
         a += '<button class="q-btn" onclick="KlilQuotes.print()">🖨️ הדפסה / PDF ללקוח</button>';
         if (q.business_name) {
             var sl = sendLog(q), last = sl.length ? sl[sl.length - 1] : null;
-            a += '<button class="q-btn" onclick="KlilQuotes.sendChat()"' + b + '>' + (sl.length ? '🔁 שלח שוב לצ׳אט' : '💬 שלח לצ׳אט של הלקוח') + '</button>';
+            a += '<button class="q-btn" onclick="KlilQuotes.sendChat()"' + b + '>' + (wasSent(q) ? '🔁 שלח שוב לצ׳אט' : '💬 שלח לצ׳אט של הלקוח') + '</button>';
             if (last) a += '<span style="color:#475569;font-size:0.8rem">נשלחה ' + sl.length + ' פעמים, אחרונה ' + esc(new Date(last.at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '</span>';
         }
         if (!lock && q.quote_number) {
@@ -862,6 +862,7 @@
     // ---------- שליחה לצ'אט, כולל שליחה חוזרת (14.12.2026) ----------
     var SENT = 'נשלח לצ\'אט';
     function sendLog(q) { return (q.status_history || []).filter(function (h) { return h && h.s === SENT; }); }
+    function wasSent(q) { return sendLog(q).length > 0 || q.status === 'נשלחה' || (q.status_history || []).some(function (h) { return h && h.s === 'נשלחה'; }); }
     function quoteSig(q) {
         var t = JSON.stringify((q.items || []).filter(function (it) { return it.itemId && num(it.qty) > 0; }).map(function (it) {
             return [String(it.itemId), it.color || '', num(it.length) || 6, num(it.qty), r2(num(it.customUnitPrice) > 0 ? it.customUnitPrice : it.unitPrice)];
@@ -872,7 +873,7 @@
     function resendNote(q) {
         var hist = q.status_history || [], lastSend = -1;
         hist.forEach(function (h, k) { if (h && h.s === SENT) lastSend = k; });
-        if (lastSend < 0) return '';
+        if (lastSend < 0) return wasSent(q) ? 'נשלח בעבר, ממתין לאישור.' : '';
         var fixAsked = hist.slice(lastSend + 1).some(function (h) { return h && h.s === 'בקשת תיקון'; });
         var changed = String(hist[lastSend].sig || '') !== quoteSig(q);
         return fixAsked && changed ? 'מעודכן, ממתין לאישור.' : 'נשלח בעבר, ממתין לאישור.';
@@ -883,7 +884,7 @@
         if (!cust) { toast('הלקוח לא נמצא ברשימת הלקוחות, אין לו צ׳אט', 'warning'); return; }
         if (st.dirty || !st.edit.quote_number) { var saved = await save(true); if (!saved) return; }
         var q = recalc(st.edit);
-        var note = resendNote(q), times = sendLog(q).length;
+        var note = resendNote(q), times = sendLog(q).length || (wasSent(q) ? 1 : 0);
         var ask = times
             ? 'לשלוח שוב את הצעת מחיר ' + q.quote_number + ' לצ׳אט של ' + (cust.businessName || cust.username) + '?\n\nכבר נשלחה ' + times + ' פעמים. הלקוח יראה: "' + note + '"\nהכפתורים יופיעו רק על ההודעה החדשה.'
             : 'לשלוח את הצעת מחיר ' + q.quote_number + ' לצ׳אט של ' + (cust.businessName || cust.username) + '?\n\nההצעה תישלח כהודעה בצ׳אט שלו, עם כפתורים ללקוח: אשר (הופך להזמנה), דחה, בקש תיקון. הסטטוס יעבור ל"נשלחה".';
