@@ -3672,8 +3672,11 @@ window.applyServerPriceCodes = function (codes, base) {
 window.getLocalPriceCodesForServer = function () {
     return { codes: klilEnsureRequiredCodes(loadColorSkusMeta()).map(x => ({ ...x })), base: window.getBasePriceListTemplate ? window.getBasePriceListTemplate() : {} };
 };
+// יורם 14.12.2026: PT30 (פלסטיק תאורה) נמכר למטר בלבד; בהצעה בוחרים 6 או 7 מ׳
+const KLIL_PERM_ONLY_CODES = ['PT30'];
 window.setAdminColorSkuUnit = function (key, unit) {
     loadColorSkusMeta();
+    if (KLIL_PERM_ONLY_CODES.includes(key) && unit !== 'perm') { showToast('PT30 נמכר למטר בלבד', 'info'); refreshAllColorSkuDependentUIs(); return; }
     const u = (unit === 'unit6m' || unit === 'perm') ? unit : 'kg';
     const target = KLIL_PRICE_ITEMS_META.find(m => m.key === key);
     if (!target || target.unitType === u) return;
@@ -3708,11 +3711,11 @@ window.renderAdminColorSkusManager = function() {
                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                         <span style="background:#002060; color:#fff; padding:2px 8px; border-radius:6px; font-weight:bold; font-size:0.84rem; direction:ltr;">${escapeXml(m.code)}</span>
                         <span style="font-weight:bold; color:#0f172a; font-size:0.86rem;">${escapeXml(m.label)}</span>
-                        <select onchange="setAdminColorSkuUnit('${escapeXml(m.key)}', this.value)" title="יחידת תמחור" style="font-size:0.74rem; color:#0284c7; background:#e0f2fe; padding:1px 4px; border-radius:10px; font-weight:bold; border:1px solid #bae6fd;">
+                        ${KLIL_PERM_ONLY_CODES.includes(m.key) ? `<span title="נמכר למטר בלבד (6 או 7 מ׳ בהצעה)" style="font-size:0.74rem; color:#0284c7; background:#e0f2fe; padding:1px 8px; border-radius:10px; font-weight:bold; border:1px solid #bae6fd;">למטר</span>` : `<select onchange="setAdminColorSkuUnit('${escapeXml(m.key)}', this.value)" title="יחידת תמחור" style="font-size:0.74rem; color:#0284c7; background:#e0f2fe; padding:1px 4px; border-radius:10px; font-weight:bold; border:1px solid #bae6fd;">
                             <option value="kg"${m.unitType === 'kg' ? ' selected' : ''}>ק״ג</option>
                             <option value="unit6m"${m.unitType === 'unit6m' ? ' selected' : ''}>יחידת 6 מ׳</option>
                             <option value="perm"${m.unitType === 'perm' ? ' selected' : ''}>למטר</option>
-                        </select>
+                        </select>`}
                     </div>
                     ${kwTxt ? `<div style="font-size:0.73rem; color:#64748b; margin-top:3px;">זיהוי אוטומטי: ${escapeXml(kwTxt)}</div>` : ''}
                 </div>
