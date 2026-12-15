@@ -745,7 +745,7 @@
         rows.forEach(function (r) {
             h += '<tr class="clk" onclick="KlilQuotes.open(\'' + esc(r.quote_number) + '\')"><td><b>' + esc(r.quote_number) + '</b></td><td>' + dShort(r.created_at) + '</td>' +
                 '<td>' + esc(r.business_name) + '</td><td>' + fmt(r.total_weight, 1) + ' ק״ג</td><td>' + money(r.total_with_vat) + '</td>' +
-                '<td>' + badge(r.status) + ((r.status === 'פתוחה' || r.status === 'נשלחה') && isExpired(r) ? ' <span style="color:#b91c1c;font-weight:bold;font-size:0.8rem">לא בתוקף</span>' : '') + ((r.status === 'נדחתה' || r.status === 'סגורה') && rejectReason(r) ? '<div style="color:#b91c1c;font-size:0.8rem">סיבה: ' + esc(rejectReason(r)) + '</div>' : '') + '</td><td>' + (r.order_number ? '<b>' + esc(r.order_number) + '</b>' : '–') + '</td></tr>';
+                '<td>' + badge(r.status) + (fixPending(r) ? ' <span style="color:#b45309;font-weight:bold;font-size:0.8rem">✏️ הלקוח ביקש תיקון</span>' : '') + ((r.status === 'פתוחה' || r.status === 'נשלחה') && isExpired(r) ? ' <span style="color:#b91c1c;font-weight:bold;font-size:0.8rem">לא בתוקף</span>' : '') + ((r.status === 'נדחתה' || r.status === 'סגורה') && rejectReason(r) ? '<div style="color:#b91c1c;font-size:0.8rem">סיבה: ' + esc(rejectReason(r)) + '</div>' : '') + '</td><td>' + (r.order_number ? '<b>' + esc(r.order_number) + '</b>' : '–') + '</td></tr>';
         });
         return h + '</tbody></table></div>';
     }
@@ -758,6 +758,7 @@
         if (lock && q.order_number) h += '<div class="ok">✅ ההצעה אושרה והפכה להזמנה <b>' + esc(q.order_number) + '</b>. היא בהיסטוריה, לצפייה בלבד. שינויים נעשים מעכשיו בהזמנה.</div>';
         else if (!lock && q.quote_number && (q.status === 'פתוחה' || q.status === 'נשלחה') && isExpired(q)) h += '<div class="warn">⏰ פג התוקף של ההצעה. אי אפשר להפוך אותה להזמנה או לשלוח אותה ללקוח עד שפותחים אותה מחדש.</div>';
         else if (lock) { var hr = histReason(q); h += '<div class="warn">🗂️ ההצעה ' + esc(q.status) + ' ונמצאת בהיסטוריה, לצפייה בלבד.' + (hr ? ' סיבה: ' + esc(hr) : '') + '</div>'; }
+        var fx = fixPending(q); if (fx) h += '<div class="warn" style="border-color:#f59e0b;background:#fffbeb">✏️ הלקוח ביקש תיקון: <b>' + esc(fx.trim()) + '</b><div style="font-size:0.8rem">עדכן את ההצעה ושלח שוב לצ׳אט. הלקוח יראה "ההצעה עודכנה, ממתין לאישור".</div></div>';
         if (!lock && q.business_name && !q._custFound) h += '<div class="warn">הלקוח לא נמצא ברשימת הלקוחות, אז אין מחירון אוטומטי. הזן מחיר ידני בכל שורה.</div>';
 
         var custOpts = customers().map(function (c) { return '<option value="' + esc(c.businessName || '') + '">' + esc(c.username || '') + '</option>'; }).join('');
@@ -901,9 +902,16 @@
         var hist = q.status_history || [], lastSend = -1;
         hist.forEach(function (h, k) { if (h && h.s === SENT) lastSend = k; });
         if (lastSend < 0) return wasSent(q) ? 'נשלח בעבר, ממתין לאישור.' : '';
-        var fixAsked = hist.slice(lastSend + 1).some(function (h) { return h && h.s === 'בקשת תיקון'; });
         var changed = String(hist[lastSend].sig || '') !== quoteSig(q);
-        return fixAsked && changed ? 'מעודכן, ממתין לאישור.' : 'נשלח בעבר, ממתין לאישור.';
+        // יורם 15.12.2026: נשלחה שוב אחרי שינוי (עם או בלי בקשת תיקון) = "ההצעה עודכנה"
+        return changed ? 'ההצעה עודכנה, ממתין לאישור.' : 'נשלח בעבר, ממתין לאישור.';
+    }
+    // בקשת תיקון מהלקוח שעוד לא טופלה: אחרי הבקשה ההצעה לא נשלחה שוב (יורם 15.12.2026)
+    function fixPending(q) {
+        if (!q || inHistory(q)) return '';
+        var hist = q.status_history || [], lastSend = -1, lastFix = -1;
+        hist.forEach(function (h, k) { if (!h) return; if (h.s === SENT || h.s === 'נשלחה') lastSend = k; if (h.s === 'בקשת תיקון') lastFix = k; });
+        return lastFix > lastSend ? String(hist[lastFix].note || ' ') : '';
     }
     async function sendToChat() {
         if (!st.edit || st.busy) return;
@@ -1058,6 +1066,11 @@
         var r = await rpc('klil_quotes_list', { p_token: token() });
         if (r && r.ok) { st.rows = r.rows || []; st.loaded = true; updateNavBadge(); }
         if (!listOnly) await loadResp();
+        // ההצעה פתוחה ולא נערכה: מתעדכנת מהשרת, כדי שתגובת לקוח תופיע גם בתוכה
+        if (st.edit && !st.dirty && !st.busy && r && r.ok && st.edit.quote_number) {
+            var fresh = (st.rows || []).filter(function (x) { return x.quote_number === st.edit.quote_number; })[0];
+            if (fresh && String(fresh.updated_at || '') !== String(st.edit.updated_at || '')) { st.edit = fromRow(fresh); render(); }
+        }
         if (!st.edit && r && r.ok) render();
     }
     setTimeout(bgRefresh, 4000);
