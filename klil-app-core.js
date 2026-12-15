@@ -9876,8 +9876,8 @@ function injectAdminTabsForCustomersAndOrders() {
                         <button type="button" onclick="clearChatReplyTarget('admin')" style="background:transparent; border:none; color:#dc2626; font-weight:bold; cursor:pointer;">✕ בטל</button>
                     </div>
 
-                    <div style="display:flex; gap:8px; align-items:center;">
-                        <input type="text" id="adminChatTextInput" placeholder="כתוב תגובה ללקוח..." onkeydown="if(event.key==='Enter') sendAdminChatMessage()" style="flex:1; padding:9px 14px; border:1.5px solid #cbd5e1; border-radius:22px; font-size:0.92rem; background:#ffffff;">
+                    <div style="display:flex; gap:8px; align-items:flex-end;">
+                        <textarea id="adminChatTextInput" class="klil-chat-ta" rows="1" placeholder="כתוב תגובה ללקוח..." oninput="klilChatAutoGrow(this)" onkeydown="if(event.key==='Enter' &amp;&amp; !event.shiftKey){event.preventDefault(); sendAdminChatMessage();}" style="flex:1; padding:9px 14px; min-width:0; border:1.5px solid #cbd5e1; border-radius:18px; font-size:0.92rem; background:#ffffff; resize:none; overflow-y:hidden; line-height:1.35; font-family:inherit; max-height:140px; box-sizing:border-box;"></textarea>
                         <button type="button" onclick="sendAdminChatMessage()" style="background:#1d4ed8; color:#fff; border:none; padding:9px 18px; border-radius:22px; font-weight:bold; font-size:0.9rem; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
                             📤 שלח תגובה
                         </button>
@@ -13209,7 +13209,7 @@ function sendCustomerChatMessage(voicePayload = null) {
     };
 
     chatMessagesList.push(newMsg);
-    if (textIn) textIn.value = '';
+    if (textIn) { textIn.value = ''; textIn.style.height = ''; textIn.style.overflowY = 'hidden'; }
     clearChatReplyTarget('customer');
     clearPendingChatAttachment('customer');
 
@@ -13448,7 +13448,7 @@ function sendAdminChatMessage(voicePayload = null) {
     };
 
     chatMessagesList.push(newMsg);
-    if (textIn) textIn.value = '';
+    if (textIn) { textIn.value = ''; textIn.style.height = ''; textIn.style.overflowY = 'hidden'; }
     clearChatReplyTarget('admin');
     clearPendingChatAttachment('admin');
 
@@ -13600,3 +13600,15 @@ async function openCustomerChatCamera() {
     };
 }
 window.openCustomerChatCamera = openCustomerChatCamera;
+
+
+// Chat message box grows with the text up to about 5 lines, then scrolls.
+function klilChatAutoGrow(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    const max = 140;
+    const h = Math.min(el.scrollHeight + 2, max);
+    el.style.height = h + 'px';
+    el.style.overflowY = el.scrollHeight + 2 > max ? 'auto' : 'hidden';
+}
+window.klilChatAutoGrow = klilChatAutoGrow;
