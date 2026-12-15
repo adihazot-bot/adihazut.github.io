@@ -567,52 +567,87 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     }
 
-    // ---------- מסך מקטי ספקים ----------
+    // ---------- מסך מקטי ספקים: טבלה לפי פרופיל, עמודה לכל ספק ----------
     function skuHtml() {
         var k = st.sku;
         var h = '';
         if (k.error) h += '<div class="warn">' + esc(k.error) + '</div>';
         if (!k.loaded) return h + '<div class="empty">טוען מקטי ספקים…</div>';
-        var sups = st.suppliers.length ? st.suppliers : [];
-        var count = {}; k.rows.forEach(function (r) { count[r.supplier_id] = (count[r.supplier_id] || 0) + 1; });
-        var noCat = k.rows.filter(function (r) { return !r.profile_id; });
-        var noCatCodes = {}; noCat.forEach(function (r) { noCatCodes[r.our_code] = 1; });
-        var f = k.form || { id: null, supplier_id: k.sup || '', our_code: '', supplier_code: '', note: '' };
-        h += '<h3 style="margin:0 0 8px">מקטי ספקים</h3><div class="muted" style="margin-bottom:8px">לכל ספק: מק״ט אחד לכל פרופיל שלנו, ומק״ט ספק לא חוזר פעמיים. ' +
-            k.rows.length + ' מיפויים · ' + sups.filter(function (s) { return count[s.id]; }).map(function (s) { return esc(s.name) + ' ' + count[s.id]; }).join(' · ') + '</div>';
-        h += '<div class="card" style="background:#f1f5f9"><b>' + (f.id ? 'עריכת מיפוי' : 'מיפוי חדש') + '</b><div class="grid" style="margin-top:6px">' +
-            field('ספק', '<select id="klilSkuSup" onchange="KlilPurchase.skuForm(\'supplier_id\', this.value)"><option value="">בחר ספק</option>' +
-                sups.map(function (s) { return '<option value="' + Number(s.id) + '"' + (Number(s.id) === Number(f.supplier_id) ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>') +
-            field('מק״ט שלנו', '<input id="klilSkuOur" list="klilSkuCat" value="' + esc(f.our_code) + '" onchange="KlilPurchase.skuForm(\'our_code\', this.value)">' +
-                '<datalist id="klilSkuCat">' + catalog().filter(function (x) { return x.cat && !x.inactive; }).map(function (x) { return '<option value="' + esc(x.cat) + '">' + esc(x.desc || '') + '</option>'; }).join('') + '</datalist>') +
-            field('מק״ט ספק', '<input id="klilSkuCode" value="' + esc(f.supplier_code) + '" onchange="KlilPurchase.skuForm(\'supplier_code\', this.value)">') +
-            field('הערה', '<input id="klilSkuNote" value="' + esc(f.note || '') + '" onchange="KlilPurchase.skuForm(\'note\', this.value)">') +
-            '</div><div class="u-bar" style="margin-top:6px"><button class="u-btn go" onclick="KlilPurchase.skuSave()"' + (st.busy ? ' disabled' : '') + '>✅ ' + (f.id ? 'שמור שינוי' : 'הוסף מיפוי') + '</button>' +
-            (f.id ? '<button class="u-btn" onclick="KlilPurchase.skuEdit(null)">ביטול עריכה</button>' : '') + '</div></div>';
-        h += '<div class="u-bar" style="margin:8px 0"><select onchange="KlilPurchase.skuFilter(\'sup\', this.value)"><option value="">כל הספקים</option>' +
-            sups.map(function (s) { return '<option value="' + Number(s.id) + '"' + (String(s.id) === String(k.sup) ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>' +
-            '<input id="klilSkuQ" type="text" placeholder="חיפוש מק״ט או תיאור" value="' + esc(k.q) + '" oninput="KlilPurchase.skuFilter(\'q\', this.value)" style="min-width:200px">' +
-            '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + (k.onlyNoCat ? ' checked' : '') + ' onchange="KlilPurchase.skuFilter(\'onlyNoCat\', this.checked)"> רק מק״טים שלא בקטלוג (' + Object.keys(noCatCodes).length + ')</label>' +
-            '<button class="u-btn" onclick="KlilPurchase.skuReload()">🔄</button></div>';
-        var q = normCode(k.q);
-        var rows = k.rows.filter(function (r) {
-            if (k.sup && String(r.supplier_id) !== String(k.sup)) return false;
-            if (k.onlyNoCat && r.profile_id) return false;
-            return !q || normCode([r.our_code, r.supplier_code, r.profile_desc, r.note].join(' ')).indexOf(q) >= 0;
+        var allSups = st.suppliers.filter(function (s) { return s.active !== false || k.rows.some(function (r) { return Number(r.supplier_id) === Number(s.id); }); });
+        var sups = k.sup ? allSups.filter(function (s) { return String(s.id) === String(k.sup); }) : allSups;
+        var byKey = {}, rowsByCode = {};
+        k.rows.forEach(function (r) {
+            var c = normCode(r.our_code);
+            byKey[c + '|' + Number(r.supplier_id)] = r;
+            if (!rowsByCode[c]) rowsByCode[c] = { code: r.our_code, desc: r.profile_desc || '', inCat: !!r.profile_id, inactive: !!r.profile_inactive };
         });
-        h += '<div class="wrap"><table><thead><tr><th>מק״ט שלנו</th><th>בקטלוג</th><th>ספק</th><th>מק״ט ספק</th><th>הערה</th><th></th></tr></thead><tbody>';
-        if (!rows.length) h += '<tr><td colspan="6" class="empty">אין מיפויים שמתאימים</td></tr>';
-        rows.slice(0, 400).forEach(function (r) {
-            var cat = r.profile_id ? esc(r.profile_desc || '') + (r.profile_inactive ? ' <span class="muted">(לא פעיל)</span>' : '') : '<span class="neg">לא בקטלוג</span>';
-            h += '<tr><td><b>' + esc(r.our_code) + '</b></td><td>' + cat + '</td><td>' + esc(r.supplier_name || '') + '</td><td><b>' + esc(r.supplier_code) + '</b></td>' +
-                '<td>' + (r.needs_description ? '<span class="neg">חסר תיאור</span> ' : '') + esc(r.needs_description && r.note === 'חסר תיאור' ? '' : (r.note || '')) + '</td>' +
-                '<td style="white-space:nowrap"><button class="u-btn sm" onclick="KlilPurchase.skuEdit(' + Number(r.id) + ')">✏️</button> ' +
-                '<button class="u-btn sm del" onclick="KlilPurchase.skuDelete(' + Number(r.id) + ')">🗑️</button></td></tr>';
+        catalog().forEach(function (x) {
+            if (!x.cat) return;
+            var c = normCode(x.cat);
+            if (!rowsByCode[c]) { if (x.inactive) return; rowsByCode[c] = { code: x.cat, desc: x.desc || '', inCat: true, inactive: false }; }
+            else { rowsByCode[c].inCat = true; if (!rowsByCode[c].desc) rowsByCode[c].desc = x.desc || ''; }
+        });
+        var q = normCode(k.q);
+        var list = Object.keys(rowsByCode).sort().map(function (c) { return rowsByCode[c]; }).filter(function (r) {
+            if (k.onlyNoCat && r.inCat) return false;
+            if (!q) return true;
+            var codes = allSups.map(function (s) { var m = byKey[normCode(r.code) + '|' + Number(s.id)]; return m ? m.supplier_code : ''; }).join(' ');
+            return normCode([r.code, r.desc, codes].join(' ')).indexOf(q) >= 0;
+        });
+        h += '<h3 style="margin:0 0 4px">מקטי ספקים</h3><div class="muted" style="margin-bottom:8px">שורה לכל פרופיל, עמודה לכל ספק. לוחצים על תא כדי להוסיף או לשנות מק״ט. לכל ספק מק״ט אחד לפרופיל, ומק״ט ספק לא חוזר פעמיים. ' + k.rows.length + ' מיפויים.</div>';
+        h += '<div class="u-bar" style="margin:8px 0"><select onchange="KlilPurchase.skuFilter(\'sup\', this.value)"><option value="">כל הספקים</option>' +
+            allSups.map(function (s) { return '<option value="' + Number(s.id) + '"' + (String(s.id) === String(k.sup) ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>' +
+            '<input id="klilSkuQ" type="text" placeholder="חיפוש מק״ט, תיאור או מק״ט ספק" value="' + esc(k.q) + '" oninput="KlilPurchase.skuFilter(\'q\', this.value)" style="min-width:220px">' +
+            '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + (k.onlyNoCat ? ' checked' : '') + ' onchange="KlilPurchase.skuFilter(\'onlyNoCat\', this.checked)"> רק מק״טים שלא בקטלוג</label>' +
+            '<button class="u-btn" onclick="KlilPurchase.skuReload()">🔄</button></div>';
+        h += '<div class="wrap"><table class="sku-mx"><thead><tr><th>מק״ט שלנו</th><th>תיאור</th>' +
+            sups.map(function (s) { return '<th>' + esc(s.name) + '</th>'; }).join('') + '</tr></thead><tbody>';
+        if (!list.length) h += '<tr><td colspan="' + (2 + sups.length) + '" class="empty">אין פרופילים שמתאימים</td></tr>';
+        var cell = k.cell;
+        list.slice(0, 400).forEach(function (r) {
+            var c = normCode(r.code);
+            h += '<tr><td><b>' + esc(r.code) + '</b></td><td>' + esc(r.desc) + (r.inactive ? ' <span class="muted">(לא פעיל)</span>' : '') + (!r.inCat ? ' <span class="neg">לא בקטלוג</span>' : '') + '</td>';
+            sups.forEach(function (s) {
+                var m = byKey[c + '|' + Number(s.id)];
+                var editing = cell && normCode(cell.our) === c && Number(cell.sup) === Number(s.id);
+                if (editing) {
+                    h += '<td class="sku-ed"><input id="klilSkuCell" value="' + esc(m ? m.supplier_code : '') + '" placeholder="מק״ט ספק" style="width:110px" onkeydown="if(event.key===\'Enter\')KlilPurchase.skuCellSave();if(event.key===\'Escape\')KlilPurchase.skuCell(null)">' +
+                        '<button class="u-btn sm go" onclick="KlilPurchase.skuCellSave()"' + (st.busy ? ' disabled' : '') + '>✅</button>' +
+                        '<button class="u-btn sm" onclick="KlilPurchase.skuCell(null)">ביטול</button>' +
+                        (m ? '<button class="u-btn sm del" onclick="KlilPurchase.skuDelete(' + Number(m.id) + ')">🗑️</button>' : '') + '</td>';
+                } else {
+                    h += '<td class="sku-c' + (m ? '' : ' empty-c') + '" title="' + esc(m && m.note ? m.note : (m ? 'לחץ לשינוי' : 'לחץ להוספה')) + '" onclick="KlilPurchase.skuCell(\'' + jsq(r.code) + '\',' + Number(s.id) + ')">' +
+                        (m ? '<b>' + esc(m.supplier_code) + '</b>' : '<span class="muted">+</span>') + '</td>';
+                }
+            });
+            h += '</tr>';
         });
         h += '</tbody></table></div>';
-        if (rows.length > 400) h += '<div class="muted">מוצגות 400 שורות ראשונות. אפשר לצמצם עם חיפוש או ספק.</div>';
+        if (list.length > 400) h += '<div class="muted">מוצגות 400 שורות ראשונות. אפשר לצמצם עם חיפוש או ספק.</div>';
         if (k.reserved.length) h += '<div class="muted" style="margin-top:8px">מק״טים שמורים לפרופילים חדשים (לא נכנסים למיפוי): <b>' + k.reserved.map(function (r) { return esc(r.code); }).join(', ') + '</b></div>';
         return h;
+    }
+    function skuCell(our, sup) {
+        st.sku.cell = our == null ? null : { our: our, sup: sup };
+        renderTab();
+        var b = document.getElementById('klilSkuCell'); if (b) { b.focus(); b.select(); }
+    }
+    async function skuCellSave() {
+        if (st.busy || !st.sku.cell) return;
+        var c = st.sku.cell, e = document.getElementById('klilSkuCell');
+        var code = e ? e.value : '';
+        var m = st.sku.rows.filter(function (r) { return normCode(r.our_code) === normCode(c.our) && Number(r.supplier_id) === Number(c.sup); })[0];
+        if (!normCode(code)) { if (m) skuDelete(m.id); else skuCell(null); return; }
+        if (m && normCode(m.supplier_code) === normCode(code)) { skuCell(null); return; }
+        var body = { id: m ? m.id : null, supplier_id: Number(c.sup), our_code: c.our, supplier_code: code, note: m ? (m.note || null) : null };
+        if (m) body.needs_description = !!m.needs_description;
+        st.busy = true; renderTab();
+        var r = await rpc('klil_sku_save', { p_token: token(), p: body });
+        st.busy = false;
+        if (!r || !r.ok) { toast('המק״ט לא נשמר: ' + reasonText(r), 'error'); renderTab(); return; }
+        toast('נשמר: ' + normCode(c.our) + ' = ' + normCode(code), 'success');
+        st.sku.cell = null;
+        await loadSku();
     }
     function skuEdit(id) {
         if (id == null) { st.sku.form = null; renderTab(); return; }
@@ -648,7 +683,7 @@
         st.busy = false;
         if (!x || !x.ok) { toast('המיפוי לא נמחק: ' + reasonText(x), 'error'); return; }
         toast('נמחק המיפוי ' + r.our_code + ' = ' + r.supplier_code, 'success');
-        if (st.sku.form && Number(st.sku.form.id) === Number(id)) st.sku.form = null;
+        if (st.sku.form && Number(st.sku.form.id) === Number(id)) st.sku.form = null; st.sku.cell = null;
         await loadSku();
     }
 
@@ -714,6 +749,7 @@
             P + ' .u-btn.org{background:#c2410c;color:#fff;border-color:#c2410c;font-weight:bold}',
             P + ' .u-btn.del{color:#b91c1c;border-color:#fecaca}',
             P + ' .u-btn.sm{padding:4px 9px;font-size:0.8rem}',
+            P + ' .sku-mx td.sku-c{cursor:pointer;text-align:center;white-space:nowrap}' + P + ' .sku-mx td.sku-c:hover{background:#e0f2fe}' + P + ' .sku-mx td.empty-c{background:#fafafa}' + P + ' .sku-mx td.sku-ed{white-space:nowrap;background:#fff7ed}' + P + ' .sku-mx th{white-space:nowrap}',
             P + ' .u-btn[disabled]{opacity:.5;cursor:default}',
             P + ' input,' + P + ' select,' + P + ' textarea{padding:6px 8px;border:1px solid #94a3b8;border-radius:7px;font-size:0.9rem;font-family:inherit}',
             P + ' table{width:100%;border-collapse:collapse;font-size:0.86rem;background:#fff}',
@@ -1200,6 +1236,7 @@
         receive: openReceive, doReceive: doReceive, print: printPo, exportPo: exportPo, recvByCodes: recvByCodes,
         recvCodesText: function (v) { if (st.dlg && st.dlg.kind === 'recv') st.dlg.codesText = v; },
         skuReload: loadSku, skuEdit: skuEdit, skuSave: skuSave, skuDelete: skuDelete,
+        skuCell: skuCell, skuCellSave: skuCellSave,
         skuForm: function (k, v) { if (!st.sku.form) st.sku.form = { id: null, supplier_id: '', our_code: '', supplier_code: '', note: '' }; st.sku.form[k] = v; },
         skuFilter: function (k, v) { st.sku[k] = v; if (k === 'sup' && (!st.sku.form || !st.sku.form.id)) { st.sku.form = st.sku.form || { id: null, our_code: '', supplier_code: '', note: '' }; st.sku.form.supplier_id = v; } renderTab(); },
         skuForPo: function (supId, items) { return poMissing(supId, items); },
