@@ -8269,6 +8269,7 @@ function renderLargeOrderViewEditModal() {
                 <td style="padding:8px; text-align:center;">
                     ${locked ? escapeXml(String(it.qty || 1)) : `<input type="number" min="1" step="1" value="${Number(it.qty) || 1}" oninput="updateLargeOrderDraftItem(${idx}, 'qty', this.value)" style="width:68px; padding:5px; border:1px solid #94a3b8; border-radius:6px; text-align:center; font-weight:bold;">`}
                 </td>
+                <td class="klil-paintback" data-line="${idx}" style="padding:8px; text-align:center; white-space:nowrap;">${(window.KlilPurchase && KlilPurchase.paintBackCell) ? KlilPurchase.paintBackCell(idx) : ''}</td>
                 <td style="padding:8px; text-align:center;">
                     ${locked ? escapeXml(String(it.length || 6)) : `<input type="number" min="0.5" step="0.5" value="${Number(it.length) || 6}" oninput="updateLargeOrderDraftItem(${idx}, 'length', this.value)" style="width:68px; padding:5px; border:1px solid #94a3b8; border-radius:6px; text-align:center;">`}
                 </td>
@@ -8318,6 +8319,7 @@ function renderLargeOrderViewEditModal() {
                                 <th style="padding:9px;">מק״ט</th>
                                 <th style="padding:9px;">תיאור פרופיל</th>
                                 <th style="padding:9px;">יחידות</th>
+                                <th style="padding:9px;" title="כמה חזר מהמצבעה, ועודף או חוסר מול ההזמנה">מהמצבעה</th>
                                 <th style="padding:9px;">אורך (מ')</th>
                                 <th style="padding:9px;">צבע</th>
                                 <th style="padding:9px;">קוד מחיר</th>
@@ -9103,6 +9105,8 @@ function renderOrderFormWithQrIntoModal(ord) {
         excelOverlay.style.display = 'flex';
         pushInAppHistoryState('excel-modal');
     }
+    // מלאי לכל שורה (הוזמן / שמור / חסר), רק במסך ולא בהדפסה (יורם 15.12)
+    try { if (activeExcelModalOrderNumber && window.KlilPurchase && KlilPurchase.formStock) KlilPurchase.formStock(activeExcelModalOrderNumber); } catch (e) {}
 
     try {
         const safeDate = String(dateStr).split(',')[0].replace(/[^0-9a-zA-Z_-]/g, '-');
@@ -9160,7 +9164,9 @@ window.printOrderClean = function() {
             .order-financial-summary-row.grand { background: #002060; color: #fff; font-weight: bold; font-size: 1rem; border-bottom: none; }
         </style>
     </head><body>`);
-    printWin.document.write(modalBody.innerHTML);
+    const printClone = modalBody.cloneNode(true);
+    printClone.querySelectorAll('.klil-screen-only').forEach(function (el) { el.remove(); });
+    printWin.document.write(printClone.innerHTML);
     printWin.document.write('</bo' + 'dy></ht' + 'ml>');
     printWin.document.close();
     printWin.focus();
