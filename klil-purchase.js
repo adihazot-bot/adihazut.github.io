@@ -61,6 +61,9 @@
     function reasonText(r) {
         var d = String(r && (r.detail || r.reason) || '');
         if (r && r.reason === 'auth') return 'צריך להתחבר שוב כמנהל';
+        if (/missing prices/.test(d)) return 'חסר מחיר בשורות: ' + d.replace(/^.*missing prices:\s*/, '');
+        if (/expected date required/.test(d)) return 'חסר תאריך אספקה צפוי';
+        if (/po needs stock or order/.test(d)) return 'צריך לבחור ייעוד: מלאי או הזמנת לקוח';
         if (/exchange rate required/.test(d)) return 'צריך שער מטבע להזמנה במטבע זר';
         if (/customer link only for local/.test(d)) return 'אפשר לקשר להזמנת לקוח רק הזמנת רכש מקומית';
         if (/supplier required/.test(d)) return 'צריך לבחור ספק';
@@ -111,6 +114,16 @@
     }
     function itemOurCode(it) { var c = catById(it.itemId); return normCode(it.cat || (c && c.cat) || ''); }
     function skuFor(supId, it) { if (!supId) return null; return skuIndex()[Number(supId) + '|' + itemOurCode(it)] || null; }
+    function hasPrice(x) {
+        return [x.price, x.unit_price, x.price_per_kg].some(function (v) { return v !== '' && v != null && isFinite(Number(v)); });
+    }
+    function openGaps(p) { // מה חסר כדי לפתוח הזמנת רכש / לשלוח לספק
+        var g = [], noPrice = (p.items || []).map(function (x, i) { return hasPrice(x) ? null : (x.cat || ('שורה ' + (i + 1))); }).filter(Boolean);
+        if (noPrice.length) g.push('מחיר ב-' + noPrice.join(', '));
+        if (!p.expected_date) g.push('תאריך אספקה צפוי');
+        if (p.po_type === 'local' && !p.customer_order_number && !(p.for_stock || p.purpose === 'stock')) g.push('ייעוד: מלאי או הזמנת לקוח');
+        return g;
+    }
     function poMissing(supId, items) {
         if (!st.sku.loaded || !supId) return [];
         return (items || []).filter(function (it) { return !skuFor(supId, it); }).map(function (it) { return it.cat || it.itemId; });
@@ -243,7 +256,7 @@
     function blankPo() {
         var s = st.suppliers.filter(function (x) { return x.active !== false; })[0] || {};
         return { id: null, supplier_id: s.id || '', po_type: s.origin || 'local', currency: s.currency || 'ILS', exchange_rate: '',
-                 expected_date: '', customer_order_number: '', delivery_to: 'business', delivery_note: '', items: [], freight_cost: '', customs_cost: '', other_costs: '', notes: '' };
+                 expected_date: '', customer_order_number: '', purpose: '', delivery_to: 'business', delivery_note: '', items: [], freight_cost: '', customs_cost: '', other_costs: '', notes: '' };
     }
     function openPo(no, fromOrder) {
         var po = no ? poByNumber(no) : null;
@@ -254,12 +267,15 @@
             x.price = lp ? lp.v : ''; x.ptype = lp && lp.kg ? 'kg' : 'unit';
             return x;
         });
+        // ייעוד: כל הזמנת רכש היא למלאי או להזמנת לקוח (חו"ל תמיד למלאי)
+        if (po) p.purpose = po.customer_order_number ? 'order' : ((po.for_stock || po.po_type !== 'local') ? 'stock' : '');
         if (!po && fromOrder) {
             var o = findOrder(fromOrder);
             var local = st.suppliers.filter(function (x) { return x.active !== false && x.origin === 'local'; })[0];
             if (local) { p.supplier_id = local.id; p.currency = local.currency || 'ILS'; }
             p.po_type = 'local';
             p.customer_order_number = o ? o.orderNumber : String(fromOrder);
+            p.purpose = 'order';
             if (o) p.items = orderLines(o);
         }
         st.dlg = { kind: 'po', p: p, locked: !!(po && (po.received_items || []).length), add: '' };
@@ -284,11 +300,15 @@
         if (!p.items.length) { toast('צריך להוסיף לפחות פריט אחד', 'error'); return; }
         if (p.items.some(function (x) { return !(num(x.qty) > 0); })) { toast('יש שורה בלי כמות', 'error'); return; }
         if (p.currency !== 'ILS' && !(num(p.exchange_rate) > 0)) { toast('צריך שער מטבע', 'error'); return; }
+        if (p.po_type === 'local' && p.purpose !== 'stock' && p.purpose !== 'order') { toast('צריך לבחור ייעוד: למלאי או להזמנת לקוח', 'error'); return; }
+        if (p.po_type === 'local' && p.purpose === 'order' && !String(p.customer_order_number || '').trim()) { toast('צריך לבחור את הזמנת הלקוח', 'error'); return; }
+        if (!p.id) { var gaps = openGaps(p); if (gaps.length) { toast('אי אפשר לפתוח את הזמנת הרכש. חסר: ' + gaps.join('; '), 'error'); return; } }
         if (!d.locked && p.items.some(function (x) { return x.ptype === 'kg' && x.price !== '' && !(lineKg(x) > 0); })) { toast('מחיר לק״ג צריך פרופיל עם משקל בקטלוג', 'error'); return; }
         var body = {
             id: p.id || null, supplier_id: p.supplier_id, po_type: p.po_type, currency: p.currency,
             exchange_rate: p.currency === 'ILS' ? 1 : num(p.exchange_rate), expected_date: p.expected_date || '',
-            customer_order_number: p.po_type === 'local' ? (p.customer_order_number || '') : '',
+            customer_order_number: p.po_type === 'local' && p.purpose === 'order' ? (p.customer_order_number || '') : '',
+            for_stock: p.po_type !== 'local' || p.purpose === 'stock',
             delivery_to: p.delivery_to || 'business', delivery_note: p.delivery_to === 'other' ? (p.delivery_note || '') : '',
             items: d.locked && poByNumber(p.po_number) ? poByNumber(p.po_number).items : p.items.map(function (x) {
                 var o = { itemId: String(x.itemId), cat: x.cat || '', desc: x.desc || '', qty: num(x.qty), length: num(x.length) || 6, color: normColor(x.color), weight: lineKg(x) };
@@ -314,6 +334,8 @@
         var po0 = poByNumber(no);
         if (po0 && po0.status === 'טיוטה' && SEND_STATUS.indexOf(status) >= 0) {
             var miss = poMissing(po0.supplier_id, po0.items);
+            var gaps0 = openGaps(po0);
+            if (gaps0.length) { toast(no + ' לא יוצאת לספק. חסר: ' + gaps0.join('; '), 'error'); renderTab(); return; }
             if (miss.length) { toast(no + ' לא יוצאת לספק: חסר מק״ט של ' + (po0.supplier_name || 'הספק') + ' ל-' + miss.join(', ') + '. משלימים במסך מקטי ספקים.', 'error'); renderTab(); return; }
         }
         st.busy = true;
@@ -522,12 +544,17 @@
     }
 
     // ---------- הדפסת הזמנת רכש ----------
+    // תמונת פרופיל: מאותו מקור כמו הדפסת הצעת מחיר (התמונה שבשורת הקטלוג באתר)
+    function poImg(id) {
+        try { var im = id ? document.querySelector('.item-row[data-id="' + String(id).replace(/"/g, '') + '"] img') : null; return im ? im.getAttribute('src') || '' : ''; } catch (e) { return ''; }
+    }
     function printPo(no) {
         var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
         var pmiss = poMissing(po.supplier_id, po.items);
         var rows = (po.items || []).map(function (it) {
             var sk = skuFor(po.supplier_id, it);
-            return '<tr><td class="sku">' + (sk ? esc(sk.supplier_code) : '<span style="color:#c0392b">חסר</span>') + '</td>' +
+            var im = poImg(it.itemId);
+            return '<tr><td class="im">' + (im ? '<img src="' + esc(im) + '">' : '<div class="noimg">אין תמונה</div>') + '</td><td class="sku">' + (sk ? esc(sk.supplier_code) : '<span style="color:#c0392b">חסר</span>') + '</td>' +
                 '<td><b>' + esc(it.cat || it.itemId || '') + '</b><div>' + esc(it.desc || '') + '</div></td>' +
                 '<td class="col">' + esc(it.color || 'ללא ציפוי') + '</td><td>' + fmt(it.length || 6, 1) + ' מ׳</td><td><b>' + fmt(it.qty, 0) + '</b></td>' +
                 '<td>' + priceText(it, po.currency) + '</td></tr>';
@@ -537,13 +564,15 @@
             '.top{display:flex;justify-content:space-between;border-bottom:3px solid #002060;padding-bottom:10px;margin-bottom:14px}' +
             '.num{font-size:28px;font-weight:bold;color:#002060}.meta{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 24px;font-size:15px;margin-bottom:14px}' +
             'table{width:100%;border-collapse:collapse;font-size:15px}th{background:#002060;color:#fff;padding:8px;text-align:right}td{padding:7px 8px;border-bottom:1px solid #cbd5e1}' +
+            '.im{width:110px;padding:4px;text-align:center}.im img{width:100%;max-height:70px;object-fit:contain}.noimg{color:#94a3b8;font-size:13px}' +
             '.sku{font-weight:bold;font-size:17px;white-space:nowrap}.col{font-weight:bold;font-size:17px}.tot{margin-top:12px;font-size:17px;text-align:left}@media print{.noprint{display:none}}</style></head><body>' +
             '<div class="top"><div><h1>קליל גולן</h1><div>הזמנת רכש</div></div><div class="num">' + esc(po.po_number) + '</div></div>' +
             '<div class="meta"><div>ספק: <b>' + esc(po.supplier_name || '') + '</b></div><div>תאריך: <b>' + esc(dShort(po.order_date)) + '</b></div>' +
             '<div>אספקה צפויה: <b>' + esc(dShort(po.expected_date) || '—') + '</b></div><div>מטבע: <b>' + esc(po.currency) + '</b></div>' +
+            '<div>ייעוד: <b>' + esc(po.customer_order_number ? 'הזמנת לקוח ' + po.customer_order_number : 'מלאי') + '</b></div><div></div>' +
             '<div style="grid-column:1/-1;font-size:17px">לספק אל: <b>' + esc(deliverText(po)) + '</b></div></div>' +
             (pmiss.length ? '<div style="border:2px solid #c0392b;color:#c0392b;padding:8px;margin-bottom:10px;font-weight:bold">טיוטה: חסר מק״ט ספק ל-' + esc(pmiss.join(', ')) + '. לא לשליחה לספק.</div>' : '') +
-            '<table><thead><tr><th>מק״ט ספק</th><th>מק״ט שלנו</th><th>ציפוי</th><th>אורך</th><th>מוטות</th><th>מחיר</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+            '<table><thead><tr><th>תמונה</th><th>מק״ט ספק</th><th>מק״ט שלנו</th><th>ציפוי</th><th>אורך</th><th>מוטות</th><th>מחיר</th></tr></thead><tbody>' + rows + '</tbody></table>' +
             '<div class="tot">סה״כ <b>' + fmt(poQty(po), 0) + '</b> מוטות' + (po.total_amount != null ? ' · <b>' + money(po.total_amount, po.currency) + '</b>' : '') + '</div>' +
             (po.notes ? '<div style="margin-top:10px">הערה: <b>' + esc(po.notes) + '</b></div>' : '') +
             '<div class="noprint" style="margin-top:20px"><button onclick="window.print()" style="padding:10px 18px;font-size:16px">🖨️ הדפס / שמור PDF</button></div></body></html>';
@@ -851,7 +880,7 @@
             h += '<tr><td class="num">' + esc(po.po_number) + links + '</td><td>' + esc(po.supplier_name || '') + '</td><td>' + originLabel(po.po_type) + '</td>' +
                 '<td>' + statusCell + '</td><td>' + esc(dShort(po.order_date)) + '</td>' +
                 '<td class="' + (isLate(po) ? 'late' : '') + '">' + esc(dShort(po.expected_date) || '—') + (isLate(po) ? '<div class="late">באיחור</div>' : '') + '</td>' +
-                '<td>' + esc(po.customer_order_number || '') + '</td>' +
+                '<td>' + esc(po.customer_order_number || ((po.for_stock || po.po_type !== 'local') ? 'מלאי' : '')) + '</td>' +
                 '<td>' + fmt(poQty(po), 0) + (got ? '<div class="muted">התקבל ' + fmt(got, 0) + '</div>' : '') + '</td>' +
                 '<td>' + (po.total_amount != null ? money(po.total_amount, po.currency) : '—') + (po.landed_cost_ils != null ? '<div class="muted">נחתת ₪' + fmt(po.landed_cost_ils, 0) + '</div>' : '') + '</td>' +
                 '<td>' + perKg + '</td><td style="white-space:nowrap">' +
@@ -933,7 +962,7 @@
                 if (st.view === 'open' && OPEN.indexOf(p.status) < 0) return false;
                 return !q || [p.po_number, p.supplier_name, p.customer_order_number, p.status].join(' ').toLowerCase().indexOf(q) >= 0;
             });
-            if (st.view === 'open') list.sort(function (a, b) { return String(a.expected_date || '9999').localeCompare(String(b.expected_date || '9999')); });
+            list.sort(function (a, b) { var n = function (x) { return parseInt(String(x.po_number || '').replace(/\D/g, ''), 10) || 0; }; return n(b) - n(a); }); // החדשה ראשונה (יורם 15.12)
             h += poTable(list);
         }
         var fid = document.activeElement && document.activeElement.id;
@@ -1066,8 +1095,10 @@
             field('תאריך אספקה צפוי', inp('p.expected_date', p.expected_date || '', 'date')) +
             field('אספקה אל', '<select onchange="KlilPurchase.set(\'p.delivery_to\', this.value)"' + (locked ? ' disabled' : '') + '>' + Object.keys(DELIVER_TO).map(function (k) { return '<option value="' + k + '"' + ((p.delivery_to || 'business') === k ? ' selected' : '') + '>' + DELIVER_TO[k] + '</option>'; }).join('') + '</select>') +
             (p.delivery_to === 'other' ? field('כתובת אספקה', inp('p.delivery_note', p.delivery_note || '', 'text')) : '') +
-            (p.po_type === 'local' ? field('להזמנת לקוח (לא חובה)', '<select onchange="KlilPurchase.set(\'p.customer_order_number\', this.value)"' + (locked ? ' disabled' : '') + '>' +
-                '<option value="">בלי הזמנה (למלאי)</option>' + (function () {
+            (p.po_type === 'local' ? field('ייעוד (חובה)', '<select onchange="KlilPurchase.set(\'p.purpose\', this.value)"' + (locked ? ' disabled' : '') + '><option value=""' + (!p.purpose ? ' selected' : '') + '>בחר</option>' +
+                '<option value="stock"' + (p.purpose === 'stock' ? ' selected' : '') + '>למלאי</option><option value="order"' + (p.purpose === 'order' ? ' selected' : '') + '>להזמנת לקוח</option></select>') : field('ייעוד', '<b>למלאי</b>')) +
+            (p.po_type === 'local' && p.purpose === 'order' ? field('הזמנת לקוח', '<select onchange="KlilPurchase.set(\'p.customer_order_number\', this.value)"' + (locked ? ' disabled' : '') + '>' +
+                '<option value="">בחר הזמנה</option>' + (function () {
                     var list = pickableOrders(), cur = p.customer_order_number || '', has = false;
                     var o = list.map(function (x) { if (x.orderNumber === cur) has = true;
                         return '<option value="' + esc(x.orderNumber) + '"' + (x.orderNumber === cur ? ' selected' : '') + '>' + esc(x.orderNumber + ' · ' + orderCustomer(x) + (x.status ? ' · ' + x.status : '')) + '</option>'; }).join('');
@@ -1232,6 +1263,7 @@
             if (d.p.po_type !== 'local') d.p.customer_order_number = '';
         }
         if (d.kind === 'po' && parts[1] === 'po_type' && v !== 'local') d.p.customer_order_number = '';
+        if (d.kind === 'po' && parts[1] === 'purpose' && v !== 'order') d.p.customer_order_number = '';
         if (d.kind === 'po' && parts[1] === 'customer_order_number') {
             var o = findOrder(v);
             if (o) {
