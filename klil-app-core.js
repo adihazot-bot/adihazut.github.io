@@ -3563,8 +3563,8 @@ const DEFAULT_KLIL_PRICE_ITEMS_META = [
     { key: 'A00', code: 'A00', label: 'בלי ציפוי / מילפיניש (כולל יבוא מחסן)', unitType: 'kg' },
     { key: 'BA00', code: 'BA00', label: 'קורות גדולות מילפיניש', unitType: 'kg' },
     { key: 'BA40', code: 'BA40', label: 'קורות גדולות צבוע', unitType: 'kg' },
-    { key: 'M40', code: 'M40', label: 'מחורץ הייטק צבוע, יח׳ 6 מטר', unitType: 'unit6m' },
-    { key: 'MT40', code: 'MT40', label: 'מסרק טריקה 6 מ׳ אנודייז', unitType: 'unit6m' },
+    { key: 'M40', code: 'M40', label: 'מחורץ הייטק צבוע, יח׳ 6 מ׳', unitType: 'unit6m' },
+    { key: 'MT40', code: 'MT40', label: 'מסרק טריקה יח׳ 6 מ׳ אנודייז', unitType: 'unit6m' },
     { key: 'PASS_IMPORT', code: 'יבוא פסיבציה', label: 'פסיבציה יבוא', unitType: 'kg' },
     { key: 'AN220', code: 'AN220', label: 'אנודייז', unitType: 'kg', keywords: ['אנודייז', 'אנודיז'] }
 ];

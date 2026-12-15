@@ -711,8 +711,8 @@
       { key: "A00", code: "A00", label: "ללא ציפוי / ללא צבע / MF (מילפיניש)", unit: "לק\"ג / יח'", group: "finishes" },
       { key: "BA00", code: "BA00", label: "קורות גדולות ללא ציפוי / ללא צבע / MF", unit: "קורות גדולות", group: "special" },
       { key: "BA40", code: "BA40", label: "קורות גדולות צבוע", unit: "קורות גדולות", group: "special" },
-      { key: "M40", code: "M40", label: "מחורץ הייטק צבוע, יח׳ 6 מטר", unit: "יח' 6 מטר", group: "special" },
-      { key: "MT40", code: "MT40", label: "מסרק טריקה 6 מטר אנודייז", unit: "יח' 6 מטר", group: "special" }
+      { key: "M40", code: "M40", label: "מחורץ הייטק צבוע, יח׳ 6 מ׳", unit: "יח' 6 מטר", group: "special" },
+      { key: "MT40", code: "MT40", label: "מסרק טריקה יח׳ 6 מ׳ אנודייז", unit: "יח' 6 מטר", group: "special" }
     ];
 
     function normalizeLegacyPriceKeys(obj) {
@@ -2144,8 +2144,8 @@
         document.getElementById("pdf-tbody-wood").innerHTML = buildPdfRows(woodItems, customer.row);
 
         const unitItems = [
-          { key: "M40", label: "מחורץ הייטק צבוע, יח׳ 6 מטר (M40)", value: p.M40 },
-          { key: "MT40", label: "מסרק טריקה 6 מטר אנודייז (MT40)", value: p.MT40 }
+          { key: "M40", label: "מחורץ הייטק צבוע, יח׳ 6 מ׳ (M40)", value: p.M40 },
+          { key: "MT40", label: "מסרק טריקה יח׳ 6 מ׳ אנודייז (MT40)", value: p.MT40 }
         ].filter(i => i.value !== null && i.value !== undefined && i.value !== "");
 
         const unitsCard = document.getElementById("pdf-card-units");
