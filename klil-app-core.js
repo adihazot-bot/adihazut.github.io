@@ -9094,6 +9094,7 @@ function renderOrderFormWithQrIntoModal(ord) {
                     <span>${formatIlsMoney(finTotals.totalWithVat)}</span>
                 </div>
             </div>
+            <div style="color:#667781; font-size:0.85rem; margin-top:8px; text-align:right;">המשקל בהזמנה תיאורטי. החיוב לפי משקל בפועל בעת האספקה.</div>
         `;
     }
 
