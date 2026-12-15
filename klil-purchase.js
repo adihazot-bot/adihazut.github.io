@@ -211,8 +211,11 @@
         st.ord.error = '';
         st.ord.res = a.reservations || []; st.ord.pos = a.pos || [];
         st.ord.ships = (b && b.ok) ? (b.rows || []) : [];
+        var c = await rpc('klil_order_line_short', { p_token: token(), p_order: no });
+        if (st.ord.no !== no) return;
+        st.ord.lines = (c && c.ok) ? (c.lines || []) : [];
         st.ord.loaded = true;
-        injectOrderPanel(true); renderDlg();
+        injectOrderPanel(true); fillPaintBack(); renderDlg();
     }
     function availRow(pid, len, state, color) {
         for (var i = 0; i < st.avail.length; i++) {
@@ -365,12 +368,14 @@
         var lines = [], rpo0 = poByNumber(d.no), hasTot = num(d.totalKg) > 0, split = rpo0 ? recvSplit(rpo0, d) : {}, theoM = rpo0 ? recvTheoMap(rpo0, d) : {}, noKg = !hasTot && Object.keys(d.qty).some(function (k) { return num(d.qty[k]) > 0 && !(num(d.kg[k]) > 0); });
         Object.keys(d.qty).forEach(function (k) {
             var q = num(d.qty[k]);
-            if (q > 0) lines.push({ i: Number(k), qty: q, weightKg: hasTot ? (num(split[k]) > 0 ? num(split[k]) : null) : (num(d.kg[k]) > 0 ? num(d.kg[k]) : (num(theoM[k]) > 0 ? num(theoM[k]) : null)) });
+            if (q > 0) lines.push({ i: Number(k), qty: q, overTo: (d.overTo || {})[k] || null, weightKg: hasTot ? (num(split[k]) > 0 ? num(split[k]) : null) : (num(d.kg[k]) > 0 ? num(d.kg[k]) : (num(theoM[k]) > 0 ? num(theoM[k]) : null)) });
         });
         if (!lines.length) { toast('לא סומנו מוטות לקליטה', 'error'); return; }
         var rpo = poByNumber(d.no), rgot = rpo ? receivedPerLine(rpo) : {};
         var overs = rpo ? lines.filter(function (l) { var it = (rpo.items || [])[l.i]; return it && l.qty > num(it.qty) - num(rgot[l.i]); }) : [];
-        if (overs.length && !window.confirm('מתקבל יותר ממה שהוזמן: ' + overs.map(function (l) { var it = rpo.items[l.i]; return (it.cat || it.itemId) + ' עודף ' + fmt(l.qty - (num(it.qty) - num(rgot[l.i])), 0); }).join(', ') + '. העודף נכנס למלאי פנוי ומופיע בדוח הפערים. לקלוט?')) return;
+        var linked = rpo && rpo.customer_order_number;
+        if (linked && overs.some(function (l) { return !l.overTo; })) { toast('צריך לבחור לכל עודף: למלאי פנוי או להזמנה ' + rpo.customer_order_number, 'error'); return; }
+        if (overs.length && !window.confirm('מתקבל יותר ממה שהוזמן: ' + overs.map(function (l) { var it = rpo.items[l.i]; return (it.cat || it.itemId) + ' עודף ' + fmt(l.qty - (num(it.qty) - num(rgot[l.i])), 0) + (linked ? (l.overTo === 'order' ? ' (להזמנה ' + rpo.customer_order_number + ', הכמות בה תעלה)' : ' (למלאי פנוי)') : ''); }).join(', ') + '. העודף מופיע בדוח הפערים. לקלוט?')) return;
         if (noKg && !window.confirm('לא נרשם משקל בפועל (כולל או בשורה). בשורות בלי משקל ייקלט המשקל המחושב. לקלוט?')) return;
         st.busy = true; renderDlg();
         var r = await rpc('klil_po_receive', { p_token: token(), p_po: d.no, p_lines: lines });
@@ -427,6 +432,162 @@
         if (errs.length) toast('חלק מהשמירות לא נשמרו. ' + errs.join(' | '), 'error');
         else { toast('המלאי נשמר להזמנה ' + d.orderNo, 'success'); st.dlg = null; }
         renderDlg(); loadAvail(); loadOrder(d.orderNo);
+    }
+    // ---------- חוסר: קודם השלמה ממלאי פנוי, ורק אם אין, הורדת כמות בשורה עם סיבה (יורם 15.12) ----------
+    async function openReduce(orderNo) {
+        var o = findOrder(orderNo); if (!o) { toast('ההזמנה לא נמצאה', 'error'); return; }
+        st.dlg = { kind: 'reduce', orderNo: o.orderNumber, lines: null, qty: {}, reason: '' };
+        renderDlg();
+        var r = await rpc('klil_order_line_short', { p_token: token(), p_order: o.orderNumber });
+        if (!st.dlg || st.dlg.kind !== 'reduce') return;
+        if (!r || !r.ok) { st.dlg.error = reasonText(r); renderDlg(); return; }
+        st.dlg.lines = r.lines || [];
+        renderDlg();
+    }
+    function reduceHtml() {
+        var d = st.dlg;
+        var h = '<h3>✂️ הורדת כמות בשורה · ' + esc(d.orderNo) + '</h3>' +
+            '<div class="muted">קודם משלימים ממלאי פנוי ב"📌 שמירת מלאי". רק כשאין מלאי פנוי אפשר להוריד את הכמות. המחיר והמשקל של השורה יורדים איתה, והכמות המקורית נשמרת.</div>';
+        if (d.error) return h + '<div class="warn">' + esc(d.error) + '</div>' + busyBtns('סגור', 'close');
+        if (!d.lines) return h + '<div class="muted">טוען…</div>';
+        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>הוזמן</th><th>שמור להזמנה</th><th>חסר</th><th>מלאי פנוי</th><th>כמות חדשה</th></tr></thead><tbody>';
+        d.lines.forEach(function (x) {
+            var i = x.i, can = num(x.canReduce), free = num(x.freeRaw) + num(x.freePainted);
+            var cell;
+            if (can > 0) cell = '<input type="number" min="' + num(x.minQty) + '" max="' + (num(x.qty) - 1) + '" step="1" style="width:80px" value="' + esc(d.qty[i] == null ? '' : d.qty[i]) + '" placeholder="' + num(x.qty) + '" onchange="KlilPurchase.dlgReduceQty(' + i + ',this.value)"><div class="muted">אפשר עד ' + fmt(x.minQty, 0) + '</div>';
+            else if (num(x.short) > 0 && free > 0) cell = '<span class="warn" style="margin:0">יש מלאי פנוי: להשלים ב"שמירת מלאי"</span>';
+            else cell = '<span class="muted">' + (num(x.short) > 0 ? 'לא ניתן' : 'אין חוסר') + '</span>';
+            h += '<tr><td><b>' + esc(x.cat || '') + '</b>' + (x.originalQty != null ? '<div class="muted">במקור ' + fmt(x.originalQty, 0) + '</div>' : '') + '</td>' +
+                '<td>' + fmt(x.qty, 0) + '</td><td>' + fmt(x.held, 0) + '</td><td>' + (num(x.short) > 0 ? '<b class="neg">' + fmt(x.short, 0) + '</b>' : '0') + '</td>' +
+                '<td>' + (free > 0 ? fmt(x.freeRaw, 0) + ' גולמי' + (num(x.freePainted) > 0 ? ', ' + fmt(x.freePainted, 0) + ' צבוע' : '') : '0') + '</td><td>' + cell + '</td></tr>';
+        });
+        h += '</tbody></table></div>';
+        h += '<label>סיבה (חובה)<textarea id="klilReduceReason" rows="2" style="width:100%;box-sizing:border-box" oninput="KlilPurchase.dlgReduceReason(this.value)">' + esc(d.reason || '') + '</textarea></label>';
+        return h + busyBtns('✂️ הורד כמות', 'doReduce', 'org');
+    }
+    async function doReduce() {
+        var d = st.dlg; if (!d || st.busy || !d.lines) return;
+        var jobs = d.lines.filter(function (x) { return d.qty[x.i] != null && d.qty[x.i] !== '' && num(d.qty[x.i]) < num(x.qty); });
+        if (!jobs.length) { toast('לא נרשמה כמות חדשה באף שורה', 'error'); return; }
+        var bad = jobs.filter(function (x) { return num(d.qty[x.i]) < num(x.minQty); });
+        if (bad.length) { toast('אפשר להוריד רק עד: ' + bad.map(function (x) { return x.cat + ' ' + fmt(x.minQty, 0); }).join(', '), 'error'); return; }
+        if (String(d.reason || '').trim().length < 3) { toast('חובה לרשום סיבה', 'error'); return; }
+        if (!window.confirm('להוריד כמות בהזמנה ' + d.orderNo + ': ' + jobs.map(function (x) { return x.cat + ' ' + fmt(x.qty, 0) + ' ← ' + fmt(d.qty[x.i], 0); }).join(', ') + '. המחיר והמשקל של השורה יירדו בהתאם. להמשיך?')) return;
+        st.busy = true; renderDlg();
+        var errs = [];
+        for (var j = 0; j < jobs.length; j++) {
+            var x = jobs[j];
+            var r = await rpc('klil_order_line_reduce', { p_token: token(), p_order: d.orderNo, p_line: Number(x.i), p_new: num(d.qty[x.i]), p_reason: String(d.reason).trim() });
+            if (!r || !r.ok) errs.push(x.cat + ': ' + reasonText(r));
+        }
+        st.busy = false;
+        var no = d.orderNo;
+        if (errs.length) { toast('חלק מהשורות לא עודכנו. ' + errs.join(' | '), 'error'); renderDlg(); }
+        else { toast('הכמות עודכנה בהזמנה ' + no, 'success'); st.dlg = null; renderDlg(); }
+        try { if (typeof refreshSupplierOrdersNow === 'function') await refreshSupplierOrdersNow(false); } catch (e) {}
+        try { var ov = document.getElementById('largeOrderViewEditOverlay'); if (ov && ov.style.display !== 'none' && typeof openLargeOrderViewEditModal === 'function') openLargeOrderViewEditModal(no); } catch (e) {}
+        loadOrder(no);
+    }
+    // מלאי לכל שורה בטופס ההזמנה (צפה בטופס הזמנה): הוזמן / שמור / חסר. במסך בלבד (יורם 15.12)
+    async function formStock(no) {
+        var body = document.getElementById('excelModalBody'); if (!body || !no) return;
+        var old = document.getElementById('klilFormStock'); if (old) old.remove();
+        var r = await rpc('klil_order_line_short', { p_token: token(), p_order: no });
+        body = document.getElementById('excelModalBody');
+        if (!body || !r || !r.ok || !(r.lines || []).length) return;
+        var anyShort = r.lines.some(function (x) { return num(x.short) > 0; });
+        var h = '<div id="klilFormStock" class="klil-screen-only" style="margin-top:10px;border:1.5px solid ' + (anyShort ? '#b91c1c' : '#166534') + ';border-radius:8px;padding:8px;background:#fff">' +
+            '<b style="color:#002060">📦 מלאי להזמנה ' + esc(no) + '</b> <span style="color:#667781;font-size:0.82rem">(לא מודפס)</span>' +
+            '<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:0.85rem"><thead><tr>' +
+            ['פרופיל', 'הוזמן', 'שמור להזמנה', 'חסר', 'מלאי פנוי'].map(function (t) { return '<th style="border:1px solid #ccc;padding:3px;background:#002060;color:#fff">' + t + '</th>'; }).join('') + '</tr></thead><tbody>';
+        r.lines.forEach(function (x) {
+            var free = num(x.freeRaw) + num(x.freePainted), sh = num(x.short);
+            var td = function (v, st) { return '<td style="border:1px solid #ccc;padding:3px;text-align:center' + (st || '') + '">' + v + '</td>'; };
+            h += '<tr>' + td('<b>' + esc(x.cat || '') + '</b>') + td(fmt(x.qty, 0)) + td(fmt(num(x.held), 0)) +
+                td(sh > 0 ? fmt(sh, 0) : '0', sh > 0 ? ';color:#b91c1c;font-weight:bold' : ';color:#166534') + td(free > 0 ? fmt(free, 0) : '0') + '</tr>';
+        });
+        h += '</tbody></table></div>';
+        var tmp = document.createElement('div'); tmp.innerHTML = h;
+        body.appendChild(tmp.firstChild);
+    }
+    // ---------- עמודת "מהמצבעה" בחלון ההזמנה, ומשקל בפועל לכל שורה (יורם 15.12) ----------
+    function paintBackCell(idx) {
+        var x = (st.ord.lines || []).filter(function (l) { return Number(l.i) === Number(idx); })[0];
+        if (!x || (!num(x.sent) && !num(x.paintBack))) return '<span style="color:#94a3b8">—</span>';
+        var back = num(x.paintBack), q = num(x.qty), atShop = Math.max(0, num(x.sent) - back);
+        var h = '<b>' + fmt(back, 0) + '</b>';
+        if (back < q) h += '<div style="color:#b91c1c;font-weight:bold;font-size:0.8rem">חסר ' + fmt(q - back, 0) + '</div>';
+        else if (back > q) h += '<div style="color:#1d4ed8;font-weight:bold;font-size:0.8rem">עודף ' + fmt(back - q, 0) + '</div>';
+        else h += '<div style="color:#166534;font-size:0.8rem">✓ הכול</div>';
+        if (atShop > 0) h += '<div style="color:#667781;font-size:0.75rem">' + fmt(atShop, 0) + ' עוד במצבעה</div>';
+        return h;
+    }
+    function fillPaintBack() {
+        var ov = document.getElementById('largeOrderViewEditOverlay');
+        if (!ov || ov.style.display === 'none') return;
+        ov.querySelectorAll('td.klil-paintback').forEach(function (td) {
+            var html = paintBackCell(td.getAttribute('data-line'));
+            if (td.__html !== html) { td.innerHTML = html; td.__html = html; }
+        });
+    }
+    function openWeights(no) {
+        var o = findOrder(no); if (!o) { toast('ההזמנה לא נמצאה', 'error'); return; }
+        st.dlg = { kind: 'weights', orderNo: o.orderNumber, kg: {} };
+        renderDlg();
+        if (st.ord.no !== o.orderNumber || !st.ord.lines) loadOrder(o.orderNumber);
+    }
+    function weightsHtml() {
+        var d = st.dlg, lines = st.ord.no === d.orderNo ? st.ord.lines : null;
+        var h = '<h3>⚖️ משקל בפועל · ' + esc(d.orderNo) + '</h3>' +
+            '<div class="muted">המשקל בפועל נכנס מהקליטה במצבעה. אפשר לתקן אותו כאן. החיוב לפי המשקל הסופי: משקל × מחיר לק״ג.</div>';
+        if (!lines) return h + '<div class="muted">טוען…</div>';
+        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>כמות</th><th>מהמצבעה</th><th>משקל מחושב</th><th>משקל עכשיו</th><th>משקל חדש</th><th>סה״כ שורה</th></tr></thead><tbody>';
+        lines.forEach(function (x) {
+            var i = x.i, src = x.weightManual ? 'ידני' : (num(x.actualKg) > 0 ? 'מהמצבעה' : 'מחושב');
+            var nv = d.kg[i], w = nv != null && nv !== '' ? num(nv) : num(x.weight);
+            var total = x.unitType === 'kg' && x.unitPrice != null ? fmt(w * num(x.unitPrice), 2) + ' ₪' : '—';
+            h += '<tr><td><b>' + esc(x.cat || '') + '</b></td><td>' + fmt(x.qty, 0) + '</td><td>' + paintBackCell(i) + '</td>' +
+                '<td>' + fmt(x.theoKg, 1) + '</td><td><b>' + fmt(x.weight, 1) + '</b><div class="muted">' + src + '</div></td>' +
+                '<td><input type="number" min="0" step="0.1" style="width:90px" value="' + esc(nv == null ? '' : nv) + '" placeholder="' + fmt(x.weight, 1) + '" onchange="KlilPurchase.dlgWeight(' + i + ',this.value)">' +
+                (x.weightManual ? ' <button class="u-btn sm" title="חזרה למשקל מהמצבעה" onclick="KlilPurchase.weightReset(' + i + ')">↺</button>' : '') + '</td>' +
+                '<td>' + total + '</td></tr>';
+        });
+        h += '</tbody></table></div>';
+        return h + busyBtns('💾 שמור משקלים', 'doWeights', 'go');
+    }
+    async function saveWeight(no, i, kg) {
+        var r = await rpc('klil_order_line_set_weight', { p_token: token(), p_order: no, p_line: Number(i), p_kg: kg });
+        return (r && r.ok) ? '' : reasonText(r);
+    }
+    async function afterWeights(no) {
+        try { if (typeof refreshSupplierOrdersNow === 'function') await refreshSupplierOrdersNow(false); } catch (e) {}
+        try { var ov = document.getElementById('largeOrderViewEditOverlay'); if (ov && ov.style.display !== 'none' && typeof openLargeOrderViewEditModal === 'function') openLargeOrderViewEditModal(no); } catch (e) {}
+        loadOrder(no);
+    }
+    async function doWeights() {
+        var d = st.dlg; if (!d || st.busy) return;
+        var lines = st.ord.lines || [];
+        var jobs = lines.filter(function (x) { var v = d.kg[x.i]; return v != null && v !== '' && num(v) > 0 && Math.abs(num(v) - num(x.weight)) > 0.0005; });
+        if (!jobs.length) { toast('לא שונה משקל באף שורה', 'error'); return; }
+        if (!window.confirm('לשנות משקל בהזמנה ' + d.orderNo + ': ' + jobs.map(function (x) { return x.cat + ' ' + fmt(x.weight, 1) + ' ← ' + fmt(d.kg[x.i], 1) + ' ק״ג'; }).join(', ') + '. המחיר של השורה ישתנה לפי המשקל. להמשיך?')) return;
+        st.busy = true; renderDlg();
+        var errs = [];
+        for (var j = 0; j < jobs.length; j++) { var e = await saveWeight(d.orderNo, jobs[j].i, num(d.kg[jobs[j].i])); if (e) errs.push(jobs[j].cat + ': ' + e); }
+        st.busy = false;
+        var no = d.orderNo;
+        if (errs.length) { toast('חלק מהשורות לא נשמרו. ' + errs.join(' | '), 'error'); renderDlg(); }
+        else { toast('המשקל עודכן בהזמנה ' + no, 'success'); st.dlg = null; renderDlg(); }
+        afterWeights(no);
+    }
+    async function weightReset(i) {
+        var d = st.dlg; if (!d || st.busy) return;
+        var x = (st.ord.lines || []).filter(function (l) { return Number(l.i) === Number(i); })[0];
+        if (!window.confirm('להחזיר את ' + (x ? x.cat : 'השורה') + ' למשקל מהמצבעה (או למחושב אם לא נקלט)?')) return;
+        st.busy = true; renderDlg();
+        var e = await saveWeight(d.orderNo, i, null);
+        st.busy = false; delete d.kg[i];
+        if (e) toast('לא נשמר: ' + e, 'error'); else toast('הוחזר למשקל מהמצבעה', 'success');
+        renderDlg(); afterWeights(d.orderNo);
     }
     async function release(id) {
         if (st.busy) return;
@@ -989,6 +1150,8 @@
             '<div class="u-bar" style="justify-content:space-between;margin-bottom:6px"><b style="color:#002060">📦 מלאי, רכש ויציאה להזמנה הזו</b><span>' +
             '<button class="u-btn sm" onclick="KlilPurchase.newPo(\'' + jsq(no) + '\')">🛒 הזמנת רכש מקומית</button> ' +
             '<button class="u-btn sm" onclick="KlilPurchase.reserve(\'' + jsq(no) + '\')">📌 שמירת מלאי</button> ' +
+            '<button class="u-btn sm" onclick="KlilPurchase.reduce(\'' + jsq(no) + '\')">✂️ הורדת כמות</button> ' +
+            '<button class="u-btn sm" onclick="KlilPurchase.weights(\'' + jsq(no) + '\')">⚖️ משקל בפועל</button> ' +
             '<button class="u-btn sm org" onclick="KlilPurchase.ship(\'' + jsq(no) + '\')">🚚 יציאה ללקוח</button></span></div>';
         if (o.error) return h + '<div class="warn">' + esc(o.error) + '</div></div>';
         if (!o.loaded) return h + '<div class="muted">טוען…</div></div>';
@@ -1049,6 +1212,7 @@
         obs = new MutationObserver(function () {
             var ov = document.getElementById('largeOrderViewEditOverlay');
             if (ov && ov.style.display !== 'none' && !ov.querySelector('#klilOrderPurchase')) injectOrderPanel(true);
+            if (ov && ov.style.display !== 'none' && ov.querySelector('td.klil-paintback:empty')) fillPaintBack();
         });
         obs.observe(document.body, { childList: true, subtree: true });
     }
@@ -1064,7 +1228,7 @@
             document.body.appendChild(el);
         }
         var k = st.dlg.kind;
-        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : shipHtml();
+        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : shipHtml();
         var focusId = document.activeElement && document.activeElement.id;
         el.innerHTML = '<div class="box klil-pur">' + inner + '</div>';
         if (focusId) { var f = document.getElementById(focusId); if (f) try { f.focus(); } catch (e) {} }
@@ -1182,7 +1346,11 @@
             h += '<tr><td><b>' + esc(it.cat || it.itemId || '') + '</b><div class="muted">' + esc(it.desc || '') + ' · ' + fmt(it.length || 6, 1) + ' מ׳</div></td>' +
                 '<td>' + (skr ? '<b>' + esc(skr.supplier_code) + '</b>' : '<span class="muted">—</span>') + '</td>' +
                 '<td><b>' + esc(it.color || 'גולמי') + '</b></td><td>' + fmt(it.qty, 0) + '</td><td>' + fmt(got[i] || 0, 0) + '</td>' +
-                '<td>' + (left > 0 ? '<input type="number" min="0" step="1" style="width:80px" value="' + esc(d.qty[i]) + '" onchange="KlilPurchase.dlgQty(' + i + ',this.value)">' + (num(d.qty[i]) > left ? '<div class="warn" style="margin:2px 0 0">עודף ' + fmt(num(d.qty[i]) - left, 0) + '</div>' : '') : '✓') + '</td>' +
+                '<td>' + (left > 0 ? '<input type="number" min="0" step="1" style="width:80px" value="' + esc(d.qty[i]) + '" onchange="KlilPurchase.dlgQty(' + i + ',this.value)">' + (num(d.qty[i]) > left ? '<div class="warn" style="margin:2px 0 0">עודף ' + fmt(num(d.qty[i]) - left, 0) + '</div>' +
+                    (po.customer_order_number ? '<select style="margin-top:2px" onchange="KlilPurchase.dlgOverTo(' + i + ',this.value)">' +
+                        '<option value=""' + (!(d.overTo || {})[i] ? ' selected' : '') + '>העודף: לבחור</option>' +
+                        '<option value="stock"' + ((d.overTo || {})[i] === 'stock' ? ' selected' : '') + '>למלאי פנוי</option>' +
+                        '<option value="order"' + ((d.overTo || {})[i] === 'order' ? ' selected' : '') + '>להזמנה ' + esc(po.customer_order_number) + '</option></select>' : '') : '') : '✓') + '</td>' +
                 '<td>' + (left > 0 ? (hasTot ? '<span class="muted">' + (split[i] ? fmt(split[i], 1) + ' ק״ג (מהכולל)' : '—') + '</span>' : '<input type="number" min="0" step="0.1" style="width:90px" value="' + esc(d.kg[i] || '') + '" placeholder="' + (theo ? fmt(theo, 1) : '') + '" onchange="KlilPurchase.dlgKg(' + i + ',this.value)"> ק״ג') : '') + '</td></tr>';
         });
         h += '</tbody></table></div>';
@@ -1319,6 +1487,11 @@
         skuForPo: function (supId, items) { return poMissing(supId, items); },
         gaps: openGaps, doClose: doClose, doCarry: doCarry, closeNote: function (v) { if (st.dlg && st.dlg.kind === 'gaps') st.dlg.note = v; },
         reserve: openReserve, doReserve: doReserve, release: release,
+        reduce: openReduce, doReduce: doReduce, formStock: formStock,
+        weights: openWeights, doWeights: doWeights, weightReset: weightReset, paintBackCell: paintBackCell,
+        dlgWeight: function (i, v) { if (st.dlg) { st.dlg.kg[i] = v === '' ? '' : Math.max(0, num(v)); renderDlg(); } },
+        dlgReduceQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = v === '' ? '' : Math.max(0, Math.floor(num(v))); renderDlg(); } },
+        dlgReduceReason: function (v) { if (st.dlg) st.dlg.reason = v; },
         ship: openShip, doShip: doShip,
         close: function () { if (!st.busy) { st.dlg = null; renderDlg(); } },
         set: setPath,
@@ -1351,6 +1524,7 @@
             renderDlg();
         },
         removeItem: function (i) { var d = st.dlg; if (d && d.kind === 'po' && !d.locked) { d.p.items.splice(i, 1); renderDlg(); } },
+        dlgOverTo: function (i, v) { if (st.dlg) { st.dlg.overTo = st.dlg.overTo || {}; st.dlg.overTo[i] = v || null; } },
         dlgQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = Math.max(0, Math.floor(num(v))); renderDlg(); } },
         dlgKg: function (i, v) { if (st.dlg) { st.dlg.kg[i] = num(v); renderDlg(); } },
         dlgTotalKg: function (v) { if (st.dlg) { st.dlg.totalKg = num(v) > 0 ? num(v) : ''; renderDlg(); } },
