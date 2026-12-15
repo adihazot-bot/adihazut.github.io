@@ -308,6 +308,8 @@
         if (p.purpose !== 'stock' && p.purpose !== 'order') { toast('צריך לבחור ייעוד: למלאי או להזמנת לקוח', 'error'); return; }
         if (p.purpose === 'order' && !String(p.customer_order_number || '').trim()) { toast('צריך לבחור את הזמנת הלקוח', 'error'); return; }
         if (!p.id) { var gaps = poOpenGaps(p); if (gaps.length) { toast('אי אפשר לפתוח את הזמנת הרכש. חסר: ' + gaps.join('; '), 'error'); return; } }
+        var noColor = d.locked ? [] : p.items.filter(function (x) { return x.coat === 'c' && !String(x.color || '').trim(); });
+        if (noColor.length) { toast('נבחר "בצבע" בלי קוד צבע: ' + noColor.map(function (x) { return x.cat || x.itemId; }).join(', '), 'error'); return; }
         if (!d.locked && p.items.some(function (x) { return x.ptype === 'kg' && x.price !== '' && !(lineKg(x) > 0); })) { toast('מחיר לק״ג צריך פרופיל עם משקל בקטלוג', 'error'); return; }
         var body = {
             id: p.id || null, supplier_id: p.supplier_id, po_type: p.po_type, currency: p.currency,
@@ -366,6 +368,9 @@
             if (q > 0) lines.push({ i: Number(k), qty: q, weightKg: num(d.kg[k]) > 0 ? num(d.kg[k]) : null });
         });
         if (!lines.length) { toast('לא סומנו מוטות לקליטה', 'error'); return; }
+        var rpo = poByNumber(d.no), rgot = rpo ? receivedPerLine(rpo) : {};
+        var overs = rpo ? lines.filter(function (l) { var it = (rpo.items || [])[l.i]; return it && l.qty > num(it.qty) - num(rgot[l.i]); }) : [];
+        if (overs.length && !window.confirm('מתקבל יותר ממה שהוזמן: ' + overs.map(function (l) { var it = rpo.items[l.i]; return (it.cat || it.itemId) + ' עודף ' + fmt(l.qty - (num(it.qty) - num(rgot[l.i])), 0); }).join(', ') + '. העודף נכנס למלאי פנוי ומופיע בדוח הפערים. לקלוט?')) return;
         if (lines.some(function (l) { return !l.weightKg; }) &&
             !window.confirm('בחלק מהשורות לא נרשם משקל בפועל. בלי משקל אי אפשר לחשב עלות לק"ג נכונה. לקלוט בכל זאת?')) return;
         st.busy = true; renderDlg();
@@ -622,8 +627,8 @@
         catalog().forEach(function (x) {
             if (!x.cat) return;
             var c = normCode(x.cat);
-            if (!rowsByCode[c]) { if (x.inactive) return; rowsByCode[c] = { code: x.cat, desc: x.desc || '', inCat: true, inactive: false }; }
-            else { rowsByCode[c].inCat = true; if (!rowsByCode[c].desc) rowsByCode[c].desc = x.desc || ''; }
+            if (!rowsByCode[c]) { if (x.inactive) return; rowsByCode[c] = { code: x.cat, desc: x.desc || '', inCat: true, inactive: false, pid: x.id }; }
+            else { rowsByCode[c].inCat = true; if (!rowsByCode[c].pid) rowsByCode[c].pid = x.id; if (!rowsByCode[c].desc) rowsByCode[c].desc = x.desc || ''; }
         });
         var q = normCode(k.q);
         var list = Object.keys(rowsByCode).sort().map(function (c) { return rowsByCode[c]; }).filter(function (r) {
@@ -638,13 +643,14 @@
             '<input id="klilSkuQ" type="text" placeholder="חיפוש מק״ט, תיאור או מק״ט ספק" value="' + esc(k.q) + '" oninput="KlilPurchase.skuFilter(\'q\', this.value)" style="min-width:220px">' +
             '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + (k.onlyNoCat ? ' checked' : '') + ' onchange="KlilPurchase.skuFilter(\'onlyNoCat\', this.checked)"> רק מק״טים שלא בקטלוג</label>' +
             '<button class="u-btn" onclick="KlilPurchase.skuReload()">🔄</button></div>';
-        h += '<div class="wrap"><table class="sku-mx"><thead><tr><th>מק״ט שלנו</th><th>תיאור</th>' +
+        h += '<div class="wrap"><table class="sku-mx"><thead><tr><th>תמונה</th><th>מק״ט שלנו</th><th>תיאור</th>' +
             sups.map(function (s) { return '<th>' + esc(s.name) + '</th>'; }).join('') + '</tr></thead><tbody>';
-        if (!list.length) h += '<tr><td colspan="' + (2 + sups.length) + '" class="empty">אין פרופילים שמתאימים</td></tr>';
+        if (!list.length) h += '<tr><td colspan="' + (3 + sups.length) + '" class="empty">אין פרופילים שמתאימים</td></tr>';
         var cell = k.cell;
         list.slice(0, 400).forEach(function (r) {
             var c = normCode(r.code);
-            h += '<tr><td><b>' + esc(r.code) + '</b></td><td>' + esc(r.desc) + (r.inactive ? ' <span class="muted">(לא פעיל)</span>' : '') + (!r.inCat ? ' <span class="neg">לא בקטלוג</span>' : '') + '</td>';
+            var pim = r.pid ? poImg(r.pid) : '';
+            h += '<tr><td>' + (pim ? '<img src="' + esc(pim) + '" alt="" style="width:28px;height:28px;object-fit:contain;border:1px solid #eee;border-radius:4px;background:#fff">' : '') + '</td><td><b>' + esc(r.code) + '</b></td><td>' + esc(r.desc) + (r.inactive ? ' <span class="muted">(לא פעיל)</span>' : '') + (!r.inCat ? ' <span class="neg">לא בקטלוג</span>' : '') + '</td>';
             sups.forEach(function (s) {
                 var m = byKey[c + '|' + Number(s.id)];
                 var editing = cell && normCode(cell.our) === c && Number(cell.sup) === Number(s.id);
@@ -1151,7 +1157,6 @@
         if (p.po_type === 'local' && c.priced) {
             var vat = r2(c.total * 0.18);
             h += '<div class="po-tots">' +
-                (c.kg > 0 ? '<div class="tot-box"><span>מחיר ממוצע לק״ג</span><b>' + esc(money(r2(c.total / c.kg), p.currency)) + '</b></div>' : '') +
                 '<div class="tot-box"><span>סה״כ לפני מע״מ</span><b>' + esc(money(c.total, p.currency)) + '</b></div>' +
                 '<div class="tot-box"><span>מע״מ 18%</span><b>' + esc(money(vat, p.currency)) + '</b></div>' +
                 '<div class="tot-box grand"><span>סה״כ כולל מע״מ</span><b>' + esc(money(r2(c.total + vat), p.currency)) + '</b></div></div>';
@@ -1190,7 +1195,7 @@
             h += '<tr><td><b>' + esc(it.cat || it.itemId || '') + '</b><div class="muted">' + esc(it.desc || '') + ' · ' + fmt(it.length || 6, 1) + ' מ׳</div></td>' +
                 '<td>' + (skr ? '<b>' + esc(skr.supplier_code) + '</b>' : '<span class="muted">—</span>') + '</td>' +
                 '<td><b>' + esc(it.color || 'גולמי') + '</b></td><td>' + fmt(it.qty, 0) + '</td><td>' + fmt(got[i] || 0, 0) + '</td>' +
-                '<td>' + (left > 0 ? '<input type="number" min="0" max="' + left + '" step="1" style="width:80px" value="' + esc(d.qty[i]) + '" onchange="KlilPurchase.dlgQty(' + i + ',this.value)">' : '✓') + '</td>' +
+                '<td>' + (left > 0 ? '<input type="number" min="0" step="1" style="width:80px" value="' + esc(d.qty[i]) + '" onchange="KlilPurchase.dlgQty(' + i + ',this.value)">' + (num(d.qty[i]) > left ? '<div class="warn" style="margin:2px 0 0">עודף ' + fmt(num(d.qty[i]) - left, 0) + '</div>' : '') : '✓') + '</td>' +
                 '<td>' + (left > 0 ? '<input type="number" min="0" step="0.1" style="width:90px" value="' + esc(d.kg[i] || '') + '" placeholder="' + (theo ? fmt(theo, 1) : '') + '" onchange="KlilPurchase.dlgKg(' + i + ',this.value)"> ק״ג' : '') + '</td></tr>';
         });
         h += '</tbody></table></div>';

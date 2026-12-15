@@ -380,7 +380,37 @@
         if (f.item.action) { // כפתור פעולה (פותח חלון): הסימון נשאר על הרשימה של אותו מסך
             for (var a = 0; a < f.sec.items.length; a++) if (!f.sec.items[a].action && f.sec.items[a].tab === f.item.tab) { st.current = f.sec.items[a].key; break; }
         }
+        saveLast();
         render();
+    }
+    // ---------- רענון הדף חוזר לאותו מסך ----------
+    var LAST_KEY = 'klil_admin_nav_last_v1';
+    function saveLast() {
+        try { if (st.current) window.sessionStorage.setItem(LAST_KEY, st.current); } catch (e) {}
+    }
+    function adminSignedIn() {
+        try { if (typeof currentLoggedCustomer !== 'undefined' && currentLoggedCustomer && currentLoggedCustomer.isAdmin) return true; } catch (e) {}
+        return false;
+    }
+    function restoreLast() {
+        var key = null;
+        try { key = window.sessionStorage.getItem(LAST_KEY); } catch (e) {}
+        var f = key && findItem(key);
+        if (!f || f.item.action) { st.restored = true; return; }
+        var tries = 0;
+        (function attempt() {
+            // מחכים שהאתר יטען את המנהל המחובר ואת מסך הניהול
+            if (adminSignedIn() && typeof window.openProfileManager === 'function' && document.getElementById('profileManagerOverlay')) {
+                try {
+                    var ov = document.getElementById('profileManagerOverlay');
+                    if (!ov || ov.style.display === 'none' || !ov.style.display) window.openProfileManager(f.item.tab);
+                    if (mount()) go(key);
+                } catch (e) {}
+                st.restored = true;
+                return;
+            }
+            if (++tries < 60) setTimeout(attempt, 250); else st.restored = true;
+        })();
     }
     function toggle(secKey) {
         st.open[secKey] = !st.open[secKey];
@@ -393,7 +423,7 @@
         if (cur && cur.item.tab === tab) { render(); return; }
         var t = tab === 'form' ? 'list' : tab;
         for (var i = 0; i < SECTIONS.length; i++) for (var j = 0; j < SECTIONS[i].items.length; j++) {
-            if (SECTIONS[i].items[j].tab === t && !SECTIONS[i].items[j].action) { st.current = SECTIONS[i].items[j].key; render(); return; }
+            if (SECTIONS[i].items[j].tab === t && !SECTIONS[i].items[j].action) { st.current = SECTIONS[i].items[j].key; saveLast(); render(); return; }
         }
     }
     function wrapSwitch() {
@@ -537,9 +567,11 @@
             if (++tries < 40) setTimeout(tryMount, 250);
         })();
         // מודולים מוסיפים לשוניות ומונים אחרי הטעינה: מרעננים את התפריט
+        restoreLast();
         setInterval(function () {
             var ov = document.getElementById('profileManagerOverlay');
-            if (!ov || ov.style.display === 'none') return;
+            // מסך הניהול נסגר: רענון אחרי זה נשאר בחלון הראשי
+            if (!ov || ov.style.display === 'none') { if (st.restored) { try { window.sessionStorage.removeItem(LAST_KEY); } catch (e) {} } return; }
             wrapSwitch();
             render();
         }, 1500);
