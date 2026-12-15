@@ -487,6 +487,9 @@
         if (respToastMax >= 0 && maxId > respToastMax) {
             var x = unseen[0];
             toast('📨 ' + (x.business_name || '') + ' ' + (KIND[x.kind] || '') + ' את הצעה ' + x.quote_number, 'info');
+            // לקוח אישר/דחה: הרשימה נטענת מחדש מיד, כדי שההצעה תעבור להיסטוריה בלי לחכות (יורם 15.12.2026)
+            respToastMax = Math.max(respToastMax, maxId, 0);
+            setTimeout(function () { bgRefresh(true); }, 0);
         }
         respToastMax = Math.max(respToastMax, maxId, 0);
         updateNavBadge();
@@ -691,7 +694,7 @@
         document.getElementById('mgrTabQuotesBtn').classList.add('active');
         document.getElementById('mgrTabQuotes').style.display = 'block';
         render();
-        if (!st.loaded) refresh();
+        if (!st.loaded) refresh(); else bgRefresh(true);
     }
     function wrapSwitch() {
         var orig = window.switchMgrTab;
@@ -1049,16 +1052,16 @@
         _state: st
     };
 
-    async function bgRefresh() {
+    async function bgRefresh(listOnly) {
         if (!token() || st.loading || document.hidden) return;
         var r = await rpc('klil_quotes_list', { p_token: token() });
         if (r && r.ok) { st.rows = r.rows || []; st.loaded = true; updateNavBadge(); }
-        await loadResp();
+        if (!listOnly) await loadResp();
         if (!st.edit && r && r.ok) render();
     }
     setTimeout(bgRefresh, 4000);
     setInterval(bgRefresh, 120000);
-    setInterval(function () { if (!document.hidden && token()) loadResp().then(function () { if (!st.edit && st.loaded) render(); }); }, 45000);
+    setInterval(function () { if (!document.hidden && token()) loadResp().then(function () { if (!st.edit && st.loaded) render(); }); }, 20000);
     setInterval(updateNavBadge, 60000);
     function boot() { wrapSwitch(); ensureUi(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
