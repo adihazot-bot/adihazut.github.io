@@ -339,9 +339,13 @@
         if (!force && snapReady && (dirty || pushing)) return false;
         refreshing = true;
         try {
-            var rc = await rpc('klil_admin_list_customers', { p_token: tok });
+            // שתי הרשימות נטענות במקביל, לא אחת אחרי השנייה
+            var both = await Promise.all([
+                rpc('klil_admin_list_customers', { p_token: tok }),
+                rpc('klil_admin_list_admins', { p_token: tok })
+            ]);
+            var rc = both[0], ra = both[1];
             if (rc.data && rc.data.ok === false && rc.data.reason === 'auth') { forceLocalLogout(); return false; }
-            var ra = await rpc('klil_admin_list_admins', { p_token: tok });
             if (snapReady && (dirty || pushing)) return false; // בזמן המשיכה נעשה שינוי מקומי: לא דורסים אותו
             var changed = false;
             if (rc.data && rc.data.ok && Array.isArray(rc.data.customers)) {
