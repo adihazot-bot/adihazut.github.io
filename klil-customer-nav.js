@@ -195,7 +195,6 @@
         return '<img class="kcp-logo" src="klil-logo-header.png" alt="קליל גולן">' +
             '<div class="kcp-title"><b>' + esc(c.businessName || c.username || '') + ' · מערכת הזמנות</b>' +
             '<span>' + (bits.join(' · ') || 'קליל גולן · פרגולות, גדרות, שערים') + '</span></div>' +
-            '<button type="button" class="kcp-btn" data-kcp="switch">🔁 החלף שם משתמש</button>' +
             '<button type="button" class="kcp-btn" data-kcp="logout">🚪 התנתק</button>';
     }
 
