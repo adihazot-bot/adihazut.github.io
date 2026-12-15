@@ -463,7 +463,10 @@
     // ---------- תגובות לקוחות מהצ'אט ----------
     var KIND = { approve: '✅ אישר', reject: '❌ דחה', fix: '✏️ ביקש תיקון' };
     function respBox() {
-        var list = (st.resp || []).filter(function (x) { return !x.seen_at; });
+        // יורם 15.12.2026: הצעה שהוכרעה (אושרה/נדחתה/בוטלה) עברה להיסטוריה: התגובות שלה לא מוצגות כאן ולא צריך לסמן אותן נקרא
+        var done = {};
+        (st.rows || []).forEach(function (r) { if (inHistory(r)) done[r.quote_number] = 1; });
+        var list = (st.resp || []).filter(function (x) { return !x.seen_at && !done[x.quote_number]; });
         if (!list.length) return '';
         var h = '<div class="card" style="border:2px solid #f59e0b;background:#fffbeb"><b style="color:#92400e">📨 תגובות לקוחות להצעות (' + list.length + ')</b>' +
             '<button class="q-btn" style="margin-inline-start:8px" onclick="KlilQuotes.respSeen()">סמן הכול כנקרא</button>';
