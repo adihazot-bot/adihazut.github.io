@@ -1101,9 +1101,11 @@
         h += '<div class="grid" style="margin-top:10px">' +
             (c.priced ? field('סכום ההזמנה', '<input disabled value="' + esc(money(c.total, p.currency)) + '">')
                       : field('סכום ההזמנה (' + esc(p.currency) + ')', inp('p.total_amount', p.total_amount, 'number', ' step="0.01" min="0"'))) +
+            // הזמנה מקומית: בלי הובלה ימית, מכס והובלה יבשתית (אלא אם כבר נרשם בהן סכום)
+            (p.po_type === 'local' && !num(p.freight_cost) && !num(p.customs_cost) && !num(p.other_costs) ? '' :
             field('הובלה ימית (' + esc(p.currency) + ')', inp('p.freight_cost', p.freight_cost, 'number', ' step="0.01" min="0"')) +
             field('מכס (₪)', inp('p.customs_cost', p.customs_cost, 'number', ' step="0.01" min="0"')) +
-            field('הובלה יבשתית ופריקת מכולה (' + esc(p.currency) + ')', inp('p.other_costs', p.other_costs, 'number', ' step="0.01" min="0"')) +
+            field('הובלה יבשתית ופריקת מכולה (' + esc(p.currency) + ')', inp('p.other_costs', p.other_costs, 'number', ' step="0.01" min="0"'))) +
             '</div>';
         h += '<div class="card" style="background:#f1f5f9"><b>' + fmt(p.items.reduce(function (t, x) { return t + num(x.qty); }, 0), 0) + ' מוטות · ' + fmt(c.kg, 1) + ' ק״ג תיאורטי</b>' +
             (c.extras ? ' · סך הכול כולל הובלות <b>' + esc(money(c.all, p.currency)) + '</b>' : '') +
