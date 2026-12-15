@@ -123,9 +123,10 @@
         st.textContent = [
             '#klilCustPortal{--kn-navy:#0b2a5b;--kn-blue:#1e5aa8;--kn-blue-d:#174a8b;--kn-sky:#e8f1fb;--kn-sky2:#d4e5f7;--kn-line:#d6dee8;--kn-bg:#f4f6f9;--kn-text:#1f2d3d;--kn-muted:#5b6b7e;',
             'position:fixed;inset:0;z-index:2100;display:none;direction:rtl;background:var(--kn-bg);color:var(--kn-text);font-family:inherit;',
-            'grid-template-columns:232px 1fr;grid-template-rows:auto 1fr;grid-template-areas:"head head" "nav main";}',
+            'grid-template-columns:232px 1fr;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head" "nav main" "foot foot";}',
+            '#klilCustPortal .kcp-foot{grid-area:foot;display:flex;justify-content:center;align-items:center;gap:10px;padding:5px 12px;background:#fff;border-top:1px solid var(--kn-line);font-size:.78rem;color:var(--kn-muted);font-weight:bold;}',
             '#klilCustPortal.kcp-on{display:grid;}',
-            '#klilCustPortal .kcp-head{grid-area:head;display:flex;align-items:center;gap:14px;padding:10px 18px;background:#002060;color:#fff;box-shadow:0 1px 4px rgba(11,42,91,.2);flex-wrap:wrap;}',
+            '#klilCustPortal .kcp-head{grid-area:head;display:flex;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(90deg,#001a4d 0%,#002060 65%,#0f2f76 100%);color:#fff;border-bottom:2px solid #c9a227;flex-wrap:wrap;}',
             '#klilCustPortal .kcp-logo{height:44px;width:auto;display:block;}',
             '#klilCustPortal .kcp-title{flex:1;min-width:200px;}',
             '#klilCustPortal .kcp-title b{display:block;font-size:1.15rem;color:#fff;}',
@@ -158,7 +159,7 @@
             '#klilCustPortal .kcp-tabs{display:flex;gap:6px;margin-inline-start:auto;}',
             '#klilCustPortal .kcp-tab{background:#fff;color:var(--kn-blue);border:1px solid var(--kn-line);border-radius:8px;padding:4px 12px;cursor:pointer;font-family:inherit;font-size:.85rem;}',
             '#klilCustPortal .kcp-tab.kcp-act{background:var(--kn-blue);color:#fff;border-color:var(--kn-blue);}',
-            '@media (max-width:760px){#klilCustPortal{grid-template-columns:1fr;grid-template-rows:auto auto 1fr;grid-template-areas:"head" "nav" "main";}',
+            '@media (max-width:760px){#klilCustPortal{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head" "nav" "main" "foot";}',
             '#klilCustPortal .kcp-nav{display:flex;overflow-x:auto;padding:6px;gap:4px;}',
             '#klilCustPortal .kcp-item{width:auto;white-space:nowrap;margin:0;border-right:none;border-bottom:3px solid transparent;}',
             '#klilCustPortal .kcp-item.kcp-act{border-bottom-color:#5aa0e6;}',
@@ -175,7 +176,7 @@
         css();
         p = document.createElement('div');
         p.id = 'klilCustPortal';
-        p.innerHTML = '<header class="kcp-head"></header><nav class="kcp-nav"></nav><main class="kcp-main"></main>';
+        p.innerHTML = '<header class="kcp-head"></header><nav class="kcp-nav"></nav><main class="kcp-main"></main><footer class="kcp-foot"><span>קליל גולן · מערכת הזמנות</span><span class="kcp-ver"></span></footer>';
         p.addEventListener('click', onClick);
         document.body.appendChild(p);
         return p;
@@ -277,8 +278,16 @@
         m.innerHTML = mainHtml();
         m.scrollTop = top;
         state.sig = signature();
+        version();
     }
 
+    function version() {
+        var p = document.getElementById('klilCustPortal'), el = p && p.querySelector('.kcp-ver'), src = document.getElementById('klilBuildVersionBadge');
+        if (!el || !src) return;
+        var t = (src.textContent || '').replace(/^\s*גרסת מערכת:\s*/, '').trim();
+        var txt = t && t !== '…' ? '🕒 גרסת מערכת: ' + t : '';
+        if (el.textContent !== txt) el.textContent = txt;
+    }
     function signature() {
         var o = myOrders(), c = cust() || {};
         return [c.username, c.businessName, c.deliveryLocation, unreadCount(), myQuoteNumbers().join(','),
@@ -341,6 +350,7 @@
             else if (want) {
                 var a = document.activeElement, typing = a && a.closest && a.closest('#klilCustPortal') && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
                 if (!typing && signature() !== state.sig) { loadQuotes(false); render(); }
+                version();
             }
         } catch (e) {}
     }
