@@ -498,6 +498,7 @@
     }
 
     window.KlilPaint = {
+        canPaint: function (no) { var o = findOrder(no); return !!o && canPaint(o); },
         __init: true,
         refresh: refresh,
         view: function (v) { st.view = v; renderTab(); },
