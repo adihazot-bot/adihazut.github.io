@@ -6,7 +6,7 @@
     if (window.__klilCustPortal) return;
     window.__klilCustPortal = true;
     // תצוגה מקדימה: פעיל רק בכתובת עם ?custnav=1 (נשמר ללשונית), עד אישור להפעיל לכולם
-    var PREVIEW_ONLY = true;
+    var PREVIEW_ONLY = false;
     try {
         if (/[?&]custnav=1\b/.test(location.search)) sessionStorage.setItem('klil_custnav_preview', '1');
         if (/[?&]custnav=0\b/.test(location.search)) sessionStorage.removeItem('klil_custnav_preview');
