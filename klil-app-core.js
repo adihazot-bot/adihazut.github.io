@@ -13558,3 +13558,45 @@ if (document.readyState === 'complete') {
         });
     }
 })();
+
+// ---------- מצלמה בצ'אט הלקוח (יורם 15.12.2026) ----------
+// מצלמה בתוך הדף: עובד בטלפון ובמחשב עם מצלמה, גם בדפדפנים שמתעלמים מ-capture.
+// אם אין גישה למצלמה, נפתח בוחר הקבצים עם capture כמו קודם.
+async function openCustomerChatCamera() {
+    const fallback = () => { const i = document.getElementById('custChatCameraInput'); if (i) i.click(); };
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') { fallback(); return; }
+    let stream = null;
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    } catch (e) {
+        showToast('אין גישה למצלמה. אפשר לאשר גישה למצלמה בדפדפן, או לבחור תמונה מהקבצים.', 'warning');
+        fallback();
+        return;
+    }
+    const ov = document.createElement('div');
+    ov.id = 'klilCamOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;background:#000;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;';
+    ov.innerHTML = '<video autoplay playsinline muted style="max-width:100%;max-height:80vh;background:#000"></video>' +
+        '<div style="display:flex;gap:12px">' +
+        '<button type="button" data-cam="shot" style="background:#128c7e;color:#fff;border:none;padding:12px 22px;border-radius:24px;font-weight:bold;font-size:1rem;cursor:pointer">📸 צלם</button>' +
+        '<button type="button" data-cam="close" style="background:#fff;color:#334155;border:none;padding:12px 22px;border-radius:24px;font-weight:bold;font-size:1rem;cursor:pointer">ביטול</button></div>';
+    document.body.appendChild(ov);
+    const video = ov.querySelector('video');
+    video.srcObject = stream;
+    const close = () => { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} ov.remove(); };
+    ov.querySelector('[data-cam="close"]').onclick = close;
+    ov.querySelector('[data-cam="shot"]').onclick = () => {
+        const w = video.videoWidth, h = video.videoHeight;
+        if (!w || !h) { showToast('המצלמה עוד נטענת, נסה שוב', 'info'); return; }
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(video, 0, 0, w, h);
+        c.toBlob(blob => {
+            close();
+            if (!blob) { showToast('הצילום נכשל, נסה שוב', 'error'); return; }
+            const name = 'photo-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.jpg';
+            const file = new File([blob], name, { type: 'image/jpeg' });
+            handleChatFileSelected('customer', { files: [file], value: '' });
+        }, 'image/jpeg', 0.9);
+    };
+}
+window.openCustomerChatCamera = openCustomerChatCamera;
