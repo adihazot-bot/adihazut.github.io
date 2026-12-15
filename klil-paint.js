@@ -105,8 +105,13 @@
     function rowsFor(orderNo) { return st.rows.filter(function (d) { return d.order_number === orderNo; }); }
     function atShop(d) { return Math.max(0, num(d.total_units) - num(d.received_units)); }
 
-    async function refresh() {
-        if (st.loading) return;
+    // טעינה שכבר רצה מחזירה את אותה טעינה, כדי שמי שמחכה לה יחכה באמת (בלי לולאה שתוקעת את הדף)
+    function refresh() {
+        if (st.loading && st.pending) return st.pending;
+        st.pending = loadList();
+        return st.pending;
+    }
+    async function loadList() {
         st.loading = true; st.error = '';
         renderAll();
         var r = await rpc('klil_paint_list', { p_token: token(), p_order: null });
@@ -124,7 +129,7 @@
             var left = orderClosed(o) ? {} : leftPerLine(o);
             (o.items || []).forEach(function (it, i) { st.dlg.qty[i] = num(left[i]); });
         }
-        if (!st.loaded) refresh().then(function () { if (st.dlg && st.dlg.kind === 'send') openSend(st.dlg.orderNo); });
+        if (!st.loaded) refresh().then(function () { if (st.loaded && st.dlg && st.dlg.kind === 'send') openSend(st.dlg.orderNo); });
         renderDlg();
     }
     async function doSend() {
