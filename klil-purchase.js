@@ -500,12 +500,12 @@
         var h = '<div id="klilFormStock" class="klil-screen-only" style="margin-top:10px;border:1.5px solid ' + (anyShort ? '#b91c1c' : '#166534') + ';border-radius:8px;padding:8px;background:#fff">' +
             '<b style="color:#002060">📦 מלאי להזמנה ' + esc(no) + '</b> <span style="color:#667781;font-size:0.82rem">(לא מודפס)</span>' +
             '<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:0.85rem"><thead><tr>' +
-            ['פרופיל', 'הוזמן', 'שמור להזמנה', 'חסר', 'מלאי פנוי'].map(function (t) { return '<th style="border:1px solid #ccc;padding:3px;background:#002060;color:#fff">' + t + '</th>'; }).join('') + '</tr></thead><tbody>';
+            ['פרופיל', 'הוזמן', 'התקבל', 'חסר / עודף', 'מלאי פנוי'].map(function (t) { return '<th style="border:1px solid #ccc;padding:3px;background:#002060;color:#fff">' + t + '</th>'; }).join('') + '</tr></thead><tbody>';
         r.lines.forEach(function (x) {
-            var free = num(x.freeRaw) + num(x.freePainted), sh = num(x.short);
+            var free = num(x.freeRaw) + num(x.freePainted), sh = num(x.short), over = num(x.ships) - num(x.ordered);
             var td = function (v, st) { return '<td style="border:1px solid #ccc;padding:3px;text-align:center' + (st || '') + '">' + v + '</td>'; };
-            h += '<tr>' + td('<b>' + esc(x.cat || '') + '</b>') + td(fmt(x.qty, 0)) + td(fmt(num(x.held), 0)) +
-                td(sh > 0 ? fmt(sh, 0) : '0', sh > 0 ? ';color:#b91c1c;font-weight:bold' : ';color:#166534') + td(free > 0 ? fmt(free, 0) : '0') + '</tr>';
+            h += '<tr>' + td('<b>' + esc(x.cat || '') + '</b>') + td(fmt(x.ordered != null ? x.ordered : x.qty, 0)) + td(fmt(num(x.ships), 0)) +
+                td(sh > 0 ? 'חסר ' + fmt(sh, 0) : over > 0 ? 'עודף ' + fmt(over, 0) : '✓', sh > 0 ? ';color:#b91c1c;font-weight:bold' : over > 0 ? ';color:#1d4ed8;font-weight:bold' : ';color:#166534') + td(free > 0 ? fmt(free, 0) : '0') + '</tr>';
         });
         h += '</tbody></table></div>';
         var tmp = document.createElement('div'); tmp.innerHTML = h;
