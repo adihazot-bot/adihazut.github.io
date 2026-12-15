@@ -153,6 +153,16 @@
     }
     function orderCustomer(o) { return o ? (o.businessName || o.clientLabel || o.customerUsername || '') : ''; }
     function lineColor(o, it) { return normColor(it.color || (o && o.defaultColor) || ''); }
+    function orderLines(o) {
+        return (o && o.items || []).map(function (it) {
+            return { itemId: String(it.itemId || ''), cat: it.cat || '', desc: it.desc || '', qty: num(it.qty), length: num(it.length) || 6, color: lineColor(o, it), price: '', ptype: 'unit' };
+        });
+    }
+    function pickableOrders() {
+        return orders().filter(function (x) {
+            return !x.deletedAt && !x.deleted && ['סופק', 'בוטל', 'בוטלה'].indexOf(String(x.status || '')) < 0;
+        }).slice(-120).reverse();
+    }
 
     // ---------- טעינה ----------
     async function refresh() {
@@ -248,9 +258,7 @@
             if (local) { p.supplier_id = local.id; p.currency = local.currency || 'ILS'; }
             p.po_type = 'local';
             p.customer_order_number = o ? o.orderNumber : String(fromOrder);
-            if (o) p.items = (o.items || []).map(function (it) {
-                return { itemId: String(it.itemId || ''), cat: it.cat || '', desc: it.desc || '', qty: num(it.qty), length: num(it.length) || 6, color: lineColor(o, it), price: '', ptype: 'unit' };
-            });
+            if (o) p.items = orderLines(o);
         }
         st.dlg = { kind: 'po', p: p, locked: !!(po && (po.received_items || []).length), add: '' };
         if (!st.loaded) refresh();
@@ -1013,9 +1021,13 @@
             field('מטבע', '<select onchange="KlilPurchase.set(\'p.currency\', this.value)">' + ['ILS', 'USD', 'EUR'].map(function (x) { return '<option' + (p.currency === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>') +
             (p.currency !== 'ILS' ? field('שער ל-₪', inp('p.exchange_rate', p.exchange_rate, 'number', ' step="0.0001" min="0"')) : '') +
             field('תאריך אספקה צפוי', inp('p.expected_date', p.expected_date || '', 'date')) +
-            (p.po_type === 'local' ? field('להזמנת לקוח (לא חובה)', '<input list="klilPurOrders" value="' + esc(p.customer_order_number || '') + '" onchange="KlilPurchase.set(\'p.customer_order_number\', this.value)"' + (locked ? ' disabled' : '') + '>' +
-                '<datalist id="klilPurOrders">' + orders().filter(function (x) { return !x.deletedAt && !x.deleted; }).slice(-80).reverse().map(function (x) {
-                    return '<option value="' + esc(x.orderNumber) + '">' + esc(orderCustomer(x)) + '</option>'; }).join('') + '</datalist>') : '') +
+            (p.po_type === 'local' ? field('להזמנת לקוח (לא חובה)', '<select onchange="KlilPurchase.set(\'p.customer_order_number\', this.value)"' + (locked ? ' disabled' : '') + '>' +
+                '<option value="">בלי הזמנה (למלאי)</option>' + (function () {
+                    var list = pickableOrders(), cur = p.customer_order_number || '', has = false;
+                    var o = list.map(function (x) { if (x.orderNumber === cur) has = true;
+                        return '<option value="' + esc(x.orderNumber) + '"' + (x.orderNumber === cur ? ' selected' : '') + '>' + esc(x.orderNumber + ' · ' + orderCustomer(x) + (x.status ? ' · ' + x.status : '')) + '</option>'; }).join('');
+                    return (cur && !has ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + '</option>' : '') + o;
+                })() + '</select>') : '') +
             '</div>';
         var pMiss = poMissing(p.supplier_id, p.items);
         if (pMiss.length) h += '<div class="warn">' + pMiss.length + ' שורות בלי מק״ט של הספק הזה (' + esc(pMiss.join(', ')) + '). אפשר לשמור טיוטה, אבל ההזמנה לא תצא לספק עד שמשלימים במסך מקטי ספקים.</div>';
@@ -1163,7 +1175,14 @@
             if (d.p.po_type !== 'local') d.p.customer_order_number = '';
         }
         if (d.kind === 'po' && parts[1] === 'po_type' && v !== 'local') d.p.customer_order_number = '';
-        if (d.kind === 'po' && parts[1] === 'customer_order_number') { var o = findOrder(v); if (o) d.p.customer_order_number = o.orderNumber; }
+        if (d.kind === 'po' && parts[1] === 'customer_order_number') {
+            var o = findOrder(v);
+            if (o) {
+                d.p.customer_order_number = o.orderNumber;
+                var has = (d.p.items || []).some(function (x) { return x.itemId; });
+                if (!d.p.id && !d.locked && (!has || window.confirm('להחליף את השורות בהזמנת הרכש בשורות של הזמנה ' + o.orderNumber + '?'))) d.p.items = orderLines(o);
+            }
+        }
         renderDlg();
     }
     window.KlilPurchase = {
