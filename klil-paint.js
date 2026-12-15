@@ -132,7 +132,7 @@
         if (!st.loaded) refresh().then(function () { if (st.loaded && st.dlg && st.dlg.kind === 'send') openSend(st.dlg.orderNo); });
         renderDlg();
     }
-    async function doSend() {
+    async function doSend(withPrint) {
         var d = st.dlg;
         if (!d || st.busy) return;
         var o = findOrder(d.orderNo);
@@ -150,7 +150,7 @@
         st.dlg = null; renderDlg();
         toast('נפתחה תעודה ' + r.dispatch_number + '. הכמות עברה במלאי ל"אצל הצבעי".', 'success');
         await refresh();
-        printNote(r.dispatch_number);
+        if (withPrint === true) printNote(r.dispatch_number); // הדפסה רק כשביקשו (15.12.2026); אפשר להדפיס אחר כך מהרשימה 🖨️
     }
     function openReceive(no) {
         var d = byNumber(no);
@@ -476,7 +476,8 @@
         if (over) h += '<div class="warn">בחלק מהשורות מנסים לשלוח יותר ממה שנשאר. זה לא יישמר.</div>';
         h += '<div style="margin:10px 0"><label class="muted">הערה למצבעה</label><textarea rows="2" style="width:100%;box-sizing:border-box" onchange="KlilPaint.dlgSet(\'notes\',this.value)">' + esc(d.notes) + '</textarea></div>';
         h += '<div class="p-bar"><b>' + fmt(tu, 0) + ' מוטות · ' + fmt(r3(tw), 1) + ' ק״ג</b>' +
-            '<button class="p-btn go" onclick="KlilPaint.doSend()"' + b + '>✅ פתח תעודה והדפס</button>' +
+            '<button class="p-btn go" onclick="KlilPaint.doSend(false)"' + b + '>💾 שמור תעודה</button>' +
+            '<button class="p-btn" onclick="KlilPaint.doSend(true)"' + b + '>🖨️ שמור והדפס</button>' +
             '<button class="p-btn" onclick="KlilPaint.close()"' + b + '>ביטול</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div>' +
             '<div class="muted">המלאי לא יורד: המוטות עוברים מ"גולמי" ל"אצל הצבעי" עד שיחזרו.</div>';
         return h;
