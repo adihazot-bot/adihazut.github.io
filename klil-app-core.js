@@ -13029,7 +13029,7 @@ function klilQuoteCardHtml(q, forPrint) {
         return `<tr>
             <td style="width:${forPrint ? 110 : 56}px; padding:4px;">${img ? `<img src="${escapeXml(img)}" style="width:100%; max-height:${forPrint ? 70 : 40}px; object-fit:contain;">` : ''}</td>
             <td style="padding:4px;"><b>${escapeXml(((it.cat || '') + ' ' + (it.desc || '')).trim())}</b><div style="font-weight:bold;">צבע ${escapeXml(it.color || '')}</div><div style="color:#667781; font-size:0.85em;">אורך ${klilQtNum(it.length || 6)} מ׳</div></td>
-            <td style="padding:4px; white-space:nowrap;">${klilQtNum(it.qty, 0)} מוטות<div style="color:#667781; font-size:0.85em;">${klilQtNum(it.weight)} ק״ג</div></td>
+            <td style="padding:4px; white-space:nowrap;">${klilQtNum(it.qty, 0)} מוטות<div style="color:#002349; font-weight:bold;">${klilQtNum(it.weight)} ק״ג</div></td>
             <td style="padding:4px; white-space:nowrap;">${klilQtNum(it.unitPrice)}<div style="color:#667781; font-size:0.85em;">${escapeXml(it.unitLabel || (it.unitType === 'perm' ? '₪/מטר' : '₪/ק״ג'))}</div></td>
             <td style="padding:4px; white-space:nowrap;"><b>${lt == null ? '' : klilQtMoney(lt)}</b></td></tr>`;
     }).join('');
@@ -13042,6 +13042,7 @@ function klilQuoteCardHtml(q, forPrint) {
             <thead><tr style="background:#f0f2f5; color:#667781;"><th></th><th style="text-align:right; padding:4px;">פריט</th><th style="text-align:right; padding:4px;">כמות</th><th style="text-align:right; padding:4px;">מחיר</th><th style="text-align:right; padding:4px;">סה״כ</th></tr></thead>
             <tbody>${rows}</tbody></table></div>
         <div style="padding:${forPrint ? '10px 22px' : '6px 10px'}; border-top:1px solid #e9edef;">
+            <div style="display:flex; justify-content:space-between;"><span>משקל כולל</span><b>${klilQtNum(q.total_weight)} ק״ג</b></div>
             <div style="display:flex; justify-content:space-between;"><span>סה״כ לפני מע״מ</span><span>${klilQtMoney(q.subtotal_before_vat)}</span></div>
             <div style="display:flex; justify-content:space-between;"><span>מע״מ 18%</span><span>${klilQtMoney(q.vat_amount)}</span></div>
             <div style="display:flex; justify-content:space-between; color:#002349; font-weight:bold; font-size:1.15em; border-top:2px solid #f5a243; margin-top:3px; padding-top:3px;"><span>סה״כ לתשלום</span><span>${klilQtMoney(q.total_with_vat)}</span></div>

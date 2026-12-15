@@ -599,7 +599,7 @@
             return '<tr><td class="im">' + (p.img ? '<img src="' + esc(p.img) + '">' : '') + '</td>' +
                 '<td><b>' + esc((it.cat + ' ' + it.desc).trim()) + '</b><div class="clr">צבע ' + esc(it.color || q.default_color || '') + '</div>' +
                 '<div class="sm">אורך ' + fmt(it.length || 6) + ' מ׳' + (it.note ? ' · ' + esc(it.note) : '') + '</div></td>' +
-                '<td>' + fmt(it.qty, 0) + ' מוטות<div class="sm">' + fmt(it.weight, 2) + ' ק״ג</div></td>' +
+                '<td>' + fmt(it.qty, 0) + ' מוטות<div class="wt">' + fmt(it.weight, 2) + ' ק״ג</div></td>' +
                 '<td>' + fmt(it.unitPrice, 2) + '<div class="sm">' + esc(it._unitLabel || '₪/ק״ג') + '</div></td>' +
                 '<td><b>' + money(it._line) + '</b></td></tr>';
         }).join('');
@@ -610,7 +610,7 @@
             'h2{color:#002349;margin:22px 0 4px;font-size:30px}.meta{color:#667781;font-size:14px}' +
             'table{width:100%;border-collapse:collapse;margin-top:16px}th{background:#f0f2f5;color:#667781;text-align:right;padding:8px}' +
             'td{padding:10px 8px;border-bottom:1px solid #e9edef;vertical-align:middle}.im img{width:110px;max-height:70px;object-fit:contain}' +
-            '.clr{font-weight:bold;margin-top:3px}.sm{color:#667781;font-size:13px}.tot td{border:none;padding:4px 8px}' +
+            '.clr{font-weight:bold;margin-top:3px}.wt{font-weight:bold;color:#002349;font-size:14px;margin-top:3px}.sm{color:#667781;font-size:13px}.tot td{border:none;padding:4px 8px}' +
             '.grand td{font-size:22px;color:#002349;font-weight:bold;border-top:3px solid #f5a243}.note{color:#667781;font-size:13px;margin-top:18px}' +
             '@media print{.noprint{display:none}body{padding:0}}</style></head><body>' +
             '<div class="hd"><h1>קליל גולן</h1><img src="' + esc(logo) + '" onerror="this.remove()"></div>' +
@@ -619,7 +619,8 @@
             '<div style="margin-top:10px;font-size:18px">לכבוד: <b>' + esc(q.business_name) + '</b></div>' +
             (q.delivery_location ? '<div class="meta">כתובת אספקה: ' + esc(q.delivery_location) + '</div>' : '') +
             '<table><thead><tr><th></th><th>פריט</th><th>כמות</th><th>מחיר</th><th>סה״כ</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-            '<table class="tot"><tr><td>סה״כ לפני מע״מ</td><td style="text-align:left">' + money(q.subtotal_before_vat) + '</td></tr>' +
+            '<table class="tot"><tr><td>משקל כולל</td><td style="text-align:left"><b>' + fmt(q.total_weight, 2) + ' ק״ג</b></td></tr>' +
+            '<tr><td>סה״כ לפני מע״מ</td><td style="text-align:left">' + money(q.subtotal_before_vat) + '</td></tr>' +
             '<tr><td>מע״מ 18%</td><td style="text-align:left">' + money(q.vat_amount) + '</td></tr>' +
             '<tr class="grand"><td>סה״כ לתשלום</td><td style="text-align:left">' + money(q.total_with_vat) + '</td></tr></table>' +
             (q.notes ? '<div class="note">' + esc(q.notes) + '</div>' : '') +
