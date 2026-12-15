@@ -159,15 +159,31 @@
         (d.items || []).forEach(function (it, i) { st.dlg.qty[i] = Math.max(0, num(it.qty) - num(it.received)); });
         renderDlg();
     }
+    // משקל בפועל כולל אחד לקליטה (15.12.2026): מתחלק בין השורות לפי המשקל המחושב של מה שנקלט עכשיו.
+    // בלי משקל כולל נרשם המשקל המחושב, כמו קודם.
+    function calcKg(x, d, i) { var it = (x.items || [])[i] || {}; return num(it.qty) ? num(it.weight) * num(d.qty[i]) / num(it.qty) : 0; }
+    function splitTotal(d) {
+        var x = byNumber(d.no), out = {}, total = num(d.total);
+        if (!x || !(total > 0)) return out;
+        var keys = Object.keys(d.qty).filter(function (k) { return num(d.qty[k]) > 0; });
+        var calc = 0; keys.forEach(function (k) { calc += calcKg(x, d, k); });
+        var left = Math.round(total * 1000) / 1000;
+        keys.forEach(function (k, n) {
+            var w = n === keys.length - 1 ? left : Math.round((calc > 0 ? total * calcKg(x, d, k) / calc : total / keys.length) * 1000) / 1000;
+            out[k] = w; left = Math.round((left - w) * 1000) / 1000;
+        });
+        return out;
+    }
     async function doReceive(all) {
         var d = st.dlg;
         if (!d || st.busy) return;
         var lines = null;
         if (!all) {
             lines = [];
+            var split = splitTotal(d);
             Object.keys(d.qty).forEach(function (k) {
                 var q = num(d.qty[k]);
-                if (q > 0) lines.push({ i: Number(k), qty: q, weightKg: num(d.kg[k]) > 0 ? num(d.kg[k]) : null });
+                if (q > 0) lines.push({ i: Number(k), qty: q, weightKg: split[k] > 0 ? split[k] : null });
             });
             if (!lines.length) { toast('לא סומנו מוטות לקליטה', 'error'); return; }
         }
@@ -487,19 +503,25 @@
         if (!x) return '<div class="warn">התעודה לא נמצאה</div><button class="p-btn" onclick="KlilPaint.close()">סגור</button>';
         var h = '<h3>📥 קליטה מהמצבעה: ' + esc(x.dispatch_number) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(x.shop_name || '') +
             ' · הזמנה ' + esc(x.order_number || '') + ' · ' + esc(x.customer_name || '') + '</div>';
-        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>צבע</th><th>נשלח</th><th>כבר התקבל</th><th>מתקבל עכשיו</th><th>משקל בפועל (לא חובה)</th></tr></thead><tbody>';
+        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>צבע</th><th>נשלח</th><th>כבר התקבל</th><th>מתקבל עכשיו</th><th>משקל מחושב</th><th>משקל בפועל</th></tr></thead><tbody>';
+        var split = splitTotal(d), calcTot = 0;
         (x.items || []).forEach(function (it, i) {
             var left = Math.max(0, num(it.qty) - num(it.received));
             h += '<tr><td><b>' + esc(it.cat || it.itemId || '') + '</b><div class="muted">' + esc(it.desc || '') + ' · ' + fmt(it.length || 6, 1) + ' מ׳</div></td>' +
                 '<td><b>' + esc(it.color || '') + '</b></td><td>' + fmt(it.qty, 0) + '</td><td>' + fmt(it.received, 0) + '</td>' +
                 '<td>' + (left > 0 ? '<input type="number" min="0" max="' + left + '" step="1" value="' + esc(d.qty[i]) + '" style="width:80px" onchange="KlilPaint.dlgQty(' + i + ',this.value)">' : '✓') + '</td>' +
-                '<td>' + (left > 0 ? '<input type="number" min="0" step="0.1" value="' + esc(d.kg[i] || '') + '" placeholder="' + fmt(num(it.qty) ? num(it.weight) * num(d.qty[i]) / num(it.qty) : 0, 1) + '" style="width:90px" onchange="KlilPaint.dlgKg(' + i + ',this.value)"> ק״ג' : '') + '</td></tr>';
+                '<td>' + fmt(calcKg(x, d, i), 1) + ' ק״ג</td>' +
+                '<td>' + (split[i] > 0 ? '<b>' + fmt(split[i], 1) + ' ק״ג</b>' : '<span class="muted">–</span>') + '</td></tr>';
+            calcTot += calcKg(x, d, i);
         });
         h += '</tbody></table></div>';
+        var tot = num(d.total), gap = tot > 0 ? tot - calcTot : 0;
+        h += '<div class="p-bar" style="margin-top:10px"><label><b>משקל בפועל כולל</b> <input type="number" min="0" step="0.1" value="' + esc(tot > 0 ? d.total : '') + '" placeholder="' + fmt(calcTot, 1) + '" style="width:100px" onchange="KlilPaint.dlgSet(\'total\',this.value)"> ק״ג</label>' +
+            '<span class="muted">מחושב: ' + fmt(calcTot, 1) + ' ק״ג' + (tot > 0 ? ' · פער: ' + (gap > 0 ? '+' : '') + fmt(gap, 1) + ' ק״ג (' + (calcTot > 0 ? (gap > 0 ? '+' : '') + fmt(gap / calcTot * 100, 1) : '0') + '%)' : '') + '</span></div>';
         h += '<div class="p-bar" style="margin-top:10px">' +
             '<button class="p-btn go" onclick="KlilPaint.doReceive(false)"' + b + '>✅ קלוט את מה שמילאתי</button>' +
             '<button class="p-btn" onclick="KlilPaint.close()"' + b + '>ביטול</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div>' +
-            '<div class="muted">המוטות שנקלטים עוברים במלאי ל"צבוע". אם לא רושמים משקל, נרשם המשקל התיאורטי.</div>';
+            '<div class="muted">המוטות שנקלטים עוברים במלאי ל"צבוע". המשקל הכולל מתחלק בין השורות לפי המשקל המחושב. בלי משקל כולל נרשם המשקל המחושב.</div>';
         return h;
     }
 
