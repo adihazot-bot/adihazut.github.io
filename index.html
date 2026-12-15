@@ -3303,6 +3303,10 @@ window.__klilPendingCalls = window.__klilPendingCalls || [];
 });
 </script>
 <style id="klilChatTaCss">@media (max-width:560px){.klil-chat-btn-word{display:none;}}</style>
+<style>html.kcp-boot #welcome-screen > *{visibility:hidden !important;}</style>
+<script>/* בלי הבהוב של החלון הישן אצל לקוח מחובר (15.12.2026) */
+(function(){try{var t=sessionStorage.getItem('klil_auth_cust_token_v1')||localStorage.getItem('klil_auth_cust_token_v1');
+if(t){document.documentElement.classList.add('kcp-boot');setTimeout(function(){document.documentElement.classList.remove('kcp-boot');},4000);}}catch(e){}})();</script>
 </head>
 <body>
 <!-- Welcome Screen -->
@@ -5198,6 +5202,6 @@ document.addEventListener('focusin', function (ev) {
 <script src="klil-purchase.js?v=20261214_3" defer></script>
 <script src="klil-catalog-sync.js?v=20261213_1" defer></script>
 <script src="klil-admin-nav.js?v=20261215_2" defer></script>
-<script src="klil-customer-nav.js?v=20261215_2" defer></script>
+<script src="klil-customer-nav.js?v=20261215_3" defer></script>
 </body>
 </html>

@@ -125,15 +125,17 @@
             'position:fixed;inset:0;z-index:2100;display:none;direction:rtl;background:var(--kn-bg);color:var(--kn-text);font-family:inherit;',
             'grid-template-columns:232px 1fr;grid-template-rows:auto 1fr;grid-template-areas:"head head" "nav main";}',
             '#klilCustPortal.kcp-on{display:grid;}',
-            '#klilCustPortal .kcp-head{grid-area:head;display:flex;align-items:center;gap:14px;padding:10px 18px;background:#fff;border-bottom:3px solid var(--kn-blue);box-shadow:0 1px 4px rgba(11,42,91,.08);flex-wrap:wrap;}',
+            '#klilCustPortal .kcp-head{grid-area:head;display:flex;align-items:center;gap:14px;padding:10px 18px;background:#002060;color:#fff;box-shadow:0 1px 4px rgba(11,42,91,.2);flex-wrap:wrap;}',
             '#klilCustPortal .kcp-logo{height:44px;width:auto;display:block;}',
             '#klilCustPortal .kcp-title{flex:1;min-width:200px;}',
-            '#klilCustPortal .kcp-title b{display:block;font-size:1.15rem;color:var(--kn-navy);}',
-            '#klilCustPortal .kcp-title span{display:block;font-size:.82rem;color:var(--kn-muted);margin-top:2px;}',
+            '#klilCustPortal .kcp-title b{display:block;font-size:1.15rem;color:#fff;}',
+            '#klilCustPortal .kcp-title span{display:block;font-size:.82rem;color:#c9d8ee;margin-top:2px;}',
             '#klilCustPortal .kcp-btn{background:#fff;color:var(--kn-blue);border:1px solid var(--kn-blue);border-radius:8px;padding:7px 14px;font-weight:bold;cursor:pointer;font-size:.88rem;font-family:inherit;}',
             '#klilCustPortal .kcp-btn:hover{background:var(--kn-sky);}',
             '#klilCustPortal .kcp-btn.kcp-pri{background:var(--kn-blue);color:#fff;}',
             '#klilCustPortal .kcp-btn.kcp-pri:hover{background:var(--kn-blue-d);}',
+            '#klilCustPortal .kcp-head .kcp-btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.7);}',
+            '#klilCustPortal .kcp-head .kcp-btn:hover{background:rgba(255,255,255,.12);}',
             '#klilCustPortal .kcp-nav{grid-area:nav;background:var(--kn-navy);padding:12px 8px;overflow-y:auto;}',
             '#klilCustPortal .kcp-item{display:flex;align-items:center;gap:8px;width:100%;text-align:right;background:transparent;color:#dbe7f7;border:none;border-right:4px solid transparent;border-radius:6px;padding:10px 12px;margin-bottom:4px;cursor:pointer;font-size:.95rem;font-family:inherit;}',
             '#klilCustPortal .kcp-item:hover{background:rgba(255,255,255,.08);color:#fff;}',
@@ -319,6 +321,7 @@
         var p = build();
         state.shown = true;
         p.classList.add('kcp-on');
+        document.documentElement.classList.remove('kcp-boot');
         loadQuotes(false);
         render();
     }
@@ -334,6 +337,7 @@
             var want = isCustomer() && welcomeVisible();
             if (want && !state.shown) show();
             else if (!want && state.shown) hide();
+            if (!want && document.readyState === 'complete') document.documentElement.classList.remove('kcp-boot');
             else if (want) {
                 var a = document.activeElement, typing = a && a.closest && a.closest('#klilCustPortal') && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
                 if (!typing && signature() !== state.sig) { loadQuotes(false); render(); }
