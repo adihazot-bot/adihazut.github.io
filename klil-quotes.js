@@ -65,6 +65,11 @@
         } catch (e) { return { ok: false, reason: String(e && e.message || e) }; }
     }
     function reasonText(r) {
+        var d = String((r && r.detail) || '');
+        if (/expired/.test(d)) return 'פג התוקף של ההצעה. צריך לפתוח אותה מחדש לפני שהופכים אותה להזמנה';
+        if (r && r.reason === 'history') return 'ההצעה בהיסטוריה, לצפייה בלבד';
+        if (r && r.reason === 'sent_no_delete') return 'הצעה שנשלחה ללקוח לא נמחקת';
+        if (r && r.reason === 'customer_only') return 'הצעה שנשלחה ללקוח נדחית רק על ידי הלקוח';
         var m = { auth: 'צריך להתחבר שוב כמנהל', locked: 'ההצעה כבר הפכה להזמנה ולא ניתן לשנות אותה', not_found: 'ההצעה לא נמצאה', bad_input: 'חסרים נתונים' };
         return m[r && r.reason] || ((r && (r.detail || r.reason)) || 'שגיאה');
     }
@@ -529,7 +534,7 @@
         var row = st.rows.find(function (x) { return x.quote_number === qn; });
         if (row) { st.dirty = false; st.edit = fromRow(row); if (!st.edit.valid_until) st.edit.valid_until = validUntil(row); render(); }
     }
-    function locked() { return !!(st.edit && (st.edit.order_number || st.edit.status === 'אושרה' || st.edit.status === 'סגורה')); }
+    function locked() { return inHistory(st.edit); }
     function addLine() {
         if (!st.edit || locked()) return;
         st.edit.items.push({ itemId: '', cat: '', desc: '', color: st.edit.default_color || '', length: 6, qty: '', weight: 0, note: '' });
@@ -713,7 +718,7 @@
         if (st.gp) return renderGeneral();
         if (st.len) return renderLengths();
         var h = '<div class="q-bar"><button class="q-btn pri" onclick="KlilQuotes.new()">➕ הצעה חדשה</button><button class="q-btn" onclick="KlilQuotes.gpOpen()">📏 מחירון כללי</button><button class="q-btn" onclick="KlilQuotes.lenOpen()">📐 אורכים לפרופיל</button>' +
-            ['active:פתוחות, נשלחו ונדחו', 'approved:אושרו', 'closed:נסגרו / בוטלו', 'all:הכול'].map(function (x) {
+            ['active:פתוחות ונשלחו', 'history:🗂️ היסטוריה'].map(function (x) {
                 var p = x.split(':'); return '<button class="q-btn' + (st.filter === p[0] ? ' on' : '') + '" onclick="KlilQuotes.filter(\'' + p[0] + '\')">' + p[1] + '</button>';
             }).join('') +
             '<input type="text" placeholder="🔍 מספר הצעה, לקוח או הזמנה" value="' + esc(st.q) + '" oninput="KlilQuotes.search(this.value)" style="min-width:220px">' +
@@ -723,9 +728,7 @@
         h += respBox();
         var q = st.q.trim().toLowerCase();
         var rows = st.rows.filter(function (r) {
-            if (st.filter === 'active' && !(r.status === 'פתוחה' || r.status === 'נשלחה' || r.status === 'טיוטה' || r.status === 'נדחתה')) return false;
-            if (st.filter === 'approved' && r.status !== 'אושרה') return false;
-            if (st.filter === 'closed' && !(r.status === 'סגורה' || r.status === 'בוטלה')) return false;
+            if (st.filter === 'history' ? !inHistory(r) : inHistory(r)) return false;
             if (q && [r.quote_number, r.business_name, r.order_number].join(' ').toLowerCase().indexOf(q) === -1) return false;
             return true;
         });
@@ -748,7 +751,9 @@
         var h = '<div class="q-bar"><button class="q-btn" onclick="KlilQuotes.back()">→ חזרה לרשימה</button>' +
             '<b style="font-size:1.1rem;color:#002060">' + (q.quote_number ? 'הצעת מחיר ' + esc(q.quote_number) : 'הצעת מחיר חדשה') + '</b> ' + (q.quote_number ? badge(q.status) : '') + '</div>' + ((q.status === 'נדחתה' || q.status === 'סגורה') && rejectReason(q) ? '<div style="color:#b91c1c;font-weight:bold;margin:4px 0">סיבת הדחייה של הלקוח: ' + esc(rejectReason(q)) + '</div>' : '');
         h += actionBar(q, lock);
-        if (lock) h += '<div class="ok">✅ ההצעה אושרה והפכה להזמנה <b>' + esc(q.order_number || '') + '</b>. היא נעולה לשינויים. שינויים נעשים מעכשיו בהזמנה.</div>';
+        if (lock && q.order_number) h += '<div class="ok">✅ ההצעה אושרה והפכה להזמנה <b>' + esc(q.order_number) + '</b>. היא בהיסטוריה, לצפייה בלבד. שינויים נעשים מעכשיו בהזמנה.</div>';
+        else if (!lock && q.quote_number && (q.status === 'פתוחה' || q.status === 'נשלחה') && isExpired(q)) h += '<div class="warn">⏰ פג התוקף של ההצעה. אי אפשר להפוך אותה להזמנה או לשלוח אותה ללקוח עד שפותחים אותה מחדש.</div>';
+        else if (lock) { var hr = histReason(q); h += '<div class="warn">🗂️ ההצעה ' + esc(q.status) + ' ונמצאת בהיסטוריה, לצפייה בלבד.' + (hr ? ' סיבה: ' + esc(hr) : '') + '</div>'; }
         if (!lock && q.business_name && !q._custFound) h += '<div class="warn">הלקוח לא נמצא ברשימת הלקוחות, אז אין מחירון אוטומטי. הזן מחיר ידני בכל שורה.</div>';
 
         var custOpts = customers().map(function (c) { return '<option value="' + esc(c.businessName || '') + '">' + esc(c.username || '') + '</option>'; }).join('');
@@ -791,26 +796,33 @@
         return h;
     }
     // הצעה שאושרה והפכה להזמנה (או נסגרה/בוטלה) לא נשלחת שוב; שינוי אחרי אישור עובר דרך "הזמנה מעודכנת"
+    // היסטוריה (15.12.2026, לבקשת יורם): הצעה שאושרה, נדחתה, נסגרה או בוטלה יוצאת מהרשימה, נשמרת לצפייה בלבד
+    var HIST = ['אושרה', 'נדחתה', 'סגורה', 'בוטלה'];
+    function inHistory(q) { return !!(q && (q.order_number || HIST.indexOf(q.status) >= 0)); }
     function quoteDone(q) { return !!(q && (q.order_number || ['אושרה', 'סגורה', 'בוטלה'].indexOf(q.status) >= 0)); }
     function actionBar(q, lock) {
         var b = st.busy ? ' disabled' : '';
         var a = '<div class="q-bar q-act">';
+        var exp = !lock && q.quote_number && (q.status === 'פתוחה' || q.status === 'נשלחה') && isExpired(q);
         if (!lock) {
             a += '<button class="q-btn pri" onclick="KlilQuotes.save()"' + b + '>💾 שמור הצעה</button>';
-            a += '<button class="q-btn go" onclick="KlilQuotes.convert()"' + b + '>✅ אשר והפוך להזמנה</button>';
+            if (exp) a += '<button class="q-btn go" onclick="KlilQuotes.status(\'פתוחה\')"' + b + '>↩️ פתח מחדש ל-14 יום</button>';
+            else a += '<button class="q-btn go" onclick="KlilQuotes.convert()"' + b + '>✅ אשר והפוך להזמנה</button>';
         }
         a += '<button class="q-btn" onclick="KlilQuotes.print()">🖨️ הדפסה / PDF ללקוח</button>';
-        if (q.business_name && !quoteDone(q)) {
+        if (q.order_number) a += '<button class="q-btn" onclick="KlilQuotes.openOrder(\'' + esc(q.order_number) + '\')">📦 פתח הזמנה ' + esc(q.order_number) + '</button>';
+        if (q.business_name && !quoteDone(q) && !inHistory(q) && !exp) {
             var sl = sendLog(q), last = sl.length ? sl[sl.length - 1] : null;
             a += '<button class="q-btn" onclick="KlilQuotes.sendChat()"' + b + '>' + (wasSent(q) ? '🔁 שלח שוב לצ׳אט' : '💬 שלח לצ׳אט של הלקוח') + '</button>';
             if (last) a += '<span style="color:#475569;font-size:0.8rem">נשלחה ' + sl.length + ' פעמים, אחרונה ' + esc(new Date(last.at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '</span>';
         }
         if (!lock && q.quote_number) {
             if (q.status !== 'נשלחה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'נשלחה\')"' + b + '>📤 סמן שנשלחה</button>';
-            if (q.status !== 'נדחתה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'נדחתה\')"' + b + '>👎 הלקוח דחה</button>';
-            if (q.status === 'נדחתה') a += '<button class="q-btn del" onclick="KlilQuotes.closeRejected()"' + b + '>🔒 סגור עם סיבה</button>';
-            if (q.status === 'נדחתה' || q.status === 'בוטלה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'פתוחה\')"' + b + '>↩️ פתח מחדש</button>';
-            a += '<button class="q-btn del" onclick="KlilQuotes.status(\'מחק\')"' + b + '>🗑️ מחק</button>';
+            // הצעה שנשלחה ללקוח: אין מחיקה ואין "הלקוח דחה" במסך המנהל; רק הלקוח דוחה, עם סיבה (15.12.2026)
+            if (!wasSent(q)) {
+                a += '<button class="q-btn" onclick="KlilQuotes.status(\'נדחתה\')"' + b + '>👎 הלקוח דחה</button>';
+                a += '<button class="q-btn del" onclick="KlilQuotes.status(\'מחק\')"' + b + '>🗑️ מחק</button>';
+            }
         }
         if (st.busy) a += '<span style="color:#64748b">שומר…</span>';
         else if (!lock) a += '<span id="klilQAutoMark" style="color:#64748b;font-size:0.8rem">' + (st.dirty ? (canAutoSave() ? 'נשמר אוטומטית בעוד רגע…' : 'שמירה אוטומטית אחרי שבוחרים לקוח ושורה עם כמות') : (q.quote_number ? '✓ שמור' : '')) + '</span>';
@@ -864,6 +876,10 @@
     }
     // ---------- שליחה לצ'אט, כולל שליחה חוזרת (14.12.2026) ----------
     var SENT = 'נשלח לצ\'אט';
+    function histReason(q) {
+        var h = (q.status_history || []).filter(function (x) { return x && (x.s === 'סגורה' || x.s === 'בוטלה') && x.note; });
+        return h.length ? String(h[h.length - 1].note) : '';
+    }
     function rejectReason(q) {
         var h = (q.status_history || []).filter(function (x) { return x && x.s === 'נדחתה' && x.note; });
         return h.length ? String(h[h.length - 1].note) : '';
@@ -1015,6 +1031,12 @@
         gpSave: gpSave,
         gpDel: gpDel,
         filter: function (f) { st.filter = f; render(); },
+        openOrder: function (no) {
+            try { if (typeof setSupplierStatusFilter === 'function') setSupplierStatusFilter('all'); } catch (e) {}
+            try { window.switchMgrTab('orders'); } catch (e) {}
+            var inp = document.getElementById('adminOrdersSearchInput');
+            if (inp) { inp.value = no; try { renderAdminOrdersRepository(); } catch (e) {} }
+        },
         search: function (v) { st.q = v; render(); var i = document.querySelector('#mgrTabQuotes .q-bar input[type=text]'); if (i) { i.focus(); i.setSelectionRange(v.length, v.length); } },
         set: setField,
         line: setLine,
