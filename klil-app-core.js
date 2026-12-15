@@ -12954,7 +12954,11 @@ function openCustomerChatModal(preselectedOrderNum = '') {
 
     renderCustomerChatMessages();
     const ov = document.getElementById('customerChatModalOverlay');
-    if (ov) ov.style.display = 'flex';
+    if (ov) {
+        // כפתור "חזור" בדפדפן/בטלפון סוגר את הצ'אט ולא מוציא למסך הפתיחה
+        if (ov.style.display !== 'flex') pushInAppHistoryState('customer-chat');
+        ov.style.display = 'flex';
+    }
     startCloudChatRealtimeStream(false);
     pollCloudChatMessages('12h');
     syncChatMessagesWithSupabase();
