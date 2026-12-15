@@ -770,6 +770,9 @@
             P + ' .grid label{display:flex;flex-direction:column;gap:3px;font-size:0.82rem;color:#334155}',
             P + ' .free{color:#166534;font-weight:bold}' + P + ' .resv{color:#9a3412;font-weight:bold}' + P + ' .neg{color:#b91c1c;font-weight:bold}',
             P + ' h4{margin:10px 0 6px;color:#002060}',
+            '#klilPurDlg .po-tots{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:8px 0}',
+            '#klilPurDlg .po-tots .tot-box{display:flex;justify-content:space-between;gap:12px;width:250px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px;background:#fff}',
+            '#klilPurDlg .po-tots .tot-box.grand{background:#002060;color:#fff;border-color:#002060}',
             '#klilPurDlg{position:fixed;inset:0;z-index:1000006;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px}',
             '#klilPurDlg .box{background:#f8fafc;border-radius:12px;max-width:980px;width:100%;max-height:92vh;overflow:auto;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
             '#klilPurDlg h3{margin:0 0 10px;color:#002060}',
@@ -1107,6 +1110,15 @@
             field('מכס (₪)', inp('p.customs_cost', p.customs_cost, 'number', ' step="0.01" min="0"')) +
             field('הובלה יבשתית ופריקת מכולה (' + esc(p.currency) + ')', inp('p.other_costs', p.other_costs, 'number', ' step="0.01" min="0"'))) +
             '</div>';
+        if (!locked && p.items.length) h += '<div class="u-bar" style="margin:8px 0">מחיר לק״ג לכל השורות (' + esc(p.currency) + '): <input id="klilPoKgAll" type="number" min="0" step="0.001" style="width:90px" value="' + esc(d.kgAll == null ? '' : d.kgAll) + '"> <button class="u-btn" onclick="KlilPurchase.priceAll()">החל על כל השורות</button></div>';
+        if (p.po_type === 'local' && c.priced) {
+            var vat = r2(c.total * 0.18);
+            h += '<div class="po-tots">' +
+                (c.kg > 0 ? '<div class="tot-box"><span>מחיר ממוצע לק״ג</span><b>' + esc(money(r2(c.total / c.kg), p.currency)) + '</b></div>' : '') +
+                '<div class="tot-box"><span>סה״כ לפני מע״מ</span><b>' + esc(money(c.total, p.currency)) + '</b></div>' +
+                '<div class="tot-box"><span>מע״מ 18%</span><b>' + esc(money(vat, p.currency)) + '</b></div>' +
+                '<div class="tot-box grand"><span>סה״כ כולל מע״מ</span><b>' + esc(money(r2(c.total + vat), p.currency)) + '</b></div></div>';
+        }
         h += '<div class="card" style="background:#f1f5f9"><b>' + fmt(p.items.reduce(function (t, x) { return t + num(x.qty); }, 0), 0) + ' מוטות · ' + fmt(c.kg, 1) + ' ק״ג תיאורטי</b>' +
             (c.extras ? ' · סך הכול כולל הובלות <b>' + esc(money(c.all, p.currency)) + '</b>' : '') +
             (c.landed ? ' · עלות נחתת משוערת <b>₪' + fmt(c.landed, 0) + '</b>' + (c.perKg ? ' · <b>₪' + fmt(c.perKg, 2) + ' לק״ג</b> (לפי משקל תיאורטי)' : '') : '') +
@@ -1267,6 +1279,14 @@
             d.p.items.push({ itemId: c.id, cat: c.cat, desc: c.desc, qty: '', length: 6, color: '', price: '', ptype: 'unit' });
             renderDlg();
             var a = document.getElementById('klilPurAdd'); if (a) { a.value = ''; a.focus(); }
+        },
+        priceAll: function () {
+            var d = st.dlg; if (!d || d.kind !== 'po' || d.locked) return;
+            var e = document.getElementById('klilPoKgAll'), v = e ? e.value : '';
+            if (!(num(v) > 0)) { toast('צריך מחיר לק״ג', 'error'); return; }
+            d.kgAll = num(v);
+            d.p.items.forEach(function (it) { it.price = num(v); it.ptype = 'kg'; });
+            renderDlg();
         },
         coat: function (i, v) {
             var d = st.dlg; if (!d || d.kind !== 'po' || d.locked) return;
