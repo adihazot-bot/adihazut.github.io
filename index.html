@@ -3726,6 +3726,8 @@ window.__klilPendingCalls = window.__klilPendingCalls || [];
                 <button type="button" onclick="document.getElementById('custChatFileInput').click()" title="צרף תמונה או מסמך" style="background:#ffffff; color:#075e54; border:1.5px solid #128c7e; padding:8px 11px; border-radius:22px; font-weight:bold; font-size:0.86rem; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; flex-shrink:0;">
                     📎 קובץ/תמונה
                 </button>
+                <input type="file" id="custChatCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleChatFileSelected('customer', this)">
+                <button type="button" onclick="document.getElementById('custChatCameraInput').click()" title="צלם תמונה ושלח" aria-label="צלם תמונה" style="background:#ffffff; color:#075e54; border:1.5px solid #128c7e; padding:8px 11px; border-radius:22px; font-weight:bold; font-size:0.86rem; cursor:pointer; flex-shrink:0;">📷</button>
                 <input type="text" id="custChatTextInput" placeholder="כתוב הודעה למנהל ההזמנות..." onkeydown="if(event.key==='Enter') sendCustomerChatMessage()" style="flex:1; min-width:0; padding:9px 13px; border:1.5px solid #cbd5e1; border-radius:22px; font-size:0.92rem; background:#ffffff;">
                 <button type="button" onclick="sendCustomerChatMessage()" style="background:#128c7e; color:#fff; border:none; padding:9px 16px; border-radius:22px; font-weight:bold; font-size:0.9rem; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; flex-shrink:0;">
                     📤 שלח
