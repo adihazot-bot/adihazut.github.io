@@ -117,7 +117,7 @@
     function hasPrice(x) {
         return [x.price, x.unit_price, x.price_per_kg].some(function (v) { return v !== '' && v != null && isFinite(Number(v)); });
     }
-    function openGaps(p) { // מה חסר כדי לפתוח הזמנת רכש / לשלוח לספק
+    function poOpenGaps(p) { // מה חסר כדי לפתוח הזמנת רכש / לשלוח לספק
         var g = [], noPrice = (p.items || []).map(function (x, i) { return hasPrice(x) ? null : (x.cat || ('שורה ' + (i + 1))); }).filter(Boolean);
         if (noPrice.length) g.push('מחיר ב-' + noPrice.join(', '));
         if (!p.expected_date) g.push('תאריך אספקה צפוי');
@@ -302,7 +302,7 @@
         if (p.currency !== 'ILS' && !(num(p.exchange_rate) > 0)) { toast('צריך שער מטבע', 'error'); return; }
         if (p.po_type === 'local' && p.purpose !== 'stock' && p.purpose !== 'order') { toast('צריך לבחור ייעוד: למלאי או להזמנת לקוח', 'error'); return; }
         if (p.po_type === 'local' && p.purpose === 'order' && !String(p.customer_order_number || '').trim()) { toast('צריך לבחור את הזמנת הלקוח', 'error'); return; }
-        if (!p.id) { var gaps = openGaps(p); if (gaps.length) { toast('אי אפשר לפתוח את הזמנת הרכש. חסר: ' + gaps.join('; '), 'error'); return; } }
+        if (!p.id) { var gaps = poOpenGaps(p); if (gaps.length) { toast('אי אפשר לפתוח את הזמנת הרכש. חסר: ' + gaps.join('; '), 'error'); return; } }
         if (!d.locked && p.items.some(function (x) { return x.ptype === 'kg' && x.price !== '' && !(lineKg(x) > 0); })) { toast('מחיר לק״ג צריך פרופיל עם משקל בקטלוג', 'error'); return; }
         var body = {
             id: p.id || null, supplier_id: p.supplier_id, po_type: p.po_type, currency: p.currency,
@@ -334,7 +334,7 @@
         var po0 = poByNumber(no);
         if (po0 && po0.status === 'טיוטה' && SEND_STATUS.indexOf(status) >= 0) {
             var miss = poMissing(po0.supplier_id, po0.items);
-            var gaps0 = openGaps(po0);
+            var gaps0 = poOpenGaps(po0);
             if (gaps0.length) { toast(no + ' לא יוצאת לספק. חסר: ' + gaps0.join('; '), 'error'); renderTab(); return; }
             if (miss.length) { toast(no + ' לא יוצאת לספק: חסר מק״ט של ' + (po0.supplier_name || 'הספק') + ' ל-' + miss.join(', ') + '. משלימים במסך מקטי ספקים.', 'error'); renderTab(); return; }
         }
