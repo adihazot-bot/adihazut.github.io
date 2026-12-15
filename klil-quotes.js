@@ -69,6 +69,7 @@
         if (/expired/.test(d)) return 'פג התוקף של ההצעה. צריך לפתוח אותה מחדש לפני שהופכים אותה להזמנה';
         if (r && r.reason === 'history') return 'ההצעה בהיסטוריה, לצפייה בלבד';
         if (r && r.reason === 'sent_no_delete') return 'הצעה שנשלחה ללקוח לא נמחקת';
+        if (r && r.reason === 'already_sent') return 'ההצעה כבר סומנה שנשלחה';
         if (r && r.reason === 'customer_only') return 'הצעה שנשלחה ללקוח נדחית רק על ידי הלקוח';
         var m = { auth: 'צריך להתחבר שוב כמנהל', locked: 'ההצעה כבר הפכה להזמנה ולא ניתן לשנות אותה', not_found: 'ההצעה לא נמצאה', bad_input: 'חסרים נתונים' };
         return m[r && r.reason] || ((r && (r.detail || r.reason)) || 'שגיאה');
@@ -820,7 +821,7 @@
             if (last) a += '<span style="color:#475569;font-size:0.8rem">נשלחה ' + sl.length + ' פעמים, אחרונה ' + esc(new Date(last.at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '</span>';
         }
         if (!lock && q.quote_number) {
-            if (q.status !== 'נשלחה') a += '<button class="q-btn" onclick="KlilQuotes.status(\'נשלחה\')"' + b + '>📤 סמן שנשלחה</button>';
+            if (q.status !== 'נשלחה' && !wasSent(q)) a += '<button class="q-btn" onclick="KlilQuotes.status(\'נשלחה\')"' + b + '>📤 סמן שנשלחה</button>';
             // הצעה שנשלחה ללקוח: אין מחיקה ואין "הלקוח דחה" במסך המנהל; רק הלקוח דוחה, עם סיבה (15.12.2026)
             if (!wasSent(q)) {
                 a += '<button class="q-btn" onclick="KlilQuotes.status(\'נדחתה\')"' + b + '>👎 הלקוח דחה</button>';
