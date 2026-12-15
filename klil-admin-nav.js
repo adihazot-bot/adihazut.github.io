@@ -26,6 +26,10 @@
             { key: 'analytics', label: 'דוחות מכירה', tab: 'analytics' }
         ] },
         { key: 'purchase', icon: '🚢', title: 'רכש', items: [
+            { key: 'po-new', label: 'הזמנת רכש חדשה', tab: 'purchase', sub: function () {
+                try { window.KlilPurchase.view('open'); } catch (e) {}
+                setTimeout(function () { try { window.KlilPurchase.newPo(); } catch (e) {} }, 150);
+            } },
             { key: 'po-open', label: 'הזמנות רכש פתוחות', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('open'); } },
             { key: 'po-all', label: 'כל הזמנות הרכש', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('all'); } },
             { key: 'suppliers', label: 'ספקים', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('suppliers'); } }

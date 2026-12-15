@@ -868,7 +868,6 @@
             '<button class="u-btn' + (st.view === 'all' ? ' on' : '') + '" onclick="KlilPurchase.view(\'all\')">כל הזמנות הרכש</button>' +
             '<button class="u-btn' + (st.view === 'suppliers' ? ' on' : '') + '" onclick="KlilPurchase.view(\'suppliers\')">ספקים</button>' +
             '<button class="u-btn' + (st.view === 'stock' ? ' on' : '') + '" onclick="KlilPurchase.view(\'stock\')">מלאי: במחסן / שמור / פנוי</button>' +
-            '<button class="u-btn go" onclick="KlilPurchase.newPo()">➕ הזמנת רכש חדשה</button>' +
             '<input type="text" placeholder="חיפוש" value="' + esc(st.q) + '" oninput="KlilPurchase.search(this.value)" style="min-width:170px">' +
             '<button class="u-btn" onclick="KlilPurchase.refresh()">🔄</button></div>';
         if (lateCount && st.view === 'open') h += '<div class="warn">' + lateCount + ' הזמנות רכש עברו את תאריך האספקה הצפוי.</div>';

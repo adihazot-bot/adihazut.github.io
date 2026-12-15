@@ -656,8 +656,13 @@
             '#mgrTabQuotes .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}',
             '#mgrTabQuotes label{display:block;font-size:0.8rem;color:#475569;margin-bottom:3px}',
             '#mgrTabQuotes .grid input,#mgrTabQuotes .grid select{width:100%;box-sizing:border-box}',
-            '#mgrTabQuotes .tots{display:flex;gap:18px;flex-wrap:wrap;justify-content:flex-end;font-size:0.95rem;margin-top:10px}',
-            '#mgrTabQuotes .tots b{color:#002060;font-size:1.15rem}',
+            '#mgrTabQuotes .tots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px}',
+            '#mgrTabQuotes .tot-box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;text-align:center}',
+            '#mgrTabQuotes .tot-box .l{font-size:0.8rem;color:#64748b;margin-bottom:4px}',
+            '#mgrTabQuotes .tot-box .v{font-size:1.1rem;font-weight:bold;color:#0f172a;white-space:nowrap}',
+            '#mgrTabQuotes .tot-box.grand{background:#002060;border-color:#002060}',
+            '#mgrTabQuotes .tot-box.grand .l{color:#cbd5e1}#mgrTabQuotes .tot-box.grand .v{color:#fff;font-size:1.25rem}',
+            '@media (max-width:700px){#mgrTabQuotes .tots{grid-template-columns:repeat(2,minmax(0,1fr))}#mgrTabQuotes .tot-box.grand{grid-column:1/-1}}',
             '#mgrTabQuotes .warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:7px 10px;font-size:0.85rem;margin:8px 0}',
             '#mgrTabQuotes .ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:8px;padding:8px 10px;margin:8px 0}',
             '#mgrTabQuotes .empty{padding:18px;text-align:center;color:#64748b}',
@@ -837,8 +842,10 @@
                 '<td>' + (lock ? '' : '<button class="q-btn del" onclick="KlilQuotes.delLine(' + i + ')" title="מחק שורה">✕</button>') + '</td></tr>';
         });
         h += '</tbody></table>' + (lock ? '' : '<button class="q-btn" style="margin-top:8px" onclick="KlilQuotes.addLine()">➕ שורה</button>');
-        h += '<div class="tots"><span>' + fmt(q.total_units, 0) + ' מוטות</span><span>' + fmt(q.total_weight, 1) + ' ק״ג</span>' +
-            '<span>לפני מע״מ ' + money(q.subtotal_before_vat) + '</span><span>מע״מ ' + money(q.vat_amount) + '</span><span>סה״כ <b>' + money(q.total_with_vat) + '</b></span></div></div>';
+        var tbox = function (l, v, cls) { return '<div class="tot-box' + (cls ? ' ' + cls : '') + '"><div class="l">' + l + '</div><div class="v">' + v + '</div></div>'; };
+        h += '<div class="tots">' + tbox('מוטות', fmt(q.total_units, 0)) + tbox('משקל כולל', fmt(q.total_weight, 2) + ' ק״ג') +
+            tbox('סה״כ לפני מע״מ', money(q.subtotal_before_vat)) + tbox('מע״מ 18%', money(q.vat_amount)) +
+            tbox('סה״כ לתשלום', money(q.total_with_vat), 'grand') + '</div></div>';
 
         h += '<div class="card"><label>הערות ללקוח</label><textarea rows="2" style="width:100%;box-sizing:border-box" onchange="KlilQuotes.set(\'notes\',this.value)"' + dis + '>' + esc(q.notes || '') + '</textarea>' +
             '<div style="font-size:0.78rem;color:#64748b;margin-top:4px">' + WEIGHT_NOTE + '</div></div>';
