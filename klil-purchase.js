@@ -214,6 +214,7 @@
         var c = await rpc('klil_order_line_short', { p_token: token(), p_order: no });
         if (st.ord.no !== no) return;
         st.ord.lines = (c && c.ok) ? (c.lines || []) : [];
+        st.ord.manualKg = (c && c.ok && c.actualKg != null) ? num(c.actualKg) : null;
         st.ord.loaded = true;
         injectOrderPanel(true); fillPaintBack(); renderDlg();
     }
@@ -513,12 +514,13 @@
     // ---------- עמודת "מהמצבעה" בחלון ההזמנה, ומשקל בפועל לכל שורה (יורם 15.12) ----------
     function paintBackCell(idx) {
         var x = (st.ord.lines || []).filter(function (l) { return Number(l.i) === Number(idx); })[0];
-        if (!x || (!num(x.sent) && !num(x.paintBack))) return '<span style="color:#94a3b8">—</span>';
-        var back = num(x.paintBack), q = num(x.qty), atShop = Math.max(0, num(x.sent) - back);
-        var h = '<b>' + fmt(back, 0) + '</b>';
-        if (back < q) h += '<div style="color:#b91c1c;font-weight:bold;font-size:0.8rem">חסר ' + fmt(q - back, 0) + '</div>';
-        else if (back > q) h += '<div style="color:#1d4ed8;font-weight:bold;font-size:0.8rem">עודף ' + fmt(back - q, 0) + '</div>';
-        else h += '<div style="color:#166534;font-size:0.8rem">✓ הכול</div>';
+        if (!x) return '<span style="color:#94a3b8">—</span>';
+        var held = num(x.held), sh = num(x.short), ships = num(x.ships), back = num(x.paintBack), atShop = Math.max(0, num(x.sent) - back);
+        var h = '<div><b>' + fmt(ships, 0) + '</b></div>';
+        var over = ships - num(x.ordered);
+        h += sh > 0 ? '<div style="color:#b91c1c;font-weight:bold;font-size:0.85rem">חסר ' + fmt(sh, 0) + '</div>'
+            : over > 0 ? '<div style="color:#1d4ed8;font-weight:bold;font-size:0.85rem">עודף ' + fmt(over, 0) + '</div>'
+            : '<div style="color:#166534;font-size:0.8rem">✓ הכול</div>';
         if (atShop > 0) h += '<div style="color:#667781;font-size:0.75rem">' + fmt(atShop, 0) + ' עוד במצבעה</div>';
         return h;
     }
@@ -532,62 +534,63 @@
     }
     function openWeights(no) {
         var o = findOrder(no); if (!o) { toast('ההזמנה לא נמצאה', 'error'); return; }
-        st.dlg = { kind: 'weights', orderNo: o.orderNumber, kg: {} };
+        st.dlg = { kind: 'weights', orderNo: o.orderNumber, total: '' };
         renderDlg();
         if (st.ord.no !== o.orderNumber || !st.ord.lines) loadOrder(o.orderNumber);
     }
+    function splitBase(x) {  // the line's share: bars that ship (or ordered, if nothing is held yet) × weight per bar
+        var q = num(x.qty), per = num(x.perBar) || (q ? num(x.theoKg) / q : 0), bq = num(x.held) + num(x.used) > 0 ? num(x.held) + num(x.used) : q;
+        return per * bq;
+    }
     function weightsHtml() {
         var d = st.dlg, lines = st.ord.no === d.orderNo ? st.ord.lines : null;
-        var h = '<h3>⚖️ משקל בפועל · ' + esc(d.orderNo) + '</h3>' +
-            '<div class="muted">המשקל בפועל נכנס מהקליטה במצבעה. אפשר לתקן אותו כאן. החיוב לפי המשקל הסופי: משקל × מחיר לק״ג.</div>';
+        var h = '<h3>⚖️ משקל כולל בפועל · ' + esc(d.orderNo) + '</h3>' +
+            '<div class="muted">משקל אחד להזמנה. הוא נכנס מהקליטה במצבעה ואפשר לתקן אותו. הוא מתחלק בין השורות לפי המשקל המחושב של מה שיוצא ללקוח, והחיוב לפיו: משקל × מחיר לק״ג.</div>';
         if (!lines) return h + '<div class="muted">טוען…</div>';
-        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>כמות</th><th>מהמצבעה</th><th>משקל מחושב</th><th>משקל עכשיו</th><th>משקל חדש</th><th>סה״כ שורה</th></tr></thead><tbody>';
-        lines.forEach(function (x) {
-            var i = x.i, src = x.weightManual ? 'ידני' : (num(x.actualKg) > 0 ? 'מהמצבעה' : 'מחושב');
-            var nv = d.kg[i], w = nv != null && nv !== '' ? num(nv) : num(x.weight);
+        var now = lines.reduce(function (a, x) { return a + num(x.weight); }, 0), base = lines.reduce(function (a, x) { return a + splitBase(x); }, 0);
+        var tot = d.total !== '' && num(d.total) > 0 ? num(d.total) : now, sum = 0;
+        h += '<div style="margin:8px 0"><b>משקל כולל בפועל:</b> <input type="number" min="0" step="0.1" style="width:120px" value="' + esc(d.total) + '" placeholder="' + fmt(now, 1) + '" onchange="KlilPurchase.dlgTotalWeight(this.value)"> ק״ג' +
+            ' <span class="muted">עכשיו בהזמנה: ' + fmt(now, 1) + ' ק״ג' + (st.ord.manualKg ? ' (הוזן ידנית)' : '') + '</span></div>';
+        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>הוזמן</th><th>יוצא ללקוח</th><th>משקל מחושב</th><th>משקל אחרי חלוקה</th><th>סה״כ שורה</th></tr></thead><tbody>';
+        lines.forEach(function (x, k) {
+            var w = base > 0 ? (k === lines.length - 1 ? tot - sum : Math.round(tot * splitBase(x) / base * 1000) / 1000) : 0; sum += w;
             var total = x.unitType === 'kg' && x.unitPrice != null ? fmt(w * num(x.unitPrice), 2) + ' ₪' : '—';
-            h += '<tr><td><b>' + esc(x.cat || '') + '</b></td><td>' + fmt(x.qty, 0) + '</td><td>' + paintBackCell(i) + '</td>' +
-                '<td>' + fmt(x.theoKg, 1) + '</td><td><b>' + fmt(x.weight, 1) + '</b><div class="muted">' + src + '</div></td>' +
-                '<td><input type="number" min="0" step="0.1" style="width:90px" value="' + esc(nv == null ? '' : nv) + '" placeholder="' + fmt(x.weight, 1) + '" onchange="KlilPurchase.dlgWeight(' + i + ',this.value)">' +
-                (x.weightManual ? ' <button class="u-btn sm" title="חזרה למשקל מהמצבעה" onclick="KlilPurchase.weightReset(' + i + ')">↺</button>' : '') + '</td>' +
-                '<td>' + total + '</td></tr>';
+            h += '<tr><td><b>' + esc(x.cat || '') + '</b></td><td>' + fmt(x.ordered, 0) + '</td><td>' + fmt(x.ships, 0) + '</td>' +
+                '<td>' + fmt(splitBase(x), 1) + '</td><td><b>' + fmt(w, 1) + '</b></td><td>' + total + '</td></tr>';
         });
         h += '</tbody></table></div>';
-        return h + busyBtns('💾 שמור משקלים', 'doWeights', 'go');
-    }
-    async function saveWeight(no, i, kg) {
-        var r = await rpc('klil_order_line_set_weight', { p_token: token(), p_order: no, p_line: Number(i), p_kg: kg });
-        return (r && r.ok) ? '' : reasonText(r);
+        if (st.ord.manualKg) h += '<div style="margin-top:6px"><button class="u-btn sm" onclick="KlilPurchase.weightReset()">↺ חזרה למשקל מהמצבעה</button></div>';
+        return h + busyBtns('💾 שמור משקל', 'doWeights', 'go');
     }
     async function afterWeights(no) {
         try { if (typeof refreshSupplierOrdersNow === 'function') await refreshSupplierOrdersNow(false); } catch (e) {}
         try { var ov = document.getElementById('largeOrderViewEditOverlay'); if (ov && ov.style.display !== 'none' && typeof openLargeOrderViewEditModal === 'function') openLargeOrderViewEditModal(no); } catch (e) {}
         loadOrder(no);
     }
+    async function saveTotal(no, kg) {
+        var r = await rpc('klil_order_set_total_weight', { p_token: token(), p_order: no, p_kg: kg });
+        return (r && r.ok) ? '' : reasonText(r);
+    }
     async function doWeights() {
         var d = st.dlg; if (!d || st.busy) return;
-        var lines = st.ord.lines || [];
-        var jobs = lines.filter(function (x) { var v = d.kg[x.i]; return v != null && v !== '' && num(v) > 0 && Math.abs(num(v) - num(x.weight)) > 0.0005; });
-        if (!jobs.length) { toast('לא שונה משקל באף שורה', 'error'); return; }
-        if (!window.confirm('לשנות משקל בהזמנה ' + d.orderNo + ': ' + jobs.map(function (x) { return x.cat + ' ' + fmt(x.weight, 1) + ' ← ' + fmt(d.kg[x.i], 1) + ' ק״ג'; }).join(', ') + '. המחיר של השורה ישתנה לפי המשקל. להמשיך?')) return;
+        var kg = num(d.total);
+        if (!(kg > 0)) { toast('צריך לרשום משקל כולל', 'error'); return; }
+        if (!window.confirm('לרשום בהזמנה ' + d.orderNo + ' משקל כולל בפועל ' + fmt(kg, 1) + ' ק״ג? הוא יתחלק בין השורות, והמחיר של כל שורה ישתנה לפי המשקל שלה.')) return;
         st.busy = true; renderDlg();
-        var errs = [];
-        for (var j = 0; j < jobs.length; j++) { var e = await saveWeight(d.orderNo, jobs[j].i, num(d.kg[jobs[j].i])); if (e) errs.push(jobs[j].cat + ': ' + e); }
+        var e = await saveTotal(d.orderNo, kg), no = d.orderNo;
         st.busy = false;
-        var no = d.orderNo;
-        if (errs.length) { toast('חלק מהשורות לא נשמרו. ' + errs.join(' | '), 'error'); renderDlg(); }
-        else { toast('המשקל עודכן בהזמנה ' + no, 'success'); st.dlg = null; renderDlg(); }
+        if (e) { toast('לא נשמר: ' + e, 'error'); renderDlg(); return; }
+        toast('המשקל עודכן בהזמנה ' + no, 'success'); st.dlg = null; renderDlg();
         afterWeights(no);
     }
-    async function weightReset(i) {
+    async function weightReset() {
         var d = st.dlg; if (!d || st.busy) return;
-        var x = (st.ord.lines || []).filter(function (l) { return Number(l.i) === Number(i); })[0];
-        if (!window.confirm('להחזיר את ' + (x ? x.cat : 'השורה') + ' למשקל מהמצבעה (או למחושב אם לא נקלט)?')) return;
+        if (!window.confirm('לבטל את המשקל הכולל שהוזן, ולחזור למשקל מהמצבעה (או למחושב אם לא נקלט)?')) return;
         st.busy = true; renderDlg();
-        var e = await saveWeight(d.orderNo, i, null);
-        st.busy = false; delete d.kg[i];
-        if (e) toast('לא נשמר: ' + e, 'error'); else toast('הוחזר למשקל מהמצבעה', 'success');
-        renderDlg(); afterWeights(d.orderNo);
+        var e = await saveTotal(d.orderNo, null), no = d.orderNo;
+        st.busy = false;
+        if (e) { toast('לא נשמר: ' + e, 'error'); renderDlg(); return; }
+        toast('הוחזר למשקל מהמצבעה', 'success'); st.dlg = null; renderDlg(); afterWeights(no);
     }
     async function release(id) {
         if (st.busy) return;
@@ -1150,8 +1153,7 @@
             '<div class="u-bar" style="justify-content:space-between;margin-bottom:6px"><b style="color:#002060">📦 מלאי, רכש ויציאה להזמנה הזו</b><span>' +
             '<button class="u-btn sm" onclick="KlilPurchase.newPo(\'' + jsq(no) + '\')">🛒 הזמנת רכש מקומית</button> ' +
             '<button class="u-btn sm" onclick="KlilPurchase.reserve(\'' + jsq(no) + '\')">📌 שמירת מלאי</button> ' +
-            '<button class="u-btn sm" onclick="KlilPurchase.reduce(\'' + jsq(no) + '\')">✂️ הורדת כמות</button> ' +
-            '<button class="u-btn sm" onclick="KlilPurchase.weights(\'' + jsq(no) + '\')">⚖️ משקל בפועל</button> ' +
+            '<button class="u-btn sm" onclick="KlilPurchase.weights(\'' + jsq(no) + '\')">⚖️ משקל כולל בפועל</button> ' +
             '<button class="u-btn sm org" onclick="KlilPurchase.ship(\'' + jsq(no) + '\')">🚚 יציאה ללקוח</button></span></div>';
         if (o.error) return h + '<div class="warn">' + esc(o.error) + '</div></div>';
         if (!o.loaded) return h + '<div class="muted">טוען…</div></div>';
@@ -1489,7 +1491,7 @@
         reserve: openReserve, doReserve: doReserve, release: release,
         reduce: openReduce, doReduce: doReduce, formStock: formStock,
         weights: openWeights, doWeights: doWeights, weightReset: weightReset, paintBackCell: paintBackCell,
-        dlgWeight: function (i, v) { if (st.dlg) { st.dlg.kg[i] = v === '' ? '' : Math.max(0, num(v)); renderDlg(); } },
+        dlgTotalWeight: function (v) { if (st.dlg) { st.dlg.total = v === '' ? '' : Math.max(0, num(v)); renderDlg(); } },
         dlgReduceQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = v === '' ? '' : Math.max(0, Math.floor(num(v))); renderDlg(); } },
         dlgReduceReason: function (v) { if (st.dlg) st.dlg.reason = v; },
         ship: openShip, doShip: doShip,

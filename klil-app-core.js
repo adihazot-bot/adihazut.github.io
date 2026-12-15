@@ -8267,7 +8267,7 @@ function renderLargeOrderViewEditModal() {
                 <td style="padding:8px; font-family:monospace; font-weight:bold; color:#002060;">${escapeXml(barcode)}</td>
                 <td style="padding:8px; font-weight:600;">${escapeXml(it.desc || '')}</td>
                 <td style="padding:8px; text-align:center;">
-                    ${locked ? escapeXml(String(it.qty || 1)) : `<input type="number" min="1" step="1" value="${Number(it.qty) || 1}" oninput="updateLargeOrderDraftItem(${idx}, 'qty', this.value)" style="width:68px; padding:5px; border:1px solid #94a3b8; border-radius:6px; text-align:center; font-weight:bold;">`}
+                    ${it.originalQty != null ? `<b title="הכמות שהוזמנה. היא לא משתנה">${escapeXml(String(it.originalQty))}</b>` : locked ? escapeXml(String(it.qty || 1)) : `<input type="number" min="1" step="1" value="${Number(it.qty) || 1}" oninput="updateLargeOrderDraftItem(${idx}, 'qty', this.value)" style="width:68px; padding:5px; border:1px solid #94a3b8; border-radius:6px; text-align:center; font-weight:bold;">`}
                 </td>
                 <td class="klil-paintback" data-line="${idx}" style="padding:8px; text-align:center; white-space:nowrap;">${(window.KlilPurchase && KlilPurchase.paintBackCell) ? KlilPurchase.paintBackCell(idx) : ''}</td>
                 <td style="padding:8px; text-align:center;">
@@ -8318,8 +8318,8 @@ function renderLargeOrderViewEditModal() {
                                 <th style="padding:9px;">תמונה</th>
                                 <th style="padding:9px;">מק״ט</th>
                                 <th style="padding:9px;">תיאור פרופיל</th>
-                                <th style="padding:9px;">יחידות</th>
-                                <th style="padding:9px;" title="כמה חזר מהמצבעה, ועודף או חוסר מול ההזמנה">מהמצבעה</th>
+                                <th style="padding:9px;">הוזמן</th>
+                                <th style="padding:9px;" title="מה שהתקבל להזמנה ויוצא ללקוח, וחוסר או עודף מול מה שהוזמן">התקבל</th>
                                 <th style="padding:9px;">אורך (מ')</th>
                                 <th style="padding:9px;">צבע</th>
                                 <th style="padding:9px;">קוד מחיר</th>
