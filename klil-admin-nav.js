@@ -362,6 +362,12 @@
         });
         if (nav.innerHTML !== h) nav.innerHTML = h;
     }
+    // 15.12.2026: תקלה בפתיחת מסך מוצגת על המסך במקום שהלחיצה "לא תגיב"
+    function navError(label, e) {
+        var m = (e && (e.message || String(e))) || 'שגיאה';
+        try { console.error('KlilAdminNav', label, e); } catch (x) {}
+        if (typeof window.showToast === 'function') window.showToast('"' + label + '" לא נפתח: ' + m.slice(0, 160), 'error');
+    }
     function go(key) {
         var f = findItem(key);
         if (!f) return;
@@ -370,9 +376,9 @@
         st.switching = true;
         try {
             if (typeof window.switchMgrTab === 'function') window.switchMgrTab(f.item.tab);
-        } finally { st.switching = false; }
+        } catch (e) { navError(f.item.label, e); } finally { st.switching = false; }
         st.current = key;
-        if (f.item.sub) { try { f.item.sub(); } catch (e) {} }
+        if (f.item.sub) { try { f.item.sub(); } catch (e) { navError(f.item.label, e); } }
         if (f.item.action) { // כפתור פעולה (פותח חלון): הסימון נשאר על הרשימה של אותו מסך
             for (var a = 0; a < f.sec.items.length; a++) if (!f.sec.items[a].action && f.sec.items[a].tab === f.item.tab) { st.current = f.sec.items[a].key; break; }
         }

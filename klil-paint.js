@@ -299,7 +299,7 @@
         return true;
     }
     function showTab() {
-        if (!ensureTab()) return;
+        if (!ensureTab()) { if (typeof window.showToast === 'function') window.showToast('מסך המצבעות לא נפתח: חלון הניהול עוד לא מוכן. נסה שוב בעוד רגע.', 'error'); return; }
         var body = document.querySelector('#profileManagerOverlay .mgr-modal-body');
         Array.prototype.forEach.call(body.children, function (ch) { if (ch.id !== 'mgrTabPaint') ch.style.display = 'none'; });
         document.querySelectorAll('#profileManagerOverlay .mgr-tab-btn').forEach(function (b) { b.classList.remove('active'); });
