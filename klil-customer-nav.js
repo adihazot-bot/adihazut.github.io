@@ -85,7 +85,11 @@
     }
     function quoteKind(q) {
         if (!q) return { t: 'טוען…', c: '#64748b', bg: '#f1f5f9', waiting: false };
-        if (q.order_number || q.status === 'אושרה') return { t: 'אושרה' + (q.order_number ? ' · ' + q.order_number : ''), c: '#166534', bg: '#dcfce7', waiting: false };
+        if (q.order_number || q.status === 'אושרה') {
+            if (!q.order_number) return { t: 'אושרה', c: '#166534', bg: '#dcfce7', waiting: false };
+            var ord = myOrders().filter(function (o) { return o.orderNumber === q.order_number; })[0];
+            return { t: 'הזמנה ' + q.order_number + (ord ? ' · ' + (ord.status || 'לא טופל') : ''), c: '#166534', bg: '#dcfce7', waiting: false };
+        }
         if (q.status === 'נדחתה' || q.status === 'סגורה') return { t: 'נדחתה', c: '#991b1b', bg: '#fee2e2', waiting: false };
         if (!q.open) return { t: 'לא בתוקף', c: '#475569', bg: '#f1f5f9', waiting: false };
         return { t: 'ממתינה לתשובה שלך', c: '#854d0e', bg: '#fef9c3', waiting: true };
