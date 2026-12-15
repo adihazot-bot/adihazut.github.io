@@ -362,17 +362,16 @@
     }
     async function doReceive() {
         var d = st.dlg; if (!d || st.busy) return;
-        var lines = [];
+        var lines = [], rpo0 = poByNumber(d.no), hasTot = num(d.totalKg) > 0, split = rpo0 ? recvSplit(rpo0, d) : {}, theoM = rpo0 ? recvTheoMap(rpo0, d) : {}, noKg = !hasTot && Object.keys(d.qty).some(function (k) { return num(d.qty[k]) > 0 && !(num(d.kg[k]) > 0); });
         Object.keys(d.qty).forEach(function (k) {
             var q = num(d.qty[k]);
-            if (q > 0) lines.push({ i: Number(k), qty: q, weightKg: num(d.kg[k]) > 0 ? num(d.kg[k]) : null });
+            if (q > 0) lines.push({ i: Number(k), qty: q, weightKg: hasTot ? (num(split[k]) > 0 ? num(split[k]) : null) : (num(d.kg[k]) > 0 ? num(d.kg[k]) : (num(theoM[k]) > 0 ? num(theoM[k]) : null)) });
         });
         if (!lines.length) { toast('לא סומנו מוטות לקליטה', 'error'); return; }
         var rpo = poByNumber(d.no), rgot = rpo ? receivedPerLine(rpo) : {};
         var overs = rpo ? lines.filter(function (l) { var it = (rpo.items || [])[l.i]; return it && l.qty > num(it.qty) - num(rgot[l.i]); }) : [];
         if (overs.length && !window.confirm('מתקבל יותר ממה שהוזמן: ' + overs.map(function (l) { var it = rpo.items[l.i]; return (it.cat || it.itemId) + ' עודף ' + fmt(l.qty - (num(it.qty) - num(rgot[l.i])), 0); }).join(', ') + '. העודף נכנס למלאי פנוי ומופיע בדוח הפערים. לקלוט?')) return;
-        if (lines.some(function (l) { return !l.weightKg; }) &&
-            !window.confirm('בחלק מהשורות לא נרשם משקל בפועל. בלי משקל אי אפשר לחשב עלות לק"ג נכונה. לקלוט בכל זאת?')) return;
+        if (noKg && !window.confirm('לא נרשם משקל בפועל (כולל או בשורה). בשורות בלי משקל ייקלט המשקל המחושב. לקלוט?')) return;
         st.busy = true; renderDlg();
         var r = await rpc('klil_po_receive', { p_token: token(), p_po: d.no, p_lines: lines });
         st.busy = false;
@@ -1174,19 +1173,7 @@
         var got = receivedPerLine(po);
         var h = '<h3>📥 קליטה: ' + esc(po.po_number) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(po.supplier_name || '') + ' · ' + originLabel(po.po_type) +
             (po.customer_order_number ? ' · נשמר אוטומטית להזמנה <b>' + esc(po.customer_order_number) + '</b>' : '') + '</div>';
-        h += '<div class="card" style="background:#f1f5f9"><b>קליטה לפי מק״ט ספק</b> <span class="muted">שורה לכל פריט: מק״ט ספק, כמות מוטות, משקל בק״ג (לא חובה). אפשר להדביק מרשימת האריזה.</span>' +
-            '<textarea id="klilRecvCodes" rows="3" style="width:100%;box-sizing:border-box;margin-top:6px;direction:ltr;text-align:left" placeholder="YSL1300 120 350.5" oninput="KlilPurchase.recvCodesText(this.value)">' + esc(d.codesText || '') + '</textarea>' +
-            '<div class="u-bar" style="margin-top:6px"><button class="u-btn" onclick="KlilPurchase.recvByCodes()"' + (st.busy ? ' disabled' : '') + '>🔁 המר למק״טים שלנו ומלא בטבלה</button></div>';
-        if (d.codeRes && d.codeRes.length) {
-            var ST = { ok: 'נקלט לשורה', unknown: 'מק״ט לא מוכר אצל הספק הזה', not_in_po: 'הפרופיל לא בהזמנה הזו', over: 'יותר ממה שנשאר בהזמנה', no_qty: 'חסרה כמות', not_in_catalog: 'לא בקטלוג' };
-            h += '<div class="wrap" style="margin-top:6px"><table><thead><tr><th>שורה מהרשימה</th><th>מק״ט שלנו</th><th>תוצאה</th></tr></thead><tbody>' +
-                d.codeRes.map(function (x) {
-                    var okc = x.status === 'ok';
-                    return '<tr><td style="direction:ltr;text-align:left">' + esc(x.input) + '</td><td>' + esc(x.our || '—') + '</td><td class="' + (okc ? 'free' : 'neg') + '">' +
-                        esc(ST[x.status] || x.status) + (x.line ? ' ' + esc(x.line) : '') + (x.status === 'over' ? ' (' + fmt(x.over, 0) + ' לא נקלטו)' : '') + '</td></tr>';
-                }).join('') + '</tbody></table></div><div class="muted">שורה אדומה לא נכנסת לקליטה. שאר השורות נקלטות כרגיל.</div>';
-        }
-        h += '</div>';
+        var split = recvSplit(po, d), hasTot = num(d.totalKg) > 0;
         h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>מק״ט ספק</th><th>צבע</th><th>הוזמן</th><th>כבר התקבל</th><th>מתקבל עכשיו</th><th>משקל בפועל</th></tr></thead><tbody>';
         (po.items || []).forEach(function (it, i) {
             var left = Math.max(0, num(it.qty) - num(got[i]));
@@ -1196,13 +1183,27 @@
                 '<td>' + (skr ? '<b>' + esc(skr.supplier_code) + '</b>' : '<span class="muted">—</span>') + '</td>' +
                 '<td><b>' + esc(it.color || 'גולמי') + '</b></td><td>' + fmt(it.qty, 0) + '</td><td>' + fmt(got[i] || 0, 0) + '</td>' +
                 '<td>' + (left > 0 ? '<input type="number" min="0" step="1" style="width:80px" value="' + esc(d.qty[i]) + '" onchange="KlilPurchase.dlgQty(' + i + ',this.value)">' + (num(d.qty[i]) > left ? '<div class="warn" style="margin:2px 0 0">עודף ' + fmt(num(d.qty[i]) - left, 0) + '</div>' : '') : '✓') + '</td>' +
-                '<td>' + (left > 0 ? '<input type="number" min="0" step="0.1" style="width:90px" value="' + esc(d.kg[i] || '') + '" placeholder="' + (theo ? fmt(theo, 1) : '') + '" onchange="KlilPurchase.dlgKg(' + i + ',this.value)"> ק״ג' : '') + '</td></tr>';
+                '<td>' + (left > 0 ? (hasTot ? '<span class="muted">' + (split[i] ? fmt(split[i], 1) + ' ק״ג (מהכולל)' : '—') + '</span>' : '<input type="number" min="0" step="0.1" style="width:90px" value="' + esc(d.kg[i] || '') + '" placeholder="' + (theo ? fmt(theo, 1) : '') + '" onchange="KlilPurchase.dlgKg(' + i + ',this.value)"> ק״ג') : '') + '</td></tr>';
         });
         h += '</tbody></table></div>';
+        h += '<div style="margin-top:8px"><b>משקל כולל בפועל:</b> <input type="number" min="0" step="0.1" style="width:110px" value="' + esc(d.totalKg || '') + '" placeholder="' + fmt(recvTheoTotal(po, d), 1) + '" onchange="KlilPurchase.dlgTotalKg(this.value)"> ק״ג <span class="muted">מחושב: ' + fmt(recvTheoTotal(po, d), 1) + ' ק״ג</span></div>';
         if (num(po.received_weight) > 0 || (po.received_items || []).length) h += '<div class="muted" style="margin-top:6px">נקלט עד עכשיו: ' + fmt(po.received_weight, 1) + ' ק״ג' +
             (po.cost_per_kg_ils != null ? ' · עלות לק״ג נוכחית ₪' + fmt(po.cost_per_kg_ils, 2) : '') + '</div>';
-        h += '<div class="warn">חשוב לרשום משקל בפועל: לפיו מחושבת העלות לק״ג. העלות לק״ג זמנית עד שההזמנה מתקבלת במלואה או נסגרת ידנית.</div>';
+        h += '<div class="warn">משקל בפועל: כולל (מתחלק בין השורות לפי המשקל המחושב) או בכל שורה. כשיש משקל כולל, הוא קובע. בלי משקל נקלט המשקל המחושב. לפי המשקל מחושבת העלות לק״ג.</div>';
         return h + busyBtns('✅ קלוט', 'doReceive');
+    }
+    function recvTheoMap(po, d) {
+        var m = {};
+        (po.items || []).forEach(function (it, i) { if (num(d.qty[i]) > 0) m[i] = num(lineKg({ itemId: it.itemId, qty: num(d.qty[i]), length: it.length })); });
+        return m;
+    }
+    function recvTheoTotal(po, d) { var m = recvTheoMap(po, d), t = 0; Object.keys(m).forEach(function (k) { t += m[k]; }); return r2(t); }
+    function recvSplit(po, d) {
+        var m = recvTheoMap(po, d), keys = Object.keys(m), tot = num(d.totalKg), out = {};
+        if (!(tot > 0) || !keys.length) return out;
+        var theo = recvTheoTotal(po, d);
+        keys.forEach(function (k) { out[k] = Math.round((theo > 0 ? tot * m[k] / theo : tot / keys.length) * 100) / 100; });
+        return out;
     }
     function stateSelect(i, o, it, cur) {
         var c = lineColor(o, it);
@@ -1352,6 +1353,7 @@
         removeItem: function (i) { var d = st.dlg; if (d && d.kind === 'po' && !d.locked) { d.p.items.splice(i, 1); renderDlg(); } },
         dlgQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = Math.max(0, Math.floor(num(v))); renderDlg(); } },
         dlgKg: function (i, v) { if (st.dlg) { st.dlg.kg[i] = num(v); renderDlg(); } },
+        dlgTotalKg: function (v) { if (st.dlg) { st.dlg.totalKg = num(v) > 0 ? num(v) : ''; renderDlg(); } },
         dlgState: function (i, v) { if (st.dlg && st.dlg.state) { st.dlg.state[i] = v === 'raw' ? 'raw' : 'painted'; renderDlg(); } },
         forOrder: function () { return st.ord; },
         _state: st
