@@ -22,7 +22,7 @@
         'בוטלה': { cls: 'q-no', label: 'בוטלה' },
         'סגורה': { cls: 'q-no', label: 'נדחתה, נסגרה' }
     };
-    var st = { rows: [], loaded: false, loading: false, error: '', filter: 'active', q: '', edit: null, busy: false };
+    var st = { rows: [], loaded: false, loading: false, error: '', filter: 'active', q: '', edit: null, busy: false, f: { from: '', to: '', status: '', wMin: '', wMax: '', tMin: '', tMax: '' }, sort: { k: 'date', dir: -1 } };
 
     // ---------- עזרים ----------
     function esc(s) {
@@ -721,6 +721,25 @@
 
     function badge(s) { var m = STATUS[s] || { cls: 'q-no', label: s || '' }; return '<span class="badge ' + m.cls + '">' + esc(m.label) + '</span>'; }
 
+    function sortTh(k, label) {
+        var on = st.sort.k === k;
+        return '<th class="clk" style="cursor:pointer;white-space:nowrap" title="מיין" onclick="KlilQuotes.sortBy(\'' + k + '\')">' + label + (on ? (st.sort.dir < 0 ? ' ▼' : ' ▲') : ' <span style="opacity:.35">⇅</span>') + '</th>';
+    }
+    function filterBar(all, shown) {
+        var f = st.f, opts = st.filter === 'history' ? ['אושרה', 'נדחתה', 'בוטלה', 'סגורה'] : ['טיוטה', 'פתוחה', 'נשלחה', 'לא בתוקף'];
+        var inp = function (k, type, ph, w) { return '<input type="' + type + '" value="' + esc(f[k]) + '" placeholder="' + ph + '" onchange="KlilQuotes.setF(\'' + k + '\',this.value)" style="width:' + w + 'px;padding:5px 7px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.84rem">'; };
+        var any = Object.keys(f).some(function (k) { return f[k] !== ''; });
+        return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:8px 10px;margin-bottom:10px;font-size:0.84rem;color:#334155">' +
+            '<b>סינון:</b>' +
+            '<span>מתאריך ' + inp('from', 'date', '', 140) + '</span><span>עד ' + inp('to', 'date', '', 140) + '</span>' +
+            '<span>סטטוס <select onchange="KlilQuotes.setF(\'status\',this.value)" style="padding:5px 7px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.84rem"><option value="">הכול</option>' +
+            opts.map(function (o) { return '<option' + (f.status === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></span>' +
+            '<span>משקל (ק״ג) ' + inp('wMin', 'number', 'מ-', 80) + ' ' + inp('wMax', 'number', 'עד', 80) + '</span>' +
+            '<span>סה״כ כולל מע״מ (₪) ' + inp('tMin', 'number', 'מ-', 95) + ' ' + inp('tMax', 'number', 'עד', 95) + '</span>' +
+            (any ? '<button class="q-btn" onclick="KlilQuotes.clearF()">✕ נקה סינון</button>' : '') +
+            '<span style="margin-inline-start:auto">מוצגות <b>' + shown + '</b> מתוך ' + all + '</span></div>';
+    }
+
     function renderList() {
         if (st.gp) return renderGeneral();
         if (st.len) return renderLengths();
@@ -733,18 +752,40 @@
         if (st.loading) return h + '<div class="empty">טוען הצעות…</div>';
         if (st.error) return h + '<div class="warn">' + esc(st.error) + '</div>';
         h += respBox();
-        var q = st.q.trim().toLowerCase();
-        var rows = st.rows.filter(function (r) {
-            if (st.filter === 'history' ? !inHistory(r) : inHistory(r)) return false;
+        var q = st.q.trim().toLowerCase(), f = st.f;
+        var inView = st.rows.filter(function (r) { return st.filter === 'history' ? inHistory(r) : !inHistory(r); });
+        var rows = inView.filter(function (r) {
             if (q && [r.quote_number, r.business_name, r.order_number].join(' ').toLowerCase().indexOf(q) === -1) return false;
+            var day = r.created_at ? isoDay(r.created_at) : '';
+            if (f.from && (!day || day < f.from)) return false;
+            if (f.to && (!day || day > f.to)) return false;
+            if (f.status) {
+                var exp = (r.status === 'פתוחה' || r.status === 'נשלחה') && isExpired(r);
+                if (f.status === 'לא בתוקף' ? !exp : (r.status !== f.status || exp)) return false;
+            }
+            if (f.wMin !== '' && num(r.total_weight) < num(f.wMin)) return false;
+            if (f.wMax !== '' && num(r.total_weight) > num(f.wMax)) return false;
+            if (f.tMin !== '' && num(r.total_with_vat) < num(f.tMin)) return false;
+            if (f.tMax !== '' && num(r.total_with_vat) > num(f.tMax)) return false;
             return true;
         });
+        var sk = st.sort.k, sd = st.sort.dir;
+        rows.sort(function (x, y) {
+            var a, b;
+            if (sk === 'weight') { a = num(x.total_weight); b = num(y.total_weight); }
+            else if (sk === 'total') { a = num(x.total_with_vat); b = num(y.total_with_vat); }
+            else if (sk === 'cust') { return sd * String(x.business_name || '').localeCompare(String(y.business_name || ''), 'he'); }
+            else if (sk === 'num') { a = num(String(x.quote_number || '').replace(/\D/g, '')); b = num(String(y.quote_number || '').replace(/\D/g, '')); }
+            else { a = new Date(x.created_at || 0).getTime(); b = new Date(y.created_at || 0).getTime(); }
+            return sd * (a - b);
+        });
+        h += filterBar(inView.length, rows.length);
         // כמה הצעות נסגרו (מכל ההצעות שכבר הוכרעו)
         var decided = st.rows.filter(function (r) { return ['אושרה', 'נדחתה', 'בוטלה'].indexOf(r.status) !== -1; });
         var won = decided.filter(function (r) { return r.status === 'אושרה'; }).length;
         if (decided.length) h += '<div style="font-size:0.85rem;color:#475569;margin-bottom:8px">אחוז סגירה: <b>' + Math.round(won / decided.length * 100) + '%</b> (' + won + ' מתוך ' + decided.length + ' הצעות שהוכרעו)</div>';
         if (!rows.length) return h + '<div class="empty">אין הצעות להצגה</div>';
-        h += '<div class="wrap"><table><thead><tr><th>הצעה</th><th>תאריך</th><th>לקוח</th><th>משקל</th><th>סה״כ כולל מע״מ</th><th>סטטוס</th><th>הזמנה</th></tr></thead><tbody>';
+        h += '<div class="wrap"><table><thead><tr>' + sortTh('num', 'הצעה') + sortTh('date', 'תאריך') + sortTh('cust', 'לקוח') + sortTh('weight', 'משקל') + sortTh('total', 'סה״כ כולל מע״מ') + '<th>סטטוס</th><th>הזמנה</th></tr></thead><tbody>';
         rows.forEach(function (r) {
             h += '<tr class="clk" onclick="KlilQuotes.open(\'' + esc(r.quote_number) + '\')"><td><b>' + esc(r.quote_number) + '</b></td><td>' + dShort(r.created_at) + '</td>' +
                 '<td>' + esc(r.business_name) + '</td><td>' + fmt(r.total_weight, 1) + ' ק״ג</td><td>' + money(r.total_with_vat) + '</td>' +
@@ -1045,7 +1086,10 @@
         gpClose: function () { st.gp = false; render(); },
         gpSave: gpSave,
         gpDel: gpDel,
-        filter: function (f) { st.filter = f; render(); },
+        filter: function (f) { if (st.filter !== f) st.f.status = ''; st.filter = f; render(); },
+        setF: function (k, v) { if (!(k in st.f)) return; st.f[k] = String(v == null ? '' : v).trim(); render(); },
+        clearF: function () { Object.keys(st.f).forEach(function (k) { st.f[k] = ''; }); render(); },
+        sortBy: function (k) { if (st.sort.k === k) st.sort.dir = -st.sort.dir; else { st.sort.k = k; st.sort.dir = (k === 'cust' || k === 'num') ? 1 : -1; } render(); },
         openOrder: function (no) {
             try { if (typeof setSupplierStatusFilter === 'function') setSupplierStatusFilter('all'); } catch (e) {}
             try { window.switchMgrTab('orders'); } catch (e) {}
