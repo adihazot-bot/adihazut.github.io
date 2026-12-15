@@ -81,7 +81,7 @@
             var rows = r && r.data && r.data.ok ? (r.data.rows || {}) : null;
             if (rows) nums.forEach(function (n) { state.qt[n] = rows[n] || { status: 'לא נמצאה', open: false }; });
             state.qtAt = Date.now();
-        }).catch(function () {}).then(function () { state.qtBusy = false; render(); });
+        }).catch(function () {}).then(function () { state.qtBusy = false; render(); drawQuote(); });
     }
     function quoteKind(q) {
         if (!q) return { t: 'טוען…', c: '#64748b', bg: '#f1f5f9', waiting: false };
@@ -208,10 +208,10 @@
     function ordersTable(list) {
         if (!list.length) return '<div class="kcp-empty">אין הזמנות להצגה.</div>';
         list = list.slice().sort(function (a, b) { return String(b.orderNumber || '').localeCompare(String(a.orderNumber || ''), 'he', { numeric: true }); });
-        return '<table><thead><tr><th>מס׳ הזמנה</th><th class="kcp-hide-sm">תאריך</th><th>סטטוס</th><th></th></tr></thead><tbody>' +
+        return '<table><thead><tr><th>מס׳ הזמנה</th><th>תאריך</th><th>סטטוס</th><th></th></tr></thead><tbody>' +
             list.map(function (o) {
                 var n = esc(o.orderNumber || '');
-                return '<tr><td><b>' + n + '</b></td><td class="kcp-hide-sm">' + day(o.createdAt || o.created_at) + '</td><td>' + statusChip(o.status) +
+                return '<tr><td><b>' + n + '</b></td><td>' + day(o.createdAt || o.created_at) + '</td><td>' + statusChip(o.status) +
                     '</td><td style="text-align:left;"><button type="button" class="kcp-btn" data-kcp="view-order" data-no="' + n + '">צפה</button></td></tr>';
             }).join('') + '</tbody></table>';
     }
@@ -223,8 +223,8 @@
                 var q = state.qt[n], k = quoteKind(q);
                 return '<tr><td><b>' + esc(n) + '</b></td><td class="kcp-hide-sm">' + day(q && q.created_at) + '</td><td>' + (q ? money(q.total_with_vat) : '') +
                     '</td><td class="kcp-hide-sm">' + day(q && q.valid_until) + '</td><td>' + chip(k.t, k.c, k.bg) +
-                    '</td><td style="text-align:left;"><button type="button" class="kcp-btn' + (k.waiting ? ' kcp-pri' : '') + '" data-kcp="chat">' +
-                    (k.waiting ? 'לאישור בצ׳אט' : 'פתח בצ׳אט') + '</button></td></tr>';
+                    '</td><td style="text-align:left;white-space:nowrap;"><button type="button" class="kcp-btn' + (k.waiting ? ' kcp-pri' : '') + '" data-kcp="view-quote" data-no="' + esc(n) + '">צפה בהצעה</button> ' +
+                    '<button type="button" class="kcp-btn" data-kcp="chat">פתח בצ׳אט</button></td></tr>';
             }).join('') + '</tbody></table>';
     }
 
@@ -321,10 +321,70 @@
         } else if (a === 'chat') openChat();
         else if (a === 'prices') openPrices();
         else if (a === 'orders-full') { if (typeof openMyOrdersModal === 'function') openMyOrdersModal(); }
+        else if (a === 'view-quote') openQuote(t.getAttribute('data-no'));
         else if (a === 'view-order') { if (typeof viewOrderInExcelDirectly === 'function') viewOrderInExcelDirectly(t.getAttribute('data-no')); }
         else if (a === 'new') { if (typeof startOrder === 'function') startOrder(); }
         else if (a === 'tab-open' || a === 'tab-hist') { state.ordersTab = a === 'tab-open' ? 'open' : 'hist'; render(); }
     }
+
+    // צפייה בהצעה בתוך המערכת, בלי הצ׳אט. אותו כרטיס ואותם כפתורים (אשר / בקש תיקון / דחה) כמו בצ׳אט
+    var openQt = '';
+    function syncCoreState(n) {
+        try { if (typeof _klilQtStates !== 'undefined' && state.qt[n]) _klilQtStates[n] = state.qt[n]; } catch (e) {}
+    }
+    function quoteBodyHtml(n) {
+        syncCoreState(n);
+        try { if (typeof klilQuoteActInner === 'function') return klilQuoteActInner(n, false); } catch (e) {}
+        return '<div class="kcp-empty">לא הצלחתי להציג את ההצעה. אפשר לפתוח אותה בצ׳אט.</div>';
+    }
+    function quoteBox() {
+        var ov = document.getElementById('klilCustQuoteView');
+        if (ov) return ov;
+        ov = document.createElement('div');
+        ov.id = 'klilCustQuoteView';
+        ov.setAttribute('style', 'position:fixed;inset:0;z-index:9650;background:rgba(11,42,91,.45);display:none;align-items:center;justify-content:center;direction:rtl;');
+        ov.innerHTML = '<div style="background:#fff;color:#1f2d3d;border-radius:12px;width:min(94vw,780px);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.3);">' +
+            '<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:linear-gradient(90deg,#001a4d 0%,#002060 65%,#0f2f76 100%);color:#fff;border-bottom:2px solid #c9a227;font-weight:bold;">' +
+            '<span class="kcq-title"></span><button type="button" class="kcq-close" style="margin-inline-start:auto;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.7);border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:bold;font-family:inherit;">✕ סגור</button></div>' +
+            '<div class="kcq-body" style="padding:14px;overflow-y:auto;"></div></div>';
+        ov.addEventListener('click', function (ev) {
+            if (ev.target === ov || ev.target.closest('.kcq-close')) closeQuote();
+        });
+        document.body.appendChild(ov);
+        return ov;
+    }
+    function drawQuote() {
+        var ov = document.getElementById('klilCustQuoteView');
+        if (!ov || !openQt) return;
+        ov.querySelector('.kcq-title').textContent = '📝 הצעת מחיר ' + openQt;
+        ov.querySelector('.kcq-body').innerHTML = quoteBodyHtml(openQt);
+    }
+    function openQuote(n) {
+        if (!n) return;
+        openQt = n;
+        var ov = quoteBox();
+        ov.style.display = 'flex';
+        drawQuote();
+        if (!state.qt[n]) loadQuotes(true);
+    }
+    function closeQuote() {
+        openQt = '';
+        var ov = document.getElementById('klilCustQuoteView');
+        if (ov) ov.style.display = 'none';
+    }
+    // אחרי אישור / תיקון / דחייה, מרעננים גם את החלון הזה. בצ׳אט שום דבר לא משתנה
+    (function wrapAct() {
+        var orig = window.klilQuoteChatAct;
+        if (typeof orig !== 'function' || orig.__kcpWrapped) { if (typeof orig !== 'function') setTimeout(wrapAct, 1000); return; }
+        var w = async function (qt, kind) {
+            var r = await orig.apply(this, arguments);
+            if (openQt === qt) { delete state.qt[qt]; state.qtAt = 0; loadQuotes(true); }
+            if (kind === 'approve') { try { if (window.KlilSync && typeof window.KlilSync.pullOrders === 'function') await window.KlilSync.pullOrders(true); } catch (e) {} render(); }
+            return r;
+        };
+        w.__kcpWrapped = true;
+        window.klilQuoteChatAct = w;
+    })();
 
     function show() {
         var p = build();
@@ -336,6 +396,7 @@
     }
     function hide() {
         state.shown = false;
+        closeQuote();
         var p = document.getElementById('klilCustPortal');
         if (p) p.classList.remove('kcp-on');
     }
