@@ -497,19 +497,41 @@
         body = document.getElementById('excelModalBody');
         if (!body || !r || !r.ok || !(r.lines || []).length) return;
         var anyShort = r.lines.some(function (x) { return num(x.short) > 0; });
+        // מסגרת עם גלילה משלה וכותרת קבועה, וכפתור "הדפס טבלה" נפרד (יורם 16.12)
         var h = '<div id="klilFormStock" class="klil-screen-only" style="margin-top:10px;border:1.5px solid ' + (anyShort ? '#b91c1c' : '#166534') + ';border-radius:8px;padding:8px;background:#fff">' +
-            '<b style="color:#002060">📦 מלאי להזמנה ' + esc(no) + '</b> <span style="color:#667781;font-size:0.82rem">(לא מודפס)</span>' +
-            '<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:0.85rem"><thead><tr>' +
-            ['פרופיל', 'הוזמן', 'התקבל', 'חסר / עודף', 'מלאי פנוי'].map(function (t) { return '<th style="border:1px solid #ccc;padding:3px;background:#002060;color:#fff">' + t + '</th>'; }).join('') + '</tr></thead><tbody>';
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b style="color:#002060">📦 מלאי להזמנה ' + esc(no) + '</b> <span style="color:#667781;font-size:0.82rem">(' + r.lines.length + ' שורות)</span></span>' +
+            '<button type="button" onclick="KlilPurchase.printFormStock(' + esc(JSON.stringify(no)) + ')" style="background:#002060;color:#fff;border:none;border-radius:6px;padding:5px 12px;cursor:pointer;font-weight:bold">🖨️ הדפס טבלה</button></div>' +
+            '<div class="klil-fs-scroll" style="max-height:340px;overflow:auto;margin-top:6px;border:1px solid #e2e8f0;border-radius:6px">' +
+            '<table style="width:100%;border-collapse:separate;border-spacing:0;font-size:0.85rem"><thead><tr>' +
+            ['פרופיל', 'הוזמן', 'התקבל', 'חסר / עודף', 'מלאי פנוי'].map(function (t) { return '<th style="position:sticky;top:0;z-index:1;border:1px solid #ccc;padding:4px 3px;background:#002060;color:#fff">' + t + '</th>'; }).join('') + '</tr></thead><tbody>';
         r.lines.forEach(function (x) {
             var free = num(x.freeRaw) + num(x.freePainted), sh = num(x.short), over = num(x.ships) - num(x.ordered);
             var td = function (v, st) { return '<td style="border:1px solid #ccc;padding:3px;text-align:center' + (st || '') + '">' + v + '</td>'; };
             h += '<tr>' + td('<b>' + esc(x.cat || '') + '</b>') + td(fmt(x.ordered != null ? x.ordered : x.qty, 0)) + td(fmt(num(x.ships), 0)) +
                 td(sh > 0 ? 'חסר ' + fmt(sh, 0) : over > 0 ? 'עודף ' + fmt(over, 0) : '✓', sh > 0 ? ';color:#b91c1c;font-weight:bold' : over > 0 ? ';color:#1d4ed8;font-weight:bold' : ';color:#166534') + td(free > 0 ? fmt(free, 0) : '0') + '</tr>';
         });
-        h += '</tbody></table></div>';
+        h += '</tbody></table></div></div>';
         var tmp = document.createElement('div'); tmp.innerHTML = h;
         body.appendChild(tmp.firstChild);
+    }
+    function printFormStock(no) {
+        var box = document.getElementById('klilFormStock'); var tbl = box && box.querySelector('table');
+        if (!tbl) { toast('הטבלה עוד לא נטענה.'); return; }
+        var ord = null;
+        try { ord = (typeof ordersRepository !== 'undefined' && Array.isArray(ordersRepository)) ? ordersRepository.find(function (o) { return o.orderNumber === no; }) : null; } catch (e) {}
+        var d = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+        var win = window.open('', '_blank', 'width=900,height=800');
+        if (!win) { alert('נא לאפשר חלונות קופצים (Pop-ups) בדפדפן.'); return; }
+        var clone = tbl.cloneNode(true);
+        clone.querySelectorAll('th').forEach(function (th) { th.style.position = 'static'; });
+        win.document.open();
+        win.document.write('<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>מלאי להזמנה ' + esc(no) + '</title><style>' +
+            '@page{size:A4 portrait;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,Tahoma,sans-serif;direction:rtl;color:#1e293b;font-size:12px}' +
+            'h1{color:#002060;font-size:18px;margin:0 0 4px}.meta{color:#475569;margin-bottom:8px}.gold{height:3px;background:#c9a227;margin:6px 0 10px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:4px;text-align:center}thead{display:table-header-group}tr{page-break-inside:avoid}' +
+            '</style></head><body><h1>מלאי להזמנה ' + esc(no) + '</h1><div class="meta">' + esc(ord ? (ord.businessName || '') : '') + ' | הודפס ' + p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + '</div><div class="gold"></div>' +
+            clone.outerHTML + '</body></html>');
+        win.document.close(); win.focus();
+        setTimeout(function () { win.print(); setTimeout(function () { try { win.close(); } catch (e) {} }, 300); }, 300);
     }
     // ---------- עמודת "מהמצבעה" בחלון ההזמנה, ומשקל בפועל לכל שורה (יורם 15.12) ----------
     function paintBackCell(idx) {
@@ -1489,7 +1511,7 @@
         skuForPo: function (supId, items) { return poMissing(supId, items); },
         gaps: openGaps, doClose: doClose, doCarry: doCarry, closeNote: function (v) { if (st.dlg && st.dlg.kind === 'gaps') st.dlg.note = v; },
         reserve: openReserve, doReserve: doReserve, release: release,
-        reduce: openReduce, doReduce: doReduce, formStock: formStock,
+        reduce: openReduce, doReduce: doReduce, formStock: formStock, printFormStock: printFormStock,
         weights: openWeights, doWeights: doWeights, weightReset: weightReset, paintBackCell: paintBackCell,
         dlgTotalWeight: function (v) { if (st.dlg) { st.dlg.total = v === '' ? '' : Math.max(0, num(v)); renderDlg(); } },
         dlgReduceQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = v === '' ? '' : Math.max(0, Math.floor(num(v))); renderDlg(); } },
