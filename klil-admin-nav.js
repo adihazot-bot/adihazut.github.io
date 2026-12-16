@@ -81,6 +81,7 @@
         '#profileManagerOverlay.klil-nav-on>.mgr-modal{display:grid!important;grid-template-columns:232px minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr) auto!important;}',
         '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header{grid-column:1/-1;grid-row:1;}',
         '#profileManagerOverlay .kn-logo{height:44px;width:auto;display:block;margin-inline-end:6px;}',
+        '#profileManagerOverlay .kn-brand{display:flex;align-items:flex-end;direction:rtl;margin-inline-end:6px;}#profileManagerOverlay .kn-brand .kn-logo{margin-inline-end:0;}#profileManagerOverlay .kn-gw{color:#EC8F56;font-family:\'Arial Black\',Heebo,Rubik,\'Segoe UI\',Tahoma,sans-serif;font-weight:900;letter-spacing:-0.5px;line-height:0.78;position:relative;z-index:1;font-size:14px;margin:0 0 4px -9px;padding:1px 2px;}',
         /* כפתורים כפולים שהוסרו (13.12): הפונקציה נשארת זמינה מהתפריט */
         '#profileManagerOverlay .mgr-modal-header #headerQuickBtnPrices,#profileManagerOverlay .mgr-modal-header #headerQuickBtnAdmins,#profileManagerOverlay .mgr-modal-header button[onclick^="refreshSupplierOrdersNow"],#profileManagerOverlay .mgr-modal-header button[onclick="closeProfileManager()"]{display:none!important;}',
         /* הועברו: קישור ללקוחות ללקוחות; סנכרון, לוג וגיבוי להגדרות */
@@ -446,8 +447,12 @@
         var title = [].slice.call(h.querySelectorAll('span')).filter(function (x) { return /מרכז ניהול|ניהול מערכת/.test(x.textContent); })[0];
         var img = document.createElement('img');
         img.className = 'kn-logo'; img.src = 'klil-logo-header.png'; img.alt = 'קליל גולן';
-        if (title) { title.textContent = title.textContent.replace(/^\s*🏭\s*/, ''); title.parentNode.insertBefore(img, title); }
-        else h.insertBefore(img, h.firstChild);
+        // לוגו מלא: "גולן" ליד הלוגו, כמו בחלון הראשי (יורם 16.12)
+        var brand = document.createElement('span'); brand.className = 'kn-brand';
+        var gw = document.createElement('span'); gw.className = 'kn-gw'; gw.textContent = 'גולן';
+        brand.appendChild(gw); brand.appendChild(img);
+        if (title) { title.textContent = title.textContent.replace(/^\s*🏭\s*/, ''); title.parentNode.insertBefore(brand, title); }
+        else h.insertBefore(brand, h.firstChild);
     }
 
     // תאריך ושעת העדכון האחרון של האתר, בפס העליון של מרכז הניהול

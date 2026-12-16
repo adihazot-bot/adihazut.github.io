@@ -98,7 +98,7 @@
         var css = '@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
             'body{font-family:Arial,Tahoma,sans-serif;direction:rtl;color:#1e293b;margin:0;font-size:12px}' +
             '.top{display:flex;justify-content:space-between;align-items:flex-start}.co b{font-size:20px;color:' + NAVY + '}.co div{color:#475569;line-height:1.5}' +
-            '.logo{height:62px}.gold{height:3px;background:' + GOLD + ';margin:10px 0 12px}.gold.thin{height:2px;margin-top:18px}' +
+            '.brand{display:flex;flex-direction:row;align-items:flex-end;direction:rtl}.brand .gw{color:#EC8F56;font-family:\'Arial Black\',Heebo,Rubik,\'Segoe UI\',Tahoma,sans-serif;font-weight:900;letter-spacing:-0.5px;line-height:0.78;position:relative;z-index:1;font-size:19px;margin:0 0 6px -14px;padding:2px 3px}.logo{height:62px;display:block}.gold{height:3px;background:' + GOLD + ';margin:10px 0 12px}.gold.thin{height:2px;margin-top:18px}' +
             '.to{display:flex;justify-content:space-between;margin-bottom:14px;line-height:1.5}.to .lbl{color:' + GOLD + ';font-weight:bold}.mut{color:#475569}' +
             '.title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.title h1{margin:0;font-size:22px;color:' + NAVY + '}.title img{height:40px}' +
             'table.lines{width:100%;border-collapse:collapse}table.lines th{background:' + NAVY + ';color:#fff;padding:6px 4px;font-size:11px}' +
@@ -111,7 +111,7 @@
             '.sign{margin-top:22px;line-height:1.5}.sign b{color:' + NAVY + '}.foot{text-align:center;color:#64748b;font-size:9px;margin-top:4px}';
         return '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>אישור הזמנה ' + esc(ord.orderNumber) + '</title><style>' + css + '</style></head><body>' +
             '<div class="top"><div class="co"><b>' + esc(CO.name) + '</b><div>' + esc(CO.addr) + '<br>עוסק מורשה ומספר תיק במע"מ: ' + esc(CO.vat) + '<br>' + esc(CO.mail) + '</div></div>' +
-            '<img class="logo" src="' + esc(logo) + '"></div><div class="gold"></div>' +
+            '<div class="brand"><span class="gw">גולן</span><img class="logo" src="' + esc(logo) + '"></div></div><div class="gold"></div>' +
             '<div class="to"><div><span class="lbl">לכבוד</span><br><b>' + esc(custName) + '</b>' + (addr ? '<br>' + esc(addr) : '') + (contact ? '<br>איש קשר: ' + esc(contact) : '') + '</div>' +
             '<div style="text-align:left"><span class="mut">תאריך ההזמנה:</span> <b>' + esc(dateText(ord.createdAt)) + '</b><br><span class="mut">תאריך הדפסה:</span> ' + dmy(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '</div></div>' +
             '<div class="title"><h1>אישור הזמנה ' + esc(ord.orderNumber) + '</h1><img src="' + bc + '"></div>' +

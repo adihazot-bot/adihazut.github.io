@@ -132,6 +132,7 @@
             '#klilCustPortal.kcp-on{display:grid;}',
             '#klilCustPortal .kcp-head{grid-area:head;display:flex;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(90deg,#001a4d 0%,#002060 65%,#0f2f76 100%);color:#fff;border-bottom:2px solid #c9a227;flex-wrap:wrap;}',
             '#klilCustPortal .kcp-logo{height:44px;width:auto;display:block;}',
+            '#klilCustPortal .kcp-brand{display:flex;align-items:flex-end;direction:rtl;flex-shrink:0;}#klilCustPortal .kcp-gw{color:#EC8F56;font-family:\'Arial Black\',Heebo,Rubik,\'Segoe UI\',Tahoma,sans-serif;font-weight:900;letter-spacing:-0.5px;line-height:0.78;position:relative;z-index:1;font-size:14px;margin:0 0 4px -9px;padding:1px 2px;}',
             '#klilCustPortal .kcp-title{flex:1;min-width:200px;}',
             '#klilCustPortal .kcp-title b{display:block;font-size:1.15rem;color:#fff;}',
             '#klilCustPortal .kcp-title span{display:block;font-size:.82rem;color:#c9d8ee;margin-top:2px;}',
@@ -192,7 +193,7 @@
         if (c.contactName) bits.push('👤 ' + esc(c.contactName));
         if (c.companyId) bits.push('ח.פ/ע.מ ' + esc(c.companyId));
         if (c.deliveryLocation) bits.push('📍 ' + esc(c.deliveryLocation));
-        return '<img class="kcp-logo" src="klil-logo-header.png" alt="קליל גולן">' +
+        return '<span class="kcp-brand"><span class="kcp-gw">גולן</span><img class="kcp-logo" src="klil-logo-header.png" alt="קליל גולן"></span>' +
             '<div class="kcp-title"><b>' + esc(c.businessName || c.username || '') + ' · מערכת הזמנות</b>' +
             '<span>' + (bits.join(' · ') || 'קליל גולן · פרגולות, גדרות, שערים') + '</span></div>' +
             '<button type="button" class="kcp-btn" data-kcp="logout">🚪 התנתק</button>';
