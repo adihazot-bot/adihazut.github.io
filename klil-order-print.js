@@ -127,6 +127,28 @@
     }
 
     window.klilBuildOrderPrintHtml = buildHtml;
+    // חלון "צפייה בהזמנה" על המסך באותו עיצוב (יורם 16.12). הכפתורים, ה-QR, קובץ האקסל ותיבת המלאי נשארים מהפונקציה המקורית.
+    var prevRender = window.renderOrderFormWithQrIntoModal;
+    if (typeof prevRender === 'function') {
+        window.renderOrderFormWithQrIntoModal = function (ord) {
+            var res = prevRender.apply(this, arguments);
+            try {
+                if (!ord || !ord.orderNumber || ord.orderNumber === 'טיוטה-בסל') return res;
+                var body = document.getElementById('excelModalBody'); if (!body) return res;
+                var html = buildHtml(ord);
+                var css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'));
+                var inner = html.slice(html.indexOf('<body>') + 6, html.lastIndexOf('</body>'));
+                css = css.replace('body{', ':host{display:block;background:#fff;padding:18px;border-radius:8px;');
+                var host = document.createElement('div');
+                host.id = 'klilOrderView';
+                body.innerHTML = '';
+                body.appendChild(host);
+                var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+                root.innerHTML = '<style>' + css + '</style><div dir="rtl">' + inner + '</div>';
+            } catch (e) { console.error('order view', e); }
+            return res;
+        };
+    }
     window.printOrderClean = function () {
         var ord = findOrder();
         if (!ord) { if (typeof prevPrint === 'function') return prevPrint(); window.print(); return; }
