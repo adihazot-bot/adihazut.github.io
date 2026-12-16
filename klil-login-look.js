@@ -65,6 +65,8 @@
         '<div class="kl-brand"><b>אסקור</b><span>פרגולות · גדרות · מעקות</span></div>';
       document.body.appendChild(a);
     }
+    var lg = document.querySelector('#welcome-screen .klil-golan-brand-row img');
+    if (lg && !lg.dataset.klClear) { lg.dataset.klClear = '1'; lg.src = 'klil-logo-full.png'; }
     if (!document.getElementById('klilLoginWelcome')) {
       var h = document.createElement('div');
       h.id = 'klilLoginWelcome';
