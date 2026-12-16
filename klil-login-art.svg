@@ -9,6 +9,7 @@
 <linearGradient id="sofa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1ece2"/><stop offset="1" stop-color="#d9d1c2"/></linearGradient>
 <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <filter id="soft"><feGaussianBlur stdDeviation="14"/></filter>
+<filter id="soft2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="45"/></filter>
 </defs>
 <rect width="1200" height="900" fill="url(#sky)"/>
 <circle cx="389" cy="50" r="0.8" fill="#fff" opacity="0.39"/>
@@ -117,7 +118,7 @@
 <line x1="0" y1="700" x2="1200" y2="700" stroke="#5c391e" stroke-width="1.5" opacity=".25"/>
 <line x1="0" y1="770" x2="1200" y2="770" stroke="#5c391e" stroke-width="1.5" opacity=".25"/>
 <line x1="0" y1="850" x2="1200" y2="850" stroke="#5c391e" stroke-width="1.5" opacity=".25"/>
-<ellipse cx="600" cy="560" rx="520" ry="330" fill="url(#warm)"/>
+<ellipse cx="600" cy="470" rx="300" ry="150" fill="#ffd98a" opacity=".22" filter="url(#soft2)"/>
 <rect x="300" y="292" width="600" height="20" rx="4" fill="#7a4a24"/>
 <rect x="312" y="300" width="16" height="345" fill="#6b4020"/><rect x="872" y="300" width="16" height="345" fill="#6b4020"/>
 <path d="M197.2 252.3 L226.2 245.6 L326.5 294 L305.3 294Z" fill="url(#wood)" stroke="#6a3f1c" stroke-width="1"/>
