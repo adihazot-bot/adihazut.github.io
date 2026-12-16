@@ -235,6 +235,31 @@
             return { error: null, queued: true };
         }
     }
+    // מחיקת הזמנה: נשלחת ישר לשרת עם כניסת המנהל, ומחזירה הצלחה רק אחרי שהשרת אישר
+    async function deleteOrderOnServer(orderNumber) {
+        const c = getClient();
+        if (!c || typeof c.rpc !== 'function') return { ok: false, reason: 'אין חיבור לשרת' };
+        const tok = readTok('klil_auth_admin_token_v1');
+        if (!tok) return { ok: false, reason: 'לא נמצאה כניסת מנהל פעילה. צריך להתחבר מחדש כמנהל' };
+        try {
+            const res = await srv('klil_orders_update', { p_token: tok, p_order_number: orderNumber, p: { deleted_at: new Date().toISOString() } });
+            if (res.error) {
+                const code = res.error.code || '';
+                const why = code === 'auth' ? 'הכניסה כמנהל פגה. צריך להתחבר מחדש' : code === 'forbidden' ? 'אין הרשאה למחוק את ההזמנה הזו' : (res.error.message || 'שגיאת שרת');
+                return { ok: false, reason: why };
+            }
+            const row = res.data && res.data[0];
+            if (!row) return { ok: false, reason: 'ההזמנה לא נמצאה בשרת' };
+            if (!row.deleted_at) return { ok: false, reason: 'השרת לא אישר את המחיקה' };
+            const m = getMeta(); m[orderNumber] = sigOf(row); setMeta(m);
+            unqueueOrder(orderNumber);
+            ping('orders');
+            return { ok: true };
+        } catch (e) {
+            logErr('deleteOrderOnServer ' + orderNumber, e);
+            return { ok: false, reason: (e && e.message) ? e.message : 'שגיאת תקשורת' };
+        }
+    }
     let _flushingOrders = false;
     async function flushPendingOrders() {
         if (_flushingOrders || !getClient()) return;
@@ -698,7 +723,7 @@
     // ---------- הפעלה ----------
     window.KlilSync = {
         __init: true,
-        pushOrder, updateOrderFields, pullOrders, pullChat, pushChat, pushRead,
+        pushOrder, updateOrderFields, deleteOrderOnServer, pullOrders, pullChat, pushChat, pushRead,
         flushPendingOrders, flushPendingChat, debug, debugSnapshot,
         _applyChatRows: applyChatRows, _rowToOrder: rowToOrder, _orderToRow: orderToRow
     };
