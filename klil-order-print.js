@@ -103,7 +103,7 @@
             '.title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.title h1{margin:0;font-size:22px;color:' + NAVY + '}.title img{height:40px}' +
             'table.lines{width:100%;border-collapse:collapse}table.lines th{background:' + NAVY + ';color:#fff;padding:6px 4px;font-size:11px}' +
             'table.lines td{border:1px solid #cbd5e1;padding:5px 4px;text-align:center;font-size:11px;vertical-align:middle}table.lines tr.alt td{background:#f8fafc}' +
-            'td.sku{color:' + NAVY + ';font-weight:bold;white-space:nowrap}td.desc{text-align:right}td.img img{max-width:70px;max-height:40px;object-fit:contain}' +
+            'td.sku{color:' + NAVY + ';font-weight:bold;white-space:nowrap}td.desc{text-align:right}td.img img{max-width:70px;max-height:40px;object-fit:contain;mix-blend-mode:multiply}' +
             '.note{color:#92400e;font-size:10px}.u{color:#64748b;font-size:10px}tr{page-break-inside:avoid}' +
             '.bottom{display:flex;justify-content:space-between;gap:16px;margin-top:14px}.meta{line-height:1.6}' +
             'table.sum{border-collapse:collapse;min-width:300px}table.sum th{background:' + NAVY + ';color:#fff;padding:6px}table.sum td{border:1px solid ' + GOLD + ';padding:6px 10px}' +
