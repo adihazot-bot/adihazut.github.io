@@ -593,7 +593,7 @@
         w.document.open(); w.document.write(html); w.document.close();
     }
     function quoteHtml(q) {
-        var logo = new URL('klil-logo-print.png', document.baseURI).href; // לוגו מלא עם "גולן", כמו בחלון הראשי (יורם 16.12)
+        var logo = new URL('klil-logo-full.png', document.baseURI).href; // לוגו מלא עם "גולן", כמו בחלון הראשי (יורם 16.12)
         var rows = (q.items || []).filter(function (it) { return it.itemId; }).map(function (it) {
             var p = profileById(it.itemId) || {};
             return '<tr><td class="im">' + (p.img ? '<img src="' + esc(p.img) + '">' : '') + '</td>' +
@@ -606,7 +606,7 @@
         var html = '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"><title>הצעת מחיר ' + esc(q.quote_number || 'טיוטה') + '</title><style>' +
             'body{font-family:Segoe UI,Tahoma,Arial,sans-serif;color:#111b21;margin:0;padding:24px;max-width:820px;margin:auto}' +
             '.hd{background:#002349;color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;border-bottom:6px solid #f5a243}' +
-            '.hd h1{margin:0;font-size:30px}.hd .brand{display:flex;align-items:flex-end;direction:rtl;background:#fff;border-radius:6px;padding:3px 6px}.hd img{height:48px;display:block}.hd .gw{color:#EC8F56;font-family:\'Arial Black\',Heebo,Rubik,\'Segoe UI\',Tahoma,sans-serif;font-weight:900;letter-spacing:-0.5px;line-height:0.78;position:relative;z-index:1;font-size:15px;margin:0 0 5px -11px;padding:1px 2px}' +
+            '.hd h1{margin:0;font-size:30px}.hd .brand{display:flex;flex-wrap:nowrap;align-items:flex-end;gap:0;direction:rtl;background:#fff;border-radius:6px;padding:3px 6px}.hd img{height:115px;width:auto;display:block;flex-shrink:0;margin:0}.hd .gw{color:#EC8F56;font-family:\'Arial Black\',Heebo,Rubik,\'Segoe UI\',Tahoma,sans-serif;font-weight:900;letter-spacing:-0.5px;line-height:0.78;position:relative;z-index:10;white-space:nowrap;display:inline-block;font-size:34.4px;margin:0 0 11px -25px;padding:4px 6px}' +
             'h2{color:#002349;margin:22px 0 4px;font-size:30px}.meta{color:#667781;font-size:14px}' +
             'table{width:100%;border-collapse:collapse;margin-top:16px}th{background:#f0f2f5;color:#667781;text-align:right;padding:8px}' +
             'td{padding:10px 8px;border-bottom:1px solid #e9edef;vertical-align:middle}.im img{width:110px;max-height:70px;object-fit:contain}' +

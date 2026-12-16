@@ -132,7 +132,7 @@
             '#klilCustPortal.kcp-on{display:grid;}',
             '#klilCustPortal .kcp-head{grid-area:head;display:flex;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(90deg,#001a4d 0%,#002060 65%,#0f2f76 100%);color:#fff;border-bottom:2px solid #c9a227;flex-wrap:wrap;}',
             '#klilCustPortal .kcp-logo{height:44px;width:auto;display:block;}',
-            '#klilCustPortal .kcp-brand{display:flex;align-items:flex-end;direction:rtl;flex-shrink:0;}#klilCustPortal .kcp-gw{color:#EC8F56;font-family:\'Arial Black\',Heebo,Rubik,\'Segoe UI\',Tahoma,sans-serif;font-weight:900;letter-spacing:-0.5px;line-height:0.78;position:relative;z-index:1;font-size:14px;margin:0 0 4px -9px;padding:1px 2px;}',
+            '#klilCustPortal .kcp-brand{display:flex;align-items:flex-end;direction:rtl;flex-shrink:0;}#klilCustPortal .kcp-gw{color:#EC8F56;font-family:\'Arial Black\',Heebo,Rubik,\'Segoe UI\',Tahoma,sans-serif;font-weight:900;letter-spacing:-0.5px;line-height:0.78;position:relative;z-index:10;white-space:nowrap;display:inline-block;font-size:13.16px;letter-spacing:-0.19px;margin:0 0 4.21px -9.57px;padding:1.53px 2.3px;}',
             '#klilCustPortal .kcp-title{flex:1;min-width:200px;}',
             '#klilCustPortal .kcp-title b{display:block;font-size:1.15rem;color:#fff;}',
             '#klilCustPortal .kcp-title span{display:block;font-size:.82rem;color:#c9d8ee;margin-top:2px;}',
@@ -169,7 +169,7 @@
             '#klilCustPortal .kcp-item{width:auto;white-space:nowrap;margin:0;border-right:none;border-bottom:3px solid transparent;}',
             '#klilCustPortal .kcp-item.kcp-act{border-bottom-color:#5aa0e6;}',
             '#klilCustPortal .kcp-main{padding:12px 10px 30px;}',
-            '#klilCustPortal .kcp-logo{height:34px;}',
+            '#klilCustPortal .kcp-logo{height:34px;}#klilCustPortal .kcp-gw{font-size:10.17px;letter-spacing:-0.15px;margin:0 0 3.25px -7.39px;padding:1.18px 1.77px;}',
             '#klilCustPortal .kcp-hide-sm{display:none;}}'
         ].join('');
         document.head.appendChild(st);
