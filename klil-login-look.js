@@ -1,0 +1,104 @@
+/* klil-login-look.js — מראה דף הכניסה: לוח צר מימין עם הטופס, אזור תמונה גדול משמאל.
+   משנה מראה בלבד. לוגיקת הכניסה לא נגעה. החזרה: להוריד את תגית הסקריפט מ-index.html. */
+(function () {
+  'use strict';
+
+  // תמונות אמיתיות של קליל גולן, ברזולוציה גבוהה. ריק = עיצוב גרפי בלבד.
+  // דוגמה: ['img/login-1.jpg', 'img/login-2.jpg', 'img/login-3.jpg']
+  var PHOTOS = [];
+
+  var NAVY = '#002060', GOLD = '#c9a227', PANEL_W = 440;
+
+  var css = '' +
+    '#klilLoginArt{display:none}' +
+    '#klilLoginWelcome{display:none}' +
+    '@media (min-width:900px){' +
+    'html.klil-login-split #welcome-screen.welcome-screen{left:auto!important;right:0!important;width:' + PANEL_W + 'px!important;' +
+    'background:#fff!important;box-shadow:-8px 0 30px rgba(0,32,96,.12)!important;justify-content:center!important;padding:28px 34px!important}' +
+    'html.klil-login-split #welcome-screen.welcome-screen::before{display:none!important}' +
+    'html.klil-login-split #welcome-screen .klil-golan-brand-row{margin-bottom:26px!important}' +
+    'html.klil-login-split #welcome-screen > h1{display:none!important}' +
+    'html.klil-login-split #klilLoginWelcome{display:block;width:100%;text-align:right;margin:0 0 18px}' +
+    'html.klil-login-split #welcome-screen .cust-auth-card{width:100%!important;max-width:none!important;box-shadow:none!important;border:none!important;padding:0!important;background:transparent!important}' +
+    'html.klil-login-split #klilLoginArt{display:block;position:fixed;top:0;bottom:0;left:0;right:' + PANEL_W + 'px;z-index:1999;' +
+    'background:linear-gradient(135deg,#00163f 0%,' + NAVY + ' 55%,#0a2f7a 100%);overflow:hidden}' +
+    '}' +
+    '#klilLoginWelcome .kl-hi{font-size:.95rem;color:#475569}' +
+    '#klilLoginWelcome .kl-name{font-size:1.9rem;font-weight:800;color:' + NAVY + ';line-height:1.15}' +
+    '#klilLoginWelcome .kl-sub{font-size:.88rem;color:#64748b;margin-top:4px}' +
+    '#klilLoginWelcome .kl-bar{width:46px;height:4px;border-radius:2px;background:' + GOLD + ';margin-top:10px}' +
+        '#klilLoginArt .kl-photo{position:absolute;border-radius:28px;background-size:cover;background-position:center;box-shadow:0 18px 40px rgba(0,0,0,.35)}' +
+    '#klilLoginArt .kl-tiles{position:absolute;left:4%;right:4%;top:22%;bottom:5%;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(4,1fr);gap:20px;direction:ltr}' +
+    '#klilLoginArt .kl-tile{position:relative;overflow:hidden;border-radius:24px;box-shadow:0 14px 34px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12)}' +
+    '#klilLoginArt .kl-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
+    '#klilLoginArt .kl-brand{position:absolute;left:6%;top:7%;text-align:right;color:#fff;direction:rtl;text-shadow:0 2px 12px rgba(0,0,0,.35)}' +
+    '#klilLoginArt .kl-brand b{display:block;font-size:3.4rem;font-weight:800;letter-spacing:.5px;line-height:1}' +
+    '#klilLoginArt .kl-brand span{display:block;font-size:1.05rem;color:' + GOLD + ';margin-top:10px;letter-spacing:1px}';
+
+  // איור מצויר (SVG, חד בכל גודל): פרגולה מעץ עם תאורה ומאוורר, ואנשים מחייכים מתחתיה.
+  var art = "<div class=\"kl-tiles\"><div class=\"kl-tile\" style=\"grid-area:1/1/5/4;\"><img src=\"klil-login-art.svg?v=20261216_5\" alt=\"\" style=\"object-position:center 60%\"></div><div class=\"kl-tile\" style=\"grid-area:1/4/4/6;\"><img src=\"klil-login-gate.svg?v=20261216_5\" alt=\"\" style=\"object-position:center 75%\"></div><div class=\"kl-tile\" style=\"grid-area:4/4/5/5;background:linear-gradient(135deg,#0b2f7a,#002060)\"><svg viewBox=\"0 0 200 200\" preserveAspectRatio=\"xMidYMid meet\" style=\"position:absolute;inset:0;width:100%;height:100%\"><rect x=\"40\" y=\"55\" width=\"120\" height=\"90\" rx=\"6\" fill=\"none\" stroke=\"#c9a227\" stroke-width=\"7\"/><line x1=\"80\" y1=\"58\" x2=\"80\" y2=\"142\" stroke=\"#c9a227\" stroke-width=\"5\"/><line x1=\"120\" y1=\"58\" x2=\"120\" y2=\"142\" stroke=\"#c9a227\" stroke-width=\"5\"/><line x1=\"43\" y1=\"100\" x2=\"157\" y2=\"100\" stroke=\"#c9a227\" stroke-width=\"4\" opacity=\".7\"/><rect x=\"30\" y=\"140\" width=\"20\" height=\"10\" fill=\"#c9a227\"/><rect x=\"150\" y=\"140\" width=\"20\" height=\"10\" fill=\"#c9a227\"/></svg></div><div class=\"kl-tile\" style=\"grid-area:4/5/5/6;background:linear-gradient(135deg,#d9b84a,#b8921c)\"></div></div>";
+
+  function photoTiles() {
+    var spots = [
+      'left:6%;top:12%;width:38%;height:40%',
+      'left:48%;top:12%;width:42%;height:52%',
+      'left:6%;top:56%;width:38%;height:30%'
+    ];
+    return PHOTOS.slice(0, 3).map(function (src, i) {
+      return '<div class="kl-photo" style="' + spots[i] + ';background-image:url(\'' + String(src).replace(/'/g, '') + '\')"></div>';
+    }).join('');
+  }
+
+  function build() {
+    if (!document.getElementById('klilLoginLookCss')) {
+      var st = document.createElement('style');
+      st.id = 'klilLoginLookCss';
+      st.textContent = css;
+      document.head.appendChild(st);
+    }
+    var w = document.getElementById('welcome-screen');
+    if (!w) return;
+    if (!document.getElementById('klilLoginArt')) {
+      var a = document.createElement('div');
+      a.id = 'klilLoginArt';
+      a.innerHTML = (PHOTOS.length ? photoTiles() : art) +
+        '<div class="kl-brand"><b>אסקור</b><span>פרגולות · גדרות · מעקות</span></div>';
+      document.body.appendChild(a);
+    }
+    var lg = document.querySelector('#welcome-screen .klil-golan-brand-row img');
+    if (lg && !lg.dataset.klClear) { lg.dataset.klClear = '1'; lg.src = 'klil-logo-full.png'; }
+    if (!document.getElementById('klilLoginWelcome')) {
+      var h = document.createElement('div');
+      h.id = 'klilLoginWelcome';
+      h.innerHTML = '<div class="kl-hi">ברוכים הבאים ל</div><div class="kl-name">אסקור</div>' +
+        '<div class="kl-sub">מערכת ההזמנות של קליל גולן</div><div class="kl-bar"></div>';
+      var brand = w.querySelector('.klil-golan-brand-row');
+      if (brand && brand.nextSibling) w.insertBefore(h, brand.nextSibling); else w.insertBefore(h, w.firstChild);
+    }
+  }
+
+  function shown(el) { return !!el && getComputedStyle(el).display !== 'none'; }
+
+  function update() {
+    build();
+    var w = document.getElementById('welcome-screen');
+    var on = shown(w) && shown(document.getElementById('custLoginBox')) &&
+      !shown(document.getElementById('custLoggedBox')) && !document.body.classList.contains('admin-mode');
+    document.documentElement.classList.toggle('klil-login-split', on);
+  }
+
+  var queued = false;
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { queued = false; update(); });
+  }
+
+  function start() {
+    update();
+    new MutationObserver(schedule).observe(document.body, { attributes: true, attributeFilter: ['style', 'class'], subtree: true, childList: true });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  window.KlilLoginLook = { refresh: update };
+})();
