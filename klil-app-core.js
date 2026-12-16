@@ -5531,7 +5531,16 @@ function isLargeBeamProfile(desc, cat, itemWeight6m, itemId) {
     return false;
 }
 
+// מק"ט שיש לו קוד פריט קבוע במחירון הלקוחות (יורם 16.12.2026): KGPL7999 מתומחר רק כ-PT30,
+// לפי מחירון הלקוח, ואם אין לו מחיר: מחירון הבסיס. המחירון הכללי לא חל עליו.
+const KLIL_SKU_PRICE_CODE = { 'KGPL7999': 'PT30' };
+window.KLIL_SKU_PRICE_CODE = KLIL_SKU_PRICE_CODE;
+function skuPriceCodeForItem(item) {
+    const k = KLIL_SKU_PRICE_CODE[String(item?.cat || '').toUpperCase().trim()];
+    return (k && (KLIL_PRICE_ITEMS_META || []).some(m => m && m.key === k)) ? k : null;
+}
 function detectPriceCodeForItem(item, defaultColor = 'לבן') {
+    if (!(item && item.priceCode)) { const sk = skuPriceCodeForItem(item); if (sk) return sk; }
     if (item && item.priceCode) {
         if (item.priceCode === 'RAW_IMPORT') return 'A00';
         if (item.priceCode === 'A20') return 'A01';
@@ -5605,7 +5614,7 @@ window.detectPriceCodeForItem = detectPriceCodeForItem;
 function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
     // מחירון כללי (14.12.2026): מחיר אחד למטר לכל הלקוחות. שורה = מחיר למטר × אורך × כמות
     // קוד שנבחר ידנית בשורה גובר על המחירון הכללי
-    const genPerM = (!item?.codeManual && window.KlilColors && typeof window.KlilColors.perM === 'function') ? window.KlilColors.perM(item?.itemId || item?.id) : 0;
+    const genPerM = (!item?.codeManual && !skuPriceCodeForItem(item) && window.KlilColors && typeof window.KlilColors.perM === 'function') ? window.KlilColors.perM(item?.itemId || item?.id) : 0;
     if (genPerM > 0 || (item?.unitType === 'perm' && !item?.priceCode)) {
         let up = Number(item?.customUnitPrice);
         if (!(up > 0)) up = genPerM > 0 ? genPerM : (Number(item?.unitPrice) || 0);
