@@ -11420,24 +11420,24 @@ function buildSupplierDetailedOrderCardElement(o) {
     div.className = 'supplier-order-card';
     div.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
-            <div style="flex:1; min-width:250px;">
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-                    <span style="font-size:1.18rem; font-weight:bold; color:#002060;">הזמנה #${escapeXml(o.orderNumber)}</span>
+            <div style="flex:1; min-width:250px; border-right:5px solid ${meta.colorCode || '#002060'}; padding-right:12px;">
+                <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;">
+                    <span style="font-size:1.45rem; font-weight:900; color:#002060; letter-spacing:0.3px;">${escapeXml(o.orderNumber)}</span>
+                    <span style="font-size:1.3rem; font-weight:bold; color:#0f172a;">${escapeXml(o.businessName || '-')}</span>
                     ${revLabel}
-                    <span class="status-badge ${meta.css}">${meta.shortLabel}</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-top:7px;">
+                    <span class="status-badge ${meta.css}" style="font-size:0.92rem;">${meta.shortLabel}</span>
+                    ${getOrderColorsList(o).map(c => `<span style="background:#fffbeb; color:#002060; border:1.5px solid #c9a227; padding:3px 10px; border-radius:12px; font-size:0.88rem; font-weight:bold;">🎨 ${escapeXml(c)}</span>`).join('')}
                     ${getDeliveryDateBadgeHtml(o)}
                 </div>
-                <div style="font-size:0.95rem; color:#1e293b;">
-                    🏢 לקוח: <b>${escapeXml(o.businessName)}</b> (משתמש: ${escapeXml(o.customerUsername || '-')})
-                    &nbsp;|&nbsp; 📍 אספקה: <b>${escapeXml(o.deliveryLocation || '-')}</b>
-                    &nbsp;|&nbsp; 👤 פרויקט/שייך ל: <b>${escapeXml(o.clientLabel || '-')}</b>
-                </div>
-                <div style="font-size:0.86rem; color:#475569; margin-top:4px;">
-                    📅 התקבלה: <b>${escapeXml(o.updatedAt || o.createdAt)}</b>
-                    &nbsp;|&nbsp; 📦 <b>${o.items ? o.items.length : 0}</b> סוגי פרופילים (<b>${o.totalUnits || 0}</b> יח')
-                    &nbsp;|&nbsp; ⚖️ סה״כ משקל: <b>${Number(o.totalWeight || 0).toFixed(2)} ק״ג</b>
-                    &nbsp;|&nbsp; 🎨 צבעים בהזמנה: <b>${escapeXml(colorsStr || 'לבן')}</b>
-                    &nbsp;|&nbsp; 💰 סה״כ כולל מע״מ: <b style="color:#15803d; background:#dcfce7; padding:1px 7px; border-radius:6px;">${formatIlsMoney(calculateOrderFinancialTotals(o.items || [], getPricingCustomerForActiveOrder(o), o.defaultColor || 'לבן').totalWithVat)}</b>
+                <div style="font-size:0.8rem; color:#64748b; margin-top:8px; display:flex; gap:14px; flex-wrap:wrap;">
+                    <span>📍 ${escapeXml(o.deliveryLocation || '-')}</span>
+                    <span>📞 ${escapeXml(((getPricingCustomerForActiveOrder(o) || {}).phone) || '-')}</span>
+                    <span>⚖️ ${Number(o.totalWeight || 0).toFixed(1)} ק״ג</span>
+                    <span>💰 ${formatIlsMoney(calculateOrderFinancialTotals(o.items || [], getPricingCustomerForActiveOrder(o), o.defaultColor || 'לבן').totalWithVat)} כולל מע״מ</span>
+                    <span>📅 ${escapeXml(o.updatedAt || o.createdAt || '')}</span>
+                    ${o.clientLabel ? `<span>👤 ${escapeXml(o.clientLabel)}</span>` : ''}
                 </div>
                 ${o.orderNotes ? `<div style="font-size:0.86rem; color:#92400e; background:#fffbeb; border:1px solid #fde68a; padding:6px 10px; border-radius:6px; margin-top:6px;">📝 <b>הערת לקוח להזמנה:</b> ${escapeXml(o.orderNotes)}</div>` : ''}
             </div>
