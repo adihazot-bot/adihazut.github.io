@@ -70,6 +70,50 @@
         if (scope) return readTok('klil_auth_cust_token_v1');
         return '';
     }
+    // טוקן לכתיבה: מנהל מחובר כותב תמיד עם כניסת המנהל שלו
+    function writeToken() {
+        try {
+            if (typeof isAdminAuthenticated !== 'undefined' && isAdminAuthenticated) {
+                const t = readTok('klil_auth_admin_token_v1');
+                if (t) return t;
+            }
+        } catch (e) {}
+        return authToken();
+    }
+    function reasonText(err) {
+        const code = (err && err.code) || '';
+        if (code === 'auth') return 'הכניסה פגה, צריך להתחבר מחדש';
+        if (code === 'forbidden') return 'אין הרשאה לשינוי הזה';
+        if (code === 'locked') return 'ההזמנה נעולה לשינוי';
+        const m = (err && (err.message || err.details)) || String(err || '');
+        if (/not logged in/.test(m)) return 'לא נמצאה כניסה פעילה, צריך להתחבר מחדש';
+        if (/Failed to fetch|NetworkError|network/i.test(m)) return 'אין חיבור לשרת';
+        return m.replace(/^server:/, 'השרת סירב: ') || 'שגיאת שרת';
+    }
+    // מחזיר את ההזמנות מהשרת ומחליף את העותק במסך (אחרי שינוי שנכשל)
+    async function refreshOrdersFromServer(numbers) {
+        const tok = writeToken();
+        if (!tok || !numbers || !numbers.length) return false;
+        const { data: rows, error } = await srv('klil_orders_get', { p_token: tok, p_numbers: numbers });
+        if (error) return false;
+        if (typeof loadOrdersRepositoryData === 'function') loadOrdersRepositoryData();
+        let local = getOrders().slice();
+        const meta = getMeta();
+        (rows || []).forEach(so => {
+            const idx = local.findIndex(o => o.orderNumber === so.order_number);
+            if (so.deleted_at) { if (idx !== -1) local.splice(idx, 1); delete meta[so.order_number]; return; }
+            const mapped = rowToOrder(so, idx === -1 ? null : local[idx]);
+            if (idx === -1) local.push(mapped); else local[idx] = mapped;
+            meta[so.order_number] = sigOf(so);
+            unqueueOrder(so.order_number);
+        });
+        setMeta(meta);
+        local.sort((a, b) => (Number(b.orderSeq) || 0) - (Number(a.orderSeq) || 0));
+        setOrders(local);
+        if (typeof saveOrdersRepositoryData === 'function') saveOrdersRepositoryData(true);
+        rerenderOrders();
+        return (rows || []).length > 0;
+    }
     // מחזיר { data, error } כמו supabase-js. data = rows / row מהשרת
     async function srv(name, args) {
         const c = getClient();
@@ -186,7 +230,7 @@
 
     // ---------- דחיפת הזמנה ----------
     async function upsertOrderRow(c, o) {
-        const tok = authToken();
+        const tok = writeToken();
         if (!tok) return { data: null, error: new Error('not logged in') };
         const res = await srv('klil_orders_upsert', { p_token: tok, p: orderToRow(o, true) });
         if (!res.error) ping('orders');
@@ -204,10 +248,16 @@
             if (row) { const m = getMeta(); m[order.orderNumber] = sigOf(row); setMeta(m); }
             return { error: null };
         } catch (e) {
-            queueOrder(order.orderNumber);
             logErr('pushOrder ' + order.orderNumber, e);
-            toast('⚠️ ההזמנה #' + order.orderNumber + ' נשמרה במכשיר ותישלח לענן אוטומטית ברגע שהחיבור יחזור.', 'warning');
-            return { error: null, queued: true };
+            const back = await refreshOrdersFromServer([order.orderNumber]).catch(() => false);
+            if (back) {
+                toast('❌ השינוי בהזמנה #' + order.orderNumber + ' לא נשמר בשרת (' + reasonText(e) + '). המסך חזר למה ששמור בשרת.', 'error');
+                return { error: e };
+            }
+            // הזמנה חדשה שעוד לא קיימת בשרת: נשארת במסך, מסומנת לשליחה חוזרת, עם הודעה ברורה
+            queueOrder(order.orderNumber);
+            toast('❌ ההזמנה #' + order.orderNumber + ' עוד לא נשמרה בשרת (' + reasonText(e) + '). אנסה לשלוח שוב, אל תסגור את הדף.', 'error');
+            return { error: e, queued: true };
         }
     }
     async function updateOrderFields(orderNumber, fields) {
@@ -215,7 +265,7 @@
         const local = getOrders().find(o => o.orderNumber === orderNumber);
         if (!c) { queueOrder(orderNumber); return { error: null, queued: true }; }
         try {
-            const tok = authToken();
+            const tok = writeToken();
             if (!tok) throw new Error('not logged in');
             const f = Object.assign({}, fields); delete f.updated_at; // השרת קובע את זמן העדכון
             const res = await srv('klil_orders_update', { p_token: tok, p_order_number: orderNumber, p: f });
@@ -229,10 +279,35 @@
             const m = getMeta(); m[orderNumber] = sigOf(res.data[0]); setMeta(m);
             return { error: null };
         } catch (e) {
-            queueOrder(orderNumber);
             logErr('updateOrderFields ' + orderNumber, e);
-            toast('⚠️ השינוי בהזמנה #' + orderNumber + ' נשמר במכשיר ויישלח לענן אוטומטית.', 'warning');
-            return { error: null, queued: true };
+            await refreshOrdersFromServer([orderNumber]).catch(() => false);
+            toast('❌ השינוי בהזמנה #' + orderNumber + ' לא נשמר בשרת (' + reasonText(e) + '). המסך חזר למה ששמור בשרת.', 'error');
+            return { error: e };
+        }
+    }
+    // מחיקת הזמנה: נשלחת ישר לשרת עם כניסת המנהל, ומחזירה הצלחה רק אחרי שהשרת אישר
+    async function deleteOrderOnServer(orderNumber) {
+        const c = getClient();
+        if (!c || typeof c.rpc !== 'function') return { ok: false, reason: 'אין חיבור לשרת' };
+        const tok = readTok('klil_auth_admin_token_v1');
+        if (!tok) return { ok: false, reason: 'לא נמצאה כניסת מנהל פעילה, צריך להתחבר מחדש כמנהל' };
+        try {
+            const res = await srv('klil_orders_update', { p_token: tok, p_order_number: orderNumber, p: { deleted_at: new Date().toISOString() } });
+            if (res.error) {
+                const code = res.error.code || '';
+                const why = code === 'auth' ? 'הכניסה כמנהל פגה. צריך להתחבר מחדש' : code === 'forbidden' ? 'אין הרשאה למחוק את ההזמנה הזו' : (res.error.message || 'שגיאת שרת');
+                return { ok: false, reason: why };
+            }
+            const row = res.data && res.data[0];
+            if (!row) return { ok: false, reason: 'ההזמנה לא נמצאה בשרת' };
+            if (!row.deleted_at) return { ok: false, reason: 'השרת לא אישר את המחיקה' };
+            const m = getMeta(); m[orderNumber] = sigOf(row); setMeta(m);
+            unqueueOrder(orderNumber);
+            ping('orders');
+            return { ok: true };
+        } catch (e) {
+            logErr('deleteOrderOnServer ' + orderNumber, e);
+            return { ok: false, reason: (e && e.message) ? e.message : 'שגיאת תקשורת' };
         }
     }
     let _flushingOrders = false;
@@ -262,6 +337,87 @@
         ['updateCustomerOrdersCountBadge', 'renderInlineOrdersPanel', 'renderMyOrdersList', 'renderAdminOrdersRepository']
             .forEach(fn => { try { if (typeof window[fn] === 'function') window[fn](); } catch (e) {} });
     }
+    // בטעינה הראשונה של הדף: כל ההזמנות נמשכות מהשרת במלואן ומחליפות את העותק בדפדפן.
+    // הבדלים בין העותק בדפדפן לשרת נשמרים בגיבוי ומוצגים פעם אחת, בלי לשנות שום דבר בשרת.
+    let _fullLoadDone = false;
+    const DIFF_FIELDS = [['businessName', 'לקוח'], ['customerUsername', 'שם משתמש'], ['status', 'סטטוס'], ['deliveryLocation', 'כתובת'],
+        ['clientLabel', 'פרויקט'], ['defaultColor', 'צבע'], ['orderNotes', 'הערות'], ['supplierNotes', 'הערות ספק']];
+    function orderDiffs(lo, so) {
+        const out = [];
+        DIFF_FIELDS.forEach(([k, label]) => {
+            const a = String(lo[k] == null ? '' : lo[k]).trim(), b = String(so[k] == null ? '' : so[k]).trim();
+            if (a !== b) out.push(label + ': בדפדפן "' + (a || '-') + '", בשרת "' + (b || '-') + '"');
+        });
+        const li = Array.isArray(lo.items) ? lo.items.length : 0, si = Array.isArray(so.items) ? so.items.length : 0;
+        if (li !== si) out.push('שורות: בדפדפן ' + li + ', בשרת ' + si);
+        const lw = Math.round(Number(lo.totalWeight) || 0), sw = Math.round(Number(so.totalWeight) || 0);
+        if (lw !== sw) out.push('משקל: בדפדפן ' + lw + ' ק"ג, בשרת ' + sw + ' ק"ג');
+        if (JSON.stringify(lo.items || []) !== JSON.stringify(so.items || []) && li === si) out.push('תוכן השורות שונה');
+        return out;
+    }
+    function showDiffReport(report) {
+        try {
+            lsSet('klil_orders_sync_report_v1', { at: new Date().toISOString(), report });
+            const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+            let ov = document.getElementById('klilSyncDiffOverlay');
+            if (!ov) { ov = document.createElement('div'); ov.id = 'klilSyncDiffOverlay'; document.body.appendChild(ov); }
+            ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;';
+            ov.innerHTML = '<div style="background:#fff;border:2px solid #002060;border-radius:12px;max-width:640px;width:100%;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;font-family:inherit;">' +
+                '<div style="background:#002060;color:#fff;padding:12px 16px;font-weight:bold;">ההזמנות במסך עודכנו לפי השרת</div>' +
+                '<div style="padding:12px 16px;overflow:auto;font-size:.9rem;color:#1e293b;line-height:1.6;">' +
+                '<div style="margin-bottom:8px;">אלה ההבדלים שנמצאו בין העותק שהיה שמור בדפדפן לבין השרת. מעכשיו המסך מציג את מה שבשרת. העותק הישן נשמר בגיבוי בדפדפן, ושום דבר לא נמחק.</div>' +
+                report.map(x => '<div style="border-top:1px solid #e2e8f0;padding:6px 0;"><b>#' + esc(x.no) + '</b> ' + x.lines.map(esc).join('<br>') + '</div>').join('') +
+                '</div><div style="padding:10px 16px;background:#f1f5f9;text-align:left;"><button type="button" style="background:#002060;color:#fff;border:none;padding:8px 18px;border-radius:8px;font-weight:bold;cursor:pointer;" onclick="document.getElementById(\'klilSyncDiffOverlay\').remove()">הבנתי</button></div></div>';
+        } catch (e) {}
+    }
+    async function fullLoadFromServer(tok, serverMap) {
+        if (typeof loadOrdersRepositoryData === 'function') loadOrdersRepositoryData();
+        const local = getOrders().slice();
+        const localMap = new Map(local.map(o => [o.orderNumber, o]));
+        const live = [];
+        serverMap.forEach((r, num) => { if (!r.deleted_at) live.push(num); });
+        const fresh = [];
+        for (let i = 0; i < live.length; i += 100) {
+            const { data: rows, error } = await srv('klil_orders_get', { p_token: tok, p_numbers: live.slice(i, i + 100) });
+            if (error) throw error;
+            (rows || []).forEach(so => { if (!so.deleted_at) fresh.push(so); });
+        }
+        const meta = {};
+        const report = [];
+        const next = fresh.map(so => {
+            const mapped = rowToOrder(so, localMap.get(so.order_number));
+            const lo = localMap.get(so.order_number);
+            if (lo) { const d = orderDiffs(lo, mapped); if (d.length) report.push({ no: so.order_number, lines: d }); }
+            meta[so.order_number] = sigOf(so);
+            return mapped;
+        });
+        const pend = pendingOrders();
+        const keep = [];
+        local.forEach(o => {
+            const r = serverMap.get(o.orderNumber);
+            if (r && r.deleted_at) { report.push({ no: o.orderNumber, lines: ['בדפדפן הופיעה, בשרת היא מחוקה'] }); return; }
+            if (r) return;
+            if (isDemoOrder(o)) return;
+            if (!orderInScope(o, getScope())) { keep.push(o); return; } // לא שייכת למשתמש הזה - לא נוגעים
+            if (pend.has(o.orderNumber)) { // הזמנה חדשה שנכשלה בשליחה: נשארת ונשלחת שוב
+                keep.push(o);
+                report.push({ no: o.orderNumber, lines: ['הזמנה חדשה שעוד לא נשמרה בשרת. אני מנסה לשמור אותה שוב'] });
+                return;
+            }
+            report.push({ no: o.orderNumber, lines: ['הופיעה רק בדפדפן ולא קיימת בשרת. הורדתי אותה מהמסך ושמרתי אותה בגיבוי, לא נשלח כלום לשרת'] });
+        });
+        pend.forEach(num => { if (serverMap.has(num)) unqueueOrder(num); });
+        const all = next.concat(keep);
+        if (report.length) { try { lsSet('klil_orders_local_backup_v1', { at: new Date().toISOString(), orders: local }); } catch (e) {} }
+        all.sort((a, b) => (Number(b.orderSeq) || 0) - (Number(a.orderSeq) || 0));
+        setMeta(meta);
+        setOrders(all);
+        if (typeof saveOrdersRepositoryData === 'function') saveOrdersRepositoryData(true);
+        rerenderOrders();
+        if (report.length) showDiffReport(report);
+        if (pendingOrders().size) flushPendingOrders();
+        _fullLoadDone = true;
+    }
     async function pullOrders() {
         const c = getClient();
         const scope = getScope();
@@ -276,11 +432,14 @@
             const { data: sigs, error } = await srv('klil_orders_sigs', { p_token: tok });
             if (error) throw error;
             state.lastOrderPullOk = new Date();
-            const meta = getMeta();
-            const pend = pendingOrders();
             const serverMap = new Map();
             (sigs || []).forEach(r => serverMap.set(r.order_number, r));
             state.cloudOrders = (sigs || []).filter(r => !r.deleted_at).length;
+            if (!_fullLoadDone) { await fullLoadFromServer(tok, serverMap); return true; }
+            const meta = getMeta();
+            // הזמנה שקיימת בשרת: השרת קובע. סימון "ממתין" נשאר רק להזמנה שעוד לא הגיעה לשרת
+            pendingOrders().forEach(num => { if (serverMap.has(num)) unqueueOrder(num); });
+            const pend = pendingOrders();
 
             if (typeof loadOrdersRepositoryData === 'function') loadOrdersRepositoryData();
             let local = getOrders().slice();
@@ -295,12 +454,8 @@
                     delete meta[num];
                     return;
                 }
-                if (pend.has(num)) return; // יש שינוי מקומי שעוד לא נשלח - לא דורסים
                 if (!lo) { needFetch.push(num); return; }
-                if (meta[num] !== sigOf(r)) {
-                    if ((Number(lo.revision) || 1) > (Number(r.revision) || 1)) { queueOrder(num); return; } // המקומי חדש יותר
-                    needFetch.push(num);
-                }
+                if (meta[num] !== sigOf(r)) needFetch.push(num);
             });
 
             if (needFetch.length) {
@@ -325,7 +480,7 @@
                 if (serverMap.has(o.orderNumber)) return true;
                 if (isDemoOrder(o)) { changed = true; return false; }
                 if (!orderInScope(o, scope)) return true; // לא שייך למשתמש הנוכחי - לא נוגעים
-                rescue.push(o.orderNumber);
+                if (pend.has(o.orderNumber)) rescue.push(o.orderNumber); // רק הזמנה חדשה שנכשלה בשליחה נשלחת שוב
                 return true;
             });
             rescue.forEach(queueOrder);
@@ -698,7 +853,7 @@
     // ---------- הפעלה ----------
     window.KlilSync = {
         __init: true,
-        pushOrder, updateOrderFields, pullOrders, pullChat, pushChat, pushRead,
+        pushOrder, updateOrderFields, deleteOrderOnServer, pullOrders, pullChat, pushChat, pushRead,
         flushPendingOrders, flushPendingChat, debug, debugSnapshot,
         _applyChatRows: applyChatRows, _rowToOrder: rowToOrder, _orderToRow: orderToRow
     };
