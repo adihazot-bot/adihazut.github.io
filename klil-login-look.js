@@ -28,12 +28,18 @@
     '#klilLoginWelcome .kl-sub{font-size:.88rem;color:#64748b;margin-top:4px}' +
     '#klilLoginWelcome .kl-bar{width:46px;height:4px;border-radius:2px;background:' + GOLD + ';margin-top:10px}' +
         '#klilLoginArt .kl-photo{position:absolute;border-radius:28px;background-size:cover;background-position:center;box-shadow:0 18px 40px rgba(0,0,0,.35)}' +
+    '#klilLoginArt .kl-tiles{position:absolute;left:4%;right:4%;top:22%;bottom:5%;display:flex;gap:22px;direction:ltr}' +
+    '#klilLoginArt .kl-tile{position:relative;overflow:hidden;border-radius:26px;box-shadow:0 18px 44px rgba(0,0,0,.4);border:2px solid rgba(201,162,39,.55)}' +
+    '#klilLoginArt .kl-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
     '#klilLoginArt .kl-brand{position:absolute;left:6%;top:7%;text-align:right;color:#fff;direction:rtl;text-shadow:0 2px 12px rgba(0,0,0,.35)}' +
     '#klilLoginArt .kl-brand b{display:block;font-size:3.4rem;font-weight:800;letter-spacing:.5px;line-height:1}' +
     '#klilLoginArt .kl-brand span{display:block;font-size:1.05rem;color:' + GOLD + ';margin-top:10px;letter-spacing:1px}';
 
   // איור מצויר (SVG, חד בכל גודל): פרגולה מעץ עם תאורה ומאוורר, ואנשים מחייכים מתחתיה.
-  var art = '<img src="klil-login-art.svg?v=20261216_1" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 60%">';
+  var art = '<div class="kl-tiles">' +
+    '<div class="kl-tile" style="flex:3"><img src="klil-login-art.svg?v=20261216_1" alt="" style="object-position:center 60%"></div>' +
+    '<div class="kl-tile" style="flex:2"><img src="klil-login-gate.svg?v=20261216_1" alt="" style="object-position:center 70%"></div>' +
+    '</div>';
 
   function photoTiles() {
     var spots = [
