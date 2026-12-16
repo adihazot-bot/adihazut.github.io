@@ -14,7 +14,7 @@
     '#klilLoginWelcome{display:none}' +
     '@media (min-width:900px){' +
     'html.klil-login-split #welcome-screen.welcome-screen{left:auto!important;right:0!important;width:' + PANEL_W + 'px!important;' +
-    'background:#fff!important;box-shadow:-8px 0 30px rgba(0,32,96,.12)!important;justify-content:center!important;padding:28px 34px!important}' +
+    'background:#fff!important;box-shadow:-8px 0 30px rgba(0,32,96,.12)!important;justify-content:flex-start!important;padding:44px 34px 28px!important;overflow-y:auto!important}' +
     'html.klil-login-split #welcome-screen.welcome-screen::before{display:none!important}' +
     'html.klil-login-split #welcome-screen .klil-golan-brand-row{margin-bottom:26px!important}' +
     'html.klil-login-split #welcome-screen > h1{display:none!important}' +
