@@ -7741,6 +7741,15 @@ window.startOrder = function() {
     window.scrollTo(0, 0);
 };
 
+// "הוקם על ידי": רק למנהל במערכת, לא בהדפסה ולא ללקוח (יורם 16.12)
+function klilCreatedByText(o) {
+    if (!o || !o.createdByName || typeof isAdminAuthenticated === 'undefined' || !isAdminAuthenticated) return '';
+    const t = Date.parse(o.createdAt);
+    const ds = isNaN(t) ? '' : new Date(t).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return 'הוקם על ידי ' + o.createdByName + (ds ? ', ' + ds : '');
+}
+window.klilCreatedByText = klilCreatedByText;
+
 function updateActiveOrderBanner() {
     const banner = document.getElementById('activeOrderStatusBanner');
     if (!banner) return;
@@ -7756,7 +7765,7 @@ function updateActiveOrderBanner() {
         banner.innerHTML = `
             <div>
                 ✏️ <b>עריכת הזמנה קיימת:</b> <span class="order-num-pill">#${escapeXml(activeEditingOrderNumber)}</span>
-                (עדכון מס' ${activeEditingOrderRevision}) ${stBadge} | עסק: <b>${escapeXml(custTitle)}</b>${clientRefHtml}
+                (עדכון מס' ${activeEditingOrderRevision}) ${stBadge} | עסק: <b>${escapeXml(custTitle)}</b>${clientRefHtml}${klilCreatedByText(ordObj) ? ` | 🧾 ${escapeXml(klilCreatedByText(ordObj))}` : ''}
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                 <button type="button" onclick="startBrandNewOrder()" style="background:#fff; color:#d35400; border:none; padding:4px 10px; border-radius:6px; font-weight:bold; font-size:0.82rem; cursor:pointer;">✖️ בטל עריכה ופתח הזמנה חדשה</button>
@@ -11447,6 +11456,7 @@ function buildSupplierDetailedOrderCardElement(o) {
                     <span>💰 ${formatIlsMoney(calculateOrderFinancialTotals(o.items || [], getPricingCustomerForActiveOrder(o), o.defaultColor || 'לבן').totalWithVat)} כולל מע״מ</span>
                     <span>📅 ${escapeXml(o.updatedAt || o.createdAt || '')}</span>
                     ${o.clientLabel ? `<span>👤 ${escapeXml(o.clientLabel)}</span>` : ''}
+                    ${klilCreatedByText(o) ? `<span>🧾 ${escapeXml(klilCreatedByText(o))}</span>` : ''}
                 </div>
                 ${o.orderNotes ? `<div style="font-size:0.86rem; color:#92400e; background:#fffbeb; border:1px solid #fde68a; padding:6px 10px; border-radius:6px; margin-top:6px;">📝 <b>הערת לקוח להזמנה:</b> ${escapeXml(o.orderNotes)}</div>` : ''}
             </div>

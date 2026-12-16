@@ -142,6 +142,14 @@
                 var host = document.createElement('div');
                 host.id = 'klilOrderView';
                 body.innerHTML = '';
+                var cb = (typeof window.klilCreatedByText === 'function') ? window.klilCreatedByText(ord) : '';
+                if (cb) {
+                    var line = document.createElement('div');
+                    line.dir = 'rtl';
+                    line.style.cssText = 'font-size:0.85rem;color:#475569;margin:0 0 8px;';
+                    line.textContent = '🧾 ' + cb;
+                    body.appendChild(line);
+                }
                 body.appendChild(host);
                 var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
                 root.innerHTML = '<style>' + css + '</style><div dir="rtl">' + inner + '</div>';

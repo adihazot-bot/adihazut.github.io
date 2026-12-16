@@ -212,6 +212,9 @@
             status: (typeof normalizeStatusToFiveStages === 'function') ? normalizeStatusToFiveStages(so.status) : so.status,
             revision: Number(so.revision) || 1,
             createdAt: so.created_at || new Date().toLocaleString('he-IL'),
+            // מי הקים את ההזמנה: נרשם רק בשרת (יורם 16.12), מוצג במערכת בלבד ולא בהדפסה
+            createdBy: so.created_by || '',
+            createdByName: so.created_by_name || '',
             updatedAt: so.updated_at || new Date().toLocaleString('he-IL'),
             // מעברי סטטוס עם שעה (נכתב רק בשרת) — למעקב זמני אספקה
             statusHistory: Array.isArray(so.status_history) ? so.status_history : ((prev && prev.statusHistory) || [])
