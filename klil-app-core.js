@@ -11111,6 +11111,11 @@ setInterval(klilUpdateOrdersNavBadge, 3000);
 
 function setSupplierStatusFilter(stId) {
     activeSupplierStatusFilter = stId;
+    // לחיצה על מונה מנקה כל סינון אחר, כדי שהמונה והרשימה יתאימו תמיד (יורם 16.12)
+    supplierSelectedCustomer = null;
+    supplierSelectedColor = null;
+    const qIn = document.getElementById('adminOrdersSearchInput'); if (qIn) qIn.value = '';
+    const cSel = document.getElementById('adminOrdersColorFilter'); if (cSel) cSel.value = '';
     renderAdminOrdersRepository();
 }
 
@@ -11442,6 +11447,7 @@ function buildSupplierDetailedOrderCardElement(o) {
                 <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;">
                     <span style="font-size:1.45rem; font-weight:900; color:#002060; letter-spacing:0.3px;">${escapeXml(o.orderNumber)}</span>
                     <span style="font-size:1.3rem; font-weight:bold; color:#0f172a;">${escapeXml(o.businessName || '-')}</span>
+                    <span style="font-size:0.85rem; color:#475569; font-weight:bold;">(${ordersRepository.filter(x => (x.businessName || '') === (o.businessName || '')).length} הזמנות ללקוח)</span>
                     ${revLabel}
                 </div>
                 <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-top:7px;">
@@ -11537,6 +11543,16 @@ function renderAdminOrdersRepository() {
     });
 
     listEl.innerHTML = '';
+    {
+        let shown = baseFiltered.length;
+        if (!q && supplierViewMode === 'by_customer' && supplierSelectedCustomer) shown = baseFiltered.filter(o => (o.businessName || 'לא צוין') === supplierSelectedCustomer).length;
+        if (!q && supplierViewMode === 'by_color' && supplierSelectedColor) shown = baseFiltered.filter(o => getOrderColorsList(o).map(String).includes(supplierSelectedColor)).length;
+        const cnt = document.createElement('div');
+        cnt.id = 'klilOrdersShownCount';
+        cnt.style.cssText = 'font-size:0.9rem; color:#002060; font-weight:bold; margin-bottom:8px;';
+        cnt.textContent = `מוצגות ${shown} מתוך ${ordersRepository.length} הזמנות`;
+        listEl.appendChild(cnt);
+    }
 
     if (baseFiltered.length === 0) {
         listEl.innerHTML = '<div style="text-align:center; padding:35px; color:#777; background:#fff; border-radius:10px; border:1px dashed #cbd5e1; font-size:1rem;">לא נמצאו הזמנות התואמות לסינון הנוכחי.</div>';
