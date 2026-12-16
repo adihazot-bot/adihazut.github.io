@@ -16,7 +16,10 @@
     'html.klil-login-split #welcome-screen.welcome-screen{left:auto!important;right:0!important;width:' + PANEL_W + 'px!important;' +
     'background-color:#f0f2f5!important;background-image:linear-gradient(rgba(255,255,255,.965),rgba(255,255,255,.965)),url("data:image/svg+xml,%3Csvg width=\'120\' height=\'120\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Crect x=\'15\' y=\'15\' width=\'30\' height=\'30\' fill=\'none\' stroke=\'%23002060\' stroke-width=\'2\'/%3E%3Crect x=\'60\' y=\'25\' width=\'45\' height=\'20\' fill=\'none\' stroke=\'%23002060\' stroke-width=\'2\'/%3E%3Crect x=\'25\' y=\'65\' width=\'70\' height=\'40\' fill=\'none\' stroke=\'%23002060\' stroke-width=\'2\'/%3E%3C/svg%3E")!important;background-repeat:repeat!important;border-left:3px solid #c9a227!important;box-shadow:-8px 0 30px rgba(0,32,96,.12)!important;justify-content:flex-start!important;padding:44px 34px 28px!important;overflow-y:auto!important}' +
     'html.klil-login-split #welcome-screen.welcome-screen::before{display:none!important}' +
-    'html.klil-login-split #welcome-screen .klil-golan-brand-row{margin-bottom:26px!important}' +
+    'html.klil-login-split #welcome-screen .klil-golan-brand-row{margin-bottom:auto!important}' +
+    'html.klil-login-split #welcome-screen #klilLoginWelcome{margin-top:40px}' +
+    'html.klil-login-split #welcome-screen #klilBuildVersionBadge{margin-top:auto!important;padding-top:24px}' +
+    'html.klil-login-split #klilLoginArt .kl-tiles{display:none}' +
     'html.klil-login-split #welcome-screen > h1{display:none!important}' +
     'html.klil-login-split #klilLoginWelcome{display:block;width:100%;text-align:right;margin:0 0 18px}' +
     'html.klil-login-split #welcome-screen .cust-auth-card{width:100%!important;max-width:none!important;box-shadow:none!important;border:none!important;padding:0!important;background:transparent!important}' +
