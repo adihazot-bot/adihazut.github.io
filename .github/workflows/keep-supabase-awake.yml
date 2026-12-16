@@ -1,0 +1,32 @@
+# בדיקה אוטומטית שפונה לבסיס הנתונים ב-Supabase כל 3 ימים,
+# כדי שהפרויקט בתוכנית החינמית לא יושהה בגלל חוסר שימוש.
+# קריאה בלבד: לא כותבת ולא משנה שום נתון.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "0 6 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: supabase-config.js
+          sparse-checkout-cone-mode: false
+      - name: Read-only request to the database
+        run: |
+          URL=$(grep -oE 'const SUPABASE_URL = "[^"]+"' supabase-config.js | cut -d'"' -f2)
+          KEY=$(grep -oE 'const SUPABASE_ANON_KEY = "[^"]+"' supabase-config.js | cut -d'"' -f2)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Supabase settings not found"; exit 1; fi
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            "$URL/rest/v1/products?select=*&limit=1")
+          echo "Supabase answered: $CODE"
+          [ "$CODE" = "200" ]
