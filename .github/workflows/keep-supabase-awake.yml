@@ -25,8 +25,9 @@ jobs:
           URL=$(grep -oE 'const SUPABASE_URL = "[^"]+"' supabase-config.js | cut -d'"' -f2)
           KEY=$(grep -oE 'const SUPABASE_ANON_KEY = "[^"]+"' supabase-config.js | cut -d'"' -f2)
           if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Supabase settings not found"; exit 1; fi
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 \
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -X POST \
             -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
-            "$URL/rest/v1/products?select=*&limit=1")
+            -H "Content-Type: application/json" -d '{}' \
+            "$URL/rest/v1/rpc/klil_prices_stamp")
           echo "Supabase answered: $CODE"
           [ "$CODE" = "200" ]
