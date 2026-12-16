@@ -3438,10 +3438,9 @@ function renderCleanExcelModalFooter() {
     const footer = document.querySelector('#excelModalOverlay .excel-modal-footer');
     if (!footer) return;
     footer.innerHTML = `
-        <button type="button" onclick="closeExcelModal()" class="btn-modal-action" style="flex:1; background-color:#475569; color:white; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:1.02rem; cursor:pointer; margin-left:8px;">🔙 חזור לחלון הקודם</button>
-        <button type="button" onclick="openPriorityOrderQrModal(activeExcelModalOrderNumber)" class="btn-modal-action" style="flex:1; background-color:#6d28d9; color:white; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:1.02rem; cursor:pointer; margin-left:8px;">📱 הגדל QR לסריקה ב-Priority</button>
-        <button type="button" onclick="window.printOrderClean()" class="btn-modal-action" style="flex:1; background-color:#002060; color:white; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:1.02rem; cursor:pointer; margin-left:8px;">🖨️ הדפס / שמור כ-PDF (עם QR)</button>
-        <button type="button" onclick="window.smartSaveExcel()" class="btn-modal-action" style="flex:1; background-color:#217346; color:white; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:1.02rem; cursor:pointer;">💾 שמור קובץ אקסל</button>
+        <button type="button" onclick="closeExcelModal()" class="btn-modal-action" style="flex:1; background-color:#002060; color:white; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:1.02rem; cursor:pointer; margin-left:8px;">🔙 חזור לחלון הקודם</button>
+        <button type="button" onclick="openPriorityOrderQrModal(activeExcelModalOrderNumber)" class="btn-modal-action" style="flex:1; background-color:#002060; color:white; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:1.02rem; cursor:pointer; margin-left:8px;">📱 הגדל QR לסריקה ב-Priority</button>
+        <button type="button" onclick="window.printOrderClean()" class="btn-modal-action" style="flex:1; background-color:#002060; color:white; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:1.02rem; cursor:pointer; ">🖨️ הדפס / שמור כ-PDF</button>
     `;
 
     const header = document.querySelector('#excelModalOverlay .excel-modal-header');
