@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice">
 <defs>
 <linearGradient id="gsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00133a"/><stop offset=".6" stop-color="#002060"/><stop offset="1" stop-color="#1d3f8a"/></linearGradient>
-<linearGradient id="gslat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c08a55"/><stop offset="1" stop-color="#8f5c30"/></linearGradient>
-<linearGradient id="gslat2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8733f"/><stop offset="1" stop-color="#7a4a24"/></linearGradient>
+<linearGradient id="gslat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d8692"/><stop offset=".35" stop-color="#4a525c"/><stop offset="1" stop-color="#2a2f35"/></linearGradient>
+<linearGradient id="gslat2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b94a0"/><stop offset=".35" stop-color="#525a65"/><stop offset="1" stop-color="#30353c"/></linearGradient>
 <linearGradient id="galu" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#23272e"/><stop offset=".5" stop-color="#3d434d"/><stop offset="1" stop-color="#23272e"/></linearGradient>
 <linearGradient id="gpave" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d929b"/><stop offset="1" stop-color="#5d626b"/></linearGradient>
 <linearGradient id="ghouse" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9e4da"/><stop offset="1" stop-color="#c9c2b4"/></linearGradient>
@@ -77,34 +77,56 @@
 <g transform="translate(745,470) scale(1.1)"><rect x="-6" y="-80" width="12" height="80" fill="#3b2a1a"/><circle cx="0" cy="-120" r="55" fill="#1f6b46"/><circle cx="-32" cy="-90" r="36" fill="#23784f"/><circle cx="32" cy="-92" r="36" fill="#1a5e3d"/></g>
 <rect x="0" y="690" width="800" height="210" fill="#2e7d4f"/>
 <rect x="0" y="690" width="800" height="20" fill="#256a42"/>
-<rect x="0" y="420" width="250" height="20" fill="url(#gslat)"/>
-<rect x="0" y="446" width="250" height="20" fill="url(#gslat)"/>
-<rect x="0" y="472" width="250" height="20" fill="url(#gslat)"/>
-<rect x="0" y="498" width="250" height="20" fill="url(#gslat)"/>
-<rect x="0" y="524" width="250" height="20" fill="url(#gslat)"/>
-<rect x="0" y="550" width="250" height="20" fill="url(#gslat)"/>
-<rect x="0" y="576" width="250" height="20" fill="url(#gslat)"/>
-<rect x="0" y="602" width="250" height="20" fill="url(#gslat)"/>
-<rect x="0" y="628" width="250" height="20" fill="url(#gslat)"/>
-<rect x="0" y="654" width="250" height="20" fill="url(#gslat)"/>
-<rect x="0" y="680" width="250" height="20" fill="url(#gslat)"/>
-<rect x="0" y="410" width="12" height="285" fill="url(#galu)"/>
-<rect x="130" y="410" width="12" height="285" fill="url(#galu)"/>
-<rect x="0" y="406" width="250" height="10" fill="#2b2f36"/>
-<rect x="550" y="420" width="250" height="20" fill="url(#gslat)"/>
-<rect x="550" y="446" width="250" height="20" fill="url(#gslat)"/>
-<rect x="550" y="472" width="250" height="20" fill="url(#gslat)"/>
-<rect x="550" y="498" width="250" height="20" fill="url(#gslat)"/>
-<rect x="550" y="524" width="250" height="20" fill="url(#gslat)"/>
-<rect x="550" y="550" width="250" height="20" fill="url(#gslat)"/>
-<rect x="550" y="576" width="250" height="20" fill="url(#gslat)"/>
-<rect x="550" y="602" width="250" height="20" fill="url(#gslat)"/>
-<rect x="550" y="628" width="250" height="20" fill="url(#gslat)"/>
-<rect x="550" y="654" width="250" height="20" fill="url(#gslat)"/>
-<rect x="550" y="680" width="250" height="20" fill="url(#gslat)"/>
-<rect x="550" y="410" width="12" height="285" fill="url(#galu)"/>
-<rect x="680" y="410" width="12" height="285" fill="url(#galu)"/>
-<rect x="550" y="406" width="250" height="10" fill="#2b2f36"/>
+<rect x="0" y="420" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="433" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="446" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="459" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="472" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="485" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="498" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="511" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="524" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="537" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="550" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="563" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="576" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="589" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="602" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="615" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="628" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="641" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="654" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="667" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="680" width="250" height="8" fill="url(#gslat)"/>
+<rect x="0" y="410" width="12" height="285" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
+<rect x="130" y="410" width="12" height="285" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
+<rect x="0" y="406" width="250" height="10" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
+<rect x="0" y="684" width="250" height="10" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
+<rect x="550" y="420" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="433" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="446" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="459" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="472" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="485" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="498" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="511" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="524" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="537" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="550" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="563" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="576" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="589" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="602" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="615" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="628" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="641" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="654" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="667" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="680" width="250" height="8" fill="url(#gslat)"/>
+<rect x="550" y="410" width="12" height="285" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
+<rect x="680" y="410" width="12" height="285" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
+<rect x="550" y="406" width="250" height="10" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
+<rect x="550" y="684" width="250" height="10" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
 <ellipse cx="400" cy="560" rx="200" ry="150" fill="#ffd98a" opacity=".22" filter="url(#gsoft)"/>
 <rect x="232" y="360" width="38" height="340" fill="url(#galu)" stroke="#1b1e23" stroke-width="2"/>
 <rect x="228" y="350" width="46" height="14" rx="3" fill="#1b1e23"/>
@@ -115,33 +137,65 @@
 <rect x="559" y="392" width="20" height="12" rx="3" fill="#fff3c4" filter="url(#gglow)"/>
 <ellipse cx="569" cy="440" rx="30" ry="40" fill="#ffd98a" opacity=".18" filter="url(#gsoft)"/>
 <rect x="238" y="470" width="26" height="34" rx="4" fill="#c9a227"/><text x="251" y="494" font-family="Arial" font-weight="700" font-size="18" fill="#002060" text-anchor="middle">12</text>
-<rect x="270" y="380" width="140" height="315" fill="url(#galu)"/>
-<rect x="280" y="394" width="120" height="22" fill="url(#gslat)"/>
-<rect x="280" y="422" width="120" height="22" fill="url(#gslat2)"/>
-<rect x="280" y="450" width="120" height="22" fill="url(#gslat)"/>
-<rect x="280" y="478" width="120" height="22" fill="url(#gslat2)"/>
-<rect x="280" y="506" width="120" height="22" fill="url(#gslat)"/>
-<rect x="280" y="534" width="120" height="22" fill="url(#gslat2)"/>
-<rect x="280" y="562" width="120" height="22" fill="url(#gslat)"/>
-<rect x="280" y="590" width="120" height="22" fill="url(#gslat2)"/>
-<rect x="280" y="618" width="120" height="22" fill="url(#gslat)"/>
-<rect x="280" y="646" width="120" height="22" fill="url(#gslat2)"/>
-<rect x="280" y="674" width="120" height="22" fill="url(#gslat)"/>
-<rect x="410" y="380" width="140" height="315" fill="url(#galu)"/>
-<rect x="420" y="394" width="120" height="22" fill="url(#gslat)"/>
-<rect x="420" y="422" width="120" height="22" fill="url(#gslat2)"/>
-<rect x="420" y="450" width="120" height="22" fill="url(#gslat)"/>
-<rect x="420" y="478" width="120" height="22" fill="url(#gslat2)"/>
-<rect x="420" y="506" width="120" height="22" fill="url(#gslat)"/>
-<rect x="420" y="534" width="120" height="22" fill="url(#gslat2)"/>
-<rect x="420" y="562" width="120" height="22" fill="url(#gslat)"/>
-<rect x="420" y="590" width="120" height="22" fill="url(#gslat2)"/>
-<rect x="420" y="618" width="120" height="22" fill="url(#gslat)"/>
-<rect x="420" y="646" width="120" height="22" fill="url(#gslat2)"/>
-<rect x="420" y="674" width="120" height="22" fill="url(#gslat)"/>
-<rect x="406" y="380" width="8" height="315" fill="#1b1e23"/>
-<rect x="392" y="500" width="6" height="90" rx="3" fill="#e3c45a" stroke="#8a6c12" stroke-width="1"/>
-<rect x="422" y="500" width="6" height="90" rx="3" fill="#e3c45a" stroke="#8a6c12" stroke-width="1"/>
+<rect x="270" y="380" width="140" height="315" fill="#15181c" stroke="#0e1013" stroke-width="1"/>
+<rect x="280" y="392" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="404" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="416" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="428" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="440" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="452" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="464" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="476" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="488" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="500" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="512" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="524" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="536" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="548" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="560" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="572" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="584" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="596" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="608" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="620" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="632" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="644" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="656" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="668" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="280" y="680" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="273" y="383" width="134" height="309" fill="none" stroke="url(#galu)" stroke-width="10"/>
+<line x1="278" y1="385" x2="278" y2="690" stroke="#8a939e" stroke-width="1" opacity=".6"/>
+<rect x="410" y="380" width="140" height="315" fill="#15181c" stroke="#0e1013" stroke-width="1"/>
+<rect x="420" y="392" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="404" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="416" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="428" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="440" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="452" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="464" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="476" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="488" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="500" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="512" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="524" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="536" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="548" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="560" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="572" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="584" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="596" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="608" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="620" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="632" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="644" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="656" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="668" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="420" y="680" width="120" height="8" fill="url(#gslat2)"/>
+<rect x="413" y="383" width="134" height="309" fill="none" stroke="url(#galu)" stroke-width="10"/>
+<line x1="418" y1="385" x2="418" y2="690" stroke="#8a939e" stroke-width="1" opacity=".6"/>
+<rect x="407" y="380" width="6" height="315" fill="#0e1013"/>
+<rect x="392" y="500" width="6" height="90" rx="3" fill="#d8dde3" stroke="#6b737d" stroke-width="1"/>
+<rect x="422" y="500" width="6" height="90" rx="3" fill="#d8dde3" stroke="#6b737d" stroke-width="1"/>
 <line x1="272" y1="383" x2="548" y2="383" stroke="#ffe08a" stroke-width="4" stroke-linecap="round" filter="url(#gglow)"/>
 <path d="M270 695 L530 695 L760 900 L40 900Z" fill="url(#gpave)"/>
 <line x1="265" y1="699" x2="535" y2="699" stroke="#4d525a" stroke-width="2" opacity=".6"/>
