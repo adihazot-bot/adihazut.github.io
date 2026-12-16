@@ -100,8 +100,8 @@
 <rect x="0" y="680" width="250" height="8" fill="url(#gslat)"/>
 <rect x="0" y="410" width="12" height="285" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
 <rect x="130" y="410" width="12" height="285" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
-<line x1="2" y1="505" x2="248" y2="505" stroke="#ffd98a" stroke-width="3" stroke-linecap="round" filter="url(#gglow)"/>
-<line x1="2" y1="595" x2="248" y2="595" stroke="#ffd98a" stroke-width="3" stroke-linecap="round" filter="url(#gglow)"/>
+<rect x="2" y="503" width="246" height="4" rx="2" fill="#ffe08a" filter="url(#gglow)"/>
+<rect x="2" y="593" width="246" height="4" rx="2" fill="#ffe08a" filter="url(#gglow)"/>
 <rect x="0" y="406" width="250" height="10" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
 <rect x="0" y="684" width="250" height="10" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
 <rect x="550" y="420" width="250" height="8" fill="url(#gslat)"/>
@@ -127,8 +127,8 @@
 <rect x="550" y="680" width="250" height="8" fill="url(#gslat)"/>
 <rect x="550" y="410" width="12" height="285" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
 <rect x="680" y="410" width="12" height="285" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
-<line x1="552" y1="505" x2="798" y2="505" stroke="#ffd98a" stroke-width="3" stroke-linecap="round" filter="url(#gglow)"/>
-<line x1="552" y1="595" x2="798" y2="595" stroke="#ffd98a" stroke-width="3" stroke-linecap="round" filter="url(#gglow)"/>
+<rect x="552" y="503" width="246" height="4" rx="2" fill="#ffe08a" filter="url(#gglow)"/>
+<rect x="552" y="593" width="246" height="4" rx="2" fill="#ffe08a" filter="url(#gglow)"/>
 <rect x="550" y="406" width="250" height="10" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
 <rect x="550" y="684" width="250" height="10" fill="url(#galu)" stroke="#16191d" stroke-width="1"/>
 <ellipse cx="400" cy="560" rx="200" ry="150" fill="#ffd98a" opacity=".22" filter="url(#gsoft)"/>
@@ -200,7 +200,7 @@
 <rect x="407" y="380" width="6" height="315" fill="#0e1013"/>
 <rect x="392" y="500" width="6" height="90" rx="3" fill="#d8dde3" stroke="#6b737d" stroke-width="1"/>
 <rect x="422" y="500" width="6" height="90" rx="3" fill="#d8dde3" stroke="#6b737d" stroke-width="1"/>
-<line x1="272" y1="383" x2="548" y2="383" stroke="#ffe08a" stroke-width="4" stroke-linecap="round" filter="url(#gglow)"/>
+<rect x="272" y="381" width="276" height="4" rx="2" fill="#ffe08a" filter="url(#gglow)"/>
 <path d="M270 695 L530 695 L760 900 L40 900Z" fill="url(#gpave)"/>
 <line x1="265" y1="699" x2="535" y2="699" stroke="#4d525a" stroke-width="2" opacity=".6"/>
 <line x1="251" y1="712" x2="549" y2="712" stroke="#4d525a" stroke-width="2" opacity=".6"/>
