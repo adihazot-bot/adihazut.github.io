@@ -21,7 +21,8 @@
     'html.klil-login-split #klilLoginWelcome{display:block;width:100%;text-align:right;margin:0 0 18px}' +
     'html.klil-login-split #welcome-screen .cust-auth-card{width:100%!important;max-width:none!important;box-shadow:none!important;border:none!important;padding:0!important;background:transparent!important}' +
     'html.klil-login-split #klilLoginArt{display:block;position:fixed;top:0;bottom:0;left:0;right:' + PANEL_W + 'px;z-index:1999;' +
-    'background:linear-gradient(135deg,#00163f 0%,' + NAVY + ' 55%,#0a2f7a 100%);overflow:hidden}' +
+    'background-color:#f0f2f5;overflow:hidden}' +
+    'html.klil-login-split #klilLoginArt::before{content:"";position:absolute;inset:0;background-image:url("data:image/svg+xml,%3Csvg width=\'120\' height=\'120\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Crect x=\'15\' y=\'15\' width=\'30\' height=\'30\' fill=\'none\' stroke=\'%23002060\' stroke-width=\'2\'/%3E%3Crect x=\'60\' y=\'25\' width=\'45\' height=\'20\' fill=\'none\' stroke=\'%23002060\' stroke-width=\'2\'/%3E%3Crect x=\'25\' y=\'65\' width=\'70\' height=\'40\' fill=\'none\' stroke=\'%23002060\' stroke-width=\'2\'/%3E%3C/svg%3E");background-repeat:repeat;opacity:.12;pointer-events:none}' +
     '}' +
     '#klilLoginWelcome .kl-hi{font-size:.95rem;color:#475569}' +
     '#klilLoginWelcome .kl-name{font-size:1.9rem;font-weight:800;color:' + NAVY + ';line-height:1.15}' +
@@ -29,9 +30,9 @@
     '#klilLoginWelcome .kl-bar{width:46px;height:4px;border-radius:2px;background:' + GOLD + ';margin-top:10px}' +
         '#klilLoginArt .kl-photo{position:absolute;border-radius:28px;background-size:cover;background-position:center;box-shadow:0 18px 40px rgba(0,0,0,.35)}' +
     '#klilLoginArt .kl-tiles{position:absolute;left:4%;right:4%;top:22%;bottom:5%;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(4,1fr);gap:20px;direction:ltr}' +
-    '#klilLoginArt .kl-tile{position:relative;overflow:hidden;border-radius:24px;box-shadow:0 14px 34px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12)}' +
+    '#klilLoginArt .kl-tile{position:relative;overflow:hidden;border-radius:24px;box-shadow:0 10px 28px rgba(0,32,96,.18);border:1px solid rgba(0,32,96,.08)}' +
     '#klilLoginArt .kl-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
-    '#klilLoginArt .kl-brand{position:absolute;left:6%;top:7%;text-align:right;color:#fff;direction:rtl;text-shadow:0 2px 12px rgba(0,0,0,.35)}' +
+    '#klilLoginArt .kl-brand{position:absolute;left:6%;top:7%;text-align:right;color:#002060;direction:rtl}' +
     '#klilLoginArt .kl-brand b{display:block;font-size:3.4rem;font-weight:800;letter-spacing:.5px;line-height:1}' +
     '#klilLoginArt .kl-brand span{display:block;font-size:1.05rem;color:' + GOLD + ';margin-top:10px;letter-spacing:1px}';
 
