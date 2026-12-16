@@ -38,7 +38,7 @@
   // איור מצויר (SVG, חד בכל גודל): פרגולה מעץ עם תאורה ומאוורר, ואנשים מחייכים מתחתיה.
   var art = '<div class="kl-tiles">' +
     '<div class="kl-tile" style="flex:3"><img src="klil-login-art.svg?v=20261216_2" alt="" style="object-position:center 60%"></div>' +
-    '<div class="kl-tile" style="flex:2"><img src="klil-login-gate.svg?v=20261216_3" alt="" style="object-position:center 70%"></div>' +
+    '<div class="kl-tile" style="flex:2"><img src="klil-login-gate.svg?v=20261216_4" alt="" style="object-position:center 70%"></div>' +
     '</div>';
 
   function photoTiles() {
