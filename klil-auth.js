@@ -453,12 +453,10 @@
 
     function showPendingCustomerBanner(matched) {
         try {
-            var custQrUri = generateQrSvgDataUri(buildCustomerPriorityQrPayload(matched), 80);
             showCustAuthBannerMessage(
                 '<div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">' +
                 '<div style="flex:1;">⏳ <b>חשבון הלקוח "' + esc(matched.businessName) + '" (איש קשר: ' + esc(matched.contactName || '-') + ') ממתין לאישור הספק.</b><br>' +
-                'קוד ה-QR לפתיחת כרטיס הלקוח ב-Priority מוכן אצל הספק, וברגע שהספק יאשר את חשבונך תוכל להיכנס.</div>' +
-                '<img src="' + custQrUri + '" style="width:70px; height:70px; border:1.5px solid #0f766e; border-radius:6px; padding:2px; background:#fff;">' +
+                'ברגע שהספק יאשר את חשבונך תוכל להיכנס.</div>' +
                 '</div>', false);
         } catch (e) {
             try { showCustAuthBannerMessage('⏳ <b>חשבון הלקוח ממתין לאישור הספק.</b>', false); } catch (e2) {}
@@ -632,11 +630,11 @@
         });
         switchCustomerAuthMode('login');
         var qr = '';
-        try { qr = generateQrSvgDataUri(buildCustomerPriorityQrPayload(newCust), 88); } catch (e) {}
+        
         showCustAuthBannerMessage(
             '<div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">' +
             '<div style="flex:1;">✅ <b>בקשת ההרשמה של "' + esc(bName) + '" (איש קשר: ' + esc(cName) + ') נקלטה בהצלחה!</b><br>' +
-            'נבנה עבורך <b>קוד QR לפתיחת כרטיס לקוח ב-Priority</b> והבקשה ממתינה לאישור הספק. מיד לאחר האישור תוכל להיכנס למערכת.</div>' +
+            'הבקשה ממתינה לאישור הספק. מיד לאחר האישור תוכל להיכנס למערכת.</div>' +
             (qr ? '<img src="' + qr + '" style="width:74px; height:74px; border:1.5px solid #0f766e; border-radius:6px; padding:2px; background:#fff;">' : '') +
             '</div>', false);
         toast('✅ בקשת ההרשמה נשלחה וממתינה לאישור הספק!', 'success');

@@ -3351,7 +3351,7 @@ if(t){document.documentElement.classList.add('kcp-boot');setTimeout(function(){d
                         <button type="button" onclick="switchCustomerAuthMode('login')" style="background:#e2e8f0; color:#002060; border:none; padding:4px 10px; border-radius:6px; font-size:0.78rem; font-weight:bold; cursor:pointer;">🔙 חזור לכניסה</button>
                     </div>
                     <div style="font-size:0.8rem; color:#475569; background:#f8fafc; padding:7px 9px; border-radius:7px; border:1px solid #e2e8f0; margin-bottom:8px;">
-                        מלא את פרטי העסק ואיש הקשר ובחר סיסמה (<b>מינימום 6 תווים, כולל אות באנגלית ומספרים</b>). עם שליחת הפרטים נבנה אוטומטית <b>קוד QR לפתיחת כרטיס לקוח ב-Priority</b> והבקשה מועברת לאישור הספק.
+                        מלא את פרטי העסק ואיש הקשר ובחר סיסמה (<b>מינימום 6 תווים, כולל אות באנגלית ומספרים</b>). עם שליחת הפרטים הבקשה מועברת לאישור הספק.
                     </div>
                     <div style="display:flex; flex-direction:column; gap:7px;">
                         <input type="text" id="regBusinessName" class="cust-auth-input" placeholder="🏢 שם העסק *">
@@ -3553,7 +3553,7 @@ if(t){document.documentElement.classList.add('kcp-boot');setTimeout(function(){d
 <div id="myOrdersModalOverlay" class="mgr-modal-overlay" onclick="if(event.target===this) closeMyOrdersModal()" style="display: none;">
     <div class="mgr-modal">
         <div class="mgr-modal-header">
-            <span id="myOrdersModalTitleSpan">📋 ההזמנות שלי במאגר הספק - חיפוש ומיון לפי מס׳ הזמנה, לקוח או צבע + קוד QR</span>
+            <span id="myOrdersModalTitleSpan">📋 ההזמנות שלי במאגר הספק - חיפוש ומיון לפי מס׳ הזמנה, לקוח או צבע</span>
             <div style="display:flex; gap:8px; align-items:center;">
                 <button type="button" onclick="closeMyOrdersModal()" style="background:#475569; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:0.88rem;">🔙 חזור לחלון הקודם</button>
                 <button type="button" class="excel-modal-close" onclick="closeMyOrdersModal()">✕</button>
@@ -5165,7 +5165,7 @@ window.deleteCurrentlyEditedProfile = deleteCurrentlyEditedProfile;
 <script src="supabase-config.js?v=20261209_6"></script>
 <script src="klil-storage.js?v=20261209_6"></script>
 <script src="load-products.js?v=20261209_6"></script>
-<script src="catalog-modal.js?v=20261209_6"></script>
+<script src="catalog-modal.js?v=20261216_1"></script>
 <!-- KLIL_AUTH_JS_START -->
 <script src="klil-catalog-data.js?v=20261209_6" defer></script>
 <!-- רשימת צבעים קבועה להזמנה (אפשר עדיין לכתוב צבע אחר). שחור = 9005, לבן = 9016 -->
@@ -5194,11 +5194,11 @@ document.addEventListener('focusin', function (ev) {
 });
 </script>
 <script src="klil-colors.js?v=20261214_2" defer></script>
-<script src="klil-app-core.js?v=20261216_1" defer></script>
+<script src="klil-app-core.js?v=20261216_2" defer></script>
 <script src="klil-order-print.js?v=20261216_5" defer></script>
 <!-- KLIL_AUTH_JS_END -->
 <script src="klil-sync.js?v=20261214_1" defer></script>
-<script src="klil-auth.js?v=20261215_1" defer></script>
+<script src="klil-auth.js?v=20261216_1" defer></script>
 <script src="klil-inventory.js?v=20261214_1" defer></script>
 <script src="klil-analytics.js?v=20261211_3" defer></script>
 <script src="klil-quotes.js?v=20261216_1" defer></script>
@@ -5206,6 +5206,7 @@ document.addEventListener('focusin', function (ev) {
 <script src="klil-purchase.js?v=20261216_2" defer></script>
 <script src="klil-catalog-sync.js?v=20261213_1" defer></script>
 <script src="klil-admin-nav.js?v=20261216_1" defer></script>
-<script src="klil-customer-nav.js?v=20261216_1" defer></script>
+<script src="klil-customer-nav.js?v=20261216_2" defer></script>
+<script src="klil-qr-off.js?v=20261216_1" defer></script>
 </body>
 </html>

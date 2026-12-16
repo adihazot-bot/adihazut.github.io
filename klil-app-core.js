@@ -2082,14 +2082,7 @@ function openSingleProfileQrModal(itemId) {
                             </div>
                         </div>
 
-                        <div style="background:#ffffff; border:2px solid #002060; border-radius:10px; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
-                            <div style="flex:1; text-align:right;">
-                                <div style="font-weight:bold; color:#002060; font-size:0.9rem;">📱 קוד QR של הפרופיל</div>
-                                <div style="font-size:0.78rem; color:#475569; margin-top:2px;">לסריקת הפרופיל ב-Priority או במחסן:</div>
-                                <div style="font-family:monospace; font-size:1.05rem; font-weight:bold; color:#002060; background:#f1f5f9; padding:3px 9px; border-radius:6px; display:inline-block; margin-top:5px;">${escapeXml(barcode)}</div>
-                            </div>
-                            <img src="${qrSvgUri}" alt="QR ${escapeXml(barcode)}" style="width:110px; height:110px; border:1px solid #cbd5e1; padding:4px; border-radius:8px; background:#fff; flex-shrink:0;">
-                        </div>
+                        
                     </div>
                 </div>
             </div>
@@ -6093,7 +6086,7 @@ function injectCustomerAuthUI() {
                         <button type="button" onclick="switchCustomerAuthMode('login')" style="background:#e2e8f0; color:#002060; border:none; padding:4px 10px; border-radius:6px; font-size:0.78rem; font-weight:bold; cursor:pointer;">🔙 חזור לכניסה</button>
                     </div>
                     <div style="font-size:0.8rem; color:#475569; background:#f8fafc; padding:7px 9px; border-radius:7px; border:1px solid #e2e8f0; margin-bottom:8px;">
-                        מלא את פרטי העסק ואיש הקשר ובחר סיסמה (<b>מינימום 6 תווים, כולל אות באנגלית ומספרים</b>). עם שליחת הפרטים נבנה אוטומטית <b>קוד QR לפתיחת כרטיס לקוח ב-Priority</b> והבקשה מועברת לאישור הספק.
+                        מלא את פרטי העסק ואיש הקשר ובחר סיסמה (<b>מינימום 6 תווים, כולל אות באנגלית ומספרים</b>). עם שליחת הפרטים הבקשה מועברת לאישור הספק.
                     </div>
                     <div style="display:flex; flex-direction:column; gap:7px;">
                         <input type="text" id="regBusinessName" class="cust-auth-input" placeholder="🏢 שם העסק *">
@@ -6318,9 +6311,8 @@ async function handleCustomerSelfRegistration() {
         `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">` +
             `<div style="flex:1;">` +
                 `✅ <b>בקשת ההרשמה של "${escapeXml(bName)}" (איש קשר: ${escapeXml(cName)}) נקלטה בהצלחה!</b><br>` +
-                `נבנה עבורך <b>קוד QR לפתיחת כרטיס לקוח ב-Priority</b> והבקשה ממתינה לאישור הספק. מיד לאחר האישור תוכל להיכנס עם הטלפון (<b>${escapeXml(phone)}</b>) והסיסמה שבחרת.` +
+                `הבקשה ממתינה לאישור הספק. מיד לאחר האישור תוכל להיכנס עם הטלפון (<b>${escapeXml(phone)}</b>) והסיסמה שבחרת.` +
             `</div>` +
-            `<img src="${custQrUri}" onclick="openCustomerPriorityQrModal('${newCust.id}')" style="width:74px; height:74px; border:1.5px solid #0f766e; border-radius:6px; padding:2px; background:#fff; cursor:pointer; flex-shrink:0;" title="QR לפתיחת כרטיס לקוח ב-Priority">` +
         `</div>`,
         false
     );
@@ -7624,9 +7616,8 @@ async function handleCustomerLogin() {
             `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">` +
                 `<div style="flex:1;">` +
                     `⏳ <b>חשבון הלקוח "${escapeXml(matched.businessName)}" (איש קשר: ${escapeXml(matched.contactName || '-')}) ממתין לאישור הספק.</b><br>` +
-                    `קוד ה-QR לפתיחת כרטיס הלקוח ב-Priority מוכן אצל הספק, וברגע שהספק יאשר את חשבונך תוכל להיכנס.` +
+                    `ברגע שהספק יאשר את חשבונך תוכל להיכנס.` +
                 `</div>` +
-                `<img src="${custQrUri}" onclick="openCustomerPriorityQrModal('${matched.id}')" style="width:70px; height:70px; border:1.5px solid #0f766e; border-radius:6px; padding:2px; background:#fff; cursor:pointer; flex-shrink:0;" title="QR כרטיס לקוח ל-Priority">` +
             `</div>`,
             false
         );
@@ -8611,7 +8602,7 @@ function buildCustomerModalOrderCardHtml(o) {
                        <span style="font-size:0.82rem; color:#6d28d9; font-weight:bold; padding:7px 10px; background:#f3e8ff; border:1px solid #c4b5fd; border-radius:8px;">🔒 בטיפול הספק - לא ניתן לשנות</span>`
                 }
                 <button type="button" class="btn-mgr-edit" style="background:#002060; padding:8px 12px;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
-                <button type="button" class="btn-mgr-edit" style="background:#217346; padding:8px 12px;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 הצג / הדפס טופס הזמנה ו-QR</button>
+                <button type="button" class="btn-mgr-edit" style="background:#217346; padding:8px 12px;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 הצג / הדפס טופס הזמנה</button>
             </div>
         </div>
     `;
@@ -9004,7 +8995,6 @@ function renderOrderFormWithQrIntoModal(ord) {
                 <td>${idx + 1}</td>
                 <td>${imgCell}</td>
                 <td style="text-align:center;">
-                    <img src="${itemQrSvgUri}" alt="QR ${escapeXml(barcodeSku)}" style="width:50px;height:50px;display:block;margin:0 auto;border:1px solid #e2e8f0;padding:2px;background:#fff;border-radius:4px;">
                     <div style="font-weight:bold; font-family:monospace; font-size:0.8rem; color:#002060; margin-top:2px;">${escapeXml(barcodeSku)}</div>
                 </td>
                 <td style="text-align:right;">
@@ -9057,7 +9047,7 @@ function renderOrderFormWithQrIntoModal(ord) {
                     <tr>
                         <th>מס'</th>
                         <th>תמונה</th>
-                        <th>QR פרופיל / מק״ט</th>
+                        <th>מק״ט</th>
                         <th>תיאור פרופיל</th>
                         <th>כמות</th>
                         <th>אורך (מ')</th>
@@ -9422,8 +9412,8 @@ window.placeOrder = async function(skipIncrement = false) {
         if (noticeEl) {
             noticeEl.style.display = 'block';
             noticeEl.innerHTML = (wasUpdate
-                ? `✅ <b>עדכון ההזמנה #${escapeXml(submittedOrderNum)} נשלח לספק כולל קוד QR!</b><br>סל ההזמנה נוקה.`
-                : `✅ <b>ההזמנה נשלחה לספק! מספר הזמנה ייחודי: #${escapeXml(submittedOrderNum)} (כולל QR ל-Priority)</b><br>סל ההזמנה נוקה.`)
+                ? `✅ <b>עדכון ההזמנה #${escapeXml(submittedOrderNum)} נשלח לספק!</b><br>סל ההזמנה נוקה.`
+                : `✅ <b>ההזמנה נשלחה לספק! מספר הזמנה ייחודי: #${escapeXml(submittedOrderNum)}</b><br>סל ההזמנה נוקה.`)
                 + `<div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
                     <button type="button" onclick="openLargeOrderViewEditModal('${escapeXml(submittedOrderNum)}')" style="background:#002060; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.86rem;">👁️ צפה בהזמנה וערוך (חלון גדול)</button>
                     <button type="button" onclick="viewOrderInExcelDirectly('${escapeXml(submittedOrderNum)}')" style="background:#217346; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.86rem;">📊 טופס הזמנה / הדפסה</button>
@@ -11402,7 +11392,6 @@ function buildSupplierDetailedOrderCardElement(o) {
         <tr style="border-bottom:1px solid #e2e8f0;">
             <td style="padding:6px 8px; font-weight:bold;">${idx + 1}</td>
             <td style="padding:6px 8px; text-align:center;">
-                <img src="${rowQrUri}" style="width:42px; height:42px; display:block; margin:0 auto; border:1px solid #cbd5e1; padding:1px; background:#fff; border-radius:4px;">
                 <div style="font-weight:bold; color:#002060; font-family:monospace; font-size:0.78rem;">${escapeXml(barcodeSku)}</div>
             </td>
             <td style="padding:6px 8px;">${escapeXml(it.desc || '')}</td>
@@ -11495,13 +11484,13 @@ function buildSupplierDetailedOrderCardElement(o) {
         </div>
 
         <details style="margin-top:10px;">
-            <summary style="cursor:pointer; font-size:0.88rem; font-weight:bold; color:#002060;">📋 הצג פירוט מלא של הפרופילים וברקודי ה-QR בהזמנה זו (${o.items ? o.items.length : 0} שורות)</summary>
+            <summary style="cursor:pointer; font-size:0.88rem; font-weight:bold; color:#002060;">📋 הצג פירוט מלא של הפרופילים בהזמנה זו (${o.items ? o.items.length : 0} שורות)</summary>
             <div style="overflow-x:auto; margin-top:8px;">
                 <table style="width:100%; border-collapse:collapse; font-size:0.85rem; background:#fff; border:1px solid #cbd5e1;">
                     <thead>
                         <tr style="background:#002060; color:#fff;">
                             <th style="padding:7px 8px;">#</th>
-                            <th style="padding:7px 8px;">QR פרופיל / מק״ט</th>
+                            <th style="padding:7px 8px;">מק״ט</th>
                             <th style="padding:7px 8px;">תיאור פרופיל</th>
                             <th style="padding:7px 8px;">כמות</th>
                             <th style="padding:7px 8px;">אורך</th>

@@ -14,7 +14,7 @@
         overlay.innerHTML = `
             <div class="mgr-modal" style="width:94vw; max-width:1080px; max-height:92vh; display:flex; flex-direction:column;">
                 <div class="mgr-modal-header">
-                    <span>📘 הפקת קטלוג פרופילים מלא (כולל שרטוט, מק״ט, משקל ו-QR לכל פרופיל)</span>
+                    <span>📘 הפקת קטלוג פרופילים מלא (כולל שרטוט, מק״ט ומשקל לכל פרופיל)</span>
                     <div style="display:flex; gap:8px; align-items:center;">
                         <button type="button" onclick="printCatalogToPdf()" style="background:#27ae60; color:#fff; border:none; padding:7px 14px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:0.9rem;">🖨️ הדפס / שמור קטלוג כ-PDF</button>
                         <button type="button" onclick="closeCatalogModal()" style="background:#475569; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:0.88rem;">🔙 חזור לחלון הקודם</button>
@@ -23,8 +23,8 @@
                 </div>
                 <div style="padding:10px 18px; background:#f8fafc; border-bottom:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <input type="text" id="catalogSearchFilter" placeholder="🔍 סנן פרופילים בקטלוג לפי שם, מק״ט או קטגוריה..." oninput="renderCatalogPreviewBody()" style="flex:1; min-width:240px; padding:8px 12px; border:1px solid #002060; border-radius:8px;">
-                    <label style="display:flex; align-items:center; gap:6px; font-size:0.88rem; font-weight:bold; color:#002060; cursor:pointer;">
-                        <input type="checkbox" id="catalogShowQrToggle" checked onchange="renderCatalogPreviewBody()">
+                    <label style="display:none; align-items:center; gap:6px; font-size:0.88rem; font-weight:bold; color:#002060; cursor:pointer;">
+                        <input type="checkbox" id="catalogShowQrToggle" onchange="renderCatalogPreviewBody()">
                         <span>הצג קוד QR לכל פרופיל בקטלוג</span>
                     </label>
                 </div>
@@ -113,7 +113,7 @@
         if (!printWin) { alert('נא לאפשר חלונות קופצים בדפדפן.'); return; }
         printWin.document.write('<html dir="rtl" lang="he"><head><title>קטלוג פרופילים - קליל גולן</title>');
         printWin.document.write('<style>body{font-family:Tahoma,sans-serif;padding:20px;direction:rtl;}table{width:100%;border-collapse:collapse;margin-bottom:18px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:center;font-size:0.88rem;}th{background:#002060;color:#fff;}h3{background:#D9E1F2;color:#002060;padding:8px 12px;border-radius:4px;}</style></head><body>');
-        printWin.document.write('<h1 style="color:#002060;text-align:center;margin-bottom:12px;">קליל גולן - קטלוג פרופילים וברקודי QR</h1>');
+        printWin.document.write('<h1 style="color:#002060;text-align:center;margin-bottom:12px;">קליל גולן - קטלוג פרופילים</h1>');
         printWin.document.write(body.innerHTML);
         printWin.document.write('</bo' + 'dy></ht' + 'ml>');
         printWin.document.close();

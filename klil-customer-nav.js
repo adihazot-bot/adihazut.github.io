@@ -256,7 +256,7 @@
             var tab = state.ordersTab, list = tab === 'open' ? openO : orders.filter(function (o) { return !isOpenOrder(o); });
             return '<h2>הזמנות</h2><div class="kcp-box"><div class="kcp-box-h">' +
                 '<button type="button" class="kcp-btn kcp-pri" data-kcp="new">+ הזמנה חדשה</button>' +
-                '<button type="button" class="kcp-btn" data-kcp="orders-full">🔎 חיפוש מלא ו-QR</button>' +
+                '<button type="button" class="kcp-btn" data-kcp="orders-full">🔎 חיפוש מלא</button>' +
                 '<span class="kcp-tabs"><button type="button" class="kcp-tab' + (tab === 'open' ? ' kcp-act' : '') + '" data-kcp="tab-open">פתוחות (' + openO.length + ')</button>' +
                 '<button type="button" class="kcp-tab' + (tab === 'hist' ? ' kcp-act' : '') + '" data-kcp="tab-hist">היסטוריה</button></span></div>' +
                 ordersTable(list) + '</div>';
