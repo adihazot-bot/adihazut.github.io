@@ -511,6 +511,12 @@
         var msg = 'להפוך את ההצעה להזמנה?\n\n' + (q.business_name || '') + '\n' + fmt(q.total_weight, 1) + ' ק״ג, ' + money(q.total_with_vat) +
             ' כולל מע״מ\n\nתיפתח הזמנה חדשה בסטטוס "לא טופל", וההצעה תינעל לשינויים.';
         if (!confirm(msg)) return;
+        try {
+            if (typeof window.klilFindDuplicateOpenOrder === 'function') {
+                var dup = window.klilFindDuplicateOpenOrder(q.delivery_location, q.items, q.default_color, null);
+                if (dup && !(await window.klilConfirmDuplicateOrder(dup))) return;
+            }
+        } catch (e) {}
         var saved = await save(true); // שומרים קודם כל שינוי אחרון
         if (!saved) return;
         st.busy = true; render();

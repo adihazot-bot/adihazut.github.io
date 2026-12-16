@@ -7809,6 +7809,41 @@ function startBrandNewOrder() {
     }
 }
 
+// ===== אזהרת כפילות: הזמנה פתוחה אחרת עם אותה כתובת ואותן שורות (אזהרה בלבד, לא חוסם) =====
+function klilDupNorm(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').replace(/[״"'׳,.]/g, '').trim().toLowerCase(); }
+function klilDupLinesSig(items, defColor) {
+    return (Array.isArray(items) ? items : []).filter(it => it && (it.itemId || it.desc) && Number(it.qty) > 0)
+        .map(it => [klilDupNorm(it.itemId || it.desc), Number(it.qty) || 0, klilDupNorm(it.color || defColor || ''), Number(it.length) || 6].join('~'))
+        .sort().join('|');
+}
+function klilFindDuplicateOpenOrder(deliveryLocation, items, defColor, excludeNumber) {
+    try {
+        loadOrdersRepositoryData();
+        const addr = klilDupNorm(deliveryLocation), sig = klilDupLinesSig(items, defColor);
+        if (!addr || !sig) return null;
+        return ordersRepository.find(o => o && o.orderNumber !== excludeNumber && !o.deletedAt &&
+            !['סופק', 'בוטל', 'מבוטל', 'בוטלה'].includes(String(o.status || '')) &&
+            klilDupNorm(o.deliveryLocation) === addr && klilDupLinesSig(o.items, o.defaultColor) === sig) || null;
+    } catch (e) { return null; }
+}
+function klilConfirmDuplicateOrder(dup) {
+    return new Promise(resolve => {
+        const ov = document.createElement('div');
+        ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;';
+        ov.innerHTML = `<div style="background:#fff;border:2.5px solid #d97706;border-radius:12px;max-width:460px;width:100%;overflow:hidden;">
+            <div style="background:#d97706;color:#fff;padding:12px 16px;font-weight:bold;">⚠️ ייתכן שזו הזמנה כפולה</div>
+            <div style="padding:14px 16px;font-size:.95rem;color:#1e293b;line-height:1.6;">כבר יש הזמנה פתוחה עם אותה כתובת ואותן שורות:<br>
+            <b>#${escapeXml(String(dup.orderNumber))}</b> של <b>${escapeXml(dup.businessName || '-')}</b>, בסטטוס "${escapeXml(String(dup.status || ''))}".</div>
+            <div style="padding:10px 16px;background:#f1f5f9;display:flex;gap:10px;">
+            <button type="button" data-a="go" style="flex:1;background:#002060;color:#fff;border:none;padding:10px;border-radius:8px;font-weight:bold;cursor:pointer;">המשך בכל זאת</button>
+            <button type="button" data-a="no" style="flex:1;background:#475569;color:#fff;border:none;padding:10px;border-radius:8px;font-weight:bold;cursor:pointer;">בטל</button></div></div>`;
+        ov.addEventListener('click', e => { const a = e.target && e.target.getAttribute && e.target.getAttribute('data-a'); if (a) { ov.remove(); resolve(a === 'go'); } });
+        document.body.appendChild(ov);
+    });
+}
+window.klilFindDuplicateOpenOrder = klilFindDuplicateOpenOrder;
+window.klilConfirmDuplicateOrder = klilConfirmDuplicateOrder;
+
 async function saveOrUpdateOrderInRepository() {
     if (orderCart.length === 0) return null;
 
@@ -7871,6 +7906,8 @@ async function saveOrUpdateOrderInRepository() {
     }
 
     if (!orderRecord) {
+        const dup = klilFindDuplicateOpenOrder(dLoc, cleanItems, defColor, null);
+        if (dup && !(await klilConfirmDuplicateOrder(dup))) return 'CANCELLED';
         const alloc = await allocateNextUniqueOrderNumberFromServer();
         currentGeneratedOrderNumber = alloc.orderNumber;
         orderRecord = {
@@ -9389,7 +9426,8 @@ window.placeOrder = async function(skipIncrement = false) {
     }
 
     if (!skipIncrement) {
-        await saveOrUpdateOrderInRepository();
+        const saveRes = await saveOrUpdateOrderInRepository();
+        if (saveRes === 'CANCELLED') { showToast('ההזמנה לא נשלחה. הסל נשאר כמו שהוא.', 'info'); return; }
         const submittedOrderNum = currentGeneratedOrderNumber || activeEditingOrderNumber || 'KG-1001';
         const wasUpdate = !!activeEditingOrderNumber;
 
