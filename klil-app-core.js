@@ -11322,25 +11322,16 @@ function executeDeleteOrderFromAdmin(orderNumber) {
         return false;
     }
 
-    if (!window.KlilSync || typeof window.KlilSync.deleteOrderOnServer !== 'function') {
-        showToast(`❌ הזמנה #${orderNumber} לא נמחקה: אין חיבור לשרת. רענן את הדף ונסה שוב.`, 'error');
-        return false;
-    }
-    showToast(`⏳ מוחק את הזמנה #${orderNumber}...`, 'info');
-    window.KlilSync.deleteOrderOnServer(orderNumber).then(function (r) {
-        if (!r || !r.ok) {
-            showToast(`❌ הזמנה #${orderNumber} לא נמחקה: ${(r && r.reason) || 'שגיאה'}. ההזמנה נשארה כמו שהיא.`, 'error');
-            return;
-        }
-        finishDeleteOrderLocally(orderNumber, ord);
-    });
-    return true;
-}
-
-function finishDeleteOrderLocally(orderNumber, ord) {
-    loadOrdersRepositoryData();
     ordersRepository = ordersRepository.filter(o => o.orderNumber !== orderNumber);
     saveOrdersRepositoryData();
+    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
+    if (client) {
+        // מחיקה דרך השרת המאובטח (klil-sync.js). אם אין חיבור, נשמרת בתור ונשלחת אחר כך.
+        if (window.KlilSync && typeof window.KlilSync.updateOrderFields === 'function') {
+            window.KlilSync.updateOrderFields(orderNumber, { deleted_at: new Date().toISOString() })
+                .catch(err => reportSupabaseWriteError('מחיקת הזמנה', err));
+        }
+    }
     recordAdminAuditLog(
         '🗑️ מחיקת הזמנה',
         `הזמנה #${orderNumber}`,
