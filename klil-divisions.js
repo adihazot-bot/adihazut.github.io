@@ -122,6 +122,7 @@
         return st.active || cartDiv();
     }
     function applyFilter() {
+        try { setTimeout(function () { if (typeof window.updateGlobalColorCategoryPill === 'function') window.updateGlobalColorCategoryPill(); }, 0); } catch (e) {}
         tagRows();
         // תצוגה מקדימה בלבד: שורות הדוגמה יורדות כשיש פרופילי חלונות אמיתיים
         var dm = document.getElementById('kdiv-demo-sec');
@@ -549,7 +550,11 @@
     function isWindowsItem(it) { return itemDiv(it) === W; }
 
     function codesMeta() {
-        return (window.KLIL_PRICE_ITEMS_META || []).filter(function (m) { return m && m.key && m.key !== 'PASS_IMPORT'; });
+        // A20 = לבן בסיסטמות בלבד (יורם 17.12.2026), מופיע רק במחירון הסיסטמות
+        var list = (window.KLIL_PRICE_ITEMS_META || []).filter(function (m) { return m && m.key && m.key !== 'PASS_IMPORT' && m.key !== 'A20'; });
+        var ww = window.KLIL_WIN_WHITE_META;
+        if (ww) { var i = list.findIndex(function (m) { return m.key === 'A40'; }); list.splice(i >= 0 ? i + 1 : 0, 0, ww); }
+        return list;
     }
     async function openWindowsPrices(preSel) {
         if (!isAdmin()) return;

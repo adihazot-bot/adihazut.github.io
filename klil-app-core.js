@@ -4691,10 +4691,6 @@ function klilUnitText(m) { return m.unitType === 'unit6m' ? 'ליחידת 6 מ׳
 
 function normalizePriceKeysObj(rawPrices) {
     const src = (rawPrices && typeof rawPrices === 'object') ? { ...rawPrices } : {};
-    if (src.A20 !== undefined) {
-        if (src.A01 === undefined || src.A01 === null || src.A01 === '') src.A01 = src.A20;
-        delete src.A20;
-    }
     if (src.A100 !== undefined) {
         if (src.M40 === undefined || src.M40 === null || src.M40 === '') src.M40 = src.A100;
         delete src.A100;
@@ -5619,11 +5615,42 @@ function skuPriceCodeForItem(item) {
     const k = KLIL_SKU_PRICE_CODE[String(item?.cat || '').toUpperCase().trim()];
     return (k && (KLIL_PRICE_ITEMS_META || []).some(m => m && m.key === k)) ? k : null;
 }
+// לבן בסיסטמות (יורם 17.12.2026): בסיסטמות ללבן יש מחיר משלו, קוד A20. בפרגולות הלבן נשאר A40.
+// A20 שייך רק לסיסטמות ורק ללבן (9016). השם הישן A20 = פסיבציה בוטל.
+const KLIL_WIN_WHITE_META = { key: 'A20', code: 'A20', label: 'לבן (סיסטמות)', unitType: 'kg' };
+window.KLIL_WIN_WHITE_META = KLIL_WIN_WHITE_META;
+function klilIsWindowsLine(item) {
+    try {
+        const D = window.KlilDivisions;
+        if (!D) return false;
+        if (item && (item.itemId || item.id) && typeof D.isWindowsItem === 'function') return !!D.isWindowsItem(item);
+        if (item && item.__division) return item.__division === 'windows';
+        if (typeof D.current === 'function') return D.current() === 'windows';
+        return typeof D.cartDiv === 'function' && D.cartDiv() === 'windows';
+    } catch (e) { return false; }
+}
+function klilIsPlainWhite(color) {
+    const raw = String(color == null ? '' : color).trim();
+    if (!raw) return false;
+    try {
+        if (window.KlilColors && typeof window.KlilColors.find === 'function') {
+            const c = window.KlilColors.find(raw);
+            if (c) return /^9016(\s|$)/.test(String(c.name || '').trim());
+        }
+    } catch (e) {}
+    const c = raw.toLowerCase();
+    if (c === 'a20') return true;
+    if (c.includes('שבור') || c.includes('9010')) return false;
+    return c === 'לבן' || /(^|\D)9016(\D|$)/.test(c);
+}
+window.klilIsPlainWhite = klilIsPlainWhite;
 function detectPriceCodeForItem(item, defaultColor = 'לבן') {
     if (!(item && item.priceCode)) { const sk = skuPriceCodeForItem(item); if (sk) return sk; }
+    const _winLine = klilIsWindowsLine(item);
+    if (_winLine && !(item && item.codeManual) && klilIsPlainWhite(item?.color || defaultColor || 'לבן')) return 'A20';
     if (item && item.priceCode) {
         if (item.priceCode === 'RAW_IMPORT') return 'A00';
-        if (item.priceCode === 'A20') return 'A01';
+        if (item.priceCode === 'A20' && !_winLine) return 'A40';
         return item.priceCode;
     }
     const desc = String(item?.desc || '').toLowerCase();
@@ -5652,7 +5679,7 @@ function detectPriceCodeForItem(item, defaultColor = 'לבן') {
     if (wt <= 0) return 'M40';
 
     const isRaw = col.includes('מיל') || col.includes('ללא ציפוי') || col.includes('ללא צבע') || col.includes('בלי ציפוי') || col.includes('טבעי') || col.includes('גולמי') || col.includes('יבוא מחסן') || col.includes('mill finish') || col.includes('m.f') || /(?:^|[\s\-\/,])mf(?:$|[\s\-\/,])/i.test(col) || col === 'a00' || col === '00';
-    const isPass = col.includes('פסיבצי') || col.includes('פאסיבצי') || col.includes('passiv') || col === 'a01' || col === 'ao1' || col === 'a20' || col.includes('אילגון') || col.includes('כסף') || col.includes('ברונזה');
+    const isPass = col.includes('פסיבצי') || col.includes('פאסיבצי') || col.includes('passiv') || col === 'a01' || col === 'ao1' || col.includes('אילגון') || col.includes('כסף') || col.includes('ברונזה');
     const isWoodImp = (col.includes('עץ') && (col.includes('יבוא') || col.includes('ייבוא'))) || col === 'v60';
     const isWoodLocal = col.includes('עץ') || col.includes('אלון') || col.includes('אגוז') || col === 'a60';
     const startsWithIorF = /(?:^|[\s\-\/,])[if][0-9a-z_-]*/i.test(col);
@@ -5711,8 +5738,7 @@ function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
                  unitPrice: Number(ap.toFixed(2)), lineSubtotal: Number((ap * (Number(item?.weight) || 0)).toFixed(2)) };
     }
     if (codeKey === 'RAW_IMPORT') codeKey = 'A00';
-    if (codeKey === 'A20') codeKey = 'A01';
-    const meta = KLIL_PRICE_ITEMS_META.find(m => m.key === codeKey) || KLIL_PRICE_ITEMS_META[0];
+    const meta = (codeKey === 'A20') ? KLIL_WIN_WHITE_META : (KLIL_PRICE_ITEMS_META.find(m => m.key === codeKey) || KLIL_PRICE_ITEMS_META[0]);
     // חלונות ודלתות: מחירון חלונות של הלקוח (אותם קודי צבע, מחיר משלו)
     const _divWin = !!(window.KlilDivisions && window.KlilDivisions.isWindowsItem && window.KlilDivisions.isWindowsItem(item));
     const prices = _divWin ? normalizePriceKeysObj(window.KlilDivisions.customerWindowsPrices(custObj))
@@ -6345,7 +6371,7 @@ function injectCustomerAuthUI() {
         const refreshPill = () => {
             const val = (globalColorInput.value || '').trim() || 'לבן';
             const code = detectPriceCodeForItem({ desc: '', cat: '', weight: 5, qty: 1, length: 6, color: val }, val);
-            const meta = KLIL_PRICE_ITEMS_META.find(m => m.key === code);
+            const meta = (code === 'A20' && window.KLIL_WIN_WHITE_META) ? window.KLIL_WIN_WHITE_META : KLIL_PRICE_ITEMS_META.find(m => m.key === code);
             catPill.textContent = meta ? `${meta.code}` : code;
             catPill.title = meta ? `קטגוריית תמחור: ${meta.code} (${meta.label})` : code;
         };
