@@ -74,6 +74,7 @@
         'body.kdiv-cust #main-app .item-row[data-kdiv-noweight="1"]{display:none!important}' +
         '#main-app .category-section.kdiv-empty{display:none!important}' +
         '#kdivBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f1f5fb;border:1px solid #c9d6ea;border-right:4px solid #c9a227;border-radius:10px;padding:6px 12px;margin:6px 0 8px;font-size:0.95rem;color:#002060}' +
+        '.top-sticky-area > #kdivBar{max-width:1180px;margin:6px auto 0;box-sizing:border-box}' +
         '#kdivBar .kdiv-ser{font-weight:800;font-size:1.05rem}#kdivBar .kdiv-sw{margin-inline-start:auto;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:700}' +
         '#main-app .category-section.kdiv-wsec > .category-title{display:none!important}' +
         '.kdiv-btag{display:inline-block;margin-inline-end:10px;background:#fff;color:#002060;font-weight:800;padding:2px 10px;border-radius:999px;font-size:0.85rem;white-space:nowrap}' +
@@ -180,10 +181,14 @@
                 });
             }
             if (bar.getAttribute('data-h') !== html) { bar.innerHTML = html; bar.setAttribute('data-h', html); }
+            // 17.12 (יורם): בסיסטמות שורת הסדרה והקבוצות נשארת קבועה למעלה בגלילה, בתוך האזור הקבוע. בפרגולות היא נשארת במקום הרגיל
+            var sticky = document.querySelector('#main-app .top-sticky-area');
+            var home = (groupsHtml && sticky) ? sticky : wrap;
+            if (bar.parentNode !== home) { if (home === wrap) wrap.insertBefore(bar, wrap.firstChild); else home.appendChild(bar); }
         }
         var em = document.getElementById('kdivEmpty');
         if (!anyVisible) {
-            if (!em) { em = document.createElement('div'); em.id = 'kdivEmpty'; if (bar && bar.parentNode) bar.insertAdjacentElement('afterend', em); else wrap.insertBefore(em, wrap.firstChild); }
+            if (!em) { em = document.createElement('div'); em.id = 'kdivEmpty'; if (bar && bar.parentNode === wrap) bar.insertAdjacentElement('afterend', em); else wrap.insertBefore(em, wrap.firstChild); }
             em.textContent = 'עדיין אין פרופילים ב' + (eff.division === W ? ('סדרה ' + seriesLabel(eff.series)) : 'תחום הזה') + '. הם יתווספו בקרוב.';
         } else if (em) em.remove();
     }
