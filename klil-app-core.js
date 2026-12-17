@@ -3088,12 +3088,135 @@ function toggleProfileOriginalOrNewImage(id) {
     const newSrc = imgEl.getAttribute('data-new-src') || '';
     if (!origSrc || !newSrc) return false;
 
+    let decisions = {};
+    try {
+        const raw = safeGetStorage('klil_golan_profile_img_decisions_v1');
+        if (raw) decisions = JSON.parse(raw) || {};
+    } catch (e) {}
+
+    const currentlyUsingNew = (decisions[pid] !== false);
+    const nextUseNew = !currentlyUsingNew;
+    decisions[pid] = nextUseNew;
+    try {
+        safeSetStorage('klil_golan_profile_img_decisions_v1', JSON.stringify(decisions));
+        const rejectedList = Object.keys(decisions).filter(k => decisions[k] === false);
+        if (typeof publishCloudChatPacket === "function") {
+            publishCloudChatPacket({ op: "img_decisions", rejectedIds: rejectedList, ts: Date.now() });
+        }
+    } catch (e) {}
+
+    imgEl.src = nextUseNew ? newSrc : origSrc;
+    row.dataset.imgDataUri = imgEl.src;
+
+    const mapObj = getSavedProfileEditsMap();
+    if (!mapObj.edits) mapObj.edits = {};
+    if (mapObj.edits[pid]) {
+        mapObj.edits[pid].useOrigImg = !nextUseNew;
+        saveProfileEditsMap(mapObj);
+    }
+
+    renderMgrProfileList();
+    showToast(nextUseNew ? `✨ פרופיל #${pid} הוחזר לתמונה המחודדת/פרופורציונלית החדשה!` : `🖼️ פרופיל #${pid} הוחזר לתמונה המקורית!`, 'info');
+    return true;
+}
+window.toggleProfileOriginalOrNewImage = toggleProfileOriginalOrNewImage;
+
+function applyProfileImageApprovalDecisions(broadcastCloud = false) {
+    let decisions = {};
+    try {
+        const raw = safeGetStorage('klil_golan_profile_img_decisions_v1');
+        if (raw) decisions = JSON.parse(raw) || {};
+    } catch (e) {}
+    const rejectedList = Object.keys(decisions).filter(k => decisions[k] === false);
+    if (broadcastCloud && rejectedList.length > 0 && typeof publishCloudChatPacket === "function") {
+        publishCloudChatPacket({ op: "img_decisions", rejectedIds: rejectedList, ts: Date.now() });
+    }
+    const mapObj = getSavedProfileEditsMap();
+    const editsMap = (mapObj && mapObj.edits) ? mapObj.edits : {};
+    const hasAnyOrigOverride = rejectedList.length > 0 || Object.keys(editsMap).some(k => editsMap[k] && editsMap[k].useOrigImg);
+    if (!hasAnyOrigOverride) return;
+
+    document.querySelectorAll('.item-row').forEach(row => {
+        const pid = String(row.dataset.id || '').trim();
+        const imgEl = row.querySelector('.item-img');
+        if (!imgEl) return;
+        if (!imgEl.dataset.cachedNewSrc) imgEl.dataset.cachedNewSrc = imgEl.src;
+        const origSrc = imgEl.getAttribute('data-orig-src');
+        const newSrc = imgEl.getAttribute('data-new-src') || imgEl.dataset.cachedNewSrc;
+        if (!origSrc || !newSrc) return;
+        const savedEdit = editsMap[pid] || null;
+        if (savedEdit && ((savedEdit.customImgUrl && /^https?:\/\//i.test(savedEdit.customImgUrl)) || (savedEdit.customImgData && savedEdit.customImgData.startsWith('data:image/')))) {
+            return;
+        }
+        if (decisions[pid] === false || (savedEdit && savedEdit.useOrigImg)) {
+            imgEl.src = origSrc;
+        } else {
+            imgEl.src = newSrc;
+        }
+        row.dataset.imgDataUri = imgEl.src;
+    });
+}
+window.applyProfileImageApprovalDecisions = applyProfileImageApprovalDecisions;
+
+
+const origRenderMgrProfileList = window.renderMgrProfileList;
+window.renderMgrProfileList = function() {
+    if (typeof restoreCatalogRowsToHomeSections === 'function') restoreCatalogRowsToHomeSections();
+    if (typeof origRenderMgrProfileList === 'function') {
+        origRenderMgrProfileList();
+    }
+    const q = (document.getElementById('mgrSearchInput')?.value || '').trim();
+    const listContainer = document.getElementById('mgrItemsListContainer');
+    if (q && listContainer && typeof computeSmartProfileSearchScore === 'function') {
+        const rows = Array.from(listContainer.querySelectorAll('.mgr-item-row'));
+        const scored = rows.map((r, idx) => {
+            const editBtn = r.querySelector('button[onclick*="editProfileById"]');
+            const m = editBtn ? (editBtn.getAttribute('onclick') || '').match(/'([^']+)'/) : null;
+            const pid = m ? m[1] : '';
+            const catRow = pid ? findProfileRowById(pid) : null;
+            const sc = catRow ? computeSmartProfileSearchScore(catRow, q).score : 50;
+            return { el: r, score: sc, idx };
+        });
+        scored.sort((a, b) => (a.score !== b.score ? a.score - b.score : a.idx - b.idx));
+        scored.forEach(s => listContainer.appendChild(s.el));
+    }
+    const canManage = currentAdminCanManageProfiles();
+    const addBtn = document.querySelector('#mgrTabList .mgr-list-toolbar button');
+    if (addBtn) {
+        addBtn.style.display = canManage ? 'inline-block' : 'none';
+    }
+    const formTabBtn = document.getElementById('mgrTabFormBtn');
+    if (formTabBtn) {
+        formTabBtn.style.display = 'none';
+    }
+    let decisions = {};
+    try {
+        const raw = safeGetStorage('klil_golan_profile_img_decisions_v1');
+        if (raw) decisions = JSON.parse(raw) || {};
+    } catch (e) {}
+
     if (!canManage) {
         document.querySelectorAll('#mgrItemsListContainer .mgr-item-actions').forEach(actDiv => {
             actDiv.innerHTML = `<span style="font-size:0.8rem; color:#64748b; background:#f1f5f9; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1; font-weight:bold;">🔒 צפייה בלבד (ללא הרשאת עריכת פרופיל)</span>`;
         });
+    } else {
+        document.querySelectorAll('#mgrItemsListContainer .mgr-item-row').forEach(r => {
+            const actDiv = r.querySelector('.mgr-item-actions');
+            const editBtn = actDiv ? actDiv.querySelector('button[onclick*="editProfileById"]') : null;
+            const m = editBtn ? (editBtn.getAttribute('onclick') || '').match(/'([^']+)'/) : null;
+            const pid = m ? m[1] : '';
+            if (pid && actDiv && !actDiv.querySelector('.btn-toggle-orig-new-img')) {
+                const isNew = decisions[pid] !== false;
+                const toggleBtn = document.createElement('button');
+                toggleBtn.type = 'button';
+                toggleBtn.className = 'btn-mgr-edit btn-toggle-orig-new-img';
+                toggleBtn.style.background = isNew ? '#0f766e' : '#d97706';
+                toggleBtn.onclick = function() { toggleProfileOriginalOrNewImage(pid); };
+                toggleBtn.innerHTML = isNew ? '✨ תמונה חדשה (לחץ למקור)' : '🖼️ תמונה מקורית (לחץ לחדשה)';
+                actDiv.insertBefore(toggleBtn, actDiv.firstChild);
+            }
+        });
     }
-    // the old "תמונה חדשה / מקור" toggle button was removed (Dec 17, his word); stored choices stay as they are
 };
 
 const origEditProfileById = window.editProfileById;
