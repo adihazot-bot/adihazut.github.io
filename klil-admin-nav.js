@@ -23,7 +23,7 @@
                 setTimeout(function () { try { window.KlilInventory.openIssue(); } catch (e) {} }, 150);
             } },
             { key: 'prices', label: 'מחירונים', tab: 'prices' },
-            { key: 'win-prices', label: 'מחירון חלונות ודלתות', tab: 'prices', sub: function () {
+            { key: 'win-prices', label: 'מחירון סיסטמות', tab: 'prices', sub: function () {
                 setTimeout(function () { try { window.KlilDivisions && window.KlilDivisions.openWindowsPrices(); } catch (e) {} }, 120);
             }, action: true },
             { key: 'analytics', label: 'דוחות מכירה', tab: 'analytics' }

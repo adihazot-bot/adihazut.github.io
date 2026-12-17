@@ -1,6 +1,6 @@
 // =========================================================================
 // klil-divisions.js — שני תחומים באסקור (17.12.2026, לפי החלטות יורם)
-//  * פרגולות, גדרות ושערים (כל הפרופילים הקיימים) / חלונות ודלתות (לפי סדרה: קליל 9000, ובהמשך עוד).
+//  * פרגולות, גדרות ושערים (כל הפרופילים הקיימים) / סיסטמות (לפי סדרה: קליל 9000, ובהמשך עוד).
 //  * לקוח: "הזמנה חדשה" שואלת קודם באיזה תחום, ואז מוצגים רק הפרופילים של התחום.
 //  * הזמנה או הצעה הן מתחום אחד בלבד: אי אפשר לערבב.
 //  * מנהל: בלי שאלה; התחום נקבע לפי הפרופיל הראשון בסל או בהצעה.
@@ -14,7 +14,7 @@
     if (window.KlilDivisions) return;
 
     var P = 'pergola', W = 'windows';
-    var LABEL = {}; LABEL[P] = 'פרגולות, גדרות ושערים'; LABEL[W] = 'חלונות ודלתות';
+    var LABEL = {}; LABEL[P] = 'פרגולות, גדרות ושערים'; LABEL[W] = 'סיסטמות';
     // 17.12 (יורם): כפתורי קבוצה לכל סדרה. פרופיל חדש נכנס לקבוצה לפי תחילת התיאור, או לפי שדה group שנשמר בפרופיל
     var SERIES = [{ key: '9000', label: 'קליל 9000', groups: [
         { key: 'rails', label: 'מסילות', re: /^(מסיל|מעבר|משקוף)/ },
@@ -389,7 +389,7 @@
             };
             w4.__kdiv = true; window.addToCart = w4;
         }
-        // 17.12: "המחירון שלי" מציג את מחירון התחום שבו נמצאים. בחלונות ודלתות: מחירון החלונות בלבד
+        // 17.12: "המחירון שלי" מציג את מחירון התחום שבו נמצאים. בסיסטמות: מחירון החלונות בלבד
         if (typeof window.openMyPriceListModal === 'function' && !window.openMyPriceListModal.__kdiv) {
             var o8 = window.openMyPriceListModal;
             var w8 = function (explicitCustId) {
@@ -430,7 +430,7 @@
         var f1 = document.createElement('div'); f1.className = 'mgr-field kdiv-field';
         f1.innerHTML = '<label>תחום</label><select id="mgrFieldDivision"><option value="' + P + '">' + esc(LABEL[P]) + '</option><option value="' + W + '">' + esc(LABEL[W]) + '</option></select>';
         var f2 = document.createElement('div'); f2.className = 'mgr-field kdiv-field'; f2.id = 'mgrFieldSeriesWrap';
-        f2.innerHTML = '<label>סדרה (חלונות ודלתות)</label><select id="mgrFieldSeries">' + SERIES.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.label) + '</option>'; }).join('') + '</select>';
+        f2.innerHTML = '<label>סדרה (סיסטמות)</label><select id="mgrFieldSeries">' + SERIES.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.label) + '</option>'; }).join('') + '</select>';
         host.insertAdjacentElement('afterend', f1);
         f1.insertAdjacentElement('afterend', f2);
         document.getElementById('mgrFieldDivision').addEventListener('change', function () { f2.style.display = this.value === W ? '' : 'none'; });
@@ -536,8 +536,8 @@
             var isBase = !sel;
             var cur = isBase ? st.winBase : numMap(st.winEdits[sel]);
             var cust = isBase ? null : custs.filter(function (c) { return rowKeyOf(c) === sel; })[0];
-            ov.innerHTML = '<div class="kdiv-card" style="max-width:640px"><h3>מחירון חלונות ודלתות</h3>' +
-                '<p class="kdiv-sub">אותם קודי צבע כמו בפרגולות, עם מחיר משלהם לחלונות. ללקוח בלי מחיר לקוד מוצג המחיר הבסיסי.</p>' +
+            ov.innerHTML = '<div class="kdiv-card" style="max-width:640px"><h3>מחירון סיסטמות</h3>' +
+                '<p class="kdiv-sub">אותם קודי צבע כמו בפרגולות, עם מחיר משלהם לסיסטמות. ללקוח בלי מחיר לקוד מוצג המחיר הבסיסי.</p>' +
                 '<div class="kdiv-field" style="margin-bottom:12px"><label style="font-weight:700;color:#002060">מחירון של</label><select data-k="who">' +
                 '<option value="">מחירון בסיסי (לכל הלקוחות)</option>' +
                 custs.map(function (c) { var k = rowKeyOf(c); return '<option value="' + esc(k) + '"' + (k === sel ? ' selected' : '') + '>' + esc(c.businessName || c.username || k) + '</option>'; }).join('') +
@@ -550,7 +550,7 @@
                         '<td><input type="number" step="0.01" min="0" data-code="' + esc(m.key) + '" value="' + (v !== undefined ? esc(v) : '') + '" placeholder="' + (isBase ? '' : 'כמו בסיסי') + '"></td>' +
                         (isBase ? '' : '<td class="kdiv-muted">' + (st.winBase[m.key] !== undefined ? esc(st.winBase[m.key]) : '—') + '</td>') + '</tr>';
                 }).join('') + '</table>' +
-                (cust ? '' : (isBase && !Object.keys(st.winBase).length ? '<p class="kdiv-muted" style="margin-top:8px">עוד אין מחירון בסיסי לחלונות. עד שימולא, שורת חלונות תצא בלי מחיר.</p>' : '')) +
+                (cust ? '' : (isBase && !Object.keys(st.winBase).length ? '<p class="kdiv-muted" style="margin-top:8px">עוד אין מחירון בסיסי לסיסטמות. עד שימולא, שורת סיסטמות תצא בלי מחיר.</p>' : '')) +
                 '<div class="kdiv-row" style="margin-top:14px"><button type="button" class="kdiv-pri" data-v="save">שמירה</button><button type="button" data-v="x">סגור</button></div></div>';
         }
         ov.addEventListener('change', function (ev) { if (ev.target && ev.target.getAttribute('data-k') === 'who') { sel = ev.target.value; draw(); } });
@@ -567,7 +567,7 @@
             b.disabled = false;
             if (r && r.ok) {
                 st.winBase = numMap(r.base); st.winEdits = r.edits || {};
-                toast('✅ מחירון החלונות נשמר' + (sel ? ' ללקוח' : ' (בסיסי לכולם)') + '.', 'success');
+                toast('✅ מחירון הסיסטמות נשמר' + (sel ? ' ללקוח' : ' (בסיסי לכולם)') + '.', 'success');
                 draw();
             } else toast('השמירה לא הצליחה' + (r && r.reason === 'auth' ? ': צריך להתחבר מחדש כמנהל.' : '. נסה שוב.'), 'error');
         });
@@ -604,9 +604,9 @@
         }).join('');
         var any = Object.keys(mine).length || Object.keys(base).length;
         var ov = document.createElement('div'); ov.className = 'kdiv-ov';
-        ov.innerHTML = '<div class="kdiv-card" style="max-width:580px"><h3>💰 ' + (isAdmin() ? 'מחירון חלונות ודלתות של הלקוח' : 'המחירון שלי: חלונות ודלתות') + ' · ' + esc(cust.businessName || cust.username || '') + '</h3>' +
-            '<p class="kdiv-sub">אותם קודי צבע כמו בפרגולות, עם מחירים של חלונות ודלתות. המחירים לפני מע״מ.</p>' +
-            (any ? '' : '<p style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:10px;border-radius:9px">⚠️ עדיין לא נקבע מחירון לחלונות ודלתות.</p>') +
+        ov.innerHTML = '<div class="kdiv-card" style="max-width:580px"><h3>💰 ' + (isAdmin() ? 'מחירון סיסטמות של הלקוח' : 'המחירון שלי: סיסטמות') + ' · ' + esc(cust.businessName || cust.username || '') + '</h3>' +
+            '<p class="kdiv-sub">אותם קודי צבע כמו בפרגולות, עם מחירים של סיסטמות. המחירים לפני מע״מ.</p>' +
+            (any ? '' : '<p style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:10px;border-radius:9px">⚠️ עדיין לא נקבע מחירון לסיסטמות.</p>') +
             '<table class="kdiv-tbl"><tr><th>קוד</th><th>תיאור</th><th style="text-align:left">מחיר</th></tr>' + rows + '</table>' +
             '<div class="kdiv-row" style="margin-top:14px"><button type="button" class="kdiv-pri" data-v="x">סגור</button></div></div>';
         ov.addEventListener('click', function (ev) {
@@ -659,14 +659,14 @@
         var baseN = Object.keys(st.winBase || {}).length;
         var mineN = rk ? Object.keys(numMap(st.winEdits[rk])).length : 0;
         var t = mineN ? ('אישי: ' + mineN + ' קודים, השאר מהבסיסי') : 'בסיסי, כמו לכל הלקוחות';
-        if (!baseN) t += ' · המחירון הבסיסי עוד ריק, חלונות יוצגו ב-₪0';
+        if (!baseN) t += ' · המחירון הבסיסי עוד ריק, סיסטמות יוצגו ב-₪0';
         return t;
     }
     function winCardHtml(c) {
         if (!c) return '';
         var rk = rowKeyOf(c);
         return '<div class="kdiv-wincard" style="margin-top:8px;font-size:0.82rem;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;padding:5px 9px;display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">' +
-            '<span>🪟 <b style="color:#002060">מחירון חלונות ודלתות:</b> <span data-kdiv-wsum="' + esc(String(c.id)) + '">' + esc(st.winLoaded ? winSummaryText(c) : 'טוען...') + '</span></span>' +
+            '<span>🪟 <b style="color:#002060">מחירון סיסטמות:</b> <span data-kdiv-wsum="' + esc(String(c.id)) + '">' + esc(st.winLoaded ? winSummaryText(c) : 'טוען...') + '</span></span>' +
             (rk ? '<button type="button" onclick="KlilDivisions.openWindowsPrices(\'' + esc(rk) + '\')" style="background:#002060;color:#fff;border:none;padding:3px 10px;border-radius:6px;font-size:0.76rem;font-weight:bold;cursor:pointer">✏️ שנה ללקוח</button>'
                 : '<span class="kdiv-muted">(ללקוח אין שורת מחירון, לכן הוא מקבל את הבסיסי)</span>') +
             '</div>';
