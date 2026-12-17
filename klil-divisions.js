@@ -484,7 +484,7 @@
         Object.keys(m).forEach(function (k) {
             var e = m[k] || {}, n = parseInt(e.serialNo, 10), ki = parseInt(k, 10);
             if (String(e.series || '') === String(ser) && n > max) max = n;
-            if (ki > base && ki < base + 1000 && ki > max) max = ki;
+            if (ki > base && ki < base + 100 && ki > max) max = ki;
         });
         var next = max + 1;
         while (rowById(String(next)) || m[String(next)]) next++;
