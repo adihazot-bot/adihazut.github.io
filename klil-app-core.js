@@ -2519,6 +2519,19 @@ let supplierSelectedCustomer = null;
 let supplierSelectedColor = null;
 let supplierSelectedOrderNum = null;
 let supplierOrderSortAsc = false;
+let activeSuppliedPeriod = ''; // סינון זמן רק ל"סופק" (יורם 17.12): '' הכול, yesterday, week, month - לפי תאריך האספקה
+function klilLocalIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function klilSuppliedInPeriod(o, p) {
+    if (!p) return true;
+    const d = String(o.deliveredDateIso || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    const now = new Date(); const today = klilLocalIso(now);
+    if (p === 'yesterday') { const y = new Date(now); y.setDate(y.getDate() - 1); return d === klilLocalIso(y); }
+    if (p === 'week') { const w = new Date(now); w.setDate(w.getDate() - w.getDay()); return d >= klilLocalIso(w) && d <= today; }
+    if (p === 'month') { return d >= today.slice(0, 8) + '01' && d <= today; }
+    return true;
+}
+function setSuppliedPeriod(p) { activeSuppliedPeriod = p || ''; renderAdminOrdersRepository(); }
 let activeSupplierStatusFilter = 'open'; // שלב ב' 14.12.2026: ברירת מחדל - הזמנות שלא סופקו במלואן
 let activeSupplierCustomerFilter = 'all';
 
@@ -11120,6 +11133,7 @@ setInterval(klilUpdateOrdersNavBadge, 3000);
 
 function setSupplierStatusFilter(stId) {
     activeSupplierStatusFilter = stId;
+    activeSuppliedPeriod = '';
     // לחיצה על מונה מנקה כל סינון אחר, כדי שהמונה והרשימה יתאימו תמיד (יורם 16.12)
     supplierSelectedCustomer = null;
     supplierSelectedColor = null;
@@ -11407,6 +11421,19 @@ function renderSupplierKpiDashboard() {
             <div class="supplier-kpi-label">${c.label}</div>
         </div>
     `).join('');
+
+    // סינון זמן רק ל"סופק": אתמול / השבוע / החודש / הכול, לפי תאריך האספקה (יורם 17.12)
+    let bar = document.getElementById('klilSuppliedPeriodBar');
+    if (activeSupplierStatusFilter !== 'סופק') { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'klilSuppliedPeriodBar'; kpiEl.insertAdjacentElement('afterend', bar); }
+    const supplied = ordersRepository.filter(o => getStageMeta(o.status).id === 'סופק');
+    const opts = [['yesterday', 'אתמול'], ['week', 'השבוע'], ['month', 'החודש'], ['', 'הכול']];
+    bar.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0 12px; direction:rtl;';
+    bar.innerHTML = '<span style="font-weight:bold; color:#16a34a;">✅ סופק לפי תאריך אספקה:</span>' + opts.map(([k, lbl]) => {
+        const n = supplied.filter(o => klilSuppliedInPeriod(o, k)).length;
+        const on = activeSuppliedPeriod === k;
+        return `<button type="button" onclick="setSuppliedPeriod('${k}')" style="padding:6px 14px; border-radius:18px; cursor:pointer; font-weight:bold; font-size:0.9rem; border:1px solid #16a34a; background:${on ? '#16a34a' : '#fff'}; color:${on ? '#fff' : '#16a34a'};">${lbl} (${n})</button>`;
+    }).join('');
 }
 
 function buildSupplierDetailedOrderCardElement(o) {
@@ -11546,6 +11573,7 @@ function renderAdminOrdersRepository() {
         const meta = getStageMeta(o.status);
         if (activeSupplierStatusFilter === 'open') { if (meta.id === 'סופק') return false; }
         else if (activeSupplierStatusFilter !== 'all' && meta.id !== activeSupplierStatusFilter) return false;
+        if (activeSupplierStatusFilter === 'סופק' && activeSuppliedPeriod && !klilSuppliedInPeriod(o, activeSuppliedPeriod)) return false;
         if (!q) return true;
         const colorsStr = getOrderColorsList(o).join(' ');
         return `${o.orderNumber} ${o.businessName} ${o.clientLabel} ${o.customerUsername} ${meta.id} ${colorsStr} ${o.deliveredDate || ''} ${o.orderNotes || ''} ${o.supplierNotes || ''}`.toLowerCase().includes(q);
