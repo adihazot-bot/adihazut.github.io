@@ -86,6 +86,10 @@
         '.kdiv-card h3{margin:0 0 4px;color:#002060;font-size:1.25rem}.kdiv-card .kdiv-sub{color:#64748b;margin:0 0 16px;font-size:0.92rem}' +
         '.kdiv-big{display:block;width:100%;text-align:right;background:#f8fafc;border:2px solid #d5deeb;border-radius:12px;padding:16px 18px;margin:0 0 10px;cursor:pointer;font-size:1.08rem;font-weight:800;color:#002060}' +
         '.kdiv-big:hover{border-color:#c9a227;background:#fffdf5}.kdiv-big small{display:block;font-weight:500;color:#64748b;font-size:0.85rem;margin-top:3px}' +
+        '.kdiv-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 10px}.kdiv-pair .kdiv-big{margin:0;text-align:center}' +
+        '@media (max-width:420px){.kdiv-pair{grid-template-columns:1fr}}' +
+        '.kdiv-big.kdiv-blue{text-align:center;background:#002060;border-color:#002060;color:#fff;box-shadow:0 2px 8px rgba(0,32,96,.25)}' +
+        '.kdiv-big.kdiv-blue:hover{background:#0a2f7a;border-color:#c9a227}.kdiv-big.kdiv-blue small{color:#dbe4f3}' +
         '.kdiv-row{display:flex;gap:8px;justify-content:flex-start;margin-top:8px}.kdiv-row button{background:#fff;border:1px solid #94a3b8;border-radius:8px;padding:7px 14px;cursor:pointer}' +
         '.kdiv-row .kdiv-pri{background:#002060;color:#fff;border-color:#002060;font-weight:700}' +
         '.kdiv-tbl{width:100%;border-collapse:collapse;font-size:0.92rem}.kdiv-tbl th,.kdiv-tbl td{border-bottom:1px solid #e2e8f0;padding:6px 6px;text-align:right}' +
@@ -205,13 +209,13 @@
             var done = function (v) { closeOv(ov); resolve(v); };
             var step1 = function () {
                 ov.innerHTML = '<div class="kdiv-card"><h3>הזמנה חדשה</h3><p class="kdiv-sub">באיזה תחום ההזמנה? בהזמנה אחת אפשר לבחור פרופילים מתחום אחד בלבד.</p>' +
-                    '<button type="button" class="kdiv-big" data-v="' + P + '">' + esc(LABEL[P]) + '<small>הקטלוג הקיים</small></button>' +
-                    '<button type="button" class="kdiv-big" data-v="' + W + '">' + esc(LABEL[W]) + '<small>בחירת סדרה בשלב הבא</small></button>' +
+                    '<div class="kdiv-pair"><button type="button" class="kdiv-big kdiv-blue" data-v="' + P + '">' + esc(LABEL[P]) + '<small>הקטלוג הקיים</small></button>' +
+                    '<button type="button" class="kdiv-big kdiv-blue" data-v="' + W + '">' + esc(LABEL[W]) + '<small>בחירת סדרה בשלב הבא</small></button></div>' +
                     '<div class="kdiv-row"><button type="button" data-v="x">ביטול</button></div></div>';
             };
             var step2 = function () {
                 ov.innerHTML = '<div class="kdiv-card"><h3>' + esc(LABEL[W]) + '</h3><p class="kdiv-sub">איזו סדרה?</p>' +
-                    SERIES.map(function (s) { return '<button type="button" class="kdiv-big" data-s="' + esc(s.key) + '">' + esc(s.label) + '</button>'; }).join('') +
+                    SERIES.map(function (s) { return '<button type="button" class="kdiv-big kdiv-blue" data-s="' + esc(s.key) + '">' + esc(s.label) + '</button>'; }).join('') +
                     '<div class="kdiv-row"><button type="button" data-v="back">חזרה</button><button type="button" data-v="x">ביטול</button></div></div>';
             };
             ov.addEventListener('click', function (ev) {
