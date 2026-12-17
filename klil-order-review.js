@@ -239,6 +239,11 @@
     st.textContent = '@media (min-width:769px){' +
         '#cart-section{max-height:var(--klil-cart-max,calc(100vh - 125px)) !important;height:var(--klil-cart-max,calc(100vh - 125px)) !important;padding-bottom:12px !important}' +
         '#cart-section #sidebarCartViewWrap,#cart-section #sidebarOrdersViewWrap{padding-bottom:0 !important}}' +
+        /* חלון אחד וגלילה אחת בסל שבצד: בלי "ההזמנות שלי" (יש כפתור למעלה) ובלי גלילה פנימית (יורם 17.12, 18:15) */
+        '#sidebarModeTabs,#sidebarOrdersViewWrap{display:none !important}#sidebarCartViewWrap{display:flex !important}' +
+        '#cart-items{max-height:none !important;overflow:visible !important;flex:0 0 auto !important}' +
+        '#cart-section{overflow-y:auto !important;overflow-x:hidden !important}' +
+        '#excelModalOverlay.krv-form .order-header-with-side-qr{grid-template-columns:1fr !important}' +
         '#klilCartViewBar{position:sticky;bottom:0;z-index:3;background:#fff;padding:8px 0 4px;margin-top:6px;box-shadow:0 -6px 8px -6px rgba(15,23,42,.18)}';
     document.head.appendChild(st);
     var raf = 0;
