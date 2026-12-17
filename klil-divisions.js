@@ -24,6 +24,8 @@
         { key: 'other', label: 'אחרים', re: null }
     ] }];
     var NO_WEIGHT_OK = ['KGPL7999', 'KGP1312'];
+    // 17.12 (יורם): חריג לפי מק"ט. "מעבר לרשת" (03400) באחרים, לא במסילות. שאר ה"מעבר" נשארים במסילות.
+    var GROUP_BY_CAT = { '9000': { '03400': 'other' } };
     var st = { group: 'all', active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
 
     // ---------- עזרים ----------
@@ -254,6 +256,9 @@
     function groupOf(row, sd) {
         var e = editsMap()[String(row.dataset.id || '')];
         if (e && e.group) return String(e.group);
+        var byCat = GROUP_BY_CAT[sd.key] || {};
+        var c = String(row.dataset.cat || '').trim();
+        if (byCat[c]) return byCat[c];
         var d = String(row.dataset.desc || '').trim();
         var g = sd.groups;
         for (var i = 0; i < g.length; i++) if (g[i].re && g[i].re.test(d)) return g[i].key;
