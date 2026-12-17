@@ -7237,7 +7237,7 @@ window.renderCart = function() {
     }
 
     const cartContainer = document.getElementById('cart-items');
-    if (!cartContainer || orderCart.length === 0) return;
+    if (!cartContainer || orderCart.length === 0) { try { updateCartAndFooterFinancialSummary(); } catch (e) {} return; }
 
     const itemDivs = cartContainer.querySelectorAll('.cart-item');
     itemDivs.forEach((div, index) => {

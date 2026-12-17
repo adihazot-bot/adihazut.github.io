@@ -735,6 +735,8 @@
         formFields: formFields, openMissing: openMissing, openWindowsPrices: openWindowsPrices,
         quoteLineCheck: quoteLineCheck, quoteProfileAllowed: quoteProfileAllowed, apply: applyFilter, pick: pick,
         current: function () { var e = effective(); return e ? e.division : ''; },
+        // 17.12: מעבר לתחום של טיוטה שמורה (כפתור "המשך לערוך" כשהמסך בתחום השני)
+        activate: function (div) { if (div !== P && div !== W) return; var e = effective(); if (e && e.division === div) return; setActive({ division: div, series: div === W ? SERIES[0].key : '' }); },
         winCardHtml: winCardHtml, fillWinSummaries: fillWinSummaries
     };
 
