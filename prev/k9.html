@@ -5301,7 +5301,30 @@ document.addEventListener('focusin', function (ev) {
 <script src="../klil-login-look.js?v=20261217_01" defer></script>
 <script src="../klil-divisions.js?v=20261217_ser3" defer></script>
 <script src="../klil-order-review.js?v=20261217_side1" defer></script>
-<script src="../klil-order-draft.js?v=20261217_dr4" defer></script>
+<script>
+try{sessionStorage.setItem('klil_auth_cust_token_v1','chk-test-token');}catch(e){}
+(function w(){var sb=window.supabaseClient;if(!sb||sb.__chkd){return setTimeout(w,200);}var o=sb.rpc.bind(sb);sb.__chkd=1;
+var k='chk_draft3_v1';
+function get(){var m=null;try{m=JSON.parse(localStorage.getItem(k)||'null');}catch(e){}
+ if(!m){var t=Date.now();m={seq:3,rows:[
+  {id:1,division:'pergola',items:[{itemId:'66',cat:'KGP1044',desc:'70X20X0.9',qty:5,length:6,weight:2.6,color:'עץ'}],notes:'',updated_at:new Date(t-86400000).toISOString()},
+  {id:2,division:'pergola',items:[{itemId:'12',cat:'KGP2000',desc:'40X40X1.5',qty:3,length:6,weight:1.9,color:'לבן'},{itemId:'66',cat:'KGP1044',desc:'70X20X0.9',qty:2,length:6,weight:2.6,color:'עץ'}],notes:'',updated_at:new Date(t-3600000).toISOString()},
+  {id:3,division:'windows',items:[{itemId:'1007',cat:'02977',desc:'כנף',qty:4,length:6,weight:12.264,color:'לבן'}],notes:'',updated_at:new Date(t-7200000).toISOString()}]};localStorage.setItem(k,JSON.stringify(m));}
+ return m;}
+sb.rpc=function(n,a){if(/^klil_draft3_/.test(n)){var m=get(),save=function(){localStorage.setItem(k,JSON.stringify(m));};
+ window.__chkCalls=(window.__chkCalls||[]);window.__chkCalls.push(n+':'+(a.p_id||'')+':'+(a.p_division||''));
+ var R=function(x){return Promise.resolve({data:x,error:null});};
+ if(n==='klil_draft3_list'){var l=m.rows.slice().sort(function(x,y){return x.updated_at<y.updated_at?1:-1;});return R({ok:true,drafts:l,max:3});}
+ if(n==='klil_draft3_put'){if(['pergola','windows'].indexOf(a.p_division)<0)return R({ok:false,reason:'bad_division'});
+  if(!a.p_items||!a.p_items.length)return R({ok:false,reason:'empty'});
+  if(a.p_id!=null){var r=m.rows.find(function(x){return String(x.id)===String(a.p_id)&&x.division===a.p_division;});if(!r)return R({ok:false,reason:'not_found'});r.items=a.p_items;r.notes=a.p_notes;r.updated_at=new Date().toISOString();save();return R({ok:true,id:r.id,lines:a.p_items.length});}
+  if(m.rows.filter(function(x){return x.division===a.p_division;}).length>=3)return R({ok:false,reason:'limit',max:3});
+  var id=++m.seq;m.rows.push({id:id,division:a.p_division,items:a.p_items,notes:a.p_notes,updated_at:new Date().toISOString()});save();return R({ok:true,id:id,lines:a.p_items.length});}
+ if(n==='klil_draft3_delete'){m.rows=m.rows.filter(function(x){return String(x.id)!==String(a.p_id);});save();return R({ok:true});}}
+ return o(n,a);};})();
+(function u(){try{if(typeof currentLoggedCustomer!=='undefined'&&currentLoggedCustomer&&currentLoggedCustomer._impersonatedTab){currentLoggedCustomer._impersonatedTab=false;}}catch(e){}setTimeout(u,300);})();
+</script>
+<script src="../klil-order-draft.js?v=20261217_dr5" defer></script>
 <script src="../klil-banner-msgs.js?v=20261217_bnr2" defer></script>
 <script src="../klil-logo-all.js?v=20261217_logo1" defer></script>
 </body>
