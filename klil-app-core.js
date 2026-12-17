@@ -5626,8 +5626,7 @@ function klilIsWindowsLine(item) {
         if (item && (item.itemId || item.id) && typeof D.isWindowsItem === 'function') return !!D.isWindowsItem(item);
         if (item && item.__division) return item.__division === 'windows';
         if (typeof D.current === 'function') return D.current() === 'windows';
-        const cd = typeof D.cartDiv === 'function' ? D.cartDiv() : null;
-        return (cd && typeof cd === 'object' ? cd.division : cd) === 'windows';
+        return typeof D.cartDiv === 'function' && D.cartDiv() === 'windows';
     } catch (e) { return false; }
 }
 function klilIsPlainWhite(color) {
