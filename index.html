@@ -5060,7 +5060,7 @@ function renderMgrProfileList() {
         const cat = r.dataset.cat || '';
         const weight = r.dataset.weight || '';
         const barcode = typeof window.getProfileBarcodeCode === 'function' ? window.getProfileBarcodeCode(id, cat) : (cat || ('KLIL-P' + id));
-        if (q && !(`${id} ${desc} ${cat} ${barcode}`.toLowerCase().includes(q))) return;
+        if (q && !(`${id} ${window.klilProfileNo ? window.klilProfileNo(id) : ''} ${desc} ${cat} ${barcode}`.toLowerCase().includes(q))) return;
 
         const imgEl = r.querySelector('.item-img');
         const imgSrc = imgEl ? imgEl.src : DEFAULT_PROFILE_SVG;
@@ -5073,7 +5073,7 @@ function renderMgrProfileList() {
                 <img src="${imgSrc}" style="width:46px;height:46px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:2px;">
                 ${qrSvg ? `<img src="${qrSvg}" title="QR פרופיל: ${escapeXml(barcode)}" style="width:44px;height:44px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:2px;cursor:pointer;" onclick="if(window.openSingleProfileQrModal) window.openSingleProfileQrModal('${escapeXml(id)}')">` : ''}
                 <div>
-                    <div style="font-weight:bold;color:#002060;">#${escapeXml(id)} - ${escapeXml(desc)}</div>
+                    <div style="font-weight:bold;color:#002060;">#${escapeXml(window.klilProfileNo ? window.klilProfileNo(id) : id)} - ${escapeXml(desc)}</div>
                     <div style="font-size:0.84rem;color:#475569;">מק״ט/ברקוד: <b>${escapeXml(barcode)}</b> | משקל: ${escapeXml(weight)}</div>
                 </div>
             </div>
@@ -5272,7 +5272,7 @@ document.addEventListener('focusin', function (ev) {
 });
 </script>
 <script src="klil-colors.js?v=20261214_2" defer></script>
-<script src="klil-app-core.js?v=20261217_dsw3" defer></script>
+<script src="klil-app-core.js?v=20261217_ser1" defer></script>
 <script src="klil-order-print.js?v=20261217_form1" defer></script>
 <!-- KLIL_AUTH_JS_END -->
 <script src="klil-sync.js?v=20261216_3" defer></script>
@@ -5288,7 +5288,7 @@ document.addEventListener('focusin', function (ev) {
 <script src="klil-qr-off.js?v=20261216_1" defer></script>
 <script src="klil-sticky.js?v=20261216_1" defer></script>
 <script src="klil-login-look.js?v=20261217_01" defer></script>
-<script src="klil-divisions.js?v=20261217_dsw2" defer></script>
+<script src="klil-divisions.js?v=20261217_ser1" defer></script>
 <script src="klil-order-review.js?v=20261217_side1" defer></script>
 <script src="klil-order-draft.js?v=20261217_dr4" defer></script>
 <script src="klil-banner-msgs.js?v=20261217_bnr2" defer></script>

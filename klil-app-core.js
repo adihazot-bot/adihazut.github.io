@@ -2046,7 +2046,7 @@ function openSingleProfileQrModal(itemId) {
     const weight1mText = hasNumericWeight ? `${(wNum / 6).toFixed(3)} ק״ג למטר רץ (1 מ׳)` : 'מכירה לפי יחידה';
 
     const titleEl = document.getElementById('singleProfileQrTitle');
-    if (titleEl) titleEl.textContent = `🪪 תעודת זהות פרופיל #${id}: ${desc} (${barcode})`;
+    if (titleEl) titleEl.textContent = `🪪 תעודת זהות פרופיל #${window.klilProfileNo ? window.klilProfileNo(id) : id}: ${desc} (${barcode})`;
 
     const bodyEl = document.getElementById('singleProfileQrBody');
     if (bodyEl) {
@@ -2055,7 +2055,7 @@ function openSingleProfileQrModal(itemId) {
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:2px solid #e2e8f0; padding-bottom:10px; margin-bottom:14px;">
                     <div>
                         <div style="font-size:0.84rem; color:#0f766e; font-weight:bold;">🪪 קליל גולן — תעודת זהות פרופיל ושרטוט מוגדל</div>
-                        <div style="font-size:1.3rem; font-weight:bold; color:#002060; margin-top:2px;">#${escapeXml(id)} — ${escapeXml(desc)}</div>
+                        <div style="font-size:1.3rem; font-weight:bold; color:#002060; margin-top:2px;">#${escapeXml(window.klilProfileNo ? window.klilProfileNo(id) : id)} — ${escapeXml(desc)}</div>
                     </div>
                     <span style="background:#eef2ff; color:#1e3a8a; border:1.5px solid #93c5fd; padding:4px 12px; border-radius:20px; font-weight:bold; font-size:0.88rem;">קטגוריה: ${escapeXml(categoryName)}</span>
                 </div>
@@ -2073,7 +2073,7 @@ function openSingleProfileQrModal(itemId) {
                         <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px 14px;">
                             <div style="font-weight:bold; color:#002060; font-size:0.95rem; margin-bottom:8px; border-bottom:1px solid #e2e8f0; padding-bottom:4px;">📋 נתוני תעודת זהות פרופיל:</div>
                             <div style="font-size:0.9rem; color:#1e293b; line-height:1.75;">
-                                • <b>מספר סידורי בקטלוג:</b> <span style="color:#002060; font-weight:bold;">#${escapeXml(id)}</span><br>
+                                • <b>מספר סידורי בקטלוג:</b> <span style="color:#002060; font-weight:bold;">#${escapeXml(window.klilProfileNo ? window.klilProfileNo(id) : id)}</span><br>
                                 • <b>שם / תיאור הפרופיל:</b> <b>${escapeXml(desc)}</b><br>
                                 • <b>מק״ט / ברקוד פרופיל:</b> <span style="font-family:monospace; background:#eef2ff; color:#002060; padding:1px 7px; border-radius:4px; font-weight:bold;">${escapeXml(barcode)}</span><br>
                                 • <b>קטגוריית פרופיל:</b> ${escapeXml(categoryName)}<br>
@@ -6846,6 +6846,8 @@ function computeSingleTermSmartRank(term, desc, cat, idStr) {
     const d = String(desc || "").replace(/&nbsp;/g, " ").toLowerCase().trim();
     const c = String(cat || "").toLowerCase().trim();
     const i = String(idStr || "").toLowerCase().trim();
+    // 17.12: גם המספר בסדרה (9001...) נחשב מספר סידורי
+    const iNo = (window.klilProfileNo ? String(window.klilProfileNo(idStr) || "") : "").toLowerCase().trim();
 
     const dAfterFg = stripLeadingPrefixLetters(d);
     const cAfterPrefix = stripLeadingPrefixLetters(c);
@@ -6873,7 +6875,7 @@ function computeSingleTermSmartRank(term, desc, cat, idStr) {
     }
 
     // דרגה 4: מספר הפרופיל הסידורי שווה בדיוק למונח (#100) או שהתיאור מתחיל במונח הטקסטואלי
-    if (i === t || d.startsWith(t)) {
+    if (i === t || (iNo && iNo === t) || d.startsWith(t)) {
         return 40;
     }
 
