@@ -9551,13 +9551,39 @@ function injectAdminTabsForCustomersAndOrders() {
     ordTabDiv.id = 'mgrTabOrders';
     ordTabDiv.style.display = 'none';
     ordTabDiv.innerHTML = `
+        <style id="klilOrdersStripStyle">
+@media (min-width: 900px) {
+  #mgrTabOrders .supplier-fixed-controls-top{display:flex!important;flex-direction:column!important;gap:10px!important;padding:14px 18px 12px!important}
+  #mgrTabOrders #supplierKpiDashboard{order:1;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:8px!important;margin:0!important}
+  #mgrTabOrders #supplierKpiDashboard .supplier-kpi-card{min-height:42px;padding:6px 8px!important;border-radius:10px!important;white-space:nowrap}
+  #mgrTabOrders #klilSuppliedPeriodBar{order:2}
+  #mgrTabOrders .supplier-view-mode-bar{order:3;display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;margin:0!important;padding:10px 0 0!important;border-bottom:none!important;border-top:1px solid #e2e8f0!important}
+  #mgrTabOrders .supplier-view-mode-bar > div:last-child{order:1;flex:1 1 auto;display:flex!important;flex-wrap:nowrap!important;gap:8px!important}
+  #mgrTabOrders .supplier-view-mode-bar > div:first-child{order:2;flex:0 0 auto;display:flex!important;flex-wrap:nowrap!important;gap:0!important;align-items:center!important}
+  #mgrTabOrders .supplier-view-mode-bar > div:first-child > span{margin-left:8px;color:#64748b!important;font-weight:600!important;font-size:0.85rem!important}
+  #mgrTabOrders #adminOrdersSearchInput{flex:1 1 auto;min-width:200px!important;height:38px;box-sizing:border-box;border:1px solid #cbd5e1!important;border-radius:8px!important}
+  #mgrTabOrders #adminOrdersColorFilter,#mgrTabOrders #adminOrdersSortSelect{height:38px;box-sizing:border-box;border:1px solid #cbd5e1!important;border-radius:8px!important}
+  #mgrTabOrders .supplier-mode-btn{height:38px;box-sizing:border-box;border:1px solid #cbd5e1!important;border-radius:0!important;margin:0 0 0 -1px!important;padding:0 14px!important;font-size:0.85rem!important;box-shadow:none!important;background:#fff!important;color:#002060!important}
+  #mgrTabOrders .supplier-mode-btn:first-of-type{border-radius:0 8px 8px 0!important}
+  #mgrTabOrders .supplier-mode-btn:last-of-type{border-radius:8px 0 0 8px!important}
+  #mgrTabOrders .supplier-mode-btn.active{background:#002060!important;color:#fff!important;border-color:#002060!important}
+}
+#klilSuppliedPeriodBar{display:flex;align-items:center;gap:10px;direction:rtl;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px}
+#klilSuppliedPeriodBar .kl-sp-label{font-weight:700;color:#15803d;font-size:0.88rem;white-space:nowrap}
+#klilSuppliedPeriodBar .kl-sp-seg{display:inline-flex}
+#klilSuppliedPeriodBar .kl-sp-btn{height:32px;padding:0 14px!important;margin:0 0 0 -1px!important;border:1px solid #86efac!important;border-radius:0!important;background:#fff!important;color:#15803d!important;font-weight:700!important;font-size:0.85rem!important;cursor:pointer;box-shadow:none!important}
+#klilSuppliedPeriodBar .kl-sp-btn:first-child{border-radius:0 8px 8px 0!important}
+#klilSuppliedPeriodBar .kl-sp-btn:last-child{border-radius:8px 0 0 8px!important}
+#klilSuppliedPeriodBar .kl-sp-btn.on{background:#16a34a!important;color:#fff!important;border-color:#16a34a!important}
+#klilSuppliedPeriodBar .kl-sp-n{opacity:.75;font-weight:600;margin-right:4px}
+</style>
         <div class="supplier-fixed-controls-top">
             <div class="supplier-view-mode-bar">
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                    <span style="font-weight:bold; color:#002060; font-size:0.92rem;">תצוגה ומיון ראשי:</span>
-                    <button type="button" id="supModeBtnCustomer" class="supplier-mode-btn active" onclick="setSupplierViewMode('by_customer')">🏢 רשימת הזמנות לפי שמות לקוח</button>
-                    <button type="button" id="supModeBtnColor" class="supplier-mode-btn" onclick="setSupplierViewMode('by_color')">🎨 מיון לפי צבעים</button>
-                    <button type="button" id="supModeBtnOrderNum" class="supplier-mode-btn" onclick="setSupplierViewMode('by_order_num')">🔢 מיון לפי מספרי הזמנה</button>
+                    <span style="font-weight:bold; color:#002060; font-size:0.92rem;">תצוגה:</span>
+                    <button type="button" id="supModeBtnCustomer" class="supplier-mode-btn active" onclick="setSupplierViewMode('by_customer')">🏢 לפי לקוח</button>
+                    <button type="button" id="supModeBtnColor" class="supplier-mode-btn" onclick="setSupplierViewMode('by_color')">🎨 לפי צבע</button>
+                    <button type="button" id="supModeBtnOrderNum" class="supplier-mode-btn" onclick="setSupplierViewMode('by_order_num')">🔢 לפי מס' הזמנה</button>
                 </div>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                     <input type="text" id="adminOrdersSearchInput" placeholder="🔍 חפש מס' הזמנה (KG-...), שם לקוח, צבע או פרויקט..." oninput="renderAdminOrdersRepository()" style="min-width:260px; padding:8px 12px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem;">
@@ -11428,12 +11454,10 @@ function renderSupplierKpiDashboard() {
     if (!bar) { bar = document.createElement('div'); bar.id = 'klilSuppliedPeriodBar'; kpiEl.insertAdjacentElement('afterend', bar); }
     const supplied = ordersRepository.filter(o => getStageMeta(o.status).id === 'סופק');
     const opts = [['yesterday', 'אתמול'], ['week', 'השבוע'], ['month', 'החודש'], ['', 'הכול']];
-    bar.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0 12px; direction:rtl;';
-    bar.innerHTML = '<span style="font-weight:bold; color:#16a34a;">✅ סופק לפי תאריך אספקה:</span>' + opts.map(([k, lbl]) => {
+    bar.innerHTML = '<span class="kl-sp-label">✅ סופק, לפי תאריך אספקה:</span><span class="kl-sp-seg">' + opts.map(([k, lbl]) => {
         const n = supplied.filter(o => klilSuppliedInPeriod(o, k)).length;
-        const on = activeSuppliedPeriod === k;
-        return `<button type="button" onclick="setSuppliedPeriod('${k}')" style="padding:6px 14px; border-radius:18px; cursor:pointer; font-weight:bold; font-size:0.9rem; border:1px solid #16a34a; background:${on ? '#16a34a' : '#fff'}; color:${on ? '#fff' : '#16a34a'};">${lbl} (${n})</button>`;
-    }).join('');
+        return `<button type="button" class="kl-sp-btn${activeSuppliedPeriod === k ? ' on' : ''}" onclick="setSuppliedPeriod('${k}')">${lbl}<span class="kl-sp-n">${n}</span></button>`;
+    }).join('') + '</span>';
 }
 
 function buildSupplierDetailedOrderCardElement(o) {
