@@ -103,6 +103,9 @@
     }
     function applyFilter() {
         tagRows();
+        // תצוגה מקדימה בלבד: שורות הדוגמה יורדות כשיש פרופילי חלונות אמיתיים
+        var dm = document.getElementById('kdiv-demo-sec');
+        if (dm && document.querySelector('#main-app .item-row[data-division="' + W + '"]:not([data-kdiv-demo])')) dm.remove();
         var body = document.body;
         if (!body) return;
         body.classList.toggle('kdiv-cust', !isAdmin());

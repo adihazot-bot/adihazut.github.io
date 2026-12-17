@@ -6666,6 +6666,15 @@ function restoreCatalogRowsToHomeSections() {
             r._homeSection.appendChild(r);
         }
     });
+    // 17.12: שורה שחזרה מהחיפוש חוזרת למקום המקורי שלה ברשימה, לא לסוף הקטגוריה
+    document.querySelectorAll('.category-section').forEach(sec => {
+        const rows = Array.from(sec.children).filter(el => el.classList && el.classList.contains('item-row'));
+        let sorted = true;
+        for (let i = 1; i < rows.length; i++) { if ((rows[i - 1]._homeOrderIdx || 0) > (rows[i]._homeOrderIdx || 0)) { sorted = false; break; } }
+        if (sorted) return;
+        rows.sort((a, b) => (a._homeOrderIdx || 0) - (b._homeOrderIdx || 0));
+        rows.forEach(r => sec.appendChild(r));
+    });
 }
 window.restoreCatalogRowsToHomeSections = restoreCatalogRowsToHomeSections;
 
