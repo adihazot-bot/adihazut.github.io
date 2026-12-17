@@ -108,7 +108,7 @@
                 '<label>📏 אורך (מ׳)<input type="number" min="0.5" step="0.5" data-f="length" value="' + esc(Number(it.length) || 6) + '"></label>' +
                 '<label>🎨 צבע<input type="text" class="krv-col" data-f="color" value="' + esc(it.color || defColor()) + '"></label>' +
                 '</div></div>' +
-                '<div class="krv-side"><span class="krv-sub">' + lineSubHtml(it) + '</span><button type="button" class="krv-rm" data-rm="' + i + '">🗑️ הסר שורה</button></div>' +
+                '<div class="krv-side"><span class="krv-sub">' + lineSubHtml(it) + '</span><button type="button" class="krv-rm" data-rm="' + i + '" data-name="' + esc((code ? code + ' – ' : '') + (it.desc || '')) + '">🗑️ הסר שורה</button></div>' +
                 '</div>';
         }).join('');
         var notesEl = document.getElementById('orderGeneralNotes');
@@ -173,7 +173,8 @@
                 var i = Number(rm.getAttribute('data-rm'));
                 var it = cart()[i];
                 if (!it) return;
-                if (!confirm('להסיר מההזמנה את "' + (it.desc || '') + '"?')) return;
+                // the site's own second confirm (klil-admin-nav) already asked and names the item; ask here only if it did not run
+                if (!rm.__klilDelOk && !confirm('להסיר מההזמנה את "' + (it.desc || '') + '"?')) return;
                 if (typeof removeFromCart === 'function') removeFromCart(i); else cart().splice(i, 1);
                 if (!cart().length) { close(); return; }
                 render();
