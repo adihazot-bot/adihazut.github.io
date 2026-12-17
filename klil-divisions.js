@@ -499,17 +499,20 @@
         else if (typeof window.getNextProfileId === 'function') idEl.value = window.getNextProfileId();
         seriesNote();
     }
-    // בעריכת פרופיל קיים: שורה קטנה עם המספר בסדרה
+    // בעריכת פרופיל קיים: המספר המוצג בשדה (לקריאה בלבד), והמספר הפנימי בשורה קטנה. מה שנשמר לא משתנה.
     function seriesNote() {
         var idEl = document.getElementById('mgrFieldId'); if (!idEl) return;
         var host = idEl.closest('.mgr-field'); if (!host) return;
-        var n = document.getElementById('mgrFieldSerialNote');
+        var n = document.getElementById('mgrFieldSerialNote'), v = document.getElementById('mgrFieldIdShown');
         var orig = (document.getElementById('mgrEditOriginalId') || {}).value || '';
-        var txt = '';
-        if (orig) { var no = profileNo(orig); if (no !== String(orig)) txt = 'המספר בסדרה: ' + no + ' (' + orig + ' הוא מספר פנימי של המערכת)'; }
-        if (!txt) { if (n) n.remove(); return; }
-        if (!n) { n = document.createElement('div'); n.id = 'mgrFieldSerialNote'; n.style.cssText = 'font-size:0.85rem;color:#002060;font-weight:bold;margin-top:4px;'; host.appendChild(n); }
-        n.textContent = txt;
+        var no = orig ? profileNo(orig) : '';
+        if (!orig || no === String(orig)) {
+            if (n) n.remove(); if (v) v.remove(); idEl.style.display = ''; return;
+        }
+        if (!v) { v = document.createElement('input'); v.type = 'text'; v.id = 'mgrFieldIdShown'; v.readOnly = true; v.style.cssText = 'background:#f1f3f6;'; idEl.insertAdjacentElement('afterend', v); }
+        v.value = no; idEl.style.display = 'none';
+        if (!n) { n = document.createElement('div'); n.id = 'mgrFieldSerialNote'; n.style.cssText = 'font-size:0.78rem;color:#667;margin-top:4px;'; host.appendChild(n); }
+        n.textContent = 'מספר פנימי של המערכת: ' + orig;
     }
     function setFormFields(div, ser) {
         var a = document.getElementById('mgrFieldDivision'), b = document.getElementById('mgrFieldSeries'), w = document.getElementById('mgrFieldSeriesWrap');
@@ -530,7 +533,7 @@
         var miss = [];
         if (!weightOk(r)) miss.push('משקל');
         if (!imgOk(r)) miss.push('תמונה');
-        if (miss.length) toast('⚠️ פרופיל ' + id + ' נשמר, אבל חסר לו ' + miss.join(' ו') + '. ' +
+        if (miss.length) toast('⚠️ פרופיל ' + profileNo(id) + ' נשמר, אבל חסר לו ' + miss.join(' ו') + '. ' +
             (miss.indexOf('משקל') !== -1 ? 'עד שיהיה לו משקל הוא מוסתר מהלקוחות. ' : '') + 'הרשימה ב"פרופילים עם חוסרים".', 'warning');
     }
     function openMissing() {
@@ -548,7 +551,7 @@
         var ov = document.createElement('div'); ov.className = 'kdiv-ov';
         ov.innerHTML = '<div class="kdiv-card" style="max-width:720px"><h3>פרופילים עם חוסרים</h3><p class="kdiv-sub">לכל פרופיל צריך משקל, תיאור ותמונה. פרופיל רגיל בלי משקל מוסתר מהלקוחות עד שמשלימים. הפלסטיק KGPL7999 והמסרק KGP1312 נמכרים למטר וליחידה, ולכן אינם ברשימה.</p>' +
             (list.length ? '<table class="kdiv-tbl"><tr><th>#</th><th>מק״ט</th><th>תיאור</th><th>תחום</th><th>חסר</th><th></th></tr>' + list.map(function (x) {
-                return '<tr><td>' + esc(x.id) + '</td><td>' + esc(x.cat) + '</td><td>' + esc(x.desc) + '</td><td>' + esc(LABEL[x.div]) + '</td><td style="color:#b45309;font-weight:700">' + esc(x.miss) + '</td>' +
+                return '<tr><td>' + esc(profileNo(x.id)) + '</td><td>' + esc(x.cat) + '</td><td>' + esc(x.desc) + '</td><td>' + esc(LABEL[x.div]) + '</td><td style="color:#b45309;font-weight:700">' + esc(x.miss) + '</td>' +
                     '<td><button type="button" data-edit="' + esc(x.id) + '">עריכה</button></td></tr>';
             }).join('') + '</table>' : '<p style="color:#166534;font-weight:700">אין פרופילים עם חוסרים.</p>') +
             '<div class="kdiv-row"><button type="button" class="kdiv-pri" data-v="x">סגור</button></div></div>';
