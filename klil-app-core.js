@@ -3416,6 +3416,8 @@ window.saveProfileFromForm = async function() {
         dimImgUrl: newDimUrl,
         ...((window.KlilDivisions && typeof window.KlilDivisions.formFields === 'function') ? window.KlilDivisions.formFields(prevSaved) : {})
     };
+    // 17.12: המספר המוצג נשמר בעריכה כל עוד התחום לא השתנה (השרת שומר אותו בכל מקרה)
+    if (prevSaved.serialNo && (mapObj.edits[newId].division === 'windows') === (prevSaved.division === 'windows')) mapObj.edits[newId].serialNo = prevSaved.serialNo;
     saveProfileEditsMap(mapObj);
     applySavedProfileEdits();
     refreshFavoriteStarsUI();
