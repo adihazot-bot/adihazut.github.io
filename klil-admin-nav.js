@@ -26,7 +26,10 @@
             { key: 'win-prices', label: 'מחירון סיסטמות', tab: 'prices', sub: function () {
                 setTimeout(function () { try { window.KlilDivisions && window.KlilDivisions.openWindowsPrices(); } catch (e) {} }, 120);
             }, action: true },
-            { key: 'analytics', label: 'דוחות מכירה', tab: 'analytics' }
+            { key: 'analytics', label: 'דוחות מכירה', tab: 'analytics' },
+            { key: 'banner-msgs', label: 'הודעות בבאנר ללקוחות', tab: 'customers', sub: function () {
+                setTimeout(function () { try { window.KlilBannerMsgs && window.KlilBannerMsgs.openAdmin(); } catch (e) {} }, 120);
+            }, action: true }
         ] },
         { key: 'purchase', icon: '🚢', title: 'רכש', items: [
             { key: 'po-new', label: 'הזמנת רכש חדשה', tab: 'purchase', sub: function () {
