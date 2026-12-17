@@ -232,12 +232,12 @@
     setTimeout(init, 1500);
 })();
 
-/* הסל בצד (מחשב): גובה הסל נקבע כך שהתחתית שלו, עם "צפה בהזמנה", נשארת מעל הסרגל הכחול התחתון (יורם 17.12) */
+/* הסל בצד (מחשב): הסל ממלא את הגובה עד הסרגל התחתון, באותו גובה של החלון שלידו (יורם 17.12, 18:13). גובה הסל נקבע כך שהתחתית שלו, עם "צפה בהזמנה", נשארת מעל הסרגל הכחול התחתון (יורם 17.12) */
 (function () {
     'use strict';
     var st = document.createElement('style');
     st.textContent = '@media (min-width:769px){' +
-        '#cart-section{max-height:var(--klil-cart-max,calc(100vh - 125px)) !important;padding-bottom:12px !important}' +
+        '#cart-section{max-height:var(--klil-cart-max,calc(100vh - 125px)) !important;height:var(--klil-cart-max,calc(100vh - 125px)) !important;padding-bottom:12px !important}' +
         '#cart-section #sidebarCartViewWrap,#cart-section #sidebarOrdersViewWrap{padding-bottom:0 !important}}' +
         '#klilCartViewBar{position:sticky;bottom:0;z-index:3;background:#fff;padding:8px 0 4px;margin-top:6px;box-shadow:0 -6px 8px -6px rgba(15,23,42,.18)}';
     document.head.appendChild(st);
