@@ -118,3 +118,6 @@
         storage: { from: function () { return { upload: function () { return Promise.resolve({ data: null, error: { message: 'preview' } }); }, getPublicUrl: function () { return { data: { publicUrl: '' } }; } }; } }
     };
 })(window);
+
+// preview only: #supplied opens the orders list already filtered to "סופק"
+(function(){ if (location.hash !== '#supplied') return; var t = setInterval(function(){ try { if (typeof setSupplierStatusFilter === 'function' && document.getElementById('supplierKpiDashboard') && document.getElementById('supplierKpiDashboard').offsetParent) { setSupplierStatusFilter('סופק'); clearInterval(t); } } catch(e){} }, 400); })();
