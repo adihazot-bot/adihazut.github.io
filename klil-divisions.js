@@ -506,7 +506,7 @@
         var n = document.getElementById('mgrFieldSerialNote');
         var orig = (document.getElementById('mgrEditOriginalId') || {}).value || '';
         var txt = '';
-        if (orig) { var no = profileNo(orig); if (no !== String(orig)) txt = 'המספר בסדרה: ' + no; }
+        if (orig) { var no = profileNo(orig); if (no !== String(orig)) txt = 'המספר בסדרה: ' + no + ' (' + orig + ' הוא מספר פנימי של המערכת)'; }
         if (!txt) { if (n) n.remove(); return; }
         if (!n) { n = document.createElement('div'); n.id = 'mgrFieldSerialNote'; n.style.cssText = 'font-size:0.85rem;color:#002060;font-weight:bold;margin-top:4px;'; host.appendChild(n); }
         n.textContent = txt;
