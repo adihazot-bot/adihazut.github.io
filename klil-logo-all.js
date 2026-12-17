@@ -100,7 +100,7 @@
         var b = document.createElement('div');
         b.className = 'klil-logo-badge';
         b.setAttribute('aria-hidden', 'true');
-        b.style.cssText = 'display:flex;justify-content:flex-end;width:100%;margin:0 0 8px;direction:rtl;pointer-events:none;flex:0 0 auto;';
+        b.style.cssText = 'display:flex;justify-content:flex-end;width:100%;box-sizing:border-box;margin:0;padding:8px 14px 6px;background:#fff;direction:rtl;pointer-events:none;flex:0 0 auto;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;';
         b.innerHTML = brandHtml(34);
         target.insertBefore(b, target.firstChild);
     }
