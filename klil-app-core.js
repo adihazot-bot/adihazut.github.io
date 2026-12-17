@@ -2036,7 +2036,7 @@ function openSingleProfileQrModal(itemId) {
     const qrSvgUri = generateQrSvgDataUri(barcode, 165);
 
     const imgEl = row.querySelector('.item-img');
-    const imgSrc = (imgEl && imgEl.src) ? imgEl.src : (typeof DEFAULT_PROFILE_SVG !== 'undefined' ? DEFAULT_PROFILE_SVG : '');
+    const imgSrc = row.dataset.dimImg || ((imgEl && imgEl.src) ? imgEl.src : (typeof DEFAULT_PROFILE_SVG !== 'undefined' ? DEFAULT_PROFILE_SVG : ''));
     const catSec = row.closest('.category-section');
     const categoryName = catSec ? (catSec.querySelector('.category-title')?.textContent.trim() || 'כללי') : 'כללי';
 
@@ -2969,6 +2969,13 @@ function saveProfileEditsMap(mapObj, skipCloudPush = false) {
     }
 }
 
+// תמונה עם מידות (לתעודת זהות בלבד). רשימות ובחירת פרופילים מציגות את התמונה הרגילה.
+function profileDimImgUrl(item) {
+    const u = item && item.dimImgUrl;
+    return (u && /^https?:\/\//i.test(u)) ? String(u) : '';
+}
+window.profileDimImgUrl = profileDimImgUrl;
+
 function applySavedProfileEdits(forceEvenIfHidden = false) {
     if (!window._klilCatalogAndAdminHydrated) {
         window._klilPendingCatalogEditsRefresh = true;
@@ -3043,6 +3050,7 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
                     imgEl.alt = row.dataset.desc;
                 }
             }
+            row.dataset.dimImg = profileDimImgUrl(item);
             if (targetSec && row.closest('.category-section') !== targetSec) {
                 targetSec.appendChild(row);
             }
@@ -3054,6 +3062,7 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
                 weight: item.weight || 'מכירה לפי יחידה',
                 imgSrc: item.customImgUrl || item.customImgData || DEFAULT_PROFILE_SVG
             });
+            newRow.dataset.dimImg = profileDimImgUrl(item);
             targetSec.appendChild(newRow);
         }
     });
@@ -3217,10 +3226,69 @@ window.editProfileById = function(id) {
         return false;
     }
     if (typeof origEditProfileById === 'function') {
-        return origEditProfileById(id);
+        const ok = origEditProfileById(id);
+        const r = findProfileRowById(id);
+        mgrDimFormFill(r ? (r.dataset.dimImg || '') : '');
+        return ok;
     }
     return false;
 };
+
+// משבצת שנייה בטופס: תמונה עם מידות
+let mgrDimRemoveRequested = false;
+function mgrDimFormFill(url) {
+    mgrDimRemoveRequested = false;
+    const fileIn = document.getElementById('mgrFieldDimImgFile');
+    if (fileIn) fileIn.value = '';
+    const prev = document.getElementById('mgrFormDimImgPreview');
+    if (prev) prev.src = url || DEFAULT_PROFILE_SVG;
+}
+(function wireMgrDimSlot() {
+    const fileIn = document.getElementById('mgrFieldDimImgFile');
+    const clr = document.getElementById('mgrDimImgClear');
+    if (fileIn && !fileIn.__kdim) {
+        fileIn.__kdim = true;
+        fileIn.addEventListener('change', function () {
+            const f = fileIn.files && fileIn.files[0];
+            if (!f) return;
+            mgrDimRemoveRequested = false;
+            const rd = new FileReader();
+            rd.onload = function (e) { const p = document.getElementById('mgrFormDimImgPreview'); if (p) p.src = e.target.result; };
+            rd.readAsDataURL(f);
+        });
+    }
+    if (clr && !clr.__kdim) {
+        clr.__kdim = true;
+        clr.addEventListener('click', function () {
+            if (!window.confirm('להסיר את התמונה עם המידות מהפרופיל הזה? התמונה הרגילה נשארת.')) return;
+            mgrDimFormFill('');
+            mgrDimRemoveRequested = true;
+        });
+    }
+    const origReset = window.resetMgrForm;
+    if (typeof origReset === 'function' && !origReset.__kdim) {
+        const w = function () { const r = origReset.apply(this, arguments); mgrDimFormFill(''); return r; };
+        w.__kdim = true;
+        window.resetMgrForm = w;
+    }
+})();
+
+async function uploadProfileImageFile(client, rawFile, slugBase) {
+    const extMatch = String(rawFile.name || '').match(/\.([a-zA-Z0-9]+)$/);
+    const ext = extMatch ? extMatch[1].toLowerCase() : ((rawFile.type && rawFile.type.split('/')[1]) || 'png');
+    const safeSlug = String(slugBase || 'profile').replace(/[^a-zA-Z0-9_-]/g, '_') || 'profile';
+    const storagePath = `profile_${safeSlug}_${Date.now()}.${ext}`;
+    const { error: upErr } = await client.storage
+        .from('product-images')
+        .upload(storagePath, rawFile, { upsert: true, contentType: rawFile.type || 'image/png' });
+    if (upErr) throw upErr;
+    const { data: pubData } = client.storage.from('product-images').getPublicUrl(storagePath);
+    if (pubData && pubData.publicUrl) return pubData.publicUrl;
+    const base = (typeof STORAGE_BASE_URL !== 'undefined' && STORAGE_BASE_URL)
+        ? STORAGE_BASE_URL
+        : (window.STORAGE_BASE_URL || 'https://ovmtaeqstvrmmecyskka.supabase.co/storage/v1/object/public/product-images/');
+    return base + storagePath;
+}
 
 window.saveProfileFromForm = async function() {
     if (!currentAdminCanManageProfiles()) {
@@ -3337,7 +3405,20 @@ window.saveProfileFromForm = async function() {
         }
     }
 
+    const dimFileInput = document.getElementById('mgrFieldDimImgFile');
+    const dimRawFile = (dimFileInput && dimFileInput.files && dimFileInput.files[0]) || null;
+    let uploadedDimUrl = '';
+    if (dimRawFile && client && client.storage) {
+        try {
+            uploadedDimUrl = await uploadProfileImageFile(client, dimRawFile, (newSku || newId || 'profile') + '_dim');
+        } catch (upEx) {
+            reportSupabaseWriteError('העלאת תמונה עם מידות ל-Supabase Storage', upEx);
+        }
+    }
+
     const prevSaved = mapObj.edits[newId] || {};
+    const prevDim = prevSaved.dimImgUrl || (editingRow ? (editingRow.dataset.dimImg || '') : '') || '';
+    const newDimUrl = uploadedDimUrl || (mgrDimRemoveRequested ? '' : prevDim);
     mapObj.edits[newId] = {
         id: newId,
         desc: newDesc,
@@ -3348,6 +3429,7 @@ window.saveProfileFromForm = async function() {
         useOrigImg: hasNewUploadedFile ? false : !!prevSaved.useOrigImg,
         customImgUrl: uploadedStorageUrl || prevSaved.customImgUrl || '',
         customImgData: uploadedStorageUrl ? '' : (hasNewUploadedFile ? currentUploadedImgData : (prevSaved.customImgData || '')),
+        dimImgUrl: newDimUrl,
         ...((window.KlilDivisions && typeof window.KlilDivisions.formFields === 'function') ? window.KlilDivisions.formFields(prevSaved) : {})
     };
     saveProfileEditsMap(mapObj);
