@@ -46,22 +46,22 @@
         return st.list.filter(function (m) { return m.division === 'all' || (d && m.division === d); });
     }
     function ensureRow() {
-        var banner = document.getElementById('activeOrderStatusBanner');
-        if (!banner) return null;
+        // בסרגל הכחול התחתון (יורם 17.12: "לבאנר למטה, לא לעליון"), בין הסה"כ לכפתורים
+        var bar = document.querySelector('.footer-bar');
+        if (!bar) return null;
         var row = document.getElementById('kbmRow');
         var items = visible();
         if (!items.length) { if (row) row.remove(); return null; }
-        if (!row || row.parentNode !== banner) {
+        if (!row || row.parentNode !== bar) {
             if (row) row.remove();
             row = document.createElement('div');
             row.id = 'kbmRow'; row.className = 'kbm-row'; row.setAttribute('aria-live', 'polite');
             row.innerHTML = '<span class="kbm-ico" aria-hidden="true">📢</span><span class="kbm-txt"></span><span class="kbm-cnt"></span>';
             st.shownKey = '';
         }
-        // באמצע הבאנר: אחרי השורה הראשונה, לפני הכפתורים (כדי לא לשבור את סידור הטלפון)
-        var first = banner.firstElementChild;
-        if (first && first !== row) { if (row.previousElementSibling !== first) first.insertAdjacentElement('afterend', row); }
-        else if (!row.parentNode) banner.appendChild(row);
+        var info = bar.querySelector('.footer-info');
+        if (info) { if (row.previousElementSibling !== info) info.insertAdjacentElement('afterend', row); }
+        else if (!row.parentNode) bar.insertBefore(row, bar.firstChild);
         return row;
     }
     function show(advance) {
@@ -99,7 +99,8 @@
             '.kbm-row.kbm-fade{opacity:0}' +
             '.kbm-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}' +
             '.kbm-cnt{font-size:.75em;opacity:.75;font-weight:600;white-space:nowrap}' +
-            '@media (max-width:768px){#activeOrderStatusBanner .kbm-row{width:100%;flex:0 0 100%;justify-content:flex-start;white-space:normal}#activeOrderStatusBanner .kbm-txt{white-space:normal}}' +
+            '.footer-bar .kbm-row{margin:0 12px;font-size:.95rem}' +
+            '@media (max-width:768px){.footer-bar{flex-wrap:wrap}.footer-bar .kbm-row{order:-1;flex:0 0 100%;margin:0 0 6px;font-size:.85rem;justify-content:flex-start}.footer-bar .kbm-txt{white-space:normal}}' +
             '.kbm-tbl{width:100%;border-collapse:collapse;font-size:.88rem}.kbm-tbl th,.kbm-tbl td{border-bottom:1px solid #e2e8f0;padding:6px 4px;text-align:right;vertical-align:top}' +
             '.kbm-tbl th{color:#002060;background:#f1f5f9}.kbm-off{color:#94a3b8}.kbm-live{color:#15803d;font-weight:700}' +
             '.kbm-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.kbm-form .kbm-full{grid-column:1/-1}' +
