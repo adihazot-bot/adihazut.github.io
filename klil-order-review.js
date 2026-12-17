@@ -292,6 +292,11 @@
         '#krvFormBar .kf-edit{background:#e0f2fe;color:#002060}#krvFormBar .kf-back{background:#e2e8f0;color:#0f172a}' +
         '#krvFormBar .kf-print{background:#fff;color:#002060;border:2px solid #002060}#krvFormBar .kf-send{background:#002060;color:#fff}' +
         '@media (max-width:600px){#krvFormBar button{min-width:calc(50% - 8px);flex:1 1 calc(50% - 8px);padding:10px 6px;font-size:.88rem}}' +
+        '#krvHeadBrand{display:flex;align-items:flex-end;direction:rtl;margin-inline-start:10px}' +
+        '#krvHeadBrand .gw{color:#EC8F56;font-family:\'Arial Black\',Heebo,Rubik,\'Segoe UI\',Tahoma,sans-serif;font-weight:900;line-height:.78;white-space:nowrap;font-size:10.2px;letter-spacing:-.15px;margin:0 0 3.25px -7.4px;padding:1.2px 1.8px;position:relative;z-index:1}' +
+        '#krvHeadBrand .logo{height:34px;width:auto;display:block}' +
+        '@media (max-width:520px){#krvHeadBrand .logo{height:28px}#krvHeadBrand .gw{font-size:8.4px;margin:0 0 2.7px -6.1px}}' +
+        '#excelModalOverlay.krv-form .order-side-logo-box{display:none!important}' +
         '.footer-bar #btnShowExcel{display:none!important}' +
         '@media (min-width:769px){.footer-bar #btnPlaceOrder{display:none!important}}';
     (document.head || document.documentElement).appendChild(st);
@@ -325,6 +330,16 @@
             b.id = 'krvFormBack';
             b.textContent = '🔙 חזור לחלון הקודם';
             head.insertBefore(b, head.firstChild);
+        }
+        /* לוגו קליל גולן בבאנר הכחול העליון של החלון, ולא בקובייה הלבנה (יורם 17.12, 18:08) */
+        if (head && !document.getElementById('krvHeadBrand')) {
+            var br = document.createElement('span');
+            br.id = 'krvHeadBrand';
+            br.title = 'קליל גולן';
+            br.innerHTML = '<span class="gw">גולן</span><img class="logo" src="' + new URL('klil-logo-header.png', document.baseURI).href + '" alt="קליל גולן">';
+            var cl = head.querySelector('.excel-modal-close');
+            var holder = cl && cl.parentNode ? cl.parentNode : head;
+            holder.insertBefore(br, cl && cl.parentNode === holder ? cl : null);
         }
         var box = ov.querySelector('.excel-modal');
         var bar = document.getElementById('krvFormBar');
