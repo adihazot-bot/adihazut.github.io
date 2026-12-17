@@ -109,12 +109,12 @@
             'table.sum{border-collapse:collapse;min-width:300px}table.sum th{background:' + NAVY + ';color:#fff;padding:6px}table.sum td{border:1px solid ' + GOLD + ';padding:6px 10px}' +
             'table.sum td:last-child{text-align:center}table.sum tr.grand td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}' +
             '.sign{margin-top:22px;line-height:1.5}.sign b{color:' + NAVY + '}.foot{text-align:center;color:#64748b;font-size:9px;margin-top:4px}';
-        return '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>אישור הזמנה ' + esc(ord.orderNumber) + '</title><style>' + css + '</style></head><body>' +
+        return '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>' + (ord.__draftTitle ? esc(ord.__draftTitle) : 'אישור הזמנה ' + esc(ord.orderNumber)) + '</title><style>' + css + '</style></head><body>' +
             '<div class="top"><div class="co"><b>' + esc(CO.name) + '</b><div>' + esc(CO.addr) + '<br>עוסק מורשה ומספר תיק במע"מ: ' + esc(CO.vat) + '<br>' + esc(CO.mail) + '</div></div>' +
             '<div class="brand"><span class="gw">גולן</span><img class="logo" src="' + esc(logo) + '"></div></div><div class="gold"></div>' +
             '<div class="to"><div><span class="lbl">לכבוד</span><br><b>' + esc(custName) + '</b>' + (addr ? '<br>' + esc(addr) : '') + (contact ? '<br>איש קשר: ' + esc(contact) : '') + '</div>' +
             '<div style="text-align:left"><span class="mut">תאריך ההזמנה:</span> <b>' + esc(dateText(ord.createdAt)) + '</b><br><span class="mut">תאריך הדפסה:</span> ' + dmy(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '</div></div>' +
-            '<div class="title"><h1>אישור הזמנה ' + esc(ord.orderNumber) + (window.KlilDivisions ? ' · ' + esc(window.KlilDivisions.docLabel(ord.items)) : '') + '</h1><img src="' + bc + '"></div>' +
+            '<div class="title"><h1>' + (ord.__draftTitle ? esc(ord.__draftTitle) : 'אישור הזמנה ' + esc(ord.orderNumber)) + (window.KlilDivisions ? ' · ' + esc(window.KlilDivisions.docLabel(ord.items)) : '') + '</h1>' + (ord.__draftTitle ? '' : '<img src="' + bc + '">') + '</div>' +
             '<table class="lines"><thead><tr><th>שורה</th><th>מק"ט</th><th>תמונה</th><th>תאור מוצר</th><th>כמות מוטות</th><th>צבע</th><th>אורך (מ\')</th><th>משקל</th><th>' + (allKg ? 'מחיר לק"ג' : 'מחיר') + '</th><th>סה"כ שורה</th></tr></thead><tbody>' + rows + '</tbody></table>' +
             '<div class="bottom"><div class="meta"><span class="mut">הזמנתכם:</span><br>' + (src ? '<span class="mut">מקור:</span> ' + esc(src) + '<br>' : '') +
             (addr ? '<span class="mut">כתובת אספקה:</span> ' + esc(addr) + '<br>' : '') + '<span class="mut">סוכן:</span><br>' +

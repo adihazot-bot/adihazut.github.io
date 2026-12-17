@@ -1275,6 +1275,20 @@
             grid-template-columns: 1fr;
         }
     }
+    /* לוגו קליל גולן בקובייה הלבנה שבצד הטופס, באותו יחס כמו בהדפסה (יורם 17.12) */
+    .order-side-logo-box {
+        background: #ffffff;
+        border: 2.5px solid #002060;
+        border-radius: 10px;
+        padding: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 3px 10px rgba(0, 32, 96, 0.1);
+    }
+    .klil-brand { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: flex-end; gap: 0; direction: rtl; }
+    .klil-brand .gw { color: #EC8F56; font-family: 'Arial Black', Heebo, Rubik, 'Segoe UI', Tahoma, sans-serif; font-weight: 900; line-height: 0.78; position: relative; z-index: 10; white-space: nowrap; display: inline-block; font-size: 18.55px; letter-spacing: -0.27px; margin: 0 0 5.93px -13.48px; padding: 2.16px 3.23px; }
+    .klil-brand .logo { height: 62px; width: auto; display: block; flex-shrink: 0; margin: 0; }
     .order-side-qr-box {
         background: #ffffff;
         border: 2.5px solid #002060;
@@ -5258,8 +5272,8 @@ document.addEventListener('focusin', function (ev) {
 });
 </script>
 <script src="klil-colors.js?v=20261214_2" defer></script>
-<script src="klil-app-core.js?v=20261217_fix3" defer></script>
-<script src="klil-order-print.js?v=20261217_div2" defer></script>
+<script src="klil-app-core.js?v=20261217_logo1" defer></script>
+<script src="klil-order-print.js?v=20261217_form1" defer></script>
 <!-- KLIL_AUTH_JS_END -->
 <script src="klil-sync.js?v=20261216_3" defer></script>
 <script src="klil-auth.js?v=20261216_1" defer></script>
@@ -5275,7 +5289,7 @@ document.addEventListener('focusin', function (ev) {
 <script src="klil-sticky.js?v=20261216_1" defer></script>
 <script src="klil-login-look.js?v=20261217_01" defer></script>
 <script src="klil-divisions.js?v=20261217_fav2" defer></script>
-<script src="klil-order-review.js?v=20261217_rv2" defer></script>
+<script src="klil-order-review.js?v=20261217_form1" defer></script>
 <script src="klil-order-draft.js?v=20261217_dr2" defer></script>
 </body>
 </html>

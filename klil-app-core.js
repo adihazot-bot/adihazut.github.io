@@ -9160,6 +9160,7 @@ function renderOrderFormWithQrIntoModal(ord) {
                     <div style="font-size:0.74rem; color:#334155; margin-top:4px; font-weight:bold;">#${escapeXml(orderDisplay)} (${totalUnits} יח')</div>
                     <div style="font-size:0.7rem; color:#6d28d9; font-weight:bold; margin-top:2px;">🔍 לחץ להגדלה / הגדרת Priority</div>
                 </div>
+                <div class="order-side-logo-box" title="קליל גולן"><div class="klil-brand"><span class="gw">גולן</span><img class="logo" src="${new URL('klil-logo-full.png', document.baseURI).href}" alt="קליל גולן"></div></div>
             </div>
 
             <table class="excel-sheet-table">
@@ -9262,7 +9263,7 @@ window.printOrderClean = function() {
             .order-header-with-side-qr { display: grid; grid-template-columns: 1fr 175px; gap: 10px; align-items: stretch; margin-bottom: 12px; width: 100%; }
             .excel-meta-box { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border: 1.5px solid #002060; border-radius: 8px; background: #f8fafc; font-size: 0.86rem; }
             .order-side-qr-box { border: 2px solid #002060; border-radius: 8px; padding: 6px; text-align: center; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-            .order-side-qr-box img { width: 115px !important; height: 115px !important; max-width: 115px !important; max-height: 115px !important; object-fit: contain; }
+            .order-side-logo-box { border: 2px solid #002060; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #fff; padding: 8px; } .klil-brand { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: flex-end; direction: rtl; } .klil-brand .gw { color: #EC8F56; font-family: 'Arial Black', Heebo, Rubik, 'Segoe UI', Tahoma, sans-serif; font-weight: 900; line-height: 0.78; position: relative; z-index: 10; white-space: nowrap; display: inline-block; font-size: 18.55px; letter-spacing: -0.27px; margin: 0 0 5.93px -13.48px; padding: 2.16px 3.23px; } .klil-brand .logo { height: 62px; width: auto; display: block; flex-shrink: 0; } .order-side-qr-box img { width: 115px !important; height: 115px !important; max-width: 115px !important; max-height: 115px !important; object-fit: contain; }
             table { width: 100%; max-width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 11px; table-layout: auto; }
             th, td { border: 1px solid #333; padding: 4px 3px; text-align: center; word-break: break-word; overflow-wrap: anywhere; }
             th { background-color: #002060; color: #fff; font-size: 11px; }

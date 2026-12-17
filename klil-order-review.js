@@ -29,7 +29,8 @@
             if (!b) return;
             var want = viewLabel();
             if (b.innerHTML !== want) b.innerHTML = want;
-            if (b.getAttribute('onclick') !== 'openOrderReview()') b.setAttribute('onclick', 'openOrderReview()');
+            var fn = typeof window.openOrderFormView === 'function' ? 'openOrderFormView()' : 'openOrderReview()';
+            if (b.getAttribute('onclick') !== fn) b.setAttribute('onclick', fn);
         });
     }
 
@@ -38,6 +39,8 @@
         '#klilReviewOverlay .krv-box{background:#fff;border-radius:14px;width:100%;max-width:980px;max-height:94vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.3);direction:rtl}' +
         '#klilReviewOverlay .krv-head{background:#002060;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px}' +
         '#klilReviewOverlay .krv-head b{font-size:1.08rem}' +
+        '#klilReviewOverlay .krv-brand{display:flex;align-items:flex-end;direction:rtl;background:#fff;border-radius:6px;padding:3px 6px}#klilReviewOverlay .krv-brand img{height:30px;width:auto;display:block}' +
+        '#klilReviewOverlay .krv-gw{color:#EC8F56;font-family:"Arial Black",Heebo,Tahoma,sans-serif;font-weight:900;font-size:10px;line-height:.8;margin:0 0 3px -6px;position:relative}' +
         '#klilReviewOverlay .krv-x{background:transparent;border:none;color:#fff;font-size:1.3rem;cursor:pointer}' +
         '#klilReviewOverlay .krv-body{overflow-y:auto;padding:10px 14px;background:#f8fafc;flex:1}' +
         '#klilReviewOverlay .krv-line{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-bottom:8px;display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:center}' +
@@ -146,6 +149,10 @@
         if (ov) ov.remove();
         document.body.style.overflow = '';
         syncSidebar();
+        if (window.__krvBackToForm) {
+            window.__krvBackToForm = false;
+            if (cart().length && typeof window.openOrderFormView === 'function') window.openOrderFormView();
+        }
     }
 
     window.openOrderReview = function () {
@@ -158,10 +165,10 @@
         var ov = document.createElement('div');
         ov.id = 'klilReviewOverlay';
         ov.innerHTML = '<div class="krv-box" role="dialog" aria-label="צפייה בהזמנה">' +
-            '<div class="krv-head"><b>' + (editingNo() ? '👁️ צפייה בעדכון הזמנה #' + esc(editingNo()) : '👁️ צפייה בהזמנה') + '</b>' +
+            '<div class="krv-head"><span class="krv-brand"><img src="klil-logo-header.png" alt="קליל גולן"><span class="krv-gw">גולן</span></span><b>' + (editingNo() ? '👁️ צפייה בעדכון הזמנה #' + esc(editingNo()) : '👁️ צפייה בהזמנה') + '</b>' +
             '<button type="button" class="krv-x" title="סגור">✕</button></div>' +
             '<div class="krv-body"></div>' +
-            '<div class="krv-foot"><button type="button" class="krv-back">↩️ המשך להזמין</button>' +
+            '<div class="krv-foot"><button type="button" class="krv-back">' + (window.__krvBackToForm ? '✅ חזרה לטופס ההזמנה' : '↩️ המשך להזמין') + '</button>' +
             '<button type="button" class="krv-send">📤 שלח לספק</button></div></div>';
         document.body.appendChild(ov);
         document.body.style.overflow = 'hidden';
@@ -184,6 +191,7 @@
                 if (!cart().length) return;
                 var ovEl = document.getElementById('klilReviewOverlay');
                 if (ovEl) ovEl.remove();
+                window.__krvBackToForm = false;
                 document.body.style.overflow = '';
                 syncSidebar();
                 if (typeof window.placeOrder === 'function') window.placeOrder();
@@ -264,4 +272,138 @@
     document.addEventListener('click', function () { setTimeout(later, 50); }, true);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
     setInterval(later, 2000);
+})();
+
+/* "צפה בהזמנה" = טופס ההזמנה (יורם 17.12): כפתור אחד בסל שבצד פותח את טופס ההזמנה עם הלוגו,
+   ובתחתיתו: עריכה והסרת שורות, המשך להזמין, הדפס / שמור כ-PDF, שלח לספק. למעלה: חזור לחלון הקודם.
+   בסרגל הכחול התחתון: במחשב בלי כפתורי הזמנה (הם בסל שבצד), בטלפון נשאר רק "צפה בהזמנה".
+   להחזרה: למחוק את הקטע הזה. */
+(function () {
+    'use strict';
+    function cart() { return (typeof orderCart !== 'undefined' && Array.isArray(orderCart)) ? orderCart : []; }
+    function editingNo() { return (typeof activeEditingOrderNumber !== 'undefined' && activeEditingOrderNumber) ? activeEditingOrderNumber : null; }
+    var st = document.createElement('style');
+    st.id = 'klilOrderFormViewStyle';
+    st.textContent = '' +
+        '#excelModalOverlay.krv-form .excel-modal-footer,#excelModalOverlay.krv-form #btnExcelHeaderBack{display:none!important}' +
+        '#krvFormBack{background:#475569;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-weight:bold;cursor:pointer;font-size:.9rem;white-space:nowrap}' +
+        '#krvFormBar{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;background:#fff;border-top:1px solid #e2e8f0;direction:rtl}' +
+        '#krvFormBar button{flex:1;min-width:140px;border:none;border-radius:9px;padding:11px;font-weight:bold;font-size:.95rem;cursor:pointer}' +
+        '#krvFormBar .kf-edit{background:#e0f2fe;color:#002060}#krvFormBar .kf-back{background:#e2e8f0;color:#0f172a}' +
+        '#krvFormBar .kf-print{background:#fff;color:#002060;border:2px solid #002060}#krvFormBar .kf-send{background:#002060;color:#fff}' +
+        '@media (max-width:600px){#krvFormBar button{min-width:calc(50% - 8px);flex:1 1 calc(50% - 8px);padding:10px 6px;font-size:.88rem}}' +
+        '.footer-bar #btnShowExcel{display:none!important}' +
+        '@media (min-width:769px){.footer-bar #btnPlaceOrder{display:none!important}}';
+    (document.head || document.documentElement).appendChild(st);
+
+    var opening = false;
+    function cleanup() {
+        var ov = document.getElementById('excelModalOverlay');
+        if (ov) ov.classList.remove('krv-form');
+        ['krvFormBack', 'krvFormBar'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); });
+    }
+    function closeForm() {
+        if (typeof window.closeExcelModal === 'function') window.closeExcelModal(); else cleanup();
+        cleanup();
+    }
+    function draftOrder() {
+        var base = (typeof getActiveOrSelectedOrderObject === 'function') ? getActiveOrSelectedOrderObject(editingNo()) : {};
+        var ord = Object.assign({}, base || {}, { items: cart() });
+        var n = document.getElementById('orderGeneralNotes');
+        if (n && n.value.trim()) ord.orderNotes = n.value.trim();
+        return ord;
+    }
+    function decorate() {
+        var ov = document.getElementById('excelModalOverlay');
+        if (!ov) return;
+        ov.classList.add('krv-form');
+        ov.style.display = 'flex';
+        var head = ov.querySelector('.excel-modal-header');
+        if (head && !document.getElementById('krvFormBack')) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.id = 'krvFormBack';
+            b.textContent = '🔙 חזור לחלון הקודם';
+            head.insertBefore(b, head.firstChild);
+        }
+        var box = ov.querySelector('.excel-modal');
+        var bar = document.getElementById('krvFormBar');
+        if (box && !bar) { bar = document.createElement('div'); bar.id = 'krvFormBar'; box.appendChild(bar); }
+        if (bar) {
+            var no = editingNo();
+            bar.innerHTML = '<button type="button" class="kf-edit">✏️ עריכה והסרת שורות</button>' +
+                '<button type="button" class="kf-back">↩️ המשך להזמין</button>' +
+                '<button type="button" class="kf-print">🖨️ הדפס / שמור כ-PDF</button>' +
+                '<button type="button" class="kf-send">📤 ' + (no ? 'שלח עדכון הזמנה לספק' : 'שלח לספק') + '</button>';
+        }
+    }
+
+    window.openOrderFormView = function () {
+        if (!cart().length) {
+            if (typeof showToast === 'function') showToast('ההזמנה ריקה. אנא הוסף פריטים לסל קודם.', 'error');
+            return;
+        }
+        if (typeof window.renderOrderFormWithQrIntoModal !== 'function') { if (window.openOrderReview) window.openOrderReview(); return; }
+        opening = true;
+        try { window.renderOrderFormWithQrIntoModal(draftOrder()); } finally { opening = false; }
+        decorate();
+    };
+
+    function printForm() {
+        if (typeof window.klilBuildOrderPrintHtml !== 'function') { if (typeof window.printOrderClean === 'function') window.printOrderClean(); return; }
+        var ord = draftOrder(), no = editingNo();
+        ord.__draftTitle = no ? 'עדכון הזמנה ' + no + ' (טרם נשלח)' : 'טופס הזמנה (טרם נשלחה)';
+        if (!no) ord.orderNumber = '';
+        var html;
+        try { html = window.klilBuildOrderPrintHtml(ord); } catch (e) { console.error('form print', e); return; }
+        var win = window.open('', '_blank', 'width=1000,height=800');
+        if (!win) { alert('נא לאפשר חלונות קופצים (Pop-ups) בדפדפן.'); return; }
+        win.document.open(); win.document.write(html); win.document.close(); win.focus();
+        var done = false;
+        function go() { if (done) return; done = true; win.print(); setTimeout(function () { try { win.close(); } catch (e) {} }, 300); }
+        var imgs = win.document.images, left = imgs.length;
+        if (!left) { setTimeout(go, 300); return; }
+        Array.prototype.forEach.call(imgs, function (im) {
+            if (im.complete) { if (--left === 0) setTimeout(go, 200); }
+            else { im.onload = im.onerror = function () { if (--left === 0) setTimeout(go, 200); }; }
+        });
+        setTimeout(go, 3000);
+    }
+
+    document.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t || !t.closest) return;
+        if (t.closest('#krvFormBack') || t.closest('#krvFormBar .kf-back')) { closeForm(); return; }
+        if (t.closest('#krvFormBar .kf-print')) { printForm(); return; }
+        if (t.closest('#krvFormBar .kf-edit')) {
+            closeForm();
+            window.__krvBackToForm = true;
+            if (typeof window.openOrderReview === 'function') window.openOrderReview();
+            return;
+        }
+        if (t.closest('#krvFormBar .kf-send')) {
+            if (!cart().length) return;
+            closeForm();
+            if (typeof window.placeOrder === 'function') window.placeOrder();
+        }
+    });
+
+    function hook() {
+        var c = window.closeExcelModal;
+        if (typeof c === 'function' && !c.__krvf) {
+            var w = function () { var r = c.apply(this, arguments); cleanup(); return r; };
+            w.__krvf = true;
+            window.closeExcelModal = w;
+        }
+        // כל פתיחה אחרת של חלון הטופס (הזמנה שמורה, מנהל) חוזרת לכפתורים הרגילים
+        var r = window.renderOrderFormWithQrIntoModal;
+        if (typeof r === 'function' && !r.__krvf) {
+            var w2 = function () { if (!opening) cleanup(); return r.apply(this, arguments); };
+            w2.__krvf = true;
+            window.renderOrderFormWithQrIntoModal = w2;
+        }
+    }
+    hook();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook);
+    setTimeout(hook, 1500);
 })();
