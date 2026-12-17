@@ -11089,6 +11089,7 @@ function renderAdminCustomersList() {
                         ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח פריוריטי: <b>${escapeXml(c.accountKey)}</b>` : ''}
                     </div>
                     ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.join(', '))}</b></div>` : ''}
+                    <div style="font-size:0.78rem; color:#002060; font-weight:bold; margin-top:6px;">🏗️ מחירון פרגולות, גדרות ושערים</div>
                     ${hasAnyDefinedPrice(c.prices) ? `
                         <div class="cust-prices-grid-mini">
                             ${KLIL_PRICE_ITEMS_META.filter(m => klilPriceForKey(c.prices, m.key)).map(m => { const pv = klilPriceForKey(c.prices, m.key); return `
@@ -11099,6 +11100,7 @@ function renderAdminCustomersList() {
                             `; }).join('')}
                         </div>
                     ` : `<div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
+                    ${(window.KlilDivisions && KlilDivisions.winCardHtml) ? KlilDivisions.winCardHtml(c) : ''}
                 </div>
             </div>
             <div class="mgr-item-actions" style="display:flex; gap:10px; align-items:stretch; flex-wrap:wrap; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:8px;">

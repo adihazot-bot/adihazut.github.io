@@ -411,14 +411,14 @@
     function codesMeta() {
         return (window.KLIL_PRICE_ITEMS_META || []).filter(function (m) { return m && m.key && m.key !== 'PASS_IMPORT'; });
     }
-    async function openWindowsPrices() {
+    async function openWindowsPrices(preSel) {
         if (!isAdmin()) return;
         await loadWindowsPrices();
         var custs = [];
         try { custs = (typeof customersList !== 'undefined' ? customersList : []).filter(function (c) { return c && c.approved !== false && !c.deleted && rowKeyOf(c); }); } catch (e) {}
         custs.sort(function (a, b) { return String(a.businessName || '').localeCompare(String(b.businessName || ''), 'he'); });
         var ov = document.createElement('div'); ov.className = 'kdiv-ov';
-        var sel = '';
+        var sel = (preSel !== undefined && preSel !== null) ? String(preSel) : '';
         function draw() {
             var isBase = !sel;
             var cur = isBase ? st.winBase : numMap(st.winEdits[sel]);
@@ -498,12 +498,48 @@
         container.appendChild(sec);
     }
 
+
+    // ---------- מחירון חלונות בכרטיס הלקוח (17.12) ----------
+    function winSummaryText(c) {
+        var rk = rowKeyOf(c);
+        var baseN = Object.keys(st.winBase || {}).length;
+        var mineN = rk ? Object.keys(numMap(st.winEdits[rk])).length : 0;
+        var t = mineN ? ('אישי: ' + mineN + ' קודים, השאר מהבסיסי') : 'בסיסי, כמו לכל הלקוחות';
+        if (!baseN) t += ' · המחירון הבסיסי עוד ריק, חלונות יוצגו ב-₪0';
+        return t;
+    }
+    function winCardHtml(c) {
+        if (!c) return '';
+        var rk = rowKeyOf(c);
+        return '<div class="kdiv-wincard" style="margin-top:8px;font-size:0.82rem;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;padding:5px 9px;display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+            '<span>🪟 <b style="color:#002060">מחירון חלונות ודלתות:</b> <span data-kdiv-wsum="' + esc(String(c.id)) + '">' + esc(st.winLoaded ? winSummaryText(c) : 'טוען...') + '</span></span>' +
+            (rk ? '<button type="button" onclick="KlilDivisions.openWindowsPrices(\'' + esc(rk) + '\')" style="background:#002060;color:#fff;border:none;padding:3px 10px;border-radius:6px;font-size:0.76rem;font-weight:bold;cursor:pointer">✏️ שנה ללקוח</button>'
+                : '<span class="kdiv-muted">(ללקוח אין שורת מחירון, לכן הוא מקבל את הבסיסי)</span>') +
+            '</div>';
+    }
+    var winFillBusy = false;
+    async function fillWinSummaries() {
+        var els = document.querySelectorAll('[data-kdiv-wsum]');
+        if (!els.length || winFillBusy) return;
+        winFillBusy = true;
+        try {
+            if (!st.winLoaded) await loadWindowsPrices();
+            var list = (typeof customersList !== 'undefined' ? customersList : []) || [];
+            els.forEach(function (el) {
+                var c = list.filter(function (x) { return x && String(x.id) === el.getAttribute('data-kdiv-wsum'); })[0];
+                var t = c ? (st.winLoaded ? winSummaryText(c) : 'לא נטען') : '';
+                if (el.textContent !== t) el.textContent = t;
+            });
+        } finally { winFillBusy = false; }
+    }
+
     window.KlilDivisions = {
         PERGOLA: P, WINDOWS: W, SERIES: SERIES, label: function (d) { return LABEL[d] || ''; }, docDiv: docDiv, docLabel: docLabel, badgeHtml: badgeHtml,
         profileDiv: profileDiv, itemDiv: itemDiv, cartDiv: cartDiv, isWindowsItem: isWindowsItem,
         windowsBase: windowsBase, customerWindowsPrices: customerWindowsPrices, loadWindowsPrices: loadWindowsPrices,
         formFields: formFields, openMissing: openMissing, openWindowsPrices: openWindowsPrices,
-        quoteLineCheck: quoteLineCheck, quoteProfileAllowed: quoteProfileAllowed, apply: applyFilter, pick: pick
+        quoteLineCheck: quoteLineCheck, quoteProfileAllowed: quoteProfileAllowed, apply: applyFilter, pick: pick,
+        winCardHtml: winCardHtml, fillWinSummaries: fillWinSummaries
     };
 
     function boot() {
@@ -513,6 +549,6 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 300); });
     else setTimeout(boot, 300);
     window.addEventListener('load', function () { setTimeout(function () { wrapAll(); previewDemo(); applyFilter(); }, 800); });
-    setInterval(function () { try { wrapAll(); previewDemo(); applyFilter(); } catch (e) {} }, 1500);
+    setInterval(function () { try { wrapAll(); previewDemo(); applyFilter(); fillWinSummaries(); } catch (e) {} }, 1500);
     setInterval(function () { try { loadWindowsPrices(); } catch (e) {} }, 60000);
 })(window, document);
