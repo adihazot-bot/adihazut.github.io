@@ -3199,23 +3199,6 @@ window.renderMgrProfileList = function() {
         document.querySelectorAll('#mgrItemsListContainer .mgr-item-actions').forEach(actDiv => {
             actDiv.innerHTML = `<span style="font-size:0.8rem; color:#64748b; background:#f1f5f9; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1; font-weight:bold;">🔒 צפייה בלבד (ללא הרשאת עריכת פרופיל)</span>`;
         });
-    } else {
-        document.querySelectorAll('#mgrItemsListContainer .mgr-item-row').forEach(r => {
-            const actDiv = r.querySelector('.mgr-item-actions');
-            const editBtn = actDiv ? actDiv.querySelector('button[onclick*="editProfileById"]') : null;
-            const m = editBtn ? (editBtn.getAttribute('onclick') || '').match(/'([^']+)'/) : null;
-            const pid = m ? m[1] : '';
-            if (pid && actDiv && !actDiv.querySelector('.btn-toggle-orig-new-img')) {
-                const isNew = decisions[pid] !== false;
-                const toggleBtn = document.createElement('button');
-                toggleBtn.type = 'button';
-                toggleBtn.className = 'btn-mgr-edit btn-toggle-orig-new-img';
-                toggleBtn.style.background = isNew ? '#0f766e' : '#d97706';
-                toggleBtn.onclick = function() { toggleProfileOriginalOrNewImage(pid); };
-                toggleBtn.innerHTML = isNew ? '✨ תמונה חדשה (לחץ למקור)' : '🖼️ תמונה מקורית (לחץ לחדשה)';
-                actDiv.insertBefore(toggleBtn, actDiv.firstChild);
-            }
-        });
     }
 };
 
