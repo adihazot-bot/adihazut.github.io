@@ -6232,7 +6232,17 @@ function injectCustomerAuthUI() {
             }
             const brandTop = document.createElement('div');
             brandTop.className = 'header-brand-top';
-            if (imgEl) brandTop.appendChild(imgEl);
+            if (imgEl) {
+                // "גולן" בכתום, על אותו קו תחתון של הלוגו ובגודל יחסי, כמו בשאר הלוגואים באתר (יורם 17.12)
+                const brandEl = document.createElement('span');
+                brandEl.className = 'hdr-gw-brand';
+                const gwEl = document.createElement('span');
+                gwEl.className = 'hdr-gw';
+                gwEl.textContent = 'גולן';
+                brandEl.appendChild(gwEl);
+                brandEl.appendChild(imgEl);
+                brandTop.appendChild(brandEl);
+            }
             if (h1El) brandTop.appendChild(h1El);
             mainHdr.insertBefore(brandTop, mainHdr.firstChild);
         }
