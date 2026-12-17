@@ -438,12 +438,12 @@
         }
         if (typeof window.resetMgrForm === 'function' && !window.resetMgrForm.__kdiv) {
             var o5 = window.resetMgrForm;
-            var w5 = function () { var r = o5.apply(this, arguments); ensureFormFields(); setFormFields(P, ''); return r; };
+            var w5 = function () { var r = o5.apply(this, arguments); ensureFormFields(); setFormFields(P, ''); seriesNote(); return r; };
             w5.__kdiv = true; window.resetMgrForm = w5;
         }
         if (typeof window.editProfileById === 'function' && !window.editProfileById.__kdiv) {
             var o6 = window.editProfileById;
-            var w6 = function (id) { var r = o6.apply(this, arguments); ensureFormFields(); var pd = profileDiv(id); setFormFields(pd.division, pd.series); return r; };
+            var w6 = function (id) { var r = o6.apply(this, arguments); ensureFormFields(); var pd = profileDiv(id); setFormFields(pd.division, pd.series); seriesNote(); try { var t = document.getElementById('mgrFormTitle'), no = profileNo(id); if (t && no !== String(id)) t.textContent = t.textContent.replace('#' + id, '#' + no); } catch (e) {} return r; };
             w6.__kdiv = true; window.editProfileById = w6;
         }
         if (typeof window.saveProfileFromForm === 'function' && !window.saveProfileFromForm.__kdiv) {
@@ -470,7 +470,46 @@
         f2.innerHTML = '<label>סדרה (סיסטמות)</label><select id="mgrFieldSeries">' + SERIES.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.label) + '</option>'; }).join('') + '</select>';
         host.insertAdjacentElement('afterend', f1);
         f1.insertAdjacentElement('afterend', f2);
-        document.getElementById('mgrFieldDivision').addEventListener('change', function () { f2.style.display = this.value === W ? '' : 'none'; });
+        document.getElementById('mgrFieldDivision').addEventListener('change', function () { f2.style.display = this.value === W ? '' : 'none'; newFormId(); });
+        var sEl = document.getElementById('mgrFieldSeries'); if (sEl) sEl.addEventListener('change', newFormId);
+    }
+    // 17.12: מספר סידורי לפי סדרה (9000: 9001, 9002...). השרת קובע את המספר הסופי ולא ממחזר מספר.
+    function profileNo(id) {
+        var e = editsMap()[String(id)];
+        return (e && e.serialNo) ? String(e.serialNo) : String(id == null ? '' : id);
+    }
+    function nextSeriesNo(ser) {
+        var base = parseInt(ser, 10); if (!(base > 0)) return '';
+        var m = editsMap(), max = base;
+        Object.keys(m).forEach(function (k) {
+            var e = m[k] || {}, n = parseInt(e.serialNo, 10), ki = parseInt(k, 10);
+            if (String(e.series || '') === String(ser) && n > max) max = n;
+            if (ki > base && ki < base + 1000 && ki > max) max = ki;
+        });
+        var next = max + 1;
+        while (rowById(String(next)) || m[String(next)]) next++;
+        return String(next);
+    }
+    // פרופיל חדש בלבד: מספר לפי הסדרה, ובפרגולות המספר הרגיל
+    function newFormId() {
+        var orig = document.getElementById('mgrEditOriginalId'), idEl = document.getElementById('mgrFieldId');
+        if (!idEl || (orig && orig.value)) return;
+        var f = formFields();
+        if (f.division === W) { var n = nextSeriesNo(f.series); if (n) idEl.value = n; }
+        else if (typeof window.getNextProfileId === 'function') idEl.value = window.getNextProfileId();
+        seriesNote();
+    }
+    // בעריכת פרופיל קיים: שורה קטנה עם המספר בסדרה
+    function seriesNote() {
+        var idEl = document.getElementById('mgrFieldId'); if (!idEl) return;
+        var host = idEl.closest('.mgr-field'); if (!host) return;
+        var n = document.getElementById('mgrFieldSerialNote');
+        var orig = (document.getElementById('mgrEditOriginalId') || {}).value || '';
+        var txt = '';
+        if (orig) { var no = profileNo(orig); if (no !== String(orig)) txt = 'המספר בסדרה: ' + no; }
+        if (!txt) { if (n) n.remove(); return; }
+        if (!n) { n = document.createElement('div'); n.id = 'mgrFieldSerialNote'; n.style.cssText = 'font-size:0.85rem;color:#002060;font-weight:bold;margin-top:4px;'; host.appendChild(n); }
+        n.textContent = txt;
     }
     function setFormFields(div, ser) {
         var a = document.getElementById('mgrFieldDivision'), b = document.getElementById('mgrFieldSeries'), w = document.getElementById('mgrFieldSeriesWrap');
@@ -728,10 +767,12 @@
         } finally { winFillBusy = false; }
     }
 
+    window.klilProfileNo = function (id) { try { return profileNo(id); } catch (e) { return String(id == null ? '' : id); } };
     window.KlilDivisions = {
         PERGOLA: P, WINDOWS: W, SERIES: SERIES, label: function (d) { return LABEL[d] || ''; }, docDiv: docDiv, docLabel: docLabel, badgeHtml: badgeHtml,
         profileDiv: profileDiv, itemDiv: itemDiv, cartDiv: cartDiv, isWindowsItem: isWindowsItem,
         current: function () { var e = effective(); return e ? e.division : ''; },
+        profileNo: profileNo, nextSeriesNo: nextSeriesNo,
         windowsBase: windowsBase, customerWindowsPrices: customerWindowsPrices, loadWindowsPrices: loadWindowsPrices,
         formFields: formFields, openMissing: openMissing, openWindowsPrices: openWindowsPrices,
         quoteLineCheck: quoteLineCheck, quoteProfileAllowed: quoteProfileAllowed, apply: applyFilter, pick: pick,
