@@ -3034,7 +3034,7 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
 
             const titleEl = row.querySelector('.item-title');
             if (titleEl) {
-                titleEl.textContent = `${row.dataset.id}. ${row.dataset.desc}`;
+                titleEl.textContent = `${window.klilProfileNo ? window.klilProfileNo(row.dataset.id) : row.dataset.id}. ${row.dataset.desc}`;
             }
             const metaEl = row.querySelector('.item-meta');
             if (metaEl && typeof formatMetaText === 'function') {
@@ -3327,7 +3327,7 @@ window.saveProfileFromForm = async function() {
         editingRow.dataset.cat = newSku;
         editingRow.dataset.weight = newWeight;
         const titleEl = editingRow.querySelector('.item-title');
-        if (titleEl) titleEl.textContent = `${newId}. ${newDesc}`;
+        if (titleEl) titleEl.textContent = `${window.klilProfileNo ? window.klilProfileNo(newId) : newId}. ${newDesc}`;
         const metaEl = editingRow.querySelector('.item-meta');
         if (metaEl) metaEl.innerHTML = formatMetaText(newSku, newWeight);
         const imgEl = editingRow.querySelector('.item-img');
@@ -9349,7 +9349,7 @@ function renderSupplierOrderEditorBody() {
         const id = r.dataset.id || '';
         const desc = r.dataset.desc || '';
         const barcode = getProfileBarcodeCode(id, r.dataset.cat || '');
-        return `<option value="${escapeXml(id)}">${escapeXml(id)}. ${escapeXml(desc)} (${escapeXml(barcode)})</option>`;
+        return `<option value="${escapeXml(id)}">${escapeXml(window.klilProfileNo ? window.klilProfileNo(id) : id)}. ${escapeXml(desc)} (${escapeXml(barcode)})</option>`;
     }).join('');
 
     const rowsHtml = (o.items || []).map((it, idx) => {
