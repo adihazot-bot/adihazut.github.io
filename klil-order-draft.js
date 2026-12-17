@@ -234,6 +234,19 @@
             };
             w1.__kdiv = true; w1.__kdraft = true; window.startBrandNewOrder = w1;
         }
+        // "+ הזמנה חדשה" באזור הלקוח ו"עבור להזמנה" קוראים ל-startOrder: סל ריק + טיוטה שלא נטענה → שואלים קודם
+        var so = window.startOrder;
+        if (typeof so === 'function' && so.__kdiv && !so.__kdraft) {
+            var w0 = function () {
+                var self = this, args = arguments;
+                if (st.loaded && st.draft && !st.owned && !isAdminCtx() && token() && !editingNo() && cart().length === 0) {
+                    ask('start', function () { so.apply(self, args); });
+                    return;
+                }
+                return so.apply(self, args);
+            };
+            w0.__kdiv = true; w0.__kdraft = true; window.startOrder = w0;
+        }
         // "הזמן שוב" / "הוסף להזמנה" ממלאים את הסל: אם יש טיוטה שלא נטענה, שואלים קודם
         var lo = window.loadOrderForEditing;
         if (typeof lo === 'function' && lo.__kdiv && !lo.__kdraft) {
