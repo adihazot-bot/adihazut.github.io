@@ -4975,8 +4975,19 @@ function getNextProfileId() {
         // 1001-1003 נכנסו מחוץ לרצף (14.12.2026): הרצף ממשיך מהמספר הרגיל הגבוה ביותר
         if (!isNaN(n) && n < 1000 && n > maxId) maxId = n;
     });
+    // 17.12 (יורם): הפרופילים 1001-1006 של פרגולות מוצגים כ-173 ואילך. פרופיל חדש ממשיך אחרי המספר המוצג הגבוה ולא חוזר על מספר
+    const used = {};
+    try {
+        const m = (typeof getSavedProfileEditsMap === 'function' ? getSavedProfileEditsMap().edits : null) || {};
+        Object.keys(m).forEach(k => {
+            const e = m[k] || {};
+            if (e.division === 'windows') return;
+            const s = parseInt(e.serialNo, 10);
+            if (s > 0 && s < 1000) { used[s] = 1; if (s > maxId) maxId = s; }
+        });
+    } catch (e) {}
     let next = maxId + 1;
-    while (document.querySelector('.item-row[data-id="' + next + '"]')) next++;
+    while (used[next] || document.querySelector('.item-row[data-id="' + next + '"]')) next++;
     return String(next);
 }
 
