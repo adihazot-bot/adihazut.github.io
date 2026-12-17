@@ -7220,6 +7220,11 @@ window.renderCart = function() {
 
         // עטיפת השורה העליונה (תמונה + שם + כפתור מחיקה) כדי שהפקדים לעריכה ישבו מתחתיהם בצורה נקייה
         const removeBtn = div.querySelector('.btn-remove');
+        if (removeBtn) {
+            // שם השורה לאישור המחיקה השני (במקום ❌)
+            const nm = [item.desc, getProfileBarcodeCode(item.itemId, item.cat), `${item.qty} יח'`, `${item.length} מ'`, item.color].filter(x => x !== undefined && x !== null && String(x).trim() !== '').join(' · ');
+            removeBtn.setAttribute('data-name', nm);
+        }
         const infoWrap = div.firstElementChild;
         if (infoWrap && removeBtn && !div.querySelector('.cart-item-top-row')) {
             const topRow = document.createElement('div');
