@@ -11436,7 +11436,7 @@ function renderSupplierKpiDashboard() {
     });
 
     const cards = [
-        { key: 'open', num: counts.open, label: '📂 פתוחות (לא סופקו)', color: '#b45309' },
+        { key: 'open', num: counts.open, label: '📂 פתוחות', color: '#b45309' },
         { key: 'all', num: counts.all, label: '📋 כל ההזמנות', color: '#002060' },
         ...SUPPLIER_WORKFLOW_STAGES.map(st => ({
             key: st.id,
