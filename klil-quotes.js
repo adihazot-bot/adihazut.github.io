@@ -179,7 +179,8 @@
             });
         }
         if (kind === 'prof') {
-            return getProfiles().filter(function (p) { return hit(p.id + ' ' + p.cat + ' ' + p.desc); }).slice(0, 200).map(function (p) {
+            var KD = window.KlilDivisions, its = (st.edit && st.edit.items) || [];
+            return getProfiles().filter(function (p) { return hit(p.id + ' ' + p.cat + ' ' + p.desc) && (!KD || !KD.quoteLineCheck || KD.quoteLineCheck(its, combo.i, p.id).ok); }).slice(0, 200).map(function (p) {
                 return { value: p.id, html: '<b>' + esc(p.cat) + '</b> ' + esc(p.desc) + ' <span style="color:#94a3b8">#' + esc(p.id) + '</span>' };
             });
         }
@@ -573,7 +574,10 @@
             if (!p) { toast('הפרופיל לא נמצא בקטלוג', 'warning'); render(); return; }
             var prow = document.querySelector('.item-row[data-id="' + String(p.id).replace(/"/g, '') + '"]');
             if (prow && prow.dataset.inactive === '1' && String(it.itemId) !== String(p.id)) { toast('⏸️ פרופיל ' + p.id + ' סומן כלא פעיל. בחר את הפרופיל שנפתח במקומו.', 'warning'); render(); return; }
+            var KD = window.KlilDivisions, dv = (KD && KD.quoteLineCheck) ? KD.quoteLineCheck(st.edit.items, i, p.id) : null;
+            if (dv && !dv.ok) { toast(dv.msg, 'warning'); render(); return; } // תחום אחד בכל הצעה (יורם 17.12)
             it.itemId = p.id; it.cat = p.cat; it.desc = p.desc;
+            if (dv) { it.division = dv.division; it.series = dv.series || ''; }
             var L = lengthsOf(p.id);
             if (L.indexOf(num(it.length)) === -1) it.length = L.indexOf(6) !== -1 ? 6 : L[0];
         } else if (k === 'code') {
