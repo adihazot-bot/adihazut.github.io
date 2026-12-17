@@ -5628,8 +5628,10 @@ window.detectPriceCodeForItem = detectPriceCodeForItem;
 function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
     // מחירון כללי (14.12.2026): מחיר אחד למטר לכל הלקוחות. שורה = מחיר למטר × אורך × כמות
     // קוד שנבחר ידנית בשורה גובר על המחירון הכללי
-    const genPerM = (!item?.codeManual && !skuPriceCodeForItem(item) && window.KlilColors && typeof window.KlilColors.perM === 'function') ? window.KlilColors.perM(item?.itemId || item?.id) : 0;
-    if (genPerM > 0 || (item?.unitType === 'perm' && !item?.priceCode)) {
+    // 17.12: פרופיל חלונות ודלתות לא מתומחר במחירון הכללי של הפרגולות, רק במחירון החלונות
+    const _isWinLine = !!(window.KlilDivisions && window.KlilDivisions.isWindowsItem && window.KlilDivisions.isWindowsItem(item));
+    const genPerM = (!_isWinLine && !item?.codeManual && !skuPriceCodeForItem(item) && window.KlilColors && typeof window.KlilColors.perM === 'function') ? window.KlilColors.perM(item?.itemId || item?.id) : 0;
+    if (!_isWinLine && (genPerM > 0 || (item?.unitType === 'perm' && !item?.priceCode))) {
         let up = Number(item?.customUnitPrice);
         if (!(up > 0)) up = genPerM > 0 ? genPerM : (Number(item?.unitPrice) || 0);
         const gq = Number(item?.qty) || 0, gl = Number(item?.length) || 6;
@@ -6633,19 +6635,15 @@ function setFavoritesFilterMode(onlyFavs) {
 // חיפוש חכם ומדורג: קודם כל פרופילים/מק"טים שמתחילים במספר המבוקש (כולל קידומת FG),
 // אחר כך מידה ראשית בתיאור, ורק בסוף נתונים משניים בתעודת הזהות (כמו KGP1001)
 // =========================================================
-let _catalogHomeSectionsInitialized = false;
+// 17.12: כל שורה שנוספה אחרי הטעינה (למשל סדרת חלונות 9000) מקבלת בית, כדי שלא תיעלם אחרי חיפוש
+let _catalogHomeNextIdx = 0;
 function ensureCatalogRowsHomeMetadata() {
-    if (_catalogHomeSectionsInitialized) return;
-    let idx = 0;
     document.querySelectorAll('.category-section').forEach(sec => {
         sec.querySelectorAll('.item-row').forEach(row => {
             if (!row._homeSection) row._homeSection = sec;
-            if (row._homeOrderIdx === undefined) row._homeOrderIdx = idx++;
+            if (row._homeOrderIdx === undefined) row._homeOrderIdx = _catalogHomeNextIdx++;
         });
     });
-    if (idx > 0) {
-        _catalogHomeSectionsInitialized = true;
-    }
 }
 
 function restoreCatalogRowsToHomeSections() {

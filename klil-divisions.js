@@ -133,7 +133,8 @@
         renderBar(eff, anyVisible);
     }
     function renderBar(eff, anyVisible) {
-        var wrap = document.querySelector('#main-app .main-content-wrapper');
+        // 17.12: הפס יושב בראש עמודת הקטלוג, לא כתא נוסף ברשת (אחרת הקטלוג נדחק לעמודה הצרה)
+        var wrap = document.querySelector('#main-app .main-content-wrapper > .container');
         if (!wrap) return;
         var bar = document.getElementById('kdivBar');
         if (!eff) { if (bar) bar.remove(); var e0 = document.getElementById('kdivEmpty'); if (e0) e0.remove(); return; }
@@ -285,6 +286,16 @@
                 return r;
             };
             w4.__kdiv = true; window.addToCart = w4;
+        }
+        // 17.12: "המחירון שלי" מציג את מחירון התחום שבו נמצאים. בחלונות ודלתות: מחירון החלונות בלבד
+        if (typeof window.openMyPriceListModal === 'function' && !window.openMyPriceListModal.__kdiv) {
+            var o8 = window.openMyPriceListModal;
+            var w8 = function (explicitCustId) {
+                var eff = effective();
+                if (eff && eff.division === W) return openWindowsMyPrices(explicitCustId);
+                return o8.apply(this, arguments);
+            };
+            w8.__kdiv = true; window.openMyPriceListModal = w8;
         }
         if (typeof window.resetMgrForm === 'function' && !window.resetMgrForm.__kdiv) {
             var o5 = window.resetMgrForm;
@@ -459,6 +470,47 @@
             } else toast('השמירה לא הצליחה' + (r && r.reason === 'auth' ? ': צריך להתחבר מחדש כמנהל.' : '. נסה שוב.'), 'error');
         });
         draw();
+        document.body.appendChild(ov);
+    }
+
+    // ---------- "המחירון שלי" בעולם החלונות (17.12) ----------
+    function findCust(explicitCustId) {
+        var list = [];
+        try { if (typeof loadCustomersData === 'function') loadCustomersData(); list = (typeof customersList !== 'undefined' ? customersList : []) || []; } catch (e) {}
+        var c = null;
+        if (explicitCustId) c = list.filter(function (x) { return x && String(x.id) === String(explicitCustId); })[0] || null;
+        if (!c) { try { if (typeof getPricingCustomerForActiveOrder === 'function') c = getPricingCustomerForActiveOrder(null); } catch (e) {} }
+        if (!c) {
+            try {
+                var me = (typeof currentLoggedCustomer !== 'undefined') ? currentLoggedCustomer : null;
+                if (me && !me.isAdmin) c = list.filter(function (x) { return x && String(x.id) === String(me.id); })[0] || me;
+            } catch (e) {}
+        }
+        return c;
+    }
+    async function openWindowsMyPrices(explicitCustId) {
+        var cust = findCust(explicitCustId);
+        if (!cust) { toast('אנא התחבר כלקוח כדי לצפות במחירון האישי שלך.', 'info'); return; }
+        if (!st.winLoaded) await loadWindowsPrices();
+        var mine = numMap(customerWindowsPrices(cust)), base = numMap(windowsBase());
+        var unit = function (m) { try { if (typeof klilUnitText === 'function') return klilUnitText(m); } catch (e) {} return m.unitType === 'unit6m' ? 'ליחידת 6 מ׳' : (m.unitType === 'perm' ? 'למטר' : 'לק״ג'); };
+        var rows = codesMeta().map(function (m) {
+            var v = mine[m.key] !== undefined ? mine[m.key] : base[m.key];
+            var ok = v !== undefined && isFinite(Number(v));
+            return '<tr><td><b>' + esc(m.code || m.key) + '</b></td><td>' + esc(m.label || '') + '</td><td style="text-align:left;font-weight:700;color:' + (ok ? '#15803d' : '#94a3b8') + '">' +
+                (ok ? Number(v).toFixed(2) + ' ₪ <span class="kdiv-muted">' + esc(unit(m)) + '</span>' : 'לא הוגדר') + '</td></tr>';
+        }).join('');
+        var any = Object.keys(mine).length || Object.keys(base).length;
+        var ov = document.createElement('div'); ov.className = 'kdiv-ov';
+        ov.innerHTML = '<div class="kdiv-card" style="max-width:580px"><h3>💰 ' + (isAdmin() ? 'מחירון חלונות ודלתות של הלקוח' : 'המחירון שלי: חלונות ודלתות') + ' · ' + esc(cust.businessName || cust.username || '') + '</h3>' +
+            '<p class="kdiv-sub">אותם קודי צבע כמו בפרגולות, עם מחירים של חלונות ודלתות. המחירים לפני מע״מ.</p>' +
+            (any ? '' : '<p style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:10px;border-radius:9px">⚠️ עדיין לא נקבע מחירון לחלונות ודלתות.</p>') +
+            '<table class="kdiv-tbl"><tr><th>קוד</th><th>תיאור</th><th style="text-align:left">מחיר</th></tr>' + rows + '</table>' +
+            '<div class="kdiv-row" style="margin-top:14px"><button type="button" class="kdiv-pri" data-v="x">סגור</button></div></div>';
+        ov.addEventListener('click', function (ev) {
+            var b = ev.target.closest ? ev.target.closest('button') : null;
+            if (ev.target === ov || (b && b.getAttribute('data-v') === 'x')) closeOv(ov);
+        });
         document.body.appendChild(ov);
     }
 
