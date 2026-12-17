@@ -3534,13 +3534,13 @@ function configureInternalOrderSubmissionButtons() {
     if (btnPlace) {
         btnPlace.innerHTML = activeEditingOrderNumber
             ? `📤 שלח עדכון הזמנה #${activeEditingOrderNumber} לספק`
-            : '📤 שלח הזמנה לספק (וקבל מס׳ הזמנה ו-QR)';
+            : '📤 שלח הזמנה לספק';
         btnPlace.style.backgroundColor = '#002060';
         btnPlace.style.display = 'flex';
     }
     const btnShowExcel = document.getElementById('btnShowExcel');
     if (btnShowExcel) {
-        btnShowExcel.innerHTML = '📊 הצג טופס הזמנה ו-QR';
+        btnShowExcel.innerHTML = '📊 הצג טופס הזמנה';
         btnShowExcel.style.display = orderCart.length > 0 ? 'flex' : 'none';
     }
     const btnWa = document.getElementById('btnShareWhatsApp');
@@ -4380,7 +4380,7 @@ window.openMyPriceListModal = function(explicitCustId = null) {
                 <div>
                     <h3 style="margin:0; font-size:1.05rem;">💰 ${isAdminViewingPrice ? 'צפייה במחירון לקוח (לקריאה ושליחה בלבד)' : 'המחירון שלי'} — ${escapeXml(cust.businessName || cust.username)}</h3>
                     <div style="font-size:0.78rem; color:#bae6fd; margin-top:3px;">
-                        ${cust.accountKey ? 'מפתח פריוריטי: <b>' + escapeXml(cust.accountKey) + '</b>' : ''}
+                        ${cust.accountKey ? 'מפתח לקוח: <b>' + escapeXml(cust.accountKey) + '</b>' : ''}
                         ${cust.companyId ? (cust.accountKey ? ' | ' : '') + 'ח.פ/ע.מ: <b>' + escapeXml(cust.companyId) + '</b>' : ''}
                         ${effDate ? ' | 📅 בתוקף מתאריך: <b>' + escapeXml(effDate) + '</b>' : ''}
                     </div>
@@ -6432,7 +6432,7 @@ async function handleCustomerSelfRegistration() {
         `</div>`,
         false
     );
-    showToast('✅ בקשת ההרשמה נשלחה, נבנה QR לקוח ל-Priority וממתין לאישור הספק!', 'success');
+    showToast('✅ בקשת ההרשמה נשלחה וממתינה לאישור הספק!', 'success');
 
     const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
     if (client) {
@@ -6549,7 +6549,7 @@ function refreshProfileQrBadgesInCatalog() {
         const barcode = getProfileBarcodeCode(id, sku);
         const imgEl = row.querySelector('.item-img');
         if (imgEl) {
-            imgEl.title = 'לחץ להגדלת התמונה וצפייה בתעודת הזהות של הפרופיל + QR';
+            imgEl.title = 'לחץ להגדלת התמונה וצפייה בתעודת הזהות של הפרופיל';
             imgEl.onclick = function(e) {
                 e.stopPropagation();
                 openSingleProfileQrModal(id);
@@ -6575,7 +6575,7 @@ function refreshProfileQrBadgesInCatalog() {
             };
             details.appendChild(qrBtn);
         }
-        qrBtn.innerHTML = `📱 QR פרופיל: <b>${escapeXml(barcode)}</b>`;
+        qrBtn.innerHTML = `🪪 תעודת זהות: <b>${escapeXml(barcode)}</b>`;
     });
 }
 
@@ -6645,7 +6645,7 @@ function injectFavoritesAndNotesAndInlineOrdersUI() {
             <textarea id="orderGeneralNotes" placeholder="כתוב הערה שתופיע לספק במאגר ההזמנות (למשל: דחוף ליום ג', פרויקט הרצליה)..."></textarea>
             <div id="liveCartQrPreviewWrap" style="display:none; margin-top:8px; background:#fff; border:1.5px solid #002060; border-radius:8px; padding:8px; text-align:center;"></div>
             <div style="display:grid; grid-template-columns: 1fr; gap:6px; margin-top:8px;">
-                <button type="button" id="btnSidebarSubmitOrder" onclick="placeOrder()" style="background:#002060; color:#fff; border:none; padding:10px; border-radius:8px; font-weight:bold; font-size:0.94rem; cursor:pointer; width:100%;">📤 שלח הזמנה לספק (וקבל מס' הזמנה ו-QR)</button>
+                <button type="button" id="btnSidebarSubmitOrder" onclick="placeOrder()" style="background:#002060; color:#fff; border:none; padding:10px; border-radius:8px; font-weight:bold; font-size:0.94rem; cursor:pointer; width:100%;">📤 שלח הזמנה לספק</button>
             </div>
         `;
         cartViewWrap.appendChild(notesBox);
@@ -7185,7 +7185,7 @@ window.renderCart = function() {
     if (btnSidebarSubmit) {
         btnSidebarSubmit.innerHTML = activeEditingOrderNumber
             ? `📤 שלח עדכון להזמנה #${activeEditingOrderNumber} לספק`
-            : `📤 שלח הזמנה לספק (וקבל מס' הזמנה ו-QR)`;
+            : `📤 שלח הזמנה לספק`;
     }
 
     // עדכון תצוגת ה-QR החיה של סל ההזמנה בבאנר השמאלי
@@ -8821,7 +8821,7 @@ function openMyOrdersModal() {
         } else if (isAdminAuthenticated) {
             titleSpan.textContent = '📋 כל ההזמנות במאגר הספק (תצוגת מנהל)';
         } else {
-            titleSpan.textContent = '📋 ההזמנות שלי במאגר הספק - חיפוש ומיון לפי מס׳ הזמנה, לקוח או צבע + קוד QR';
+            titleSpan.textContent = '📋 ההזמנות שלי במאגר הספק - חיפוש ומיון לפי מס׳ הזמנה, לקוח או צבע';
         }
     }
     populateCustomerFilterDropdowns(getOrdersForCurrentCustomer());
@@ -9077,8 +9077,7 @@ function renderOrderFormWithQrIntoModal(ord) {
         ['שם העסק:', ord.businessName || '', 'מספר הזמנה:', orderDisplay, 'תאריך הזמנה:', dateStr],
         ['מיקום אספקה:', ord.deliveryLocation || '', 'סטטוס:', ord.status || 'חדשה', 'שייך ללקוח:', ord.clientLabel || ''],
         ['תאריך אספקה (מתי סופק):', delivDate, 'הערות לקוח:', ord.orderNotes || '', 'הערת ספק:', ord.supplierNotes || ''],
-        ['נתוני QR ל-Priority:', fullOrderQrPayload.split(String.fromCharCode(10)).join(' | ').split(String.fromCharCode(13)).join('')],
-        ['מספר', 'תמונה', 'מק״ט / ברקוד QR', 'תיאור פרופיל', 'כמות (יחידות)', 'אורך (מטר)', 'צבע / גוון', 'משקל (ק״ג)', 'קוד מחיר', 'מחיר יח׳/ק״ג (₪)', 'סה״כ שורה (₪)', 'הערה לפרופיל']
+        ['מספר', 'תמונה', 'מק״ט', 'תיאור פרופיל', 'כמות (יחידות)', 'אורך (מטר)', 'צבע / גוון', 'משקל (ק״ג)', 'קוד מחיר', 'מחיר יח׳/ק״ג (₪)', 'סה״כ שורה (₪)', 'הערה לפרופיל']
     ];
 
     (ord.items || []).forEach((item, idx) => {
@@ -9263,7 +9262,7 @@ window.printOrderClean = function() {
     const printWin = window.open('', '_blank', 'width=1000,height=800');
     if (!printWin) { alert('נא לאפשר חלונות קופצים (Pop-ups) בדפדפן.'); return; }
 
-    printWin.document.write('<html dir="rtl" lang="he"><head><title>טופס הזמנה ו-QR ל-Priority - קליל גולן</title>');
+    printWin.document.write('<html dir="rtl" lang="he"><head><title>טופס הזמנה - קליל גולן</title>');
     printWin.document.write(`
         <style>
             @page { size: A4 landscape; margin: 8mm; }
@@ -9480,7 +9479,7 @@ async function saveSupplierEditedOrder() {
 
     const savedOrd = supplierEditingOrderClone;
     closeSupplierOrderEditor();
-    showToast(`✅ השינויים בהזמנה #${savedOrd.orderNumber} נשמרו בהצלחה! (ה-QR עודכן אוטומטית)`, 'success');
+    showToast(`✅ השינויים בהזמנה #${savedOrd.orderNumber} נשמרו בהצלחה!`, 'success');
 
     if (window.KlilSync) await window.KlilSync.pushOrder(savedOrd);
 }
@@ -9550,7 +9549,7 @@ window.placeOrder = async function(skipIncrement = false) {
                    </div>`;
         }
 
-        showToast(`✅ ההזמנה #${submittedOrderNum} נשלחה לספק עם קוד QR והסל נוקה!`, 'success');
+        showToast(`✅ ההזמנה #${submittedOrderNum} נשלחה לספק והסל נוקה!`, 'success');
     }
 };
 
@@ -9610,7 +9609,7 @@ function injectAdminTabsForCustomersAndOrders() {
     ordersBtn.id = 'mgrTabOrdersBtn';
     ordersBtn.className = 'mgr-tab-btn';
     ordersBtn.onclick = () => switchMgrTab('orders');
-    ordersBtn.innerHTML = '📦 מרכז ניהול הזמנות ו-QR ל-Priority';
+    ordersBtn.innerHTML = '📦 מרכז ניהול הזמנות';
 
     const custBtn = document.createElement('button');
     custBtn.type = 'button';
@@ -9887,7 +9886,7 @@ function injectAdminTabsForCustomersAndOrders() {
                     <h4 style="margin:0; color:#002060; font-size:1.05rem;">📋 מחירוני לקוחות: חיפוש, צפייה ועריכה (<span id="adminPricesTableCount">0</span>)</h4>
                     <div style="font-size:0.8rem; color:#475569; margin-top:2px;">כל המחירונים זמינים כאן ישירות לצפייה ועריכה גם בבדיקה מקומית על המחשב וגם באתר.</div>
                 </div>
-                <input type="text" id="adminPricesTableSearchInput" placeholder="🔍 חפש לקוח לפי שם, מפתח פריוריטי, ח.פ או טלפון..." oninput="renderAdminPricesControlTable()" style="flex:1; min-width:240px; max-width:380px; padding:8px 12px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem;">
+                <input type="text" id="adminPricesTableSearchInput" placeholder="🔍 חפש לקוח לפי שם, מפתח לקוח, ח.פ או טלפון..." oninput="renderAdminPricesControlTable()" style="flex:1; min-width:240px; max-width:380px; padding:8px 12px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem;">
             </div>
             <div id="adminPricesTableContainer" style="overflow-x:auto; max-height:480px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:8px;"></div>
         </div>
@@ -10969,7 +10968,7 @@ async function saveCustomerFromAdmin() {
     if (attachBase && savedCust && hasAnyDefinedPrice(savedCust.prices)) {
         pushAllPricesToFirebaseControl();
     }
-    showToast(`✅ פרטי הלקוח "${bName}", קוד ה-QR ל-Priority${attachBase ? ' ומחירון הבסיס' : ''} נשמרו בהצלחה!`, 'success');
+    showToast(`✅ פרטי הלקוח "${bName}"${attachBase ? ' ומחירון הבסיס' : ''} נשמרו בהצלחה!`, 'success');
 }
 
 async function approveCustomerRegistration(custId) {
@@ -11050,7 +11049,7 @@ function deleteCustomerInAdmin(custId) {
                     <div>🏢 <b>שם העסק:</b> ${escapeXml(c.businessName || '')}</div>
                     <div>👤 <b>איש קשר:</b> ${escapeXml(c.contactName || '-')}</div>
                     <div>📞 <b>טלפון / משתמש:</b> ${escapeXml(c.phone || c.username || '-')}</div>
-                    ${c.accountKey ? `<div>🔑 <b>מפתח פריוריטי:</b> ${escapeXml(c.accountKey)}</div>` : ''}
+                    ${c.accountKey ? `<div>🔑 <b>מפתח לקוח:</b> ${escapeXml(c.accountKey)}</div>` : ''}
                 </div>
                 <label style="display:flex; align-items:center; gap:9px; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:9px; padding:10px 12px; cursor:pointer; font-weight:bold; font-size:0.88rem; color:#92400e;">
                     <input type="checkbox" id="confirmDeleteCustomerCheckbox" onchange="document.getElementById('btnConfirmExecuteDeleteCust').disabled = !this.checked; document.getElementById('btnConfirmExecuteDeleteCust').style.opacity = this.checked ? '1' : '0.45'; document.getElementById('btnConfirmExecuteDeleteCust').style.cursor = this.checked ? 'pointer' : 'not-allowed';" style="width:18px; height:18px;">
@@ -11144,7 +11143,7 @@ function renderAdminCustomersList() {
 
         let statusHtml = '<span style="background:#dcfce7; color:#166534; border:1px solid #86efac; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">🟢 מאושר ופעיל</span>';
         if (isPending) {
-            statusHtml = '<span style="background:#fef3c7; color:#92400e; border:1.5px solid #f59e0b; padding:4px 10px; border-radius:8px; font-size:0.84rem; font-weight:bold;">⏳ ממתין לאישור הרשמה (סרוק QR ל-Priority ואשר)</span>';
+            statusHtml = '<span style="background:#fef3c7; color:#92400e; border:1.5px solid #f59e0b; padding:4px 10px; border-radius:8px; font-size:0.84rem; font-weight:bold;">⏳ ממתין לאישור הרשמה</span>';
         } else if (isBlocked) {
             statusHtml = '<span style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">🔴 חסום</span>';
         }
@@ -11169,7 +11168,7 @@ function renderAdminCustomersList() {
                         👤 שם משתמש לכניסה: <b style="color:#002060;">${escapeXml(c.username)}</b>
                         &nbsp;|&nbsp; 🔑 סיסמה רשומה אצלנו: <b style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:5px; border:1px solid #f59e0b; font-size:0.92rem;">${escapeXml(c.password)}</b>
                         &nbsp;|&nbsp; 📦 הזמנות במאגר: <b>${custOrdersCount}</b>
-                        ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח פריוריטי: <b>${escapeXml(c.accountKey)}</b>` : ''}
+                        ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח לקוח: <b>${escapeXml(c.accountKey)}</b>` : ''}
                     </div>
                     ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.join(', '))}</b></div>` : ''}
                     <div style="font-size:0.78rem; color:#002060; font-weight:bold; margin-top:6px;">🏗️ מחירון פרגולות, גדרות ושערים</div>
@@ -11801,7 +11800,7 @@ function renderAdminOrdersRepository() {
 
         const headerInfo = document.createElement('div');
         headerInfo.style.cssText = 'font-size:0.92rem; color:#334155; margin-bottom:10px; font-weight:bold;';
-        headerInfo.innerHTML = `🏢 רשימת כל ההזמנות לפי שמות לקוח (${groupsMap.size} לקוחות פעילים, סה"כ ${baseFiltered.length} הזמנות) — לחץ על לקוח לכניסה להזמנות שלו או לחץ על מס' הזמנה לסריקת QR / הדפסה:`;
+        headerInfo.innerHTML = `🏢 רשימת כל ההזמנות לפי שמות לקוח (${groupsMap.size} לקוחות פעילים, סה"כ ${baseFiltered.length} הזמנות) — לחץ על לקוח לכניסה להזמנות שלו או לחץ על מס' הזמנה להדפסה:`;
         listEl.appendChild(headerInfo);
 
         Array.from(groupsMap.values()).forEach(g => {
