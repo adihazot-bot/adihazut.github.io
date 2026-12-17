@@ -36,7 +36,10 @@
     '#klilLoginArt .kl-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
     '#klilLoginArt .kl-brand{position:absolute;left:6%;top:7%;text-align:right;color:#002060;direction:rtl}' +
     '#klilLoginArt .kl-brand b{display:block;font-size:3.4rem;font-weight:800;letter-spacing:.5px;line-height:1}' +
-    '#klilLoginArt .kl-brand span{display:block;font-size:1.05rem;color:' + GOLD + ';margin-top:10px;letter-spacing:1px}';
+    '#klilLoginArt .kl-brand span{display:block;font-size:1.05rem;color:' + GOLD + ';margin-top:10px;letter-spacing:1px}' +
+    /* short screens (laptops): fit the sign-in panel without scrolling; tall screens unchanged */
+    '@media (min-width:900px) and (max-height:860px){html.klil-login-split #welcome-screen.welcome-screen{padding:3vh 34px 2vh!important}html.klil-login-split #welcome-screen .klil-golan-brand-row{zoom:.8}html.klil-login-split #welcome-screen #klilLoginWelcome{margin-top:5vh}html.klil-login-split #welcome-screen #custAuthCard{zoom:.92}html.klil-login-split #welcome-screen #klilBuildVersionBadge{padding-top:10px}}' +
+    '@media (min-width:900px) and (max-height:720px){html.klil-login-split #welcome-screen .klil-golan-brand-row{zoom:.62}html.klil-login-split #welcome-screen #klilLoginWelcome{margin-top:2vh;zoom:.9}html.klil-login-split #welcome-screen #custAuthCard{zoom:.84}html.klil-login-split #welcome-screen #klilBuildVersionBadge{padding-top:6px}}';
 
   // איור מצויר (SVG, חד בכל גודל): פרגולה מעץ עם תאורה ומאוורר, ואנשים מחייכים מתחתיה.
   /* drawn tiles kept for later: */
