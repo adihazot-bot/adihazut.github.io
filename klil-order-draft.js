@@ -276,11 +276,13 @@
             var id = row.getAttribute('data-id');
             var go = row.querySelector('.kda-go');
             if (go) go.onclick = function () { close(); resume(id); };
-            row.querySelector('.kda-del').onclick = function () {
-                confirmDelete(id, function () {
-                    removeDraft(id);
-                    if (list(div).length) showList(div); else close();
-                });
+            var del = row.querySelector('.kda-del');
+            // שם ההזמנה לאישור המחיקה הכללי של האתר, כך שיש אישור שני אחד בלבד, עם השם המלא
+            del.setAttribute('data-name', draftName(findDraft(id)));
+            del.onclick = function () {
+                function doDel() { removeDraft(id); if (list(div).length) showList(div); else close(); }
+                // האישור הכללי כבר שאל (ולחץ בשמנו): מוחקים. בלי האישור הכללי: שואלים כאן.
+                if (del.__klilDelOk) doDel(); else confirmDelete(id, doDel);
             };
         });
         var nw = w.querySelector('.kda-new');
