@@ -76,7 +76,7 @@
         '#kdivBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f1f5fb;border:1px solid #c9d6ea;border-right:4px solid #c9a227;border-radius:10px;padding:6px 12px;margin:6px 0 8px;font-size:0.95rem;color:#002060}' +
         '#kdivBar .kdiv-ser{font-weight:800;font-size:1.05rem}#kdivBar .kdiv-sw{margin-inline-start:auto;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:700}' +
         '#main-app .category-section.kdiv-wsec > .category-title{display:none!important}' +
-        '.kdiv-btag{display:inline-block;margin-inline-start:10px;background:#fff;color:#002060;font-weight:800;padding:2px 10px;border-radius:999px;font-size:0.85rem;white-space:nowrap}' +
+        '.kdiv-btag{display:inline-block;margin-inline-end:10px;background:#fff;color:#002060;font-weight:800;padding:2px 10px;border-radius:999px;font-size:0.85rem;white-space:nowrap}' +
         '#main-app .category-section .item-row.kdiv-gout{display:none!important}' +
         '.kdiv-groups{display:flex;flex-wrap:wrap;gap:6px}.kdiv-groups button{background:#fff;border:1.5px solid #c9d6ea;color:#002060;border-radius:999px;padding:5px 14px;cursor:pointer;font-weight:700;font-size:0.9rem}' +
         '.kdiv-groups button.on{background:#002060;color:#fff;border-color:#002060}' +
@@ -189,10 +189,10 @@
         var tag = document.getElementById('kdivBannerTag');
         if (!eff || !host) { if (tag) tag.remove(); return; }
         var txt = (eff.division === W ? '🪟 ' : '🏡 ') + LABEL[eff.division] + (eff.division === W && eff.series ? ' · ' + seriesLabel(eff.series) : '');
-        if (!tag || tag.parentNode !== host) {
+        if (!tag || tag.parentNode !== host || host.firstChild !== tag) {
             if (tag) tag.remove();
             tag = document.createElement('span'); tag.id = 'kdivBannerTag'; tag.className = 'kdiv-btag';
-            host.appendChild(tag);
+            host.insertBefore(tag, host.firstChild); // ראשון בשורה, כדי שבטלפון לא ייחתך
         }
         if (tag.textContent !== txt) tag.textContent = txt;
     }
