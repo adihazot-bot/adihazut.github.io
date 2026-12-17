@@ -223,3 +223,45 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
     setTimeout(init, 1500);
 })();
+
+/* הסל בצד (מחשב): גובה הסל נקבע כך שהתחתית שלו, עם "צפה בהזמנה", נשארת מעל הסרגל הכחול התחתון (יורם 17.12) */
+(function () {
+    'use strict';
+    var st = document.createElement('style');
+    st.textContent = '@media (min-width:769px){' +
+        '#cart-section{max-height:var(--klil-cart-max,calc(100vh - 125px)) !important;padding-bottom:12px !important}' +
+        '#cart-section #sidebarCartViewWrap,#cart-section #sidebarOrdersViewWrap{padding-bottom:0 !important}}' +
+        '#klilCartViewBar{position:sticky;bottom:0;z-index:3;background:#fff;padding:8px 0 4px;margin-top:6px;box-shadow:0 -6px 8px -6px rgba(15,23,42,.18)}';
+    document.head.appendChild(st);
+    var raf = 0;
+    function fit() {
+        raf = 0;
+        var cart = document.getElementById('cart-section');
+        if (!cart || window.innerWidth < 769) return;
+        var foot = document.querySelector('.footer-bar');
+        var fh = 0;
+        if (foot) {
+            var r = foot.getBoundingClientRect();
+            if (r.height > 0 && getComputedStyle(foot).display !== 'none') fh = Math.max(0, window.innerHeight - r.top);
+        }
+        var top = Math.max(cart.getBoundingClientRect().top, 0);
+        var max = Math.max(260, Math.floor(window.innerHeight - top - fh - 12));
+        document.documentElement.style.setProperty('--klil-cart-max', max + 'px');
+    }
+    // הכפתור "צפה בהזמנה" עובר לתחתית הסל ונשאר דבוק לתחתית החלון של הסל, גם כשיש הרבה שורות
+    function pinButton() {
+        var b = document.getElementById('btnSidebarSubmitOrder');
+        var wrap = document.getElementById('sidebarCartViewWrap');
+        if (!b || !wrap) return;
+        var bar = b.parentElement;
+        if (!bar || bar.id === 'klilCartViewBar') return;
+        bar.id = 'klilCartViewBar';
+        wrap.appendChild(bar);
+    }
+    function later() { pinButton(); if (!raf) raf = requestAnimationFrame(fit); }
+    window.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
+    document.addEventListener('click', function () { setTimeout(later, 50); }, true);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
+    setInterval(later, 2000);
+})();
