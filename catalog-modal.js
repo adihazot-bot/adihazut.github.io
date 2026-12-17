@@ -23,10 +23,6 @@
                 </div>
                 <div style="padding:10px 18px; background:#f8fafc; border-bottom:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <input type="text" id="catalogSearchFilter" placeholder="🔍 סנן פרופילים בקטלוג לפי שם, מק״ט או קטגוריה..." oninput="renderCatalogPreviewBody()" style="flex:1; min-width:240px; padding:8px 12px; border:1px solid #002060; border-radius:8px;">
-                    <label style="display:none; align-items:center; gap:6px; font-size:0.88rem; font-weight:bold; color:#002060; cursor:pointer;">
-                        <input type="checkbox" id="catalogShowQrToggle" onchange="renderCatalogPreviewBody()">
-                        <span>הצג קוד QR לכל פרופיל בקטלוג</span>
-                    </label>
                 </div>
                 <div class="mgr-modal-body" id="catalogModalBody" style="flex:1; overflow-y:auto; padding:18px; background:#fff;"></div>
                 <div class="mgr-modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
@@ -53,7 +49,7 @@
         const body = document.getElementById('catalogModalBody');
         if (!body) return;
         const q = (document.getElementById('catalogSearchFilter')?.value || '').toLowerCase().trim();
-        const showQr = document.getElementById('catalogShowQrToggle') ? document.getElementById('catalogShowQrToggle').checked : true;
+        const showQr = false;
 
         let html = '';
         document.querySelectorAll('.category-section').forEach(sec => {

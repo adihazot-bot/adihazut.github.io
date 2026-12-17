@@ -3680,12 +3680,12 @@ if(t){document.documentElement.classList.add('kcp-boot');setTimeout(function(){d
 <div id="singleProfileQrModalOverlay" class="mgr-modal-overlay" onclick="if(event.target===this) closeSingleProfileQrModal()" style="display: none;">
     <div class="mgr-modal" style="width: 94vw; max-width: 720px;">
         <div class="mgr-modal-header" style="background: linear-gradient(90deg, #002060, #1e3a8a);">
-            <span id="singleProfileQrTitle">🪪 תעודת זהות פרופיל, שרטוט מוגדל וקוד QR</span>
+            <span id="singleProfileQrTitle">🪪 תעודת זהות פרופיל</span>
             <button type="button" class="excel-modal-close" onclick="closeSingleProfileQrModal()">✕</button>
         </div>
         <div class="mgr-modal-body" id="singleProfileQrBody" style="text-align:right; padding:20px; background:#f8fafc;"></div>
         <div class="mgr-modal-footer" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-            <button type="button" onclick="printSingleProfileQrLabel()" style="background:#002060; color:#fff; border:none; padding:9px 18px; border-radius:8px; font-weight:bold; cursor:pointer;">🖨️ הדפס תעודת זהות ומדבקת QR לפרופיל</button>
+            <button type="button" onclick="printSingleProfileQrLabel()" style="background:#002060; color:#fff; border:none; padding:9px 18px; border-radius:8px; font-weight:bold; cursor:pointer;">🖨️ הדפס תעודת זהות לפרופיל</button>
             <button type="button" onclick="closeSingleProfileQrModal()" style="background:#475569; color:#fff; border:none; padding:9px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">סגור חלון</button>
         </div>
     </div>
@@ -3837,7 +3837,7 @@ if(t){document.documentElement.classList.add('kcp-boot');setTimeout(function(){d
                             <input type="text" id="mgrFieldDesc" placeholder="לדוגמה: תעלה 80X40X1.4">
                         </div>
                         <div class="mgr-field">
-                            <label>מק״ט / ברקוד לפריוריטי</label>
+                            <label>מק״ט / ברקוד</label>
                             <input type="text" id="mgrFieldSku" placeholder="לדוגמה: KGA6001">
                         </div>
                         <div class="mgr-field">
@@ -5224,7 +5224,7 @@ window.deleteCurrentlyEditedProfile = deleteCurrentlyEditedProfile;
 <script src="supabase-config.js?v=20261209_6"></script>
 <script src="klil-storage.js?v=20261209_6"></script>
 <script src="load-products.js?v=20261209_6"></script>
-<script src="catalog-modal.js?v=20261216_1"></script>
+<script src="catalog-modal.js?v=20261217_noqr"></script>
 <!-- KLIL_AUTH_JS_START -->
 <script src="klil-catalog-data.js?v=20261209_6" defer></script>
 <!-- רשימת צבעים קבועה להזמנה (אפשר עדיין לכתוב צבע אחר). שחור = 9005, לבן = 9016 -->
@@ -5253,7 +5253,7 @@ document.addEventListener('focusin', function (ev) {
 });
 </script>
 <script src="klil-colors.js?v=20261214_2" defer></script>
-<script src="klil-app-core.js?v=20261217_notoggle2" defer></script>
+<script src="klil-app-core.js?v=20261217_noqr" defer></script>
 <script src="klil-order-print.js?v=20261217_div2" defer></script>
 <!-- KLIL_AUTH_JS_END -->
 <script src="klil-sync.js?v=20261216_3" defer></script>
