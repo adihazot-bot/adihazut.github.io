@@ -49,7 +49,7 @@
     function sig(d) {
         if (!d) return '';
         return JSON.stringify([String(d.id || ''), d.desc || '', d.cat || '', String(d.weight || ''), d.catName || '',
-            d.customImgUrl || '', d.customImgData ? String(d.customImgData).length + ':' + String(d.customImgData).slice(-40) : '', !!d.useOrigImg]);
+            d.customImgUrl || '', d.customImgData ? String(d.customImgData).length + ':' + String(d.customImgData).slice(-40) : '', !!d.useOrigImg, d.dimImgUrl || '']);
     }
     async function rpc(name, args) {
         var c = client();

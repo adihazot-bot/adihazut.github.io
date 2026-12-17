@@ -3861,6 +3861,15 @@ if(t){document.documentElement.classList.add('kcp-boot');setTimeout(function(){d
                                 <input type="file" id="mgrFieldImgFile" accept="image/*" onchange="handleMgrImgUpload(this)" style="flex:1;">
                             </div>
                         </div>
+                        <div class="mgr-field">
+                            <label>תמונה עם מידות לתעודת זהות (אופציונלי)</label>
+                            <div style="display:flex; align-items:center; gap:10px;">
+                                <img id="mgrFormDimImgPreview" src="" alt="תמונה עם מידות" style="width:48px; height:48px; object-fit:contain; border:1.5px solid #002060; border-radius:8px; background:#fff; padding:2px; flex-shrink:0;">
+                                <input type="file" id="mgrFieldDimImgFile" accept="image/*" style="flex:1;">
+                                <button type="button" id="mgrDimImgClear" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; padding:6px 10px; border-radius:8px; cursor:pointer; flex-shrink:0;">הסר</button>
+                            </div>
+                            <div style="font-size:0.78rem; color:#64748b; margin-top:4px;">בתעודת הזהות תוצג התמונה עם המידות. אם אין, תוצג התמונה הרגילה.</div>
+                        </div>
                     </div>
                     <div style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0;">
                         <button type="button" onclick="switchMgrTab('list')" style="background:#e2e8f0; color:#334155; border:none; padding:10px 18px; border-radius:8px; font-weight:bold; cursor:pointer;">ביטול וחזרה לרשימה</button>
@@ -5244,7 +5253,7 @@ document.addEventListener('focusin', function (ev) {
 });
 </script>
 <script src="klil-colors.js?v=20261214_2" defer></script>
-<script src="klil-app-core.js?v=20261217_div6" defer></script>
+<script src="klil-app-core.js?v=20261217_dim1" defer></script>
 <script src="klil-order-print.js?v=20261217_div2" defer></script>
 <!-- KLIL_AUTH_JS_END -->
 <script src="klil-sync.js?v=20261216_3" defer></script>
@@ -5254,7 +5263,7 @@ document.addEventListener('focusin', function (ev) {
 <script src="klil-quotes.js?v=20261217_div2" defer></script>
 <script src="klil-paint.js?v=20261215_7" defer></script>
 <script src="klil-purchase.js?v=20261216_2" defer></script>
-<script src="klil-catalog-sync.js?v=20261213_1" defer></script>
+<script src="klil-catalog-sync.js?v=20261217_dim1" defer></script>
 <script src="klil-admin-nav.js?v=20261217_div1" defer></script>
 <script src="klil-customer-nav.js?v=20261216_3" defer></script>
 <script src="klil-qr-off.js?v=20261216_1" defer></script>
