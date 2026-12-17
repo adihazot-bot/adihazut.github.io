@@ -73,10 +73,12 @@
         '#main-app .item-row.kdiv-out{display:none!important}' +
         'body.kdiv-cust #main-app .item-row[data-kdiv-noweight="1"]{display:none!important}' +
         '#main-app .category-section.kdiv-empty{display:none!important}' +
-        '#kdivBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f1f5fb;border:1px solid #c9d6ea;border-right:4px solid #c9a227;border-radius:10px;padding:8px 14px;margin:8px 0 10px;font-size:0.95rem;color:#002060}' +
-        '#kdivBar b{font-weight:800}#kdivBar button{margin-inline-start:auto;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:700}' +
+        '#kdivBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f1f5fb;border:1px solid #c9d6ea;border-right:4px solid #c9a227;border-radius:10px;padding:6px 12px;margin:6px 0 8px;font-size:0.95rem;color:#002060}' +
+        '#kdivBar .kdiv-ser{font-weight:800;font-size:1.05rem}#kdivBar .kdiv-sw{margin-inline-start:auto;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:700}' +
+        '#main-app .category-section.kdiv-wsec > .category-title{display:none!important}' +
+        '.kdiv-btag{display:inline-block;margin-inline-start:10px;background:#fff;color:#002060;font-weight:800;padding:2px 10px;border-radius:999px;font-size:0.85rem;white-space:nowrap}' +
         '#main-app .category-section .item-row.kdiv-gout{display:none!important}' +
-        '.kdiv-groups{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.kdiv-groups button{background:#fff;border:1.5px solid #c9d6ea;color:#002060;border-radius:999px;padding:5px 14px;cursor:pointer;font-weight:700;font-size:0.9rem}' +
+        '.kdiv-groups{display:flex;flex-wrap:wrap;gap:6px}.kdiv-groups button{background:#fff;border:1.5px solid #c9d6ea;color:#002060;border-radius:999px;padding:5px 14px;cursor:pointer;font-weight:700;font-size:0.9rem}' +
         '.kdiv-groups button.on{background:#002060;color:#fff;border-color:#002060}' +
         '#kdivEmpty{background:#fff7e6;border:1px solid #f0d7a1;border-radius:10px;padding:14px;margin:8px 0;color:#7a5a00;text-align:center}' +
         '.kdiv-ov{position:fixed;inset:0;background:rgba(0,20,60,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px}' +
@@ -142,30 +144,57 @@
             if (has) anyVisible = true;
             if (secs[k].classList.contains('kdiv-empty') === has) secs[k].classList.toggle('kdiv-empty', !has);
         }
-        renderBar(eff, anyVisible);
-        applyGroups(eff);
+        var gh = applyGroups(eff);
+        renderBar(eff, anyVisible, gh);
+        bannerTag(eff);
         updateCount();
     }
-    function renderBar(eff, anyVisible) {
-        // 17.12: הפס יושב בראש עמודת הקטלוג, לא כתא נוסף ברשת (אחרת הקטלוג נדחק לעמודה הצרה)
+    function renderBar(eff, anyVisible, groupsHtml) {
+        // 17.12 (יורם): התחום והסדרה עולים לבאנר הכחול. מתחתיו שורה אחת: שם הסדרה, כפתורי הקבוצות, ו"החלף תחום" בצד שמאל
         var wrap = document.querySelector('#main-app .main-content-wrapper > .container');
         if (!wrap) return;
         var bar = document.getElementById('kdivBar');
         if (!eff) { if (bar) bar.remove(); var e0 = document.getElementById('kdivEmpty'); if (e0) e0.remove(); return; }
-        var txt = 'תחום ההזמנה: <b>' + esc(LABEL[eff.division]) + '</b>' + (eff.division === W && eff.series ? ' · <b>' + esc(seriesLabel(eff.series)) + '</b>' : '') +
-            (isAdmin() ? ' <span style="color:#64748b">(לפי הפרופיל הראשון בסל)</span>' : '');
-        var html = '<span>' + txt + '</span>' + (isAdmin() ? '' : '<button type="button" data-kdiv="switch">החלף תחום</button>');
-        if (!bar) {
-            bar = document.createElement('div'); bar.id = 'kdivBar';
-            wrap.insertBefore(bar, wrap.firstChild);
-            bar.addEventListener('click', function (ev) { if (ev.target && ev.target.getAttribute('data-kdiv') === 'switch') switchDivision(); });
+        var sw = isAdmin() ? '' : '<button type="button" class="kdiv-sw" data-kdiv="switch">החלף תחום</button>';
+        var html = (groupsHtml ? '<b class="kdiv-ser">' + esc(seriesLabel(eff.series)) + '</b><span class="kdiv-groups">' + groupsHtml + '</span>' : '') + sw;
+        if (!html) { if (bar) bar.remove(); }
+        else {
+            if (!bar) {
+                bar = document.createElement('div'); bar.id = 'kdivBar';
+                wrap.insertBefore(bar, wrap.firstChild);
+                bar.addEventListener('click', function (ev) {
+                    var t = ev.target;
+                    if (t && t.getAttribute && t.getAttribute('data-kdiv') === 'switch') return switchDivision();
+                    var btn = t && t.closest ? t.closest('button[data-kgrp]') : null;
+                    if (!btn) return;
+                    st.group = btn.getAttribute('data-kgrp');
+                    var si = document.getElementById('searchInput');
+                    if (si && si.value) { si.value = ''; try { window.filterItems(); } catch (e) {} }
+                    applyFilter();
+                });
+            }
+            if (bar.getAttribute('data-h') !== html) { bar.innerHTML = html; bar.setAttribute('data-h', html); }
         }
-        if (bar.getAttribute('data-h') !== html) { bar.innerHTML = html; bar.setAttribute('data-h', html); }
         var em = document.getElementById('kdivEmpty');
         if (!anyVisible) {
-            if (!em) { em = document.createElement('div'); em.id = 'kdivEmpty'; bar.insertAdjacentElement('afterend', em); }
+            if (!em) { em = document.createElement('div'); em.id = 'kdivEmpty'; if (bar && bar.parentNode) bar.insertAdjacentElement('afterend', em); else wrap.insertBefore(em, wrap.firstChild); }
             em.textContent = 'עדיין אין פרופילים ב' + (eff.division === W ? ('סדרה ' + seriesLabel(eff.series)) : 'תחום הזה') + '. הם יתווספו בקרוב.';
         } else if (em) em.remove();
+    }
+    // התחום (והסדרה) בבאנר הכחול שלמעלה. כללי: כל סדרה חדשה תופיע כאן בלי שינוי קוד
+    function bannerTag(eff) {
+        var banner = document.getElementById('activeOrderStatusBanner');
+        if (!banner) return;
+        var host = banner.firstElementChild;
+        var tag = document.getElementById('kdivBannerTag');
+        if (!eff || !host) { if (tag) tag.remove(); return; }
+        var txt = (eff.division === W ? '🪟 ' : '🏡 ') + LABEL[eff.division] + (eff.division === W && eff.series ? ' · ' + seriesLabel(eff.series) : '');
+        if (!tag || tag.parentNode !== host) {
+            if (tag) tag.remove();
+            tag = document.createElement('span'); tag.id = 'kdivBannerTag'; tag.className = 'kdiv-btag';
+            host.appendChild(tag);
+        }
+        if (tag.textContent !== txt) tag.textContent = txt;
     }
 
     // ---------- בחירת תחום (לקוח) ----------
@@ -223,32 +252,16 @@
             }
             if (r.classList.contains('kdiv-gout') !== gout) r.classList.toggle('kdiv-gout', gout);
         }
-        var bars = document.querySelectorAll('.kdiv-groups');
-        if (!sd) { for (var b = 0; b < bars.length; b++) bars[b].remove(); return; }
+        // כותרת הסדרה בתוך הקטלוג מוסתרת, כי שם הסדרה מופיע בשורת הכפתורים
         var secs = document.querySelectorAll('#main-app .category-section');
         for (var k = 0; k < secs.length; k++) {
-            var sec = secs[k];
-            var has = sec.querySelector('.item-row[data-division="' + W + '"][data-series="' + eff.series + '"]');
-            var bar = sec.querySelector(':scope > .kdiv-groups');
-            if (!has) { if (bar) bar.remove(); continue; }
-            var html = [{ key: 'all', label: 'הכל' }].concat(sd.groups).map(function (g) {
-                return '<button type="button" data-kgrp="' + g.key + '" class="' + (st.group === g.key ? 'on' : '') + '">' + esc(g.label) + ' (' + (counts[g.key] || 0) + ')</button>';
-            }).join('');
-            if (!bar) {
-                bar = document.createElement('div'); bar.className = 'kdiv-groups';
-                var t = sec.querySelector(':scope > .category-title');
-                if (t) t.insertAdjacentElement('afterend', bar); else sec.insertBefore(bar, sec.firstChild);
-                bar.addEventListener('click', function (ev) {
-                    var btn = ev.target.closest ? ev.target.closest('button[data-kgrp]') : null;
-                    if (!btn) return;
-                    st.group = btn.getAttribute('data-kgrp');
-                    var si = document.getElementById('searchInput');
-                    if (si && si.value) { si.value = ''; try { window.filterItems(); } catch (e) {} }
-                    applyFilter();
-                });
-            }
-            if (bar.getAttribute('data-h') !== html) { bar.innerHTML = html; bar.setAttribute('data-h', html); }
+            var on = !!(sd && secs[k].querySelector('.item-row[data-division="' + W + '"][data-series="' + eff.series + '"]'));
+            if (secs[k].classList.contains('kdiv-wsec') !== on) secs[k].classList.toggle('kdiv-wsec', on);
         }
+        if (!sd) return '';
+        return [{ key: 'all', label: 'הכל' }].concat(sd.groups).map(function (g) {
+            return '<button type="button" data-kgrp="' + g.key + '" class="' + (st.group === g.key ? 'on' : '') + '">' + esc(g.label) + ' (' + (counts[g.key] || 0) + ')</button>';
+        }).join('');
     }
     // המונה "כל הפרופילים" סופר רק את התחום והסדרה שבהם נמצאים
     function updateCount() {
@@ -297,6 +310,11 @@
             var of = window.refreshFavoriteStarsUI;
             var wf = function () { var r = of.apply(this, arguments); try { updateCount(); } catch (e) {} return r; };
             wf.__kdiv = true; window.refreshFavoriteStarsUI = wf;
+        }
+        if (typeof window.updateActiveOrderBanner === 'function' && !window.updateActiveOrderBanner.__kdiv) {
+            var ob = window.updateActiveOrderBanner;
+            var wb = function () { var r = ob.apply(this, arguments); try { bannerTag(effective()); } catch (e) {} return r; };
+            wb.__kdiv = true; window.updateActiveOrderBanner = wb;
         }
         wrapCard('buildCustomerModalOrderCardHtml');
         wrapCard('buildCompactSidebarOrderCardHtml');
