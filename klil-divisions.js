@@ -15,9 +15,15 @@
 
     var P = 'pergola', W = 'windows';
     var LABEL = {}; LABEL[P] = 'פרגולות, גדרות ושערים'; LABEL[W] = 'חלונות ודלתות';
-    var SERIES = [{ key: '9000', label: 'קליל 9000' }];
+    // 17.12 (יורם): כפתורי קבוצה לכל סדרה. פרופיל חדש נכנס לקבוצה לפי תחילת התיאור, או לפי שדה group שנשמר בפרופיל
+    var SERIES = [{ key: '9000', label: 'קליל 9000', groups: [
+        { key: 'rails', label: 'מסילות', re: /^(מסיל|מעבר|משקוף)/ },
+        { key: 'sash', label: 'כנפיים', re: /^כנף/ },
+        { key: 'jamb', label: 'מזוזות', re: /^מזוז/ },
+        { key: 'other', label: 'אחרים', re: null }
+    ] }];
     var NO_WEIGHT_OK = ['KGPL7999', 'KGP1312'];
-    var st = { active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
+    var st = { group: 'all', active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
 
     // ---------- עזרים ----------
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -69,6 +75,9 @@
         '#main-app .category-section.kdiv-empty{display:none!important}' +
         '#kdivBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f1f5fb;border:1px solid #c9d6ea;border-right:4px solid #c9a227;border-radius:10px;padding:8px 14px;margin:8px 0 10px;font-size:0.95rem;color:#002060}' +
         '#kdivBar b{font-weight:800}#kdivBar button{margin-inline-start:auto;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:700}' +
+        '#main-app .category-section .item-row.kdiv-gout{display:none!important}' +
+        '.kdiv-groups{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.kdiv-groups button{background:#fff;border:1.5px solid #c9d6ea;color:#002060;border-radius:999px;padding:5px 14px;cursor:pointer;font-weight:700;font-size:0.9rem}' +
+        '.kdiv-groups button.on{background:#002060;color:#fff;border-color:#002060}' +
         '#kdivEmpty{background:#fff7e6;border:1px solid #f0d7a1;border-radius:10px;padding:14px;margin:8px 0;color:#7a5a00;text-align:center}' +
         '.kdiv-ov{position:fixed;inset:0;background:rgba(0,20,60,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px}' +
         '.kdiv-card{background:#fff;border-radius:16px;max-width:560px;width:100%;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.25);direction:rtl;max-height:90vh;overflow:auto}' +
@@ -134,6 +143,8 @@
             if (secs[k].classList.contains('kdiv-empty') === has) secs[k].classList.toggle('kdiv-empty', !has);
         }
         renderBar(eff, anyVisible);
+        applyGroups(eff);
+        updateCount();
     }
     function renderBar(eff, anyVisible) {
         // 17.12: הפס יושב בראש עמודת הקטלוג, לא כתא נוסף ברשת (אחרת הקטלוג נדחק לעמודה הצרה)
@@ -188,7 +199,66 @@
             document.body.appendChild(ov);
         });
     }
-    function setActive(sel) { st.active = sel ? { division: sel.division, series: sel.series || '' } : null; applyFilter(); }
+    // ---------- כפתורי קבוצה בתוך סדרה (מסילות, כנפיים, מזוזות, אחרים) ----------
+    function seriesDef(k) { for (var i = 0; i < SERIES.length; i++) if (SERIES[i].key === k) return SERIES[i]; return null; }
+    function groupOf(row, sd) {
+        var e = editsMap()[String(row.dataset.id || '')];
+        if (e && e.group) return String(e.group);
+        var d = String(row.dataset.desc || '').trim();
+        var g = sd.groups;
+        for (var i = 0; i < g.length; i++) if (g[i].re && g[i].re.test(d)) return g[i].key;
+        return 'other';
+    }
+    function applyGroups(eff) {
+        var sd = (eff && eff.division === W) ? seriesDef(eff.series) : null;
+        var rows = document.querySelectorAll('#main-app .item-row');
+        var counts = { all: 0 };
+        for (var i = 0; i < rows.length; i++) {
+            var r = rows[i], gout = false;
+            if (sd && r.dataset.division === W && (r.dataset.series || '') === eff.series && r.dataset.kdivDemo !== '1') {
+                var g = groupOf(r, sd);
+                if (r.dataset.kgroup !== g) r.dataset.kgroup = g;
+                if (!(!isAdmin() && r.dataset.kdivNoweight === '1')) { counts.all++; counts[g] = (counts[g] || 0) + 1; }
+                if (st.group !== 'all' && g !== st.group) gout = true;
+            }
+            if (r.classList.contains('kdiv-gout') !== gout) r.classList.toggle('kdiv-gout', gout);
+        }
+        var bars = document.querySelectorAll('.kdiv-groups');
+        if (!sd) { for (var b = 0; b < bars.length; b++) bars[b].remove(); return; }
+        var secs = document.querySelectorAll('#main-app .category-section');
+        for (var k = 0; k < secs.length; k++) {
+            var sec = secs[k];
+            var has = sec.querySelector('.item-row[data-division="' + W + '"][data-series="' + eff.series + '"]');
+            var bar = sec.querySelector(':scope > .kdiv-groups');
+            if (!has) { if (bar) bar.remove(); continue; }
+            var html = [{ key: 'all', label: 'הכל' }].concat(sd.groups).map(function (g) {
+                return '<button type="button" data-kgrp="' + g.key + '" class="' + (st.group === g.key ? 'on' : '') + '">' + esc(g.label) + ' (' + (counts[g.key] || 0) + ')</button>';
+            }).join('');
+            if (!bar) {
+                bar = document.createElement('div'); bar.className = 'kdiv-groups';
+                var t = sec.querySelector(':scope > .category-title');
+                if (t) t.insertAdjacentElement('afterend', bar); else sec.insertBefore(bar, sec.firstChild);
+                bar.addEventListener('click', function (ev) {
+                    var btn = ev.target.closest ? ev.target.closest('button[data-kgrp]') : null;
+                    if (!btn) return;
+                    st.group = btn.getAttribute('data-kgrp');
+                    var si = document.getElementById('searchInput');
+                    if (si && si.value) { si.value = ''; try { window.filterItems(); } catch (e) {} }
+                    applyFilter();
+                });
+            }
+            if (bar.getAttribute('data-h') !== html) { bar.innerHTML = html; bar.setAttribute('data-h', html); }
+        }
+    }
+    // המונה "כל הפרופילים" סופר רק את התחום והסדרה שבהם נמצאים
+    function updateCount() {
+        var el = document.getElementById('allProfilesCountBadge');
+        if (!el) return;
+        var n = document.querySelectorAll('.item-row:not(.kdiv-out)').length;
+        if (el.textContent !== String(n)) el.textContent = n;
+    }
+
+    function setActive(sel) { var prev = st.active; if (!sel || !prev || prev.series !== sel.series || prev.division !== sel.division) st.group = 'all'; st.active = sel ? { division: sel.division, series: sel.series || '' } : null; applyFilter(); }
     function switchDivision() {
         if (cart().length) { toast('כדי להחליף תחום צריך קודם לרוקן את הסל. בהזמנה אחת יש תחום אחד.', 'warning'); return; }
         pick().then(function (sel) { if (sel) setActive(sel); });
@@ -223,6 +293,11 @@
     }
 
     function wrapAll() {
+        if (typeof window.refreshFavoriteStarsUI === 'function' && !window.refreshFavoriteStarsUI.__kdiv) {
+            var of = window.refreshFavoriteStarsUI;
+            var wf = function () { var r = of.apply(this, arguments); try { updateCount(); } catch (e) {} return r; };
+            wf.__kdiv = true; window.refreshFavoriteStarsUI = wf;
+        }
         wrapCard('buildCustomerModalOrderCardHtml');
         wrapCard('buildCompactSidebarOrderCardHtml');
         // מנהל שמוסיף פרופיל להזמנה קיימת: אותו תחום בלבד
