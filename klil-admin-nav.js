@@ -517,7 +517,7 @@
     function itemName(b) {
         var own = (b.getAttribute('data-name') || '').trim();
         if (own) return own;
-        var row = b.closest('tr, .item-row, .mgr-item, .mgr-list-item, li, .card, [data-id]');
+        var row = b.closest('tr, .item-row, .cart-item, .mgr-item, .mgr-list-item, li, .card, [data-id]');
         var txt = '';
         if (row) {
             var c = row.cloneNode(true);

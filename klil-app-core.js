@@ -6341,7 +6341,7 @@ function injectCustomerAuthUI() {
         catPill.className = 'global-color-cat-pill';
         colorWrap.appendChild(catPill);
         searchCont.appendChild(colorWrap);
-        if (oldSettingsCard) oldSettingsCard.style.display = 'none';
+        if (oldSettingsCard) oldSettingsCard.style.setProperty('display', 'none', 'important');
         const refreshPill = () => {
             const val = (globalColorInput.value || '').trim() || 'לבן';
             const code = detectPriceCodeForItem({ desc: '', cat: '', weight: 5, qty: 1, length: 6, color: val }, val);
