@@ -8429,6 +8429,9 @@ function renderLargeOrderViewEditModal() {
                         <label style="display:block; font-size:0.78rem; color:#64748b; font-weight:bold;">הערות להזמנה</label>
                         ${locked ? `<div>${escapeXml(o.orderNotes || '-')}</div>` : `<input type="text" value="${escapeXml(o.orderNotes || '')}" oninput="_largeOrderEditDraft.orderNotes = this.value" placeholder="הערות לספק..." style="width:100%; box-sizing:border-box; padding:5px 8px; border:1px solid #94a3b8; border-radius:6px;">`}
                     </div>
+                    <div><label style="display:block; font-size:0.78rem; color:#64748b; font-weight:bold;">אספקה</label><div style="font-weight:bold; color:#0f172a;">${escapeXml(o.deliveredDate || formatIsoDateToDisplay(o.deliveredDateIso || '') || 'טרם סופק')}</div></div>
+                    <div><label style="display:block; font-size:0.78rem; color:#64748b; font-weight:bold;">משקל כולל</label><div style="font-weight:bold; color:#0f172a;">${Number(o.totalWeight || 0).toFixed(1)} ק״ג</div>
+                    </div>
                 </div>
                 <div style="background:#fff; border-radius:10px; border:1px solid #cbd5e1; overflow-x:auto;">
                     <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
@@ -8591,7 +8594,6 @@ function buildCompactSidebarOrderCardHtml(o) {
     const revStr = (o.revision && o.revision > 1) ? ` (עדכון #${o.revision})` : '';
     const colorsStr = getOrderColorsList(o).join(', ');
     const clientStr = o.clientLabel || 'לא צוין';
-    const qrSvgUri = generateQrSvgDataUri(buildOrderPriorityQrPayload(o), 68);
     const notesHtml = o.orderNotes
         ? `<div style="font-size:0.75rem; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 7px; margin-bottom:6px; word-break:break-word;">📝 ${escapeXml(o.orderNotes)}</div>`
         : '';
@@ -8652,42 +8654,26 @@ function buildCompactSidebarOrderCardHtml(o) {
         `;
     }
 
+    // כרטיס הזמנה אחד, בלי כפילויות (יורם 17.12): הפרטים המלאים בתוך "צפה בהזמנה"
+    const oq = escapeXml(o.orderNumber);
+    const justSent = (typeof window.__klilJustSentOrder !== 'undefined' && window.__klilJustSentOrder === o.orderNumber);
     return `
         <div class="sidebar-order-top">
-            <span class="sidebar-order-num">#${escapeXml(o.orderNumber)}${revStr}</span>
+            <span class="sidebar-order-num">#${oq}${revStr}</span>
             <span class="sidebar-order-date">📅 ${escapeXml(shortDate)}</span>
         </div>
-        <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
-            <div style="flex:1;">
-                <div class="sidebar-status-box ${meta.css}" style="margin-bottom:4px;">
-                    ${meta.shortLabel} ${locked ? '🔒 (נעול)' : '🟢 (פתוח לשינוי)'}
-                </div>
-                <div class="sidebar-meta-grid" style="margin-bottom:0;">
-                    <div>👤 <b>לקוח:</b> ${escapeXml(clientStr)}</div>
-                    <div>🎨 <b>צבע:</b> ${escapeXml(colorsStr)}</div>
-                    <div>🚚 <b>אספקה:</b> ${escapeXml(dStr)}</div>
-                    <div>⚖️ <b>משקל:</b> ${Number(o.totalWeight || 0).toFixed(1)} ק״ג</div>
-                </div>
-            </div>
-            <div class="single-profile-admin-qr-section" onclick="openPriorityOrderQrModal('${escapeXml(o.orderNumber)}')" title="לחץ להגדלת QR הזמנה" style="text-align:center; cursor:pointer; background:#fff; border:1.5px solid #002060; border-radius:7px; padding:3px;">
-                <img src="${qrSvgUri}" style="width:58px; height:58px; display:block;">
-                <div style="font-size:0.65rem; font-weight:bold; color:#002060;">QR הזמנה</div>
-            </div>
+        ${justSent ? `<div class="klil-oc-sent">✅ נשלחה לספק עכשיו</div>` : ''}
+        <div class="klil-oc-line">
+            <span class="sidebar-status-box ${meta.css}" style="display:inline-block; margin:0;">${meta.shortLabel}</span>
+            <span class="klil-oc-client">👤 ${escapeXml(clientStr)}</span>
         </div>
-        ${notesHtml}
-        ${!locked ? `
-            <div class="sidebar-actions-grid" style="margin-bottom:5px;">
-                <button type="button" class="sidebar-btn" style="background:#d35400;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">✏️ ערוך הזמנה (חלון רחב)</button>
-                <button type="button" class="sidebar-btn" style="background:#0284c7;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', false)">🛒 טען לסל להוספה</button>
-            </div>
-        ` : `
-            <button type="button" class="sidebar-btn" style="background:#94a3b8; cursor:not-allowed; margin-bottom:5px;" title="ההזמנה בטיפול הספק ולכן נעולה לשינוי">🔒 נעול לשינוי (בטיפול הספק)</button>
-        `}
-        <div class="sidebar-actions-grid">
-            <button type="button" class="sidebar-btn" style="background:#0f766e;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">👁️ צפה בהזמנה</button>
-            <button type="button" class="sidebar-btn" style="background:#217346;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 טופס הזמנה</button>
-            <button type="button" class="sidebar-btn" style="background:#002060; grid-column:span 2;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
+        <div class="sidebar-actions-grid klil-oc-actions">
+            <button type="button" class="sidebar-btn" style="background:#0f766e;" onclick="openLargeOrderViewEditModal('${oq}')">👁️ ${locked ? 'צפה בהזמנה' : 'צפה וערוך'}</button>
+            <button type="button" class="sidebar-btn" style="background:#217346;" onclick="viewOrderInExcelDirectly('${oq}')">📊 טופס / הדפסה</button>
+            ${!locked ? `<button type="button" class="sidebar-btn" style="background:#0284c7;" onclick="loadOrderForEditing('${oq}', false)" title="מוסיף פרופילים לאותה הזמנה">🛒 הוסף להזמנה</button>` : ''}
+            <button type="button" class="sidebar-btn" style="background:#002060;${locked ? ' grid-column:span 2;' : ''}" onclick="loadOrderForEditing('${oq}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
         </div>
+        ${locked ? `<div class="klil-oc-lock">🔒 בטיפול הספק, אי אפשר לשנות</div>` : ''}
         ${inlineEditorHtml}
     `;
 }
@@ -9520,6 +9506,7 @@ window.placeOrder = async function(skipIncrement = false) {
     if (!skipIncrement) {
         await saveOrUpdateOrderInRepository();
         const submittedOrderNum = currentGeneratedOrderNumber || activeEditingOrderNumber || 'KG-1001';
+        window.__klilJustSentOrder = submittedOrderNum;
         const wasUpdate = !!activeEditingOrderNumber;
 
         orderCart = [];
@@ -9540,13 +9527,9 @@ window.placeOrder = async function(skipIncrement = false) {
         const noticeEl = document.getElementById('lastSubmittedOrderNotice');
         if (noticeEl) {
             noticeEl.style.display = 'block';
-            noticeEl.innerHTML = (wasUpdate
-                ? `✅ <b>עדכון ההזמנה #${escapeXml(submittedOrderNum)} נשלח לספק!</b><br>סל ההזמנה נוקה.`
-                : `✅ <b>ההזמנה נשלחה לספק! מספר הזמנה ייחודי: #${escapeXml(submittedOrderNum)}</b><br>סל ההזמנה נוקה.`)
-                + `<div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" onclick="openLargeOrderViewEditModal('${escapeXml(submittedOrderNum)}')" style="background:#002060; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.86rem;">👁️ צפה בהזמנה וערוך (חלון גדול)</button>
-                    <button type="button" onclick="viewOrderInExcelDirectly('${escapeXml(submittedOrderNum)}')" style="background:#217346; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.86rem;">📊 טופס הזמנה / הדפסה</button>
-                   </div>`;
+            noticeEl.innerHTML = wasUpdate
+                ? `✅ <b>עדכון הזמנה #${escapeXml(submittedOrderNum)} נשלח לספק.</b> הסל נוקה.`
+                : `✅ <b>הזמנה #${escapeXml(submittedOrderNum)} נשלחה לספק.</b> הסל נוקה.`;
         }
 
         showToast(`✅ ההזמנה #${submittedOrderNum} נשלחה לספק והסל נוקה!`, 'success');
