@@ -726,7 +726,6 @@
         windowsBase: windowsBase, customerWindowsPrices: customerWindowsPrices, loadWindowsPrices: loadWindowsPrices,
         formFields: formFields, openMissing: openMissing, openWindowsPrices: openWindowsPrices,
         quoteLineCheck: quoteLineCheck, quoteProfileAllowed: quoteProfileAllowed, apply: applyFilter, pick: pick,
-        current: function () { var e = effective(); return e ? e.division : ''; },
         winCardHtml: winCardHtml, fillWinSummaries: fillWinSummaries
     };
 
