@@ -288,6 +288,19 @@
         if (!el) return;
         var n = document.querySelectorAll('.item-row:not(.kdiv-out)').length;
         if (el.textContent !== String(n)) el.textContent = n;
+        // 17.12 (יורם): המועדפים נספרים רק בתחום שבו הלקוח נמצא. מועדפים של פרגולות לא נספרים בסיסטמות, ולהפך
+        var fb = document.getElementById('favProfilesCountBadge');
+        if (fb && typeof getCurrentUserFavorites === 'function') {
+            var favs = getCurrentUserFavorites() || [], seen = {}, f = 0;
+            var vis = document.querySelectorAll('#main-app .item-row:not(.kdiv-out)');
+            for (var i = 0; i < vis.length; i++) {
+                var id = String(vis[i].dataset.id || '');
+                if (!id || seen[id]) continue;
+                if (!isAdmin() && vis[i].dataset.kdivNoweight === '1') continue;
+                if (favs.indexOf(id) !== -1) { seen[id] = 1; f++; }
+            }
+            if (fb.textContent !== String(f)) fb.textContent = f;
+        }
     }
 
     function setActive(sel) { var prev = st.active; if (!sel || !prev || prev.series !== sel.series || prev.division !== sel.division) st.group = 'all'; st.active = sel ? { division: sel.division, series: sel.series || '' } : null; applyFilter(); }
