@@ -1,0 +1,473 @@
+// =========================================================================
+// klil-divisions.js — שני תחומים באסקור (17.12.2026, לפי החלטות יורם)
+//  * פרגולות, גדרות ושערים (כל הפרופילים הקיימים) / חלונות ודלתות (לפי סדרה: קליל 9000, ובהמשך עוד).
+//  * לקוח: "הזמנה חדשה" שואלת קודם באיזה תחום, ואז מוצגים רק הפרופילים של התחום.
+//  * הזמנה או הצעה הן מתחום אחד בלבד: אי אפשר לערבב.
+//  * מנהל: בלי שאלה; התחום נקבע לפי הפרופיל הראשון בסל או בהצעה.
+//  * כל פרופיל שומר תחום וסדרה (division, series). בלי תחום = פרגולות.
+//  * פרופיל רגיל בלי משקל מוסתר מהלקוח (חוץ מהפלסטיק KGPL7999 והמסרק KGP1312, ומכירה לפי יחידה).
+//  * מחירון חלונות: אותם קודי צבע, מחיר משלו. מחירון בסיסי לכולם + מחירון לכל לקוח.
+// נטען אחרי klil-app-core.js, klil-quotes.js ו-klil-admin-nav.js.
+// =========================================================================
+(function (window, document) {
+    'use strict';
+    if (window.KlilDivisions) return;
+
+    var P = 'pergola', W = 'windows';
+    var LABEL = {}; LABEL[P] = 'פרגולות, גדרות ושערים'; LABEL[W] = 'חלונות ודלתות';
+    var SERIES = [{ key: '9000', label: 'קליל 9000' }];
+    var NO_WEIGHT_OK = ['KGPL7999', 'KGP1312'];
+    var st = { active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
+
+    // ---------- עזרים ----------
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function toast(m, t) { try { if (typeof showToast === 'function') showToast(m, t || 'info'); else alert(m); } catch (e) {} }
+    function isAdmin() { try { return typeof isAdminAuthenticated !== 'undefined' && !!isAdminAuthenticated; } catch (e) { return false; } }
+    function cart() { try { return (typeof orderCart !== 'undefined' && Array.isArray(orderCart)) ? orderCart : []; } catch (e) { return []; } }
+    function editsMap() { try { return (typeof getSavedProfileEditsMap === 'function' ? getSavedProfileEditsMap().edits : null) || {}; } catch (e) { return {}; } }
+    function seriesLabel(k) { for (var i = 0; i < SERIES.length; i++) if (SERIES[i].key === k) return SERIES[i].label; return k ? ('סדרה ' + k) : ''; }
+    function rowById(id) { if (!id) return null; try { return document.querySelector('.item-row[data-id="' + String(id).replace(/"/g, '') + '"]'); } catch (e) { return null; } }
+    function profileDiv(id) {
+        var e = editsMap()[String(id)];
+        if (e && e.division === W) return { division: W, series: String(e.series || '') };
+        var r = rowById(id);
+        if (r && r.dataset.division === W) return { division: W, series: r.dataset.series || '' };
+        return { division: P, series: '' };
+    }
+    function itemDiv(it) {
+        if (!it) return P;
+        if (it.division === W || it.division === P) return it.division;
+        return it.itemId ? profileDiv(it.itemId).division : P;
+    }
+    function cartDiv() {
+        var c = cart();
+        for (var i = 0; i < c.length; i++) if (c[i] && (c[i].itemId || c[i].division)) {
+            var d = itemDiv(c[i]);
+            return { division: d, series: d === W ? String(c[i].series || profileDiv(c[i].itemId).series || '') : '' };
+        }
+        return null;
+    }
+    function weightOk(row) {
+        var raw = String(row.dataset.weight || '');
+        if (parseFloat(raw) > 0) return true;
+        if (/יחידה/.test(raw)) return true; // מכירה לפי יחידה
+        return NO_WEIGHT_OK.indexOf(String(row.dataset.cat || '').trim().toUpperCase()) !== -1;
+    }
+    function imgOk(row) {
+        var img = row.querySelector('.item-img');
+        var src = img ? (img.getAttribute('src') || '') : '';
+        if (!src) return false;
+        try { if (typeof DEFAULT_PROFILE_SVG !== 'undefined' && src === DEFAULT_PROFILE_SVG) return false; } catch (e) {}
+        return true;
+    }
+
+    // ---------- סימון השורות והסינון ----------
+    var css = document.createElement('style');
+    css.textContent =
+        '#main-app .item-row.kdiv-out{display:none!important}' +
+        'body.kdiv-cust #main-app .item-row[data-kdiv-noweight="1"]{display:none!important}' +
+        '#main-app .category-section.kdiv-empty{display:none!important}' +
+        '#kdivBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f1f5fb;border:1px solid #c9d6ea;border-right:4px solid #c9a227;border-radius:10px;padding:8px 14px;margin:8px 0 10px;font-size:0.95rem;color:#002060}' +
+        '#kdivBar b{font-weight:800}#kdivBar button{margin-inline-start:auto;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:700}' +
+        '#kdivEmpty{background:#fff7e6;border:1px solid #f0d7a1;border-radius:10px;padding:14px;margin:8px 0;color:#7a5a00;text-align:center}' +
+        '.kdiv-ov{position:fixed;inset:0;background:rgba(0,20,60,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px}' +
+        '.kdiv-card{background:#fff;border-radius:16px;max-width:560px;width:100%;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.25);direction:rtl;max-height:90vh;overflow:auto}' +
+        '.kdiv-card h3{margin:0 0 4px;color:#002060;font-size:1.25rem}.kdiv-card .kdiv-sub{color:#64748b;margin:0 0 16px;font-size:0.92rem}' +
+        '.kdiv-big{display:block;width:100%;text-align:right;background:#f8fafc;border:2px solid #d5deeb;border-radius:12px;padding:16px 18px;margin:0 0 10px;cursor:pointer;font-size:1.08rem;font-weight:800;color:#002060}' +
+        '.kdiv-big:hover{border-color:#c9a227;background:#fffdf5}.kdiv-big small{display:block;font-weight:500;color:#64748b;font-size:0.85rem;margin-top:3px}' +
+        '.kdiv-row{display:flex;gap:8px;justify-content:flex-start;margin-top:8px}.kdiv-row button{background:#fff;border:1px solid #94a3b8;border-radius:8px;padding:7px 14px;cursor:pointer}' +
+        '.kdiv-row .kdiv-pri{background:#002060;color:#fff;border-color:#002060;font-weight:700}' +
+        '.kdiv-tbl{width:100%;border-collapse:collapse;font-size:0.92rem}.kdiv-tbl th,.kdiv-tbl td{border-bottom:1px solid #e2e8f0;padding:6px 6px;text-align:right}' +
+        '.kdiv-tbl input{width:90px;padding:5px 6px;border:1px solid #cbd5e1;border-radius:6px}.kdiv-tbl .kdiv-muted{color:#94a3b8;font-size:0.82rem}' +
+        '.kdiv-field{display:flex;flex-direction:column;gap:4px}.kdiv-field select{padding:7px;border-radius:8px;border:1px solid #cbd5e1}';
+    (document.head || document.documentElement).appendChild(css);
+
+    function tagRows() {
+        var m = editsMap();
+        var rows = document.querySelectorAll('.item-row');
+        for (var i = 0; i < rows.length; i++) {
+            var r = rows[i], id = r.dataset.id;
+            if (!id || r.dataset.kdivDemo === '1') continue;
+            var e = m[String(id)];
+            var d = (e && e.division === W) ? W : P;
+            var s = (d === W && e && e.series) ? String(e.series) : '';
+            if (r.dataset.division !== d) r.dataset.division = d;
+            if ((r.dataset.series || '') !== s) r.dataset.series = s;
+            var nw = weightOk(r) ? '' : '1';
+            if ((r.dataset.kdivNoweight || '') !== nw) { if (nw) r.dataset.kdivNoweight = nw; else delete r.dataset.kdivNoweight; }
+        }
+    }
+    function effective() {
+        if (isAdmin()) return cartDiv(); // מנהל: לפי הפרופיל הראשון
+        return st.active || cartDiv();
+    }
+    function applyFilter() {
+        tagRows();
+        var body = document.body;
+        if (!body) return;
+        body.classList.toggle('kdiv-cust', !isAdmin());
+        var eff = effective();
+        var rows = document.querySelectorAll('#main-app .item-row');
+        for (var i = 0; i < rows.length; i++) {
+            var r = rows[i], out = false;
+            if (eff) {
+                var d = r.dataset.division || P;
+                if (d !== eff.division) out = true;
+                else if (d === W && eff.series && (r.dataset.series || '') !== eff.series) out = true;
+            } else if (!isAdmin() && r.dataset.division === W) out = true; // לקוח לפני בחירה: רק פרגולות
+            if (r.classList.contains('kdiv-out') !== out) r.classList.toggle('kdiv-out', out);
+        }
+        var secs = document.querySelectorAll('#main-app .category-section');
+        var anyVisible = false;
+        for (var k = 0; k < secs.length; k++) {
+            var has = false, rr = secs[k].querySelectorAll('.item-row');
+            for (var j = 0; j < rr.length; j++) {
+                var x = rr[j];
+                if (x.classList.contains('kdiv-out')) continue;
+                if (!isAdmin() && x.dataset.kdivNoweight === '1') continue;
+                has = true; break;
+            }
+            if (has) anyVisible = true;
+            if (secs[k].classList.contains('kdiv-empty') === has) secs[k].classList.toggle('kdiv-empty', !has);
+        }
+        renderBar(eff, anyVisible);
+    }
+    function renderBar(eff, anyVisible) {
+        var wrap = document.querySelector('#main-app .main-content-wrapper');
+        if (!wrap) return;
+        var bar = document.getElementById('kdivBar');
+        if (!eff) { if (bar) bar.remove(); var e0 = document.getElementById('kdivEmpty'); if (e0) e0.remove(); return; }
+        var txt = 'תחום ההזמנה: <b>' + esc(LABEL[eff.division]) + '</b>' + (eff.division === W && eff.series ? ' · <b>' + esc(seriesLabel(eff.series)) + '</b>' : '') +
+            (isAdmin() ? ' <span style="color:#64748b">(לפי הפרופיל הראשון בסל)</span>' : '');
+        var html = '<span>' + txt + '</span>' + (isAdmin() ? '' : '<button type="button" data-kdiv="switch">החלף תחום</button>');
+        if (!bar) {
+            bar = document.createElement('div'); bar.id = 'kdivBar';
+            wrap.insertBefore(bar, wrap.firstChild);
+            bar.addEventListener('click', function (ev) { if (ev.target && ev.target.getAttribute('data-kdiv') === 'switch') switchDivision(); });
+        }
+        if (bar.getAttribute('data-h') !== html) { bar.innerHTML = html; bar.setAttribute('data-h', html); }
+        var em = document.getElementById('kdivEmpty');
+        if (!anyVisible) {
+            if (!em) { em = document.createElement('div'); em.id = 'kdivEmpty'; bar.insertAdjacentElement('afterend', em); }
+            em.textContent = 'עדיין אין פרופילים ב' + (eff.division === W ? ('סדרה ' + seriesLabel(eff.series)) : 'תחום הזה') + '. הם יתווספו בקרוב.';
+        } else if (em) em.remove();
+    }
+
+    // ---------- בחירת תחום (לקוח) ----------
+    function closeOv(ov) { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }
+    function pick() {
+        return new Promise(function (resolve) {
+            var ov = document.createElement('div'); ov.className = 'kdiv-ov';
+            var done = function (v) { closeOv(ov); resolve(v); };
+            var step1 = function () {
+                ov.innerHTML = '<div class="kdiv-card"><h3>הזמנה חדשה</h3><p class="kdiv-sub">באיזה תחום ההזמנה? בהזמנה אחת אפשר לבחור פרופילים מתחום אחד בלבד.</p>' +
+                    '<button type="button" class="kdiv-big" data-v="' + P + '">' + esc(LABEL[P]) + '<small>הקטלוג הקיים</small></button>' +
+                    '<button type="button" class="kdiv-big" data-v="' + W + '">' + esc(LABEL[W]) + '<small>בחירת סדרה בשלב הבא</small></button>' +
+                    '<div class="kdiv-row"><button type="button" data-v="x">ביטול</button></div></div>';
+            };
+            var step2 = function () {
+                ov.innerHTML = '<div class="kdiv-card"><h3>' + esc(LABEL[W]) + '</h3><p class="kdiv-sub">איזו סדרה?</p>' +
+                    SERIES.map(function (s) { return '<button type="button" class="kdiv-big" data-s="' + esc(s.key) + '">' + esc(s.label) + '</button>'; }).join('') +
+                    '<div class="kdiv-row"><button type="button" data-v="back">חזרה</button><button type="button" data-v="x">ביטול</button></div></div>';
+            };
+            ov.addEventListener('click', function (ev) {
+                var b = ev.target.closest ? ev.target.closest('button') : null;
+                if (!b) { if (ev.target === ov) done(null); return; }
+                var v = b.getAttribute('data-v'), s = b.getAttribute('data-s');
+                if (s) return done({ division: W, series: s });
+                if (v === P) return done({ division: P, series: '' });
+                if (v === W) return step2(); // שלב הסדרה מוצג גם כשיש סדרה אחת, כי יתווספו עוד
+                if (v === 'back') return step1();
+                if (v === 'x') return done(null);
+            });
+            step1();
+            document.body.appendChild(ov);
+        });
+    }
+    function setActive(sel) { st.active = sel ? { division: sel.division, series: sel.series || '' } : null; applyFilter(); }
+    function switchDivision() {
+        if (cart().length) { toast('כדי להחליף תחום צריך קודם לרוקן את הסל. בהזמנה אחת יש תחום אחד.', 'warning'); return; }
+        pick().then(function (sel) { if (sel) setActive(sel); });
+    }
+
+    // ---------- עטיפות ----------
+    function wrapAll() {
+        if (typeof window.startOrder === 'function' && !window.startOrder.__kdiv) {
+            var o1 = window.startOrder;
+            var w1 = function () {
+                var self = this, args = arguments;
+                if (isAdmin()) { st.active = null; var r = o1.apply(self, args); applyFilter(); return r; }
+                var cd = cartDiv();
+                if (cd) { setActive(cd); return o1.apply(self, args); }
+                pick().then(function (sel) { if (!sel) return; st.active = sel; o1.apply(self, args); setActive(sel); });
+            };
+            w1.__kdiv = true; window.startOrder = w1;
+        }
+        if (typeof window.startBrandNewOrder === 'function' && !window.startBrandNewOrder.__kdiv) {
+            var o2 = window.startBrandNewOrder;
+            var w2 = function () {
+                var ws = document.getElementById('welcome-screen');
+                var welcomeShown = !!(ws && ws.style.display !== 'none');
+                st.active = null;
+                var r = o2.apply(this, arguments);
+                if (!welcomeShown && !isAdmin()) pick().then(function (sel) { if (sel) setActive(sel); else applyFilter(); });
+                else applyFilter();
+                return r;
+            };
+            w2.__kdiv = true; window.startBrandNewOrder = w2;
+        }
+        if (typeof window.loadOrderForEditing === 'function' && !window.loadOrderForEditing.__kdiv) {
+            var o3 = window.loadOrderForEditing;
+            var w3 = function () { var r = o3.apply(this, arguments); st.active = cartDiv(); applyFilter(); return r; };
+            w3.__kdiv = true; window.loadOrderForEditing = w3;
+        }
+        if (typeof window.addToCart === 'function' && !window.addToCart.__kdiv) {
+            var o4 = window.addToCart;
+            var w4 = function (row) {
+                if (!row) return o4.apply(this, arguments);
+                if (row.dataset.kdivDemo === '1') { toast('זה פרופיל לדוגמה בתצוגה המקדימה, הוא לא נכנס להזמנה.', 'info'); return; }
+                var pd = { division: row.dataset.division || P, series: row.dataset.series || '' };
+                var cd = cartDiv();
+                if (cd && cd.division !== pd.division) {
+                    toast('אי אפשר לערבב בהזמנה אחת ' + LABEL[cd.division] + ' עם ' + LABEL[pd.division] + '. פותחים הזמנה נפרדת.', 'error');
+                    return;
+                }
+                var n = cart().length;
+                var r = o4.apply(this, arguments);
+                var c = cart();
+                if (c.length > n) { var it = c[c.length - 1]; it.division = pd.division; if (pd.series) it.series = pd.series; }
+                applyFilter();
+                return r;
+            };
+            w4.__kdiv = true; window.addToCart = w4;
+        }
+        if (typeof window.resetMgrForm === 'function' && !window.resetMgrForm.__kdiv) {
+            var o5 = window.resetMgrForm;
+            var w5 = function () { var r = o5.apply(this, arguments); ensureFormFields(); setFormFields(P, ''); return r; };
+            w5.__kdiv = true; window.resetMgrForm = w5;
+        }
+        if (typeof window.editProfileById === 'function' && !window.editProfileById.__kdiv) {
+            var o6 = window.editProfileById;
+            var w6 = function (id) { var r = o6.apply(this, arguments); ensureFormFields(); var pd = profileDiv(id); setFormFields(pd.division, pd.series); return r; };
+            w6.__kdiv = true; window.editProfileById = w6;
+        }
+        if (typeof window.saveProfileFromForm === 'function' && !window.saveProfileFromForm.__kdiv) {
+            var o7 = window.saveProfileFromForm;
+            var w7 = async function () {
+                var id = (document.getElementById('mgrFieldId') || {}).value || '';
+                var r = await o7.apply(this, arguments);
+                if (r !== false) setTimeout(function () { warnMissing(String(id).trim()); }, 300);
+                return r;
+            };
+            w7.__kdiv = true; window.saveProfileFromForm = w7;
+        }
+    }
+
+    // ---------- טופס פרופיל: תחום וסדרה ----------
+    function ensureFormFields() {
+        if (document.getElementById('mgrFieldDivision')) return;
+        var cat = document.getElementById('mgrFieldCategory');
+        var host = cat ? cat.closest('.mgr-field') : null;
+        if (!host) return;
+        var f1 = document.createElement('div'); f1.className = 'mgr-field kdiv-field';
+        f1.innerHTML = '<label>תחום</label><select id="mgrFieldDivision"><option value="' + P + '">' + esc(LABEL[P]) + '</option><option value="' + W + '">' + esc(LABEL[W]) + '</option></select>';
+        var f2 = document.createElement('div'); f2.className = 'mgr-field kdiv-field'; f2.id = 'mgrFieldSeriesWrap';
+        f2.innerHTML = '<label>סדרה (חלונות ודלתות)</label><select id="mgrFieldSeries">' + SERIES.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.label) + '</option>'; }).join('') + '</select>';
+        host.insertAdjacentElement('afterend', f1);
+        f1.insertAdjacentElement('afterend', f2);
+        document.getElementById('mgrFieldDivision').addEventListener('change', function () { f2.style.display = this.value === W ? '' : 'none'; });
+    }
+    function setFormFields(div, ser) {
+        var a = document.getElementById('mgrFieldDivision'), b = document.getElementById('mgrFieldSeries'), w = document.getElementById('mgrFieldSeriesWrap');
+        if (!a) return;
+        a.value = div === W ? W : P;
+        if (b) b.value = ser || SERIES[0].key;
+        if (w) w.style.display = a.value === W ? '' : 'none';
+    }
+    function formFields(prev) {
+        var a = document.getElementById('mgrFieldDivision'), b = document.getElementById('mgrFieldSeries');
+        var d = a ? a.value : ((prev && prev.division) || P);
+        if (d === W) return { division: W, series: b ? b.value : ((prev && prev.series) || SERIES[0].key) };
+        return { division: P, series: '' };
+    }
+    function warnMissing(id) {
+        var r = rowById(id);
+        if (!r) return;
+        var miss = [];
+        if (!weightOk(r)) miss.push('משקל');
+        if (!imgOk(r)) miss.push('תמונה');
+        if (miss.length) toast('⚠️ פרופיל ' + id + ' נשמר, אבל חסר לו ' + miss.join(' ו') + '. ' +
+            (miss.indexOf('משקל') !== -1 ? 'עד שיהיה לו משקל הוא מוסתר מהלקוחות. ' : '') + 'הרשימה ב"פרופילים עם חוסרים".', 'warning');
+    }
+    function openMissing() {
+        tagRows();
+        var rows = document.querySelectorAll('.item-row'), list = [];
+        for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];
+            if (!r.dataset.id || r.dataset.kdivDemo === '1' || r.dataset.inactive === '1') continue;
+            var m = [];
+            if (!weightOk(r)) m.push('משקל');
+            if (!imgOk(r)) m.push('תמונה');
+            if (!String(r.dataset.desc || '').trim()) m.push('תיאור');
+            if (m.length) list.push({ id: r.dataset.id, cat: r.dataset.cat || '', desc: r.dataset.desc || '', div: r.dataset.division || P, miss: m.join(', ') });
+        }
+        var ov = document.createElement('div'); ov.className = 'kdiv-ov';
+        ov.innerHTML = '<div class="kdiv-card" style="max-width:720px"><h3>פרופילים עם חוסרים</h3><p class="kdiv-sub">לכל פרופיל צריך משקל, תיאור ותמונה. פרופיל רגיל בלי משקל מוסתר מהלקוחות עד שמשלימים. הפלסטיק KGPL7999 והמסרק KGP1312 נמכרים למטר וליחידה, ולכן אינם ברשימה.</p>' +
+            (list.length ? '<table class="kdiv-tbl"><tr><th>#</th><th>מק״ט</th><th>תיאור</th><th>תחום</th><th>חסר</th><th></th></tr>' + list.map(function (x) {
+                return '<tr><td>' + esc(x.id) + '</td><td>' + esc(x.cat) + '</td><td>' + esc(x.desc) + '</td><td>' + esc(LABEL[x.div]) + '</td><td style="color:#b45309;font-weight:700">' + esc(x.miss) + '</td>' +
+                    '<td><button type="button" data-edit="' + esc(x.id) + '">עריכה</button></td></tr>';
+            }).join('') + '</table>' : '<p style="color:#166534;font-weight:700">אין פרופילים עם חוסרים.</p>') +
+            '<div class="kdiv-row"><button type="button" class="kdiv-pri" data-v="x">סגור</button></div></div>';
+        ov.addEventListener('click', function (ev) {
+            var b = ev.target.closest ? ev.target.closest('button') : null;
+            if (ev.target === ov || (b && b.getAttribute('data-v') === 'x')) return closeOv(ov);
+            if (b && b.getAttribute('data-edit')) { closeOv(ov); try { window.editProfileById(b.getAttribute('data-edit')); } catch (e) {} }
+        });
+        document.body.appendChild(ov);
+    }
+
+    // ---------- מחירון חלונות ----------
+    function rowKeyOf(c) {
+        if (!c) return '';
+        if (c.priceListRow !== undefined && c.priceListRow !== null && c.priceListRow !== '') return String(c.priceListRow);
+        var id = Number(c.id);
+        return (id >= 1000 && id < 2000) ? String(id - 1000) : '';
+    }
+    function numMap(o) { var out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { var v = o[k]; if (v !== null && v !== '' && isFinite(Number(v))) out[k] = Number(v); }); return out; }
+    function tokens() {
+        var g = function (k) { try { return window.sessionStorage.getItem(k) || window.localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+        return { admin: g('klil_auth_admin_token_v1'), cust: g('klil_auth_cust_token_v1') };
+    }
+    async function rpc(name, args) {
+        if (typeof klilPriceRpc === 'function') return klilPriceRpc(name, args);
+        return null;
+    }
+    async function loadWindowsPrices() {
+        var t = tokens();
+        try {
+            if (isAdmin() && t.admin) {
+                var r = await rpc('klil_prices_admin_get', { p_token: t.admin });
+                if (r && r.ok && r.state) { st.winBase = numMap(r.state.windowsBase); st.winEdits = r.state.windowsEdits || {}; st.winLoaded = true; }
+            } else if (t.cust) {
+                var m = await rpc('klil_windows_prices_mine', { p_token: t.cust });
+                if (m && m.ok) { st.winBase = numMap(m.base); st.winMine = numMap(m.mine); st.winLoaded = true; }
+            }
+        } catch (e) {}
+    }
+    function windowsBase() { return st.winBase || {}; }
+    function customerWindowsPrices(c) {
+        if (!c) return {};
+        if (!isAdmin() && st.winMine) return st.winMine;
+        var rk = rowKeyOf(c);
+        return rk ? numMap(st.winEdits[rk]) : {};
+    }
+    function isWindowsItem(it) { return itemDiv(it) === W; }
+
+    function codesMeta() {
+        return (window.KLIL_PRICE_ITEMS_META || []).filter(function (m) { return m && m.key && m.key !== 'PASS_IMPORT'; });
+    }
+    async function openWindowsPrices() {
+        if (!isAdmin()) return;
+        await loadWindowsPrices();
+        var custs = [];
+        try { custs = (typeof customersList !== 'undefined' ? customersList : []).filter(function (c) { return c && c.approved !== false && !c.deleted && rowKeyOf(c); }); } catch (e) {}
+        custs.sort(function (a, b) { return String(a.businessName || '').localeCompare(String(b.businessName || ''), 'he'); });
+        var ov = document.createElement('div'); ov.className = 'kdiv-ov';
+        var sel = '';
+        function draw() {
+            var isBase = !sel;
+            var cur = isBase ? st.winBase : numMap(st.winEdits[sel]);
+            var cust = isBase ? null : custs.filter(function (c) { return rowKeyOf(c) === sel; })[0];
+            ov.innerHTML = '<div class="kdiv-card" style="max-width:640px"><h3>מחירון חלונות ודלתות</h3>' +
+                '<p class="kdiv-sub">אותם קודי צבע כמו בפרגולות, עם מחיר משלהם לחלונות. ללקוח בלי מחיר לקוד מוצג המחיר הבסיסי.</p>' +
+                '<div class="kdiv-field" style="margin-bottom:12px"><label style="font-weight:700;color:#002060">מחירון של</label><select data-k="who">' +
+                '<option value="">מחירון בסיסי (לכל הלקוחות)</option>' +
+                custs.map(function (c) { var k = rowKeyOf(c); return '<option value="' + esc(k) + '"' + (k === sel ? ' selected' : '') + '>' + esc(c.businessName || c.username || k) + '</option>'; }).join('') +
+                '</select></div>' +
+                '<table class="kdiv-tbl"><tr><th>קוד</th><th>תיאור</th><th>מחיר</th>' + (isBase ? '' : '<th>בסיסי</th>') + '</tr>' +
+                codesMeta().map(function (m) {
+                    var unit = m.unitType === 'unit6m' ? '₪ ליח׳ 6 מ׳' : (m.unitType === 'perm' ? '₪ למ׳' : '₪ לק״ג');
+                    var v = cur[m.key];
+                    return '<tr><td><b>' + esc(m.code || m.key) + '</b></td><td>' + esc(m.label || '') + ' <span class="kdiv-muted">' + unit + '</span></td>' +
+                        '<td><input type="number" step="0.01" min="0" data-code="' + esc(m.key) + '" value="' + (v !== undefined ? esc(v) : '') + '" placeholder="' + (isBase ? '' : 'כמו בסיסי') + '"></td>' +
+                        (isBase ? '' : '<td class="kdiv-muted">' + (st.winBase[m.key] !== undefined ? esc(st.winBase[m.key]) : '—') + '</td>') + '</tr>';
+                }).join('') + '</table>' +
+                (cust ? '' : (isBase && !Object.keys(st.winBase).length ? '<p class="kdiv-muted" style="margin-top:8px">עוד אין מחירון בסיסי לחלונות. עד שימולא, שורת חלונות תצא בלי מחיר.</p>' : '')) +
+                '<div class="kdiv-row" style="margin-top:14px"><button type="button" class="kdiv-pri" data-v="save">שמירה</button><button type="button" data-v="x">סגור</button></div></div>';
+        }
+        ov.addEventListener('change', function (ev) { if (ev.target && ev.target.getAttribute('data-k') === 'who') { sel = ev.target.value; draw(); } });
+        ov.addEventListener('click', async function (ev) {
+            var b = ev.target.closest ? ev.target.closest('button') : null;
+            if (ev.target === ov || (b && b.getAttribute('data-v') === 'x')) return closeOv(ov);
+            if (!b || b.getAttribute('data-v') !== 'save') return;
+            var vals = {};
+            ov.querySelectorAll('input[data-code]').forEach(function (inp) { var v = String(inp.value || '').trim(); if (v !== '' && isFinite(Number(v)) && Number(v) >= 0) vals[inp.getAttribute('data-code')] = Number(v); });
+            var t = tokens();
+            b.disabled = true;
+            var args = sel ? { p_token: t.admin, p_row: sel, p_prices: vals } : { p_token: t.admin, p_base: vals };
+            var r = await rpc('klil_windows_prices_admin_put', args);
+            b.disabled = false;
+            if (r && r.ok) {
+                st.winBase = numMap(r.base); st.winEdits = r.edits || {};
+                toast('✅ מחירון החלונות נשמר' + (sel ? ' ללקוח' : ' (בסיסי לכולם)') + '.', 'success');
+                draw();
+            } else toast('השמירה לא הצליחה' + (r && r.reason === 'auth' ? ': צריך להתחבר מחדש כמנהל.' : '. נסה שוב.'), 'error');
+        });
+        draw();
+        document.body.appendChild(ov);
+    }
+
+    // ---------- הצעות מחיר (מנהל): תחום לפי הפרופיל הראשון ----------
+    function quoteLineCheck(items, i, profileId) {
+        var pd = profileDiv(profileId);
+        for (var k = 0; k < (items || []).length; k++) {
+            if (k === i || !items[k] || !items[k].itemId) continue;
+            var d = itemDiv(items[k]);
+            if (d !== pd.division) return { ok: false, msg: 'אי אפשר לערבב בהצעה אחת ' + LABEL[d] + ' עם ' + LABEL[pd.division] + '. פותחים הצעה נפרדת.' };
+        }
+        return { ok: true, division: pd.division, series: pd.series };
+    }
+    function quoteProfileAllowed(items, profileId) {
+        var first = null;
+        for (var k = 0; k < (items || []).length; k++) if (items[k] && items[k].itemId) { first = itemDiv(items[k]); break; }
+        return !first || profileDiv(profileId).division === first;
+    }
+
+    // ---------- תצוגה מקדימה בלבד: שני פרופילי חלונות לדוגמה ----------
+    function previewDemo() {
+        var host = String(window.location.hostname || '');
+        if (host.indexOf('githack') === -1 && !/[?&]divdemo=1/.test(window.location.search)) return;
+        if (document.querySelector('[data-kdiv-demo="1"]')) return;
+        var container = document.querySelector('.main-content-wrapper .container');
+        var tmpl = document.querySelector('#main-app .item-row');
+        if (!container || !tmpl) return;
+        var sec = document.createElement('div'); sec.className = 'category-section'; sec.id = 'kdiv-demo-sec';
+        sec.innerHTML = '<div class="category-title">קליל 9000 (דוגמה בתצוגה מקדימה)</div>';
+        [['D-02977', '02977', 'דוגמה: מסגרת חלון'], ['D-03477', '03477', 'דוגמה: כנף חלון']].forEach(function (x) {
+            var r = tmpl.cloneNode(true);
+            r.dataset.id = x[0]; r.dataset.cat = x[1]; r.dataset.desc = x[2]; r.dataset.weight = '6';
+            r.dataset.division = W; r.dataset.series = '9000'; r.dataset.kdivDemo = '1';
+            var t = r.querySelector('.item-title'); if (t) t.textContent = x[2];
+            sec.appendChild(r);
+        });
+        container.appendChild(sec);
+    }
+
+    window.KlilDivisions = {
+        PERGOLA: P, WINDOWS: W, SERIES: SERIES, label: function (d) { return LABEL[d] || ''; },
+        profileDiv: profileDiv, itemDiv: itemDiv, cartDiv: cartDiv, isWindowsItem: isWindowsItem,
+        windowsBase: windowsBase, customerWindowsPrices: customerWindowsPrices, loadWindowsPrices: loadWindowsPrices,
+        formFields: formFields, openMissing: openMissing, openWindowsPrices: openWindowsPrices,
+        quoteLineCheck: quoteLineCheck, quoteProfileAllowed: quoteProfileAllowed, apply: applyFilter, pick: pick
+    };
+
+    function boot() {
+        wrapAll(); ensureFormFields(); previewDemo(); applyFilter();
+        loadWindowsPrices();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 300); });
+    else setTimeout(boot, 300);
+    window.addEventListener('load', function () { setTimeout(function () { wrapAll(); previewDemo(); applyFilter(); }, 800); });
+    setInterval(function () { try { wrapAll(); previewDemo(); applyFilter(); } catch (e) {} }, 1500);
+    setInterval(function () { try { loadWindowsPrices(); } catch (e) {} }, 60000);
+})(window, document);

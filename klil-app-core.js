@@ -3347,7 +3347,8 @@ window.saveProfileFromForm = async function() {
         catName: catName,
         useOrigImg: hasNewUploadedFile ? false : !!prevSaved.useOrigImg,
         customImgUrl: uploadedStorageUrl || prevSaved.customImgUrl || '',
-        customImgData: uploadedStorageUrl ? '' : (hasNewUploadedFile ? currentUploadedImgData : (prevSaved.customImgData || ''))
+        customImgData: uploadedStorageUrl ? '' : (hasNewUploadedFile ? currentUploadedImgData : (prevSaved.customImgData || '')),
+        ...((window.KlilDivisions && typeof window.KlilDivisions.formFields === 'function') ? window.KlilDivisions.formFields(prevSaved) : {})
     };
     saveProfileEditsMap(mapObj);
     applySavedProfileEdits();
@@ -5644,7 +5645,10 @@ function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
     if (codeKey === 'RAW_IMPORT') codeKey = 'A00';
     if (codeKey === 'A20') codeKey = 'A01';
     const meta = KLIL_PRICE_ITEMS_META.find(m => m.key === codeKey) || KLIL_PRICE_ITEMS_META[0];
-    const prices = (custObj && custObj.prices) ? normalizePriceKeysObj(custObj.prices) : {};
+    // חלונות ודלתות: מחירון חלונות של הלקוח (אותם קודי צבע, מחיר משלו)
+    const _divWin = !!(window.KlilDivisions && window.KlilDivisions.isWindowsItem && window.KlilDivisions.isWindowsItem(item));
+    const prices = _divWin ? normalizePriceKeysObj(window.KlilDivisions.customerWindowsPrices(custObj))
+        : ((custObj && custObj.prices) ? normalizePriceKeysObj(custObj.prices) : {});
     let unitPrice = Number(item?.customUnitPrice);
     if (!(unitPrice > 0) && Number(item?.unitPrice) > 0) {
         unitPrice = Number(item.unitPrice);
@@ -5657,7 +5661,8 @@ function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
         // אין ללקוח מחיר לקוד: מחיר הבסיס של המחירון (למשל קוד חדש שנוסף)
         if (pVal === null || pVal === undefined || pVal === '' || isNaN(Number(pVal))) {
             try {
-                const base = window.getBasePriceListTemplate ? window.getBasePriceListTemplate() : {};
+                const base = _divWin ? normalizePriceKeysObj(window.KlilDivisions.windowsBase())
+                    : (window.getBasePriceListTemplate ? window.getBasePriceListTemplate() : {});
                 const bv = base ? base[codeKey] : null;
                 if (bv !== null && bv !== undefined && bv !== '' && !isNaN(Number(bv))) pVal = Number(bv);
             } catch (e) {}

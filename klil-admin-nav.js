@@ -23,6 +23,9 @@
                 setTimeout(function () { try { window.KlilInventory.openIssue(); } catch (e) {} }, 150);
             } },
             { key: 'prices', label: 'מחירונים', tab: 'prices' },
+            { key: 'win-prices', label: 'מחירון חלונות ודלתות', tab: 'prices', sub: function () {
+                setTimeout(function () { try { window.KlilDivisions && window.KlilDivisions.openWindowsPrices(); } catch (e) {} }, 120);
+            }, action: true },
             { key: 'analytics', label: 'דוחות מכירה', tab: 'analytics' }
         ] },
         { key: 'purchase', icon: '🚢', title: 'רכש', items: [
@@ -55,6 +58,9 @@
         ] },
         { key: 'catalog', icon: '📐', title: 'קטלוג', items: [
             { key: 'profiles', label: 'פרופילים', tab: 'list' },
+            { key: 'prof-missing', label: 'פרופילים עם חוסרים', tab: 'list', sub: function () {
+                setTimeout(function () { try { window.KlilDivisions && window.KlilDivisions.openMissing(); } catch (e) {} }, 120);
+            }, action: true },
             { key: 'sku', label: 'מקטי ספקים', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('sku'); } }
         ] },
         { key: 'chat', icon: '💬', title: "צ'אט", items: [
