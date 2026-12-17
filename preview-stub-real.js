@@ -71,6 +71,11 @@
     function rpc(name, a) {
         a = a || {};
         switch (name) {
+            case 'klil_banner_list': { var td = new Date().toISOString().slice(0,10); return { ok: true, admin: true, today: td, messages: [
+                { id: 1, body: 'בדיקה 1: הודעה לכל הלקוחות', division: 'all', starts_on: td, ends_on: td, active: true, live: true },
+                { id: 2, body: 'בדיקה 2: רק פרגולות', division: 'pergola', starts_on: td, ends_on: td, active: true, live: true },
+                { id: 3, body: 'בדיקה 3: רק סיסטמות', division: 'windows', starts_on: td, ends_on: td, active: true, live: true },
+                { id: 4, body: 'בדיקה 4: כבויה', division: 'all', starts_on: td, ends_on: td, active: false, live: false } ] }; }
             case 'klil_admin_whoami': return { ok: true, admin: J(admin) };
             case 'klil_admin_list_customers': return { ok: true, customers: J(customers) };
             case 'klil_admin_list_admins': return { ok: true, admins: [J(admin)] };
