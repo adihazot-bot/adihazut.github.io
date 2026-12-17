@@ -3042,7 +3042,8 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
             }
             const customSrc = (item.customImgUrl && /^https?:\/\//i.test(item.customImgUrl))
                 ? item.customImgUrl
-                : ((item.customImgData && item.customImgData.startsWith('data:image/')) ? item.customImgData : '');
+                : ((item.customImgData && item.customImgData.startsWith('data:image/')) ? item.customImgData : '')
+                || profileDimImgUrl(item); // אין תמונה רגילה: הרשימה מציגה את התמונה עם המידות
             if (customSrc) {
                 const imgEl = row.querySelector('.item-img');
                 if (imgEl) {
@@ -3060,7 +3061,7 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
                 desc: item.desc || '',
                 cat: item.cat || '',
                 weight: item.weight || 'מכירה לפי יחידה',
-                imgSrc: item.customImgUrl || item.customImgData || DEFAULT_PROFILE_SVG
+                imgSrc: item.customImgUrl || item.customImgData || profileDimImgUrl(item) || DEFAULT_PROFILE_SVG
             });
             newRow.dataset.dimImg = profileDimImgUrl(item);
             targetSec.appendChild(newRow);
