@@ -185,6 +185,8 @@
     function resume(div) {
         var d = st.drafts[div];
         if (!d) return;
+        if (cart().length && curDivision() !== div) return; // לעולם לא מערבבים תחומים
+        try { if (window.KlilDivisions && typeof window.KlilDivisions.activate === 'function') window.KlilDivisions.activate(div); } catch (e) {}
         setCart(unpackItems(d.items));
         st.owned = true;
         renderBar();
