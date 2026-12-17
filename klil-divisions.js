@@ -191,7 +191,52 @@
     }
 
     // ---------- עטיפות ----------
+    // ---------- תחום המסמך, כדי שהלקוח תמיד יידע באיזה תחום הוא (יורם 17.12) ----------
+    function docDiv(items) {
+        var list = (items || []).filter(function (it) { return it && it.itemId; });
+        return list.length ? itemDiv(list[0]) : P;
+    }
+    function docLabel(items) { return LABEL[docDiv(items)]; }
+    function badgeHtml(items) {
+        var w = docDiv(items) === W;
+        return '<span class="kdiv-badge" style="display:inline-block;font-size:0.78rem;font-weight:bold;padding:2px 9px;border-radius:999px;' +
+            (w ? 'background:#e0f2fe;color:#075985;border:1px solid #7dd3fc' : 'background:#f1f5f9;color:#334155;border:1px solid #cbd5e1') + '">' +
+            (w ? '🪟 ' : '🏡 ') + LABEL[w ? W : P] + '</span>';
+    }
+    function wrapCard(name) {
+        var f = window[name];
+        if (typeof f !== 'function' || f.__kdiv) return;
+        var w = function (o) {
+            var html = f.apply(this, arguments);
+            try {
+                var b = badgeHtml(o && o.items);
+                var at = String(html).indexOf("מס' הזמנה");
+                var end = at === -1 ? -1 : String(html).indexOf('</span>', at);
+                return end === -1 ? b + html : html.slice(0, end + 7) + ' ' + b + html.slice(end + 7);
+            } catch (e) { return html; }
+        };
+        w.__kdiv = true; window[name] = w;
+    }
+
     function wrapAll() {
+        wrapCard('buildCustomerModalOrderCardHtml');
+        wrapCard('buildCompactSidebarOrderCardHtml');
+        // מנהל שמוסיף פרופיל להזמנה קיימת: אותו תחום בלבד
+        if (typeof window.addProfileToSupplierEditedOrder === 'function' && !window.addProfileToSupplierEditedOrder.__kdiv) {
+            var oa = window.addProfileToSupplierEditedOrder;
+            var wa = function () {
+                try {
+                    var clone = (typeof supplierEditingOrderClone !== 'undefined') ? supplierEditingOrderClone : null;
+                    var sel = document.getElementById('supAddProfileSelect');
+                    if (clone && sel && sel.value) {
+                        var chk = quoteLineCheck(clone.items || [], -1, sel.value);
+                        if (!chk.ok) { toast(chk.msg.replace('בהצעה אחת', 'בהזמנה אחת').replace('הצעה נפרדת', 'הזמנה נפרדת'), 'warning'); return; }
+                    }
+                } catch (e) {}
+                return oa.apply(this, arguments);
+            };
+            wa.__kdiv = true; window.addProfileToSupplierEditedOrder = wa;
+        }
         if (typeof window.startOrder === 'function' && !window.startOrder.__kdiv) {
             var o1 = window.startOrder;
             var w1 = function () {
@@ -454,7 +499,7 @@
     }
 
     window.KlilDivisions = {
-        PERGOLA: P, WINDOWS: W, SERIES: SERIES, label: function (d) { return LABEL[d] || ''; },
+        PERGOLA: P, WINDOWS: W, SERIES: SERIES, label: function (d) { return LABEL[d] || ''; }, docDiv: docDiv, docLabel: docLabel, badgeHtml: badgeHtml,
         profileDiv: profileDiv, itemDiv: itemDiv, cartDiv: cartDiv, isWindowsItem: isWindowsItem,
         windowsBase: windowsBase, customerWindowsPrices: customerWindowsPrices, loadWindowsPrices: loadWindowsPrices,
         formFields: formFields, openMissing: openMissing, openWindowsPrices: openWindowsPrices,

@@ -618,7 +618,7 @@
             '.grand td{font-size:22px;color:#002349;font-weight:bold;border-top:3px solid #f5a243}.note{color:#667781;font-size:13px;margin-top:18px}' +
             '@media print{.noprint{display:none}body{padding:0}}</style></head><body>' +
             '<div class="hd"><h1>קליל גולן</h1><div class="brand"><span class="gw">גולן</span><img src="' + esc(logo) + '" onerror="this.remove()"></div></div>' +
-            '<h2>הצעת מחיר' + (q.quote_number ? ' ' + esc(q.quote_number) : '') + '</h2>' +
+            '<h2>הצעת מחיר' + (q.quote_number ? ' ' + esc(q.quote_number) : '') + '</h2>' + '<div style="font-weight:bold;color:#334155">' + esc((window.KlilDivisions ? window.KlilDivisions.docLabel(q.items) : '')) + '</div>' +
             '<div class="meta">תאריך: ' + dShort(q.created_at || Date.now()) + (q.valid_until ? ' · בתוקף עד ' + dShort(q.valid_until) : '') + '</div>' +
             '<div style="margin-top:10px;font-size:18px">לכבוד: <b>' + esc(q.business_name) + '</b></div>' +
             (q.delivery_location ? '<div class="meta">כתובת אספקה: ' + esc(q.delivery_location) + '</div>' : '') +
@@ -807,7 +807,7 @@
     function renderEdit() {
         var q = recalc(st.edit), lock = locked(), dis = lock || st.busy ? ' disabled' : '';
         var h = '<div class="q-bar"><button class="q-btn" onclick="KlilQuotes.back()">→ חזרה לרשימה</button>' +
-            '<b style="font-size:1.1rem;color:#002060">' + (q.quote_number ? 'הצעת מחיר ' + esc(q.quote_number) : 'הצעת מחיר חדשה') + '</b> ' + (q.quote_number ? badge(q.status) : '') + '</div>' + ((q.status === 'נדחתה' || q.status === 'סגורה') && rejectReason(q) ? '<div style="color:#b91c1c;font-weight:bold;margin:4px 0">סיבת הדחייה של הלקוח: ' + esc(rejectReason(q)) + '</div>' : '');
+            '<b style="font-size:1.1rem;color:#002060">' + (q.quote_number ? 'הצעת מחיר ' + esc(q.quote_number) : 'הצעת מחיר חדשה') + '</b> ' + (window.KlilDivisions ? window.KlilDivisions.badgeHtml(q.items) + ' ' : '') + (q.quote_number ? badge(q.status) : '') + '</div>' + ((q.status === 'נדחתה' || q.status === 'סגורה') && rejectReason(q) ? '<div style="color:#b91c1c;font-weight:bold;margin:4px 0">סיבת הדחייה של הלקוח: ' + esc(rejectReason(q)) + '</div>' : '');
         h += actionBar(q, lock);
         if (lock && q.order_number) h += '<div class="ok">✅ ההצעה אושרה והפכה להזמנה <b>' + esc(q.order_number) + '</b>. היא בהיסטוריה, לצפייה בלבד. שינויים נעשים מעכשיו בהזמנה.</div>';
         else if (!lock && q.quote_number && (q.status === 'פתוחה' || q.status === 'נשלחה') && isExpired(q)) h += '<div class="warn">⏰ פג התוקף של ההצעה. אי אפשר להפוך אותה להזמנה או לשלוח אותה ללקוח עד שפותחים אותה מחדש.</div>';
@@ -923,7 +923,7 @@
     // ---------- שליחת ההצעה לצ'אט של הלקוח ----------
     // נשלחת כהודעת טקסט: הודעות טקסט נשמרות בשרת ומגיעות ללקוח גם אם הוא לא מחובר באותו רגע
     function quoteChatText(q) {
-        var lines = ['📝 הצעת מחיר ' + q.quote_number + ' · קליל גולן', 'לכבוד: ' + (q.business_name || '')];
+        var lines = ['📝 הצעת מחיר ' + q.quote_number + ' · קליל גולן', 'תחום: ' + (window.KlilDivisions ? window.KlilDivisions.docLabel(q.items) : ''), 'לכבוד: ' + (q.business_name || '')];
         (q.items || []).filter(function (it) { return it.itemId; }).forEach(function (it, k) {
             lines.push((k + 1) + '. ' + ((it.cat || '') + ' ' + (it.desc || '')).trim() + ' · צבע ' + (it.color || q.default_color || '') +
                 ' · ' + fmt(it.qty, 0) + ' מוטות × ' + fmt(it.length || 6) + ' מ׳ · ' + fmt(it.unitPrice, 2) + ' ' + (it._unitLabel || '₪/ק״ג') + ' · ' + money(it._line));
