@@ -5865,6 +5865,17 @@ function getStageMeta(statusStr) {
     return SUPPLIER_WORKFLOW_STAGES.find(st => st.id === norm) || SUPPLIER_WORKFLOW_STAGES[0];
 }
 
+// "סופק 13.12": תאריך האספקה ליד הסטטוס, רק בהזמנה שסופקה
+function klilStageLabelWithDate(o) {
+    const meta = getStageMeta(o && o.status);
+    if (meta.id !== 'סופק') return meta.shortLabel;
+    const iso = String((o && o.deliveredDateIso) || '').slice(0, 10);
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    let d = m ? `${m[3]}.${m[2]}` : '';
+    if (!d && o && o.deliveredDate) { const m2 = String(o.deliveredDate).match(/^(\d{1,2})[\/.](\d{1,2})/); if (m2) d = `${m2[1].padStart(2,'0')}.${m2[2].padStart(2,'0')}`; }
+    return d ? `${meta.shortLabel} ${d}` : meta.shortLabel;
+}
+
 function getStatusBadgeHtml(status) {
     const meta = getStageMeta(status);
     const lockNote = meta.locked ? ' (בטיפול ספק - נעול לשינוי)' : ' (פתוח לשינוי)';
@@ -8314,7 +8325,7 @@ function renderLargeOrderViewEditModal() {
             <div style="background:#002060; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                     <span style="font-size:1.15rem; font-weight:800;">👁️ צפייה ועריכת הזמנה #${escapeXml(o.orderNumber)}</span>
-                    <span class="status-badge ${meta.css}">${meta.shortLabel}</span>
+                    <span class="status-badge ${meta.css}">${klilStageLabelWithDate(o)}</span>
                     ${locked ? '<span style="background:#fee2e2; color:#991b1b; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">🔒 נעול לעריכה (בטיפול ספק)</span>' : '<span style="background:#dcfce7; color:#166534; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">🟢 פתוח לעריכה</span>'}
                 </div>
                 <button type="button" onclick="closeLargeOrderViewEditModal()" style="background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.4); border-radius:8px; padding:4px 12px; font-size:1.1rem; cursor:pointer;">✕ סגור</button>
@@ -11516,7 +11527,7 @@ function buildSupplierDetailedOrderCardElement(o) {
                     ${revLabel}
                 </div>
                 <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-top:7px;">
-                    <span class="status-badge ${meta.css}" style="font-size:0.92rem;">${meta.shortLabel}</span>
+                    <span class="status-badge ${meta.css}" style="font-size:0.92rem;">${klilStageLabelWithDate(o)}</span>
                     ${getOrderColorsList(o).map(c => `<span style="background:#fffbeb; color:#002060; border:1.5px solid #c9a227; padding:3px 10px; border-radius:12px; font-size:0.88rem; font-weight:bold;">🎨 ${escapeXml(c)}</span>`).join('')}
                     ${getDeliveryDateBadgeHtml(o)}
                 </div>
@@ -11708,7 +11719,7 @@ function renderAdminOrdersRepository() {
                 const stMeta = getStageMeta(o.status);
                 return `
                     <span style="display:inline-flex; align-items:center; gap:4px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:3px 8px; font-size:0.82rem; font-weight:bold; color:#002060;">
-                        <span onclick="event.stopPropagation(); viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}');" title="לחץ לצפייה בטופס הזמנה #${escapeXml(o.orderNumber)}" style="cursor:pointer;">🖨️ #${escapeXml(o.orderNumber)} (${stMeta.shortLabel})</span>
+                        <span onclick="event.stopPropagation(); viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}');" title="לחץ לצפייה בטופס הזמנה #${escapeXml(o.orderNumber)}" style="cursor:pointer;">🖨️ #${escapeXml(o.orderNumber)} (${klilStageLabelWithDate(o)})</span>
                         <span onclick="event.stopPropagation(); openPriorityOrderQrModal('${escapeXml(o.orderNumber)}');" title="לחץ לסריקת QR הזמנה #${escapeXml(o.orderNumber)} ל-Priority" style="background:#eef2ff; color:#4f46e5; padding:1px 6px; border-radius:4px; cursor:pointer; border:1px solid #c7d2fe;">📱 QR</span>
                     </span>
                 `;
