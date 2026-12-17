@@ -306,9 +306,18 @@
     }
 
     function setActive(sel) { var prev = st.active; if (!sel || !prev || prev.series !== sel.series || prev.division !== sel.division) st.group = 'all'; st.active = sel ? { division: sel.division, series: sel.series || '' } : null; applyFilter(); }
+    // 17.12 (יורם): נבחר תחום. מודיעים, כדי שהטיוטה של אותו תחום תוצע ("להמשיך או הזמנה חדשה")
+    function picked(sel) { try { window.dispatchEvent(new CustomEvent('klil:division-picked', { detail: { division: sel.division, series: sel.series || '' } })); } catch (e) {} }
+    // 17.12 (יורם): החלפת תחום עם סל מלא: הסל נשמר בצד כהזמנה פתוחה של התחום שלו, והסל מתרוקן
     function switchDivision() {
-        if (cart().length) { toast('כדי להחליף תחום צריך קודם לרוקן את הסל. בהזמנה אחת יש תחום אחד.', 'warning'); return; }
-        pick().then(function (sel) { if (sel) setActive(sel); });
+        var go = function () { pick().then(function (sel) { if (sel) { setActive(sel); picked(sel); } }); };
+        if (cart().length) {
+            var KD = window.KlilOrderDraft;
+            if (!KD || typeof KD.setAside !== 'function') { toast('כדי להחליף תחום צריך קודם לרוקן את הסל. בהזמנה אחת יש תחום אחד.', 'warning'); return; }
+            KD.setAside().then(function (ok) { if (ok) { applyFilter(); go(); } });
+            return;
+        }
+        go();
     }
 
     // ---------- עטיפות ----------
@@ -375,7 +384,7 @@
                 if (isAdmin()) { st.active = null; var r = o1.apply(self, args); applyFilter(); return r; }
                 var cd = cartDiv();
                 if (cd) { setActive(cd); return o1.apply(self, args); }
-                pick().then(function (sel) { if (!sel) return; st.active = sel; o1.apply(self, args); setActive(sel); });
+                pick().then(function (sel) { if (!sel) return; st.active = sel; o1.apply(self, args); setActive(sel); picked(sel); });
             };
             w1.__kdiv = true; window.startOrder = w1;
         }
@@ -386,7 +395,7 @@
                 var welcomeShown = !!(ws && ws.style.display !== 'none');
                 st.active = null;
                 var r = o2.apply(this, arguments);
-                if (!welcomeShown && !isAdmin()) pick().then(function (sel) { if (sel) setActive(sel); else applyFilter(); });
+                if (!welcomeShown && !isAdmin()) pick().then(function (sel) { if (sel) { setActive(sel); picked(sel); } else applyFilter(); });
                 else applyFilter();
                 return r;
             };
