@@ -1,7 +1,7 @@
 /* klil-order-draft.js — הזמנה שלא נשלחה (יורם 17.12.2026).
-   הסל של הלקוח נשמר בשרת בכל שינוי, טיוטה אחת לכל תחום (טבלה klil_order_drafts2, לקוח רואה רק את שלו).
-   החלפת תחום עם סל מלא: הסל נשמר בצד כטיוטה של התחום שלו, והסל מתרוקן. בחזרה לתחום שיש לו טיוטה:
-   "להמשיך בה או להתחיל חדשה". פרגולות וסיסטמות לא מתערבבות לעולם.
+   הסל של הלקוח נשמר בשרת בכל שינוי, עד 3 הזמנות פתוחות לכל תחום (טבלה klil_order_drafts3, לקוח רואה רק את שלו).
+   החלפת תחום עם סל מלא: הסל נשמר בצד כהזמנה פתוחה של התחום שלו, והסל מתרוקן. בכניסה לתחום שיש בו הזמנות פתוחות:
+   רשימה עם "המשך" / "מחק" לכל אחת ו"הזמנה חדשה", שלא מוחקת כלום (יורם 17.12). פרגולות וסיסטמות לא מתערבבות לעולם.
    הטיוטה לא נשלחת לבד אף פעם; אחרי שליחה מוצלחת היא נמחקת.
    להחזרה: למחוק את תגית הסקריפט ב-index.html. */
 (function () {
@@ -9,13 +9,16 @@
     if (window.KlilOrderDraft) return;
     var DIVS = ['pergola', 'windows'];
 
+    var MAX = 3;          // עד 3 הזמנות פתוחות לכל לקוח בכל תחום (יורם 17.12)
     var st = {
         token: '',        // הטוקן שלפיו נטענו הטיוטות
         loaded: false,    // נקרא מהשרת לטוקן הזה
-        drafts: {},       // { pergola: {division, items, notes, updated_at}, windows: {...} }
-        owned: true,      // הסל הנוכחי מסונכרן עם הטיוטה של התחום שלו (מותר לשמור)
+        drafts: { pergola: [], windows: [] },   // בכל תחום: [{id, division, items, notes, updated_at}] מהחדשה לישנה
+        curId: null,      // הטיוטה שהסל הנוכחי שמור בה (null = עוד לא נשמר)
         lastSent: '',     // מה נשמר לאחרונה (JSON כולל התחום)
         saving: false,
+        limitDiv: '',     // התחום שבו הסל לא נשמר כי יש כבר 3
+        limitSnap: '',
         prompted: false   // החלון האוטומטי הוצג כבר בטעינה הזו
     };
 
@@ -53,17 +56,32 @@
         try { return (window.KlilDivisions && typeof window.KlilDivisions.current === 'function') ? (window.KlilDivisions.current() || '') : ''; } catch (e) { return ''; }
     }
     function okDiv(d) { return DIVS.indexOf(d) !== -1; }
-    function anyDraft() { return DIVS.some(function (d) { return !!st.drafts[d]; }); }
+    function list(div) { return okDiv(div) ? (st.drafts[div] || []) : []; }
+    function findDraft(id) {
+        for (var i = 0; i < DIVS.length; i++) { var l = list(DIVS[i]); for (var j = 0; j < l.length; j++) if (String(l[j].id) === String(id)) return l[j]; }
+        return null;
+    }
+    function sortDiv(div) { list(div).sort(function (a, b) { return String(b.updated_at || '') < String(a.updated_at || '') ? -1 : 1; }); }
+    function putLocal(d) {
+        if (!d || !okDiv(d.division)) return;
+        var l = st.drafts[d.division] = list(d.division).filter(function (x) { return String(x.id) !== String(d.id); });
+        l.push(d); sortDiv(d.division);
+    }
+    function dropLocal(id) { DIVS.forEach(function (d) { st.drafts[d] = list(d).filter(function (x) { return String(x.id) !== String(id); }); }); }
     function newestDiv() {
         var best = '', t = '';
-        DIVS.forEach(function (d) { var x = st.drafts[d]; if (x && String(x.updated_at || '') >= t) { t = String(x.updated_at || ''); best = d; } });
+        DIVS.forEach(function (d) { var x = list(d)[0]; if (x && String(x.updated_at || '') >= t) { t = String(x.updated_at || ''); best = d; } });
         return best;
     }
+    function whenTxt(d) {
+        try { if (d && d.updated_at) return new Date(d.updated_at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+        return '';
+    }
+    function linesTxt(d) { var n = (d && d.items || []).length; return n + (n === 1 ? ' שורה' : ' שורות'); }
     function draftName(d) {
         if (!d) return 'הזמנה שלא נשלחה';
-        var n = (d.items || []).length;
-        var lbl = divLabel(d.division);
-        return 'הזמנה שלא נשלחה – ' + n + (n === 1 ? ' שורה' : ' שורות') + (lbl ? ' · ' + lbl : '');
+        var lbl = divLabel(d.division), w = whenTxt(d);
+        return 'הזמנה שלא נשלחה – ' + linesTxt(d) + (lbl ? ' · ' + lbl : '') + (w ? ' · נשמרה ' + w : '');
     }
     // תמונה מוטמעת גדולה לא נשמרת בשרת; בחזרה לוקחים אותה מהקטלוג
     function packItems(items) {
@@ -95,62 +113,72 @@
     // ---------- טעינה מהשרת ----------
     function load() {
         var t = token();
-        if (!t || isAdminCtx()) { st.token = t; st.loaded = false; st.drafts = {}; st.owned = true; renderBar(); return; }
+        if (!t || isAdminCtx()) { st.token = t; st.loaded = false; st.drafts = { pergola: [], windows: [] }; st.curId = null; renderBar(); return; }
         st.token = t; st.loaded = false;
-        rpc('klil_draft2_get', { p_token: t }).then(function (r) {
+        rpc('klil_draft3_list', { p_token: t }).then(function (r) {
             if (t !== token()) return;
             if (!r || r.ok === false) { st.loaded = false; renderBar(); return; }
             st.loaded = true;
-            st.drafts = {};
+            st.drafts = { pergola: [], windows: [] };
             (Array.isArray(r.drafts) ? r.drafts : []).forEach(function (d) {
-                if (d && okDiv(d.division) && Array.isArray(d.items) && d.items.length) st.drafts[d.division] = d;
+                if (d && d.id != null && okDiv(d.division) && Array.isArray(d.items) && d.items.length) st.drafts[d.division].push(d);
             });
-            var cd = curDivision();
-            if (cart().length && !editingNo()) {
-                // יש כבר סל פעיל בדף הזה: לא דורסים טיוטה קיימת של אותו תחום עד שהלקוח יחליט
-                st.owned = !st.drafts[cd];
-            } else {
-                st.owned = true;
-                if (cart().length === 0 && !editingNo() && anyDraft() && !st.prompted) { st.prompted = true; ask('load', newestDiv()); }
+            DIVS.forEach(sortDiv);
+            if (st.curId != null && !findDraft(st.curId)) st.curId = null;
+            st.lastSent = ''; st.limitDiv = ''; st.limitSnap = '';
+            if (cart().length === 0 && !editingNo() && !st.prompted) {
+                var a = activeDivision(), div = list(a).length ? a : newestDiv();
+                if (div) { st.prompted = true; showList(div); }
             }
-            st.lastSent = '';
             renderBar();
         });
     }
 
-    // ---------- שמירה אוטומטית ----------
+    // ---------- שמירה ----------
     function snapshot(div) { return JSON.stringify({ d: div, i: packItems(cart()), n: notesVal() }); }
+    // שומר את הסל הנוכחי בטיוטה שלו (או כחדשה). מחזיר Promise עם תשובת השרת.
+    function saveNow() {
+        var t = token(), div = curDivision(), items = cart();
+        if (!t || !okDiv(div) || !items.length) return Promise.resolve(null);
+        var snap = snapshot(div), payload = packItems(items), notes = notesVal(), id = st.curId;
+        st.saving = true;
+        return rpc('klil_draft3_put', { p_token: t, p_id: id, p_division: div, p_items: payload, p_notes: notes }).then(function (r) {
+            st.saving = false;
+            if (t !== token()) return null;
+            if (r && r.ok && r.id != null) {
+                if (id == null || String(st.curId) === String(id)) st.curId = r.id;
+                st.lastSent = snap; st.limitDiv = ''; st.limitSnap = '';
+                putLocal({ id: r.id, division: div, items: payload, notes: notes, updated_at: new Date().toISOString() });
+            } else if (r && r.reason === 'not_found') {
+                if (String(st.curId) === String(id)) st.curId = null;   // נמחקה במקום אחר: בפעם הבאה תישמר כחדשה
+                dropLocal(id);
+            } else if (r && r.reason === 'limit') {
+                st.limitDiv = div; st.limitSnap = snap;
+            }
+            renderBar();
+            return r;
+        });
+    }
     function tick() {
         var t = token();
         if (t !== st.token) { load(); return; }
         if (!t || isAdminCtx() || !st.loaded || editingNo() || st.saving) { renderBar(); return; }
-        var items = cart();
-        if (!items.length) { if (!st.owned) { st.owned = true; } renderBar(); return; }   // סל ריק לא מוחק כלום (יציאה, ניקוי וכו')
-        if (!st.owned) { renderBar(); return; }
+        if (!cart().length) { st.curId = null; st.lastSent = ''; st.limitDiv = ''; renderBar(); return; }   // סל ריק לא מוחק כלום
         var div = curDivision();
         if (!okDiv(div)) return;
         var snap = snapshot(div);
         if (snap === st.lastSent) return;
-        st.saving = true;
-        var payload = packItems(items), notes = notesVal();
-        rpc('klil_draft2_put', { p_token: t, p_division: div, p_items: payload, p_notes: notes }).then(function (r) {
-            st.saving = false;
-            if (r && r.ok) {
-                st.lastSent = snap;
-                st.drafts[div] = { division: div, items: payload, notes: notes, updated_at: new Date().toISOString() };
-            }
-            renderBar();
-        });
+        if (st.limitDiv === div && st.curId == null && list(div).length >= MAX) { renderBar(); return; }   // מחכה שימחק אחת
+        saveNow();
     }
-    function removeDraft(div) {
-        var t = token();
-        if (!okDiv(div)) return Promise.resolve(null);
-        delete st.drafts[div];
-        st.lastSent = '';
-        if (!cart().length || curDivision() === div) st.owned = true;
+    function removeDraft(id) {
+        var t = token(), d = findDraft(id);
+        dropLocal(id);
+        if (String(st.curId) === String(id)) { st.curId = null; st.lastSent = ''; }
+        if (d && st.limitDiv === d.division) { st.limitDiv = ''; st.limitSnap = ''; }
         renderBar();
-        if (!t) return Promise.resolve(null);
-        return rpc('klil_draft2_delete', { p_token: t, p_division: div });
+        if (!t || id == null) return Promise.resolve(null);
+        return rpc('klil_draft3_delete', { p_token: t, p_id: id });
     }
 
     // ---------- החלפת תחום: הסל נשמר בצד ----------
@@ -160,48 +188,46 @@
         if (editingNo()) { toast('בזמן עריכת הזמנה שכבר נשלחה אי אפשר להחליף תחום.', 'warning'); return Promise.resolve(false); }
         var div = curDivision();
         if (!okDiv(div)) { toast('לא ניתן לזהות את התחום של הסל.', 'warning'); return Promise.resolve(false); }
-        if (!st.owned && st.drafts[div]) {
-            toast('יש כבר הזמנה שלא נשלחה ב' + divLabel(div) + '. קודם להחליט עליה (המשך לערוך או מחק).', 'warning');
-            return Promise.resolve(false);
-        }
-        var t = token(), payload = packItems(cart()), notes = notesVal();
-        st.saving = true;
-        return rpc('klil_draft2_put', { p_token: t, p_division: div, p_items: payload, p_notes: notes }).then(function (r) {
-            st.saving = false;
-            if (!r || !r.ok) { toast('השמירה נכשלה, הסל לא התרוקן. נסה שוב.', 'error'); return false; }
-            st.drafts[div] = { division: div, items: payload, notes: notes, updated_at: new Date().toISOString() };
-            setCart([]);
-            setNotes('');
-            st.owned = true;
-            st.lastSent = '';
-            refreshCart();
-            renderBar();
+        return saveNow().then(function (r) {
+            if (!r || !r.ok) {
+                if (r && r.reason === 'limit') { toast('יש כבר ' + MAX + ' הזמנות פתוחות ב' + divLabel(div) + '. כדי לשמור את זו בצד, מחק אחת מהן.', 'warning'); showList(div); }
+                else toast('השמירה נכשלה, הסל לא התרוקן. נסה שוב.', 'error');
+                return false;
+            }
+            setCart([]); setNotes('');
+            st.curId = null; st.lastSent = '';
+            refreshCart(); renderBar();
             toast('ההזמנה ב' + divLabel(div) + ' נשמרה בצד. תמצא אותה כשתחזור ל' + divLabel(div) + '.', 'success');
             return true;
         });
     }
 
     // ---------- המשך בטיוטה ----------
-    function resume(div) {
-        var d = st.drafts[div];
-        if (!d) return;
-        if (cart().length && curDivision() !== div) return; // לעולם לא מערבבים תחומים
-        try { if (window.KlilDivisions && typeof window.KlilDivisions.activate === 'function') window.KlilDivisions.activate(div); } catch (e) {}
+    function load1(d) {
+        try { if (window.KlilDivisions && typeof window.KlilDivisions.activate === 'function') window.KlilDivisions.activate(d.division); } catch (e) {}
         setCart(unpackItems(d.items));
-        st.owned = true;
-        renderBar();
+        st.curId = d.id;
         try { if (typeof window.startOrder === 'function') window.startOrder(); } catch (e) {}
         setNotes(d.notes || '');
         cart().forEach(function (it) { if (!it.imgSrc && it.itemId) it.imgSrc = catalogImg(it.itemId); });
-        st.lastSent = snapshot(div);
+        st.lastSent = snapshot(d.division);
         refreshCart();
         try { if (window.KlilDivisions && typeof window.KlilDivisions.apply === 'function') window.KlilDivisions.apply(); } catch (e) {}
         try { if (typeof switchSidebarTab === 'function') switchSidebarTab('cart'); } catch (e) {}
+        renderBar();
         toast('ההזמנה שלא נשלחה חזרה לסל.', 'success');
+    }
+    function resume(id) {
+        var d = findDraft(id);
+        if (!d || editingNo()) return;
+        if (String(st.curId) === String(id) && cart().length) return;
+        if (!cart().length) { load1(d); return; }
+        // יש סל אחר פתוח: שומרים אותו קודם בצד, ורק אז מחליפים (לעולם לא מערבבים)
+        setAside().then(function (ok) { if (ok) { var d2 = findDraft(id); if (d2) load1(d2); } });
     }
 
     // ---------- אישור מחיקה שני ----------
-    function confirmDelete(div, onYes) {
+    function confirmDelete(id, onYes) {
         var old = document.getElementById('klilDelConfirm');
         if (old) old.remove();
         var w = document.createElement('div');
@@ -209,7 +235,7 @@
         w.innerHTML = '<div class="kd-box" role="dialog" aria-modal="true"><h3>לאשר מחיקה?</h3>' +
             '<div>הפריט שיימחק:</div><div class="kd-item"></div>' +
             '<div class="kd-row"><button type="button" class="kd-yes">כן, למחוק</button><button type="button" class="kd-no">ביטול</button></div></div>';
-        w.querySelector('.kd-item').textContent = draftName(st.drafts[div]);
+        w.querySelector('.kd-item').textContent = draftName(findDraft(id));
         w.querySelector('.kd-no').onclick = function () { w.remove(); };
         w.addEventListener('click', function (e) { if (e.target === w) w.remove(); });
         w.querySelector('.kd-yes').onclick = function () { w.remove(); onYes(); };
@@ -217,45 +243,64 @@
         try { w.querySelector('.kd-no').focus(); } catch (e) {}
     }
 
-    // ---------- חלון "יש לך הזמנה שלא נשלחה" ----------
-    // mode 'load': המשך לערוך / מחק / לא עכשיו.  mode 'start': המשך לערוך / התחל חדשה / ביטול.
-    function ask(mode, div, onNew) {
-        var d = st.drafts[div];
-        if (!d) { if (onNew) onNew(); return; }
+    // ---------- רשימת ההזמנות הפתוחות בתחום ----------
+    // כל שורה: מספר שורות + מתי נשמרה, "המשך" ו"מחק". למטה "הזמנה חדשה" (לא מוחקת כלום) ו"סגור".
+    function showList(div) {
+        if (!okDiv(div)) return;
         var old = document.getElementById('klilDraftAsk');
         if (old) old.remove();
-        var when = '';
-        try { if (d.updated_at) when = new Date(d.updated_at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+        var l = list(div);
+        if (!l.length) { renderBar(); return; }
         var w = document.createElement('div');
         w.id = 'klilDraftAsk';
+        var curHere = cart().length > 0;
+        var rows = l.map(function (d, i) {
+            var mine = curHere && String(st.curId) === String(d.id);
+            return '<div class="kda-item" data-id="' + esc(d.id) + '">' +
+                '<div class="kda-txt"><b>הזמנה ' + (i + 1) + '</b> · ' + esc(linesTxt(d)) + (whenTxt(d) ? '<br><span class="kda-when">נשמרה ' + esc(whenTxt(d)) + '</span>' : '') +
+                (mine ? '<br><span class="kda-when">זו שבסל עכשיו</span>' : '') + '</div>' +
+                (mine ? '' : '<button type="button" class="kda-go">✏️ המשך</button>') +
+                '<button type="button" class="kda-del">🗑️ מחק</button></div>';
+        }).join('');
+        var full = l.length >= MAX;
         w.innerHTML = '<div class="kda-box" role="dialog" aria-modal="true">' +
-            '<h3>📝 יש לך הזמנה פתוחה' + (divLabel(div) ? ' ב' + esc(divLabel(div)) : '') + '</h3>' +
-            '<div class="kda-meta">' + esc(draftName(d)) + (when ? ' · נשמרה ' + esc(when) : '') + '</div>' +
-            '<div class="kda-q">' + (mode === 'start' ? 'להמשיך בה או להתחיל הזמנה חדשה?' : 'לחזור אליה ולהמשיך לערוך?') + '</div>' +
-            '<div class="kda-row">' +
-            '<button type="button" class="kda-go">✏️ המשך את ההזמנה</button>' +
-            (mode === 'start' ? '<button type="button" class="kda-new">🆕 הזמנה חדשה</button>' : '<button type="button" class="kda-del">🗑️ מחק</button>') +
-            '<button type="button" class="kda-no">' + (mode === 'start' ? 'ביטול' : 'לא עכשיו') + '</button>' +
-            '</div><div class="kda-note">' + (mode === 'start' ? 'הזמנה חדשה מוחקת את ההזמנה הפתוחה, אחרי אישור.' : 'ההזמנה נשמרת עד שתשלח אותה או תמחק אותה.') + '</div></div>';
-        function close() { w.remove(); }
+            '<h3>📝 הזמנות פתוחות' + (divLabel(div) ? ' ב' + esc(divLabel(div)) : '') + ' (' + l.length + ' מתוך ' + MAX + ')</h3>' +
+            '<div class="kda-list">' + rows + '</div>' +
+            '<div class="kda-row">' + (curHere ? '' : '<button type="button" class="kda-new">🆕 הזמנה חדשה</button>') +
+            '<button type="button" class="kda-no">סגור</button></div>' +
+            '<div class="kda-note">' + (full ? 'יש ' + MAX + ' הזמנות פתוחות, המקסימום. כדי להתחיל הזמנה חדשה, מחק אחת קודם.' : 'הזמנה חדשה לא מוחקת את הפתוחות. הן נשמרות עד שתשלח או תמחק אותן.') + '</div></div>';
+        function close() { w.remove(); renderBar(); }
         w.querySelector('.kda-no').onclick = close;
         w.addEventListener('click', function (e) { if (e.target === w) close(); });
-        w.querySelector('.kda-go').onclick = function () { close(); resume(div); };
-        var del = w.querySelector('.kda-del');
-        if (del) del.onclick = function () { close(); confirmDelete(div, function () { removeDraft(div); }); };
+        Array.prototype.forEach.call(w.querySelectorAll('.kda-item'), function (row) {
+            var id = row.getAttribute('data-id');
+            var go = row.querySelector('.kda-go');
+            if (go) go.onclick = function () { close(); resume(id); };
+            row.querySelector('.kda-del').onclick = function () {
+                confirmDelete(id, function () {
+                    removeDraft(id);
+                    if (list(div).length) showList(div); else close();
+                });
+            };
+        });
         var nw = w.querySelector('.kda-new');
-        if (nw) nw.onclick = function () { close(); confirmDelete(div, function () { removeDraft(div); if (onNew) onNew(); }); };
+        if (nw) nw.onclick = function () {
+            if (list(div).length >= MAX) { toast('יש כבר ' + MAX + ' הזמנות פתוחות ב' + divLabel(div) + '. מחק אחת כדי להתחיל חדשה.', 'warning'); return; }
+            st.curId = null; close();
+        };
         document.body.appendChild(w);
-        try { w.querySelector('.kda-go').focus(); } catch (e) {}
+        try { (w.querySelector('.kda-go') || w.querySelector('.kda-no')).focus(); } catch (e) {}
     }
+    // נשאר לתאימות: פותח את הרשימה של התחום
+    function ask(mode, div) { showList(div); }
 
     // ---------- פס קבוע ----------
-    // מוצג כשהסל ריק ויש טיוטה (של התחום שבו הלקוח נמצא, ואם אין, האחרונה), או כשהסל בדף לא מסונכרן עם טיוטה של אותו תחום
+    // סל ריק: "יש לך N הזמנות פתוחות" בתחום שבו הלקוח נמצא (ואם אין, באחרון). סל מלא שלא נשמר כי יש כבר 3: אזהרה.
     function barDiv() {
         if (!st.loaded || !active() || editingNo()) return '';
-        if (cart().length) { var cd = curDivision(); return (!st.owned && st.drafts[cd]) ? cd : ''; }
+        if (cart().length) { var cd = curDivision(); return (st.limitDiv === cd && st.curId == null) ? cd : ''; }
         var a = activeDivision();
-        if (st.drafts[a]) return a;
+        if (list(a).length) return a;
         return newestDiv();
     }
     function renderBar() {
@@ -266,14 +311,14 @@
             bar = document.createElement('div');
             bar.id = 'klilDraftBar';
             bar.setAttribute('role', 'status');
-            bar.innerHTML = '<span class="kdb-t"></span><button type="button" class="kdb-go">✏️ המשך לערוך</button><button type="button" class="kdb-del">🗑️ מחק</button>';
-            bar.querySelector('.kdb-go').onclick = function () { var d = bar.getAttribute('data-div'); if (cart().length && curDivision() !== d) return; resume(d); };
-            bar.querySelector('.kdb-del').onclick = function () { var d = bar.getAttribute('data-div'); confirmDelete(d, function () { removeDraft(d); }); };
+            bar.innerHTML = '<span class="kdb-t"></span><button type="button" class="kdb-go">📋 הצג הזמנות פתוחות</button>';
+            bar.querySelector('.kdb-go').onclick = function () { showList(bar.getAttribute('data-div')); };
             document.body.appendChild(bar);
         }
         if (bar.getAttribute('data-div') !== div) bar.setAttribute('data-div', div);
-        var n = DIVS.filter(function (d) { return !!st.drafts[d]; }).length;
-        var want = '📝 יש לך ' + esc(draftName(st.drafts[div])) + (n > 1 ? ' (ועוד אחת בתחום השני)' : '');
+        var n = list(div).length, want;
+        if (cart().length) want = '⚠️ ההזמנה בסל לא נשמרת: יש כבר ' + MAX + ' הזמנות פתוחות ב' + esc(divLabel(div)) + '. מחק אחת כדי לשמור אותה.';
+        else want = '📝 יש לך ' + (n === 1 ? 'הזמנה פתוחה אחת' : n + ' הזמנות פתוחות') + ' ב' + esc(divLabel(div));
         var t = bar.querySelector('.kdb-t');
         if (t.innerHTML !== want) t.innerHTML = want;
         document.body.classList.add('klil-has-draft');
@@ -282,7 +327,7 @@
     // ---------- נבחר תחום (מ"החלף תחום" או מהזמנה חדשה) ----------
     function onPicked(div) {
         if (!active() || !st.loaded || editingNo() || cart().length) { renderBar(); return; }
-        if (st.drafts[div]) ask('start', div);
+        if (list(div).length) showList(div);
         renderBar();
     }
     window.addEventListener('klil:division-picked', function (e) {
@@ -291,46 +336,40 @@
 
     // ---------- עטיפות ----------
     function wrap() {
-        // "הזמן שוב" / "הוסף להזמנה" ממלאים את הסל: אם יש טיוטה באותו תחום, שואלים מה עושים
+        // "הזמן שוב" / "הוסף להזמנה" ממלאים את הסל: הסל הקודם נשמר בטיוטה שלו, והסל החדש נשמר כהזמנה פתוחה חדשה
         var lo = window.loadOrderForEditing;
         if (typeof lo === 'function' && lo.__kdiv && !lo.__kdraft) {
             var w2 = function () {
+                try { if (active() && st.loaded && !editingNo() && cart().length && snapshot(curDivision()) !== st.lastSent) saveNow(); } catch (e) {}
+                var prevId = st.curId;
                 var r = lo.apply(this, arguments);
-                try {
-                    if (active() && st.loaded && !editingNo() && cart().length) {
-                        var d = curDivision();
-                        if (st.drafts[d]) {
-                            st.owned = false;
-                            ask('start', d, function () { st.owned = true; });
-                        }
-                    }
-                } catch (e) {}
+                try { if (st.curId === prevId) { st.curId = null; st.lastSent = ''; } } catch (e) {}
                 return r;
             };
             w2.__kdiv = true; w2.__kdraft = true; window.loadOrderForEditing = w2;
         }
-        // הסרת השורה האחרונה מהסל מוחקת את הטיוטה של אותו תחום (הסל ריק)
+        // הסרת השורה האחרונה מהסל מוחקת את הטיוטה של הסל הזה (הסל ריק)
         var rf = window.removeFromCart;
         if (typeof rf === 'function' && !rf.__kdraft) {
             var w3 = function () {
-                var before = curDivision();
+                var id = st.curId;
                 var r = rf.apply(this, arguments);
-                if (st.owned && !editingNo() && cart().length === 0 && st.drafts[before]) removeDraft(before);
+                if (id != null && !editingNo() && cart().length === 0) removeDraft(id);
                 return r;
             };
             w3.__kdraft = true; window.removeFromCart = w3;
         }
-        // שליחה מוצלחת לספק מוחקת את הטיוטה של אותו תחום
+        // שליחה מוצלחת לספק מוחקת את הטיוטה של הסל הזה בלבד
         var po = window.placeOrder;
         if (typeof po === 'function' && !po.__kdraft) {
             var w4 = function () {
                 var wasNew = !editingNo();
                 var hadItems = cart().length > 0;
-                var div = curDivision();
+                var id = st.curId;
                 var before = window.__klilJustSentOrder;
                 var res = po.apply(this, arguments);
                 Promise.resolve(res).then(function () {
-                    if (wasNew && hadItems && st.owned && cart().length === 0 && window.__klilJustSentOrder && window.__klilJustSentOrder !== before) removeDraft(div);
+                    if (wasNew && hadItems && id != null && cart().length === 0 && window.__klilJustSentOrder && window.__klilJustSentOrder !== before) removeDraft(id);
                 }, function () {});
                 return res;
             };
@@ -348,11 +387,14 @@
         '#klilDraftAsk .kda-box{background:#fff;border-radius:14px;max-width:440px;width:100%;padding:20px 22px;box-shadow:0 14px 36px rgba(0,0,0,.25);color:#1f2d3d}' +
         '#klilDraftAsk h3{margin:0 0 6px;color:#0b2a5b;font-size:1.15rem}' +
         '#klilDraftAsk .kda-meta{background:#f4f6f9;border:1px solid #d6dee8;border-radius:8px;padding:8px 10px;font-weight:700;margin:6px 0 10px}' +
-        '#klilDraftAsk .kda-q{margin-bottom:12px}' +
+        '#klilDraftAsk .kda-list{display:flex;flex-direction:column;gap:8px;margin:10px 0 12px;max-height:50vh;overflow:auto}' +
+        '#klilDraftAsk .kda-item{display:flex;align-items:center;gap:8px;background:#f4f6f9;border:1px solid #d6dee8;border-radius:8px;padding:8px 10px}' +
+        '#klilDraftAsk .kda-txt{flex:1;min-width:0}' +
+        '#klilDraftAsk .kda-when{font-size:.82rem;color:#667}' +
         '#klilDraftAsk .kda-row{display:flex;gap:8px;flex-wrap:wrap}' +
         '#klilDraftAsk button{border:none;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;font-family:inherit}' +
-        '#klilDraftAsk .kda-go{background:#002060;color:#fff}' +
-        '#klilDraftAsk .kda-new,#klilDraftAsk .kda-del{background:#fff;color:#c0392b;border:1px solid #e6b0aa}' +
+        '#klilDraftAsk .kda-go,#klilDraftAsk .kda-new{background:#002060;color:#fff}' +
+        '#klilDraftAsk .kda-del{background:#fff;color:#c0392b;border:1px solid #e6b0aa}' +
         '#klilDraftAsk .kda-no{background:#eef1f5;color:#334}' +
         '#klilDraftAsk .kda-note{margin-top:10px;font-size:.82rem;color:#667}' +
         '#klilDelConfirm{position:fixed;inset:0;background:rgba(11,42,91,0.35);display:flex;align-items:center;justify-content:center;z-index:99999;direction:rtl}' +
@@ -375,5 +417,5 @@
     else setTimeout(boot, 900);
     setInterval(function () { try { wrap(); tick(); } catch (e) {} }, 1200);
 
-    window.KlilOrderDraft = { _st: st, load: load, resume: resume, remove: removeDraft, ask: ask, setAside: setAside };
+    window.KlilOrderDraft = { _st: st, load: load, resume: resume, remove: removeDraft, ask: ask, list: showList, setAside: setAside };
 })();
