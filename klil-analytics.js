@@ -156,7 +156,7 @@
         var kg = num(it.weight);
         if (!kg && p && p.weight6) kg = p.weight6 * len / 6 * qty;
         return {
-            pid: pid, desc: it.desc || (p && p.desc) || ('#' + pid), sku: it.cat || (p && p.sku) || '',
+            pid: pid, desc: it.desc || (p && p.desc) || ('#' + (window.klilProfileNo ? window.klilProfileNo(pid) : pid)), sku: it.cat || (p && p.sku) || '',
             qty: qty, len: len, meters: qty * len, kg: kg,
             color: normColor(it.color || o.defaultColor),
             cust: o.businessName || o.customerUsername || 'לא ידוע', custUser: o.customerUsername || ''
@@ -391,7 +391,7 @@
             '<th>#</th><th>פרופיל</th><th>' + mLabel() + '</th><th style="width:28%;"></th><th>חלק</th><th>מוטות</th><th>הזמנות</th><th>לקוחות</th><th>צבעים מובילים</th><th>מגמה</th></tr></thead><tbody>';
         rows.forEach(function (x, i) {
             var cols = topSub(x, function (l) { return l.color; }, 3).map(function (c) { return '<span class="chip">' + esc(c.k) + '</span>'; }).join('');
-            h += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(x.label) + '</b><div style="font-size:0.74rem;color:#64748b;">#' + esc(x.key) + '</div></td>' +
+            h += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(x.label) + '</b><div style="font-size:0.74rem;color:#64748b;">#' + esc(window.klilProfileNo ? window.klilProfileNo(x.key) : x.key) + '</div></td>' +
                 '<td style="white-space:nowrap;"><b>' + vText(val(x)) + '</b></td><td>' + hbar(val(x), max) + '</td>' +
                 '<td>' + pct(val(x), tot) + '%</td><td>' + fmt(x.qty, 0) + '</td><td>' + x.nOrders + '</td><td>' + x.nCusts + '</td><td>' + cols + '</td><td>' + trend(val(x), pm[x.key] || 0) + '</td></tr>';
         });
@@ -460,7 +460,7 @@
             var b = r.days < 30 ? '<span class="badge b-red">' + Math.max(0, Math.round(r.days)) + ' ימים</span>'
                 : r.days < 60 ? '<span class="badge b-amb">' + Math.round(r.days) + ' ימים</span>'
                 : '<span class="badge b-ok">' + (isFinite(r.days) ? (r.days > 730 ? 'מעל שנתיים' : Math.round(r.days) + ' ימים') : '–') + '</span>';
-            h += '<tr class="' + (r.days < 30 ? 'warn' : '') + '"><td><b>' + esc(r.x.label) + '</b> <span style="color:#64748b;font-size:0.76rem;">#' + esc(r.x.key) + '</span></td>' +
+            h += '<tr class="' + (r.days < 30 ? 'warn' : '') + '"><td><b>' + esc(r.x.label) + '</b> <span style="color:#64748b;font-size:0.76rem;">#' + esc(window.klilProfileNo ? window.klilProfileNo(r.x.key) : r.x.key) + '</span></td>' +
                 '<td>' + fmtKg(r.x.kg) + '</td><td>' + fmtKg(r.perDay * 30) + '</td><td>' + fmtKg(r.s.kg) + ' <span style="color:#64748b;font-size:0.76rem;">(' + fmt(r.s.bars, 0) + ' מוטות)</span></td>' +
                 '<td>' + b + '</td><td>' + (r.need60 > 0 ? '<b>' + fmtKg(r.need60) + '</b>' : '–') + '</td></tr>';
         });
