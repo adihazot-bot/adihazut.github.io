@@ -509,6 +509,8 @@
     }
     function inAdminArea(b) {
         if (b.closest('#profileManagerOverlay')) return true;
+        // 17.12 (יורם): גם לקוח מקבל אישור שני כשהוא מוחק שורה מהסל
+        if (b.closest('.cart-item')) return true;
         // חלונות של מודולי הניהול נפתחים מחוץ למסך הניהול
         var dlg = b.closest('[id^="klil"],[class*="klil"],[id*="Dlg"],[id*="dlg"],.mgr-modal-overlay');
         if (dlg && !dlg.closest('#klilDelConfirm')) return true;
@@ -541,6 +543,7 @@
         return txt.length > 120 ? txt.slice(0, 117) + '...' : txt;
     }
     function askDelete(b) {
+        injectCss();
         var old = document.getElementById('klilDelConfirm');
         if (old) old.remove();
         var w = document.createElement('div');
