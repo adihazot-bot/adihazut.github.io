@@ -90,6 +90,8 @@
         '@media (max-width:420px){.kdiv-pair{grid-template-columns:1fr}}' +
         '.kdiv-big.kdiv-blue{text-align:center;background:#002060;border-color:#002060;color:#fff;box-shadow:0 2px 8px rgba(0,32,96,.25)}' +
         '.kdiv-big.kdiv-blue:hover{background:#0a2f7a;border-color:#c9a227}.kdiv-big.kdiv-blue small{color:#dbe4f3}' +
+        '.kdiv-big.kdiv-blue{position:relative}.kdiv-logo{position:absolute;top:7px;left:8px;display:flex;align-items:flex-end;direction:rtl;pointer-events:none}' +
+        '.kdiv-logo img{height:18px;width:auto;display:block}.kdiv-logo .kdiv-gw{color:#EC8F56;font-family:Arial Black,Heebo,sans-serif;font-weight:900;font-size:5.4px;line-height:.78;margin:0 0 1.7px -3.9px}' +
         '.kdiv-row{display:flex;gap:8px;justify-content:flex-start;margin-top:8px}.kdiv-row button{background:#fff;border:1px solid #94a3b8;border-radius:8px;padding:7px 14px;cursor:pointer}' +
         '.kdiv-row .kdiv-pri{background:#002060;color:#fff;border-color:#002060;font-weight:700}' +
         '.kdiv-tbl{width:100%;border-collapse:collapse;font-size:0.92rem}.kdiv-tbl th,.kdiv-tbl td{border-bottom:1px solid #e2e8f0;padding:6px 6px;text-align:right}' +
@@ -210,7 +212,7 @@
             var step1 = function () {
                 ov.innerHTML = '<div class="kdiv-card"><h3>הזמנה חדשה</h3><p class="kdiv-sub">באיזה תחום ההזמנה? בהזמנה אחת אפשר לבחור פרופילים מתחום אחד בלבד.</p>' +
                     '<div class="kdiv-pair"><button type="button" class="kdiv-big kdiv-blue" data-v="' + P + '">' + esc(LABEL[P]) + '<small>הקטלוג הקיים</small></button>' +
-                    '<button type="button" class="kdiv-big kdiv-blue" data-v="' + W + '">' + esc(LABEL[W]) + '<small>בחירת סדרה בשלב הבא</small></button></div>' +
+                    '<button type="button" class="kdiv-big kdiv-blue" data-v="' + W + '"><span class="kdiv-logo" aria-hidden="true"><span class="kdiv-gw">גולן</span><img src="klil-logo-header.png" alt=""></span>' + esc(LABEL[W]) + '<small>בחירת סדרה בשלב הבא</small></button></div>' +
                     '<div class="kdiv-row"><button type="button" data-v="x">ביטול</button></div></div>';
             };
             var step2 = function () {
