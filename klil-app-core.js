@@ -9555,7 +9555,12 @@ function injectAdminTabsForCustomersAndOrders() {
 @media (min-width: 900px) {
   #mgrTabOrders .supplier-fixed-controls-top{display:flex!important;flex-direction:column!important;gap:10px!important;padding:14px 18px 12px!important}
   #mgrTabOrders #supplierKpiDashboard{order:1;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:8px!important;margin:0!important}
-  #mgrTabOrders #supplierKpiDashboard .supplier-kpi-card{min-height:42px;padding:6px 8px!important;border-radius:10px!important;white-space:nowrap}
+  #mgrTabOrders #supplierKpiDashboard .supplier-kpi-card{min-height:42px;padding:6px 8px!important;border-radius:10px!important;white-space:nowrap;overflow:hidden}
+}
+@media (min-width: 900px) and (max-width: 1400px) {
+  #mgrTabOrders #supplierKpiDashboard .supplier-kpi-card{font-size:0.78rem!important;gap:5px!important;padding:6px 5px!important}
+}
+@media (min-width: 900px) {
   #mgrTabOrders #klilSuppliedPeriodBar{order:2}
   #mgrTabOrders .supplier-view-mode-bar{order:3;display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;margin:0!important;padding:10px 0 0!important;border-bottom:none!important;border-top:1px solid #e2e8f0!important}
   #mgrTabOrders .supplier-view-mode-bar > div:last-child{order:1;flex:1 1 auto;display:flex!important;flex-wrap:nowrap!important;gap:8px!important}
@@ -9571,10 +9576,10 @@ function injectAdminTabsForCustomersAndOrders() {
 #klilSuppliedPeriodBar{display:flex;align-items:center;gap:10px;direction:rtl;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px}
 #klilSuppliedPeriodBar .kl-sp-label{font-weight:700;color:#15803d;font-size:0.88rem;white-space:nowrap}
 #klilSuppliedPeriodBar .kl-sp-seg{display:inline-flex}
-#klilSuppliedPeriodBar .kl-sp-btn{height:32px;padding:0 14px!important;margin:0 0 0 -1px!important;border:1px solid #86efac!important;border-radius:0!important;background:#fff!important;color:#15803d!important;font-weight:700!important;font-size:0.85rem!important;cursor:pointer;box-shadow:none!important}
-#klilSuppliedPeriodBar .kl-sp-btn:first-child{border-radius:0 8px 8px 0!important}
-#klilSuppliedPeriodBar .kl-sp-btn:last-child{border-radius:8px 0 0 8px!important}
-#klilSuppliedPeriodBar .kl-sp-btn.on{background:#16a34a!important;color:#fff!important;border-color:#16a34a!important}
+#mgrTabOrders #klilSuppliedPeriodBar .kl-sp-btn{height:32px;padding:0 14px!important;margin:0 0 0 -1px!important;border:1px solid #86efac!important;border-radius:0!important;background:#fff!important;color:#15803d!important;font-weight:700!important;font-size:0.85rem!important;cursor:pointer;box-shadow:none!important}
+#mgrTabOrders #klilSuppliedPeriodBar .kl-sp-btn:first-child{border-radius:0 8px 8px 0!important}
+#mgrTabOrders #klilSuppliedPeriodBar .kl-sp-btn:last-child{border-radius:8px 0 0 8px!important}
+#mgrTabOrders #klilSuppliedPeriodBar .kl-sp-btn.on{background:#16a34a!important;color:#fff!important;border-color:#16a34a!important}
 #klilSuppliedPeriodBar .kl-sp-n{opacity:.75;font-weight:600;margin-right:4px}
 </style>
         <div class="supplier-fixed-controls-top">
