@@ -573,7 +573,7 @@
         var cur = collect(R.start, R.end);
         var head = ['תאריך', 'הזמנה', 'לקוח', 'מספר פרופיל', 'פרופיל', 'מק״ט', 'צבע', 'אורך (מ׳)', 'יחידות', 'מטרים', 'ק״ג'];
         var rows = cur.lines.map(function (l) {
-            return [isoDay(l.date), l.order, l.cust, l.pid, l.desc, l.sku, l.color, l.len, l.qty, r1(l.meters), r1(l.kg)];
+            return [isoDay(l.date), l.order, l.cust, (window.klilProfileNo ? window.klilProfileNo(l.pid) : l.pid), l.desc, l.sku, l.color, l.len, l.qty, r1(l.meters), r1(l.kg)];
         });
         var csv = '﻿' + [head].concat(rows).map(function (r) {
             return r.map(function (c) { var s = String(c == null ? '' : c); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',');

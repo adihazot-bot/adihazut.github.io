@@ -3116,7 +3116,7 @@ function toggleProfileOriginalOrNewImage(id) {
     }
 
     renderMgrProfileList();
-    showToast(nextUseNew ? `✨ פרופיל #${pid} הוחזר לתמונה המחודדת/פרופורציונלית החדשה!` : `🖼️ פרופיל #${pid} הוחזר לתמונה המקורית!`, 'info');
+    showToast(nextUseNew ? `✨ פרופיל #${klilPNo(pid)} הוחזר לתמונה המחודדת/פרופורציונלית החדשה!` : `🖼️ פרופיל #${klilPNo(pid)} הוחזר לתמונה המקורית!`, 'info');
     return true;
 }
 window.toggleProfileOriginalOrNewImage = toggleProfileOriginalOrNewImage;
@@ -3431,8 +3431,8 @@ window.saveProfileFromForm = async function() {
 
     showToast(
         uploadedStorageUrl
-            ? `✅ הפרופיל "${newDesc}" (#${newId}) והתמונה נשמרו בענן בהצלחה!`
-            : `✅ הפרופיל "${newDesc}" (#${newId}) עודכן ונשמר בהצלחה!`,
+            ? `✅ הפרופיל "${newDesc}" (#${klilPNo(newId)}) והתמונה נשמרו בענן בהצלחה!`
+            : `✅ הפרופיל "${newDesc}" (#${klilPNo(newId)}) עודכן ונשמר בהצלחה!`,
         'success'
     );
     switchMgrTab('list');
@@ -3441,10 +3441,14 @@ window.saveProfileFromForm = async function() {
     return true;
 };
 
+// 17.12: המספר שמוצג למנהל (9001, 173...) במקום המספר הפנימי
+function klilPNo(x) { try { return window.klilProfileNo ? window.klilProfileNo(x) : String(x); } catch (e) { return String(x); } }
+
 window.deleteProfileRow = function(row) {
     if (!row) return false;
     const delId = String(row.dataset.id || '').trim();
     const delDesc = row.dataset.desc || '';
+    const delNo = klilPNo(delId);
     if (!currentAdminCanManageProfiles()) {
         recordAdminAuditLog('⛔ חסימת מחיקת פרופיל', `פרופיל #${delId}`, 'ניסיון מחיקת פרופיל נחסם — נדרשת הרשאת ניהול פרופילים ממנהל ראשי', 'warning');
         showToast('🔒 מחיקת או עריכת פרופיל מותרת רק למנהל ראשי או למנהל שקיבל הרשאה לכך!', 'error');
@@ -3464,14 +3468,14 @@ window.deleteProfileRow = function(row) {
     }
     renderMgrProfileList();
     refreshFavoriteStarsUI();
-    showToast(`🗑️ הפרופיל "${delDesc}" (#${delId}) נמחק בהצלחה!`, 'info');
+    showToast(`🗑️ הפרופיל "${delDesc}" (#${delNo}) נמחק בהצלחה!`, 'info');
     return true;
 };
 
 window.deleteProfileById = function(id) {
     const row = findProfileRowById(id);
     if (!row) {
-        showToast('לא נמצא פרופיל #' + id + ' למחיקה.', 'error');
+        showToast('לא נמצא פרופיל #' + klilPNo(id) + ' למחיקה.', 'error');
         return false;
     }
     return window.deleteProfileRow(row);
