@@ -666,6 +666,11 @@
                     toast('אי אפשר לערבב בהזמנה אחת ' + LABEL[cd.division] + ' עם ' + LABEL[pd.division] + '. פותחים הזמנה נפרדת.', 'error');
                     return;
                 }
+                if (pd.division === W && MF_BLOCK.indexOf(pd.series) !== -1) {
+                    var ci = row.querySelector('.color-input');
+                    var probe = { itemId: row.dataset.id, division: W, series: pd.series, desc: row.dataset.desc || '', cat: row.dataset.cat || '', weight: 5, qty: 1, length: 6, color: (ci && String(ci.value || '').trim()) || '' };
+                    if (mfBlockedLine(probe, defColor())) { toast(MF_MSG, 'error'); return; }
+                }
                 var n = cart().length;
                 var r = o4.apply(this, arguments);
                 var c = cart();
@@ -674,6 +679,19 @@
                 return r;
             };
             w4.__kdiv = true; window.addToCart = w4;
+        }
+        // 18.12 (יורם): הזמנה עם מיל פיניש בסדרות 4100 / 7100 לא נשלחת
+        if (typeof window.placeOrder === 'function' && !window.placeOrder.__kdiv) {
+            var o9 = window.placeOrder;
+            var w9 = function () {
+                var dc = defColor(), bad = cart().filter(function (it) { return mfBlockedLine(it, dc); });
+                if (bad.length) {
+                    toast(MF_MSG + ' שורות: ' + bad.map(function (it) { return (it.cat || it.desc || ''); }).join(', '), 'error');
+                    return;
+                }
+                return o9.apply(this, arguments);
+            };
+            w9.__kdiv = true; window.placeOrder = w9;
         }
         // 17.12: "המחירון שלי" מציג את מחירון התחום שבו נמצאים. בסיסטמות: מחירון החלונות בלבד
         if (typeof window.openMyPriceListModal === 'function' && !window.openMyPriceListModal.__kdiv) {
@@ -877,12 +895,72 @@
     }
     function isWindowsItem(it) { return itemDiv(it) === W; }
 
+    // 18.12 (יורם): מחירון קליל לסיסטמות (פברואר 2026). מחיר לק"ג = קבוצת הסדרה × קוד הצבע.
+    // סדרות שלא מופיעות במחירון של קליל (9200, 4900 SKY, רשת באוהאוס, משקוף עיוור ZERO LINE) בלי קבוצה עד שיוחלט
+    var WIN_GROUPS = [
+        { k: 'BASIC', label: 'בייסיק', series: ['7000', '7500', '2000', '2200', '9000', '9400', '5500', '55000', '4900', '4500', '4400', '47500', '4750', '3100', '10000', '11000', '14000'] },
+        { k: 'SKY', label: 'קליל SKY', series: ['8300'] },
+        { k: 'BELGI', label: 'קליל בלגי', series: ['1300', '1700', '4100', '7100'] },
+        { k: 'BAUHAUS', label: 'באוהאוס', series: ['1600', '2600', '5600', '7600'] },
+        { k: 'BAUHAUS_T', label: 'באוהאוס טרמי', series: ['5800', '7800'] },
+        { k: 'ZERO', label: 'ZERO LINE', series: ['5400', '7400'] }
+    ];
+    var WIN_CODES = [
+        { key: 'A20', code: 'A20', label: 'לבן' },
+        { key: 'A40', code: 'A40', label: 'גוונים (RAL)' },
+        { key: 'A50', code: 'A50', label: 'IRON' },
+        { key: 'A70', code: 'A70', label: 'מטאל' },
+        { key: 'AN220', code: 'AN220', label: 'אילגון' }
+    ];
+    // יורם 18.12: בסדרות 4100 ו-7100 אין מיל פיניש
+    var MF_BLOCK = ['4100', '7100'];
+    function winGroupOf(series) {
+        series = String(series || '');
+        for (var i = 0; i < WIN_GROUPS.length; i++) if (WIN_GROUPS[i].series.indexOf(series) !== -1) return WIN_GROUPS[i].k;
+        return '';
+    }
+    function windowsLinePrice(it, code, custObj) {
+        var g = winGroupOf(lineSeries(it));
+        if (!g || !code) return undefined;
+        var key = g + '|' + code;
+        var mine = numMap(customerWindowsPrices(custObj));
+        if (mine[key] !== undefined) return mine[key];
+        var b = numMap(st.winBase);
+        return b[key] !== undefined ? b[key] : undefined;
+    }
+    function isRawCode(code) { return code === 'A00' || code === 'BA00' || code === 'RAW_IMPORT'; }
+    function mfBlockedLine(it, defaultColor) {
+        if (!it || itemDiv(it) !== W) return false;
+        if (MF_BLOCK.indexOf(lineSeries(it)) === -1) return false;
+        var code = '';
+        try { code = window.detectPriceCodeForItem(it, defaultColor || 'לבן'); } catch (e) {}
+        return isRawCode(code) || isRawCode(it.priceCode);
+    }
+    function defColor() { try { var g = document.getElementById('global-color'); return (g && String(g.value || '').trim()) || 'לבן'; } catch (e) { return 'לבן'; } }
+    var MF_MSG = 'בסדרות 4100 ו-7100 אין מיל פיניש (MF). בוחרים צבע אחר.';
     function codesMeta() {
         // A20 = לבן בסיסטמות בלבד (יורם 17.12.2026), מופיע רק במחירון הסיסטמות
         var list = (window.KLIL_PRICE_ITEMS_META || []).filter(function (m) { return m && m.key && m.key !== 'PASS_IMPORT' && m.key !== 'A20'; });
         var ww = window.KLIL_WIN_WHITE_META;
         if (ww) { var i = list.findIndex(function (m) { return m.key === 'A40'; }); list.splice(i >= 0 ? i + 1 : 0, 0, ww); }
         return list;
+    }
+    function winTableHtml(cur, base, editable) {
+        return WIN_GROUPS.map(function (g) {
+            return '<tr><th colspan="' + (editable && base ? 4 : 3) + '" style="background:#002060;color:#fff;text-align:right">' + esc(g.label) +
+                ' <span style="font-weight:400;font-size:0.78rem">(' + esc(g.series.map(function (x) { return seriesLabel(x).replace(/^קליל\s*/, ''); }).join(', ')) + ')</span></th></tr>' +
+                WIN_CODES.map(function (m) {
+                    var key = g.k + '|' + m.key, v = cur[key];
+                    if (!editable) {
+                        var ok = v !== undefined && isFinite(Number(v));
+                        return '<tr><td><b>' + esc(m.code) + '</b></td><td>' + esc(m.label) + '</td><td style="text-align:left;font-weight:700;color:' + (ok ? '#15803d' : '#94a3b8') + '">' +
+                            (ok ? Number(v).toFixed(2) + ' ₪ <span class="kdiv-muted">לק״ג</span>' : 'לא הוגדר') + '</td></tr>';
+                    }
+                    return '<tr><td><b>' + esc(m.code) + '</b></td><td>' + esc(m.label) + ' <span class="kdiv-muted">₪ לק״ג</span></td>' +
+                        '<td><input type="number" step="0.01" min="0" data-code="' + esc(key) + '" value="' + (v !== undefined ? esc(v) : '') + '" placeholder="' + (base ? 'כמו בסיסי' : '') + '"></td>' +
+                        (base ? '<td class="kdiv-muted">' + (base[key] !== undefined ? esc(base[key]) : '—') + '</td>' : '') + '</tr>';
+                }).join('');
+        }).join('');
     }
     async function openWindowsPrices(preSel) {
         if (!isAdmin()) return;
@@ -894,23 +972,17 @@
         var sel = (preSel !== undefined && preSel !== null) ? String(preSel) : '';
         function draw() {
             var isBase = !sel;
-            var cur = isBase ? st.winBase : numMap(st.winEdits[sel]);
+            var cur = isBase ? numMap(st.winBase) : numMap(st.winEdits[sel]);
             var cust = isBase ? null : custs.filter(function (c) { return rowKeyOf(c) === sel; })[0];
             ov.innerHTML = '<div class="kdiv-card" style="max-width:640px"><h3>מחירון סיסטמות</h3>' +
-                '<p class="kdiv-sub">אותם קודי צבע כמו בפרגולות, עם מחיר משלהם לסיסטמות. ללקוח בלי מחיר לקוד מוצג המחיר הבסיסי.</p>' +
+                '<p class="kdiv-sub">מחיר לק״ג לפי קבוצת הסדרה וקוד הצבע, כמו במחירון של קליל. ללקוח בלי מחיר אישי מוצג המחיר הבסיסי.</p>' +
                 '<div class="kdiv-field" style="margin-bottom:12px"><label style="font-weight:700;color:#002060">מחירון של</label><select data-k="who">' +
                 '<option value="">מחירון בסיסי (לכל הלקוחות)</option>' +
                 custs.map(function (c) { var k = rowKeyOf(c); return '<option value="' + esc(k) + '"' + (k === sel ? ' selected' : '') + '>' + esc(c.businessName || c.username || k) + '</option>'; }).join('') +
                 '</select></div>' +
                 '<table class="kdiv-tbl"><tr><th>קוד</th><th>תיאור</th><th>מחיר</th>' + (isBase ? '' : '<th>בסיסי</th>') + '</tr>' +
-                codesMeta().map(function (m) {
-                    var unit = m.unitType === 'unit6m' ? '₪ ליח׳ 6 מ׳' : (m.unitType === 'perm' ? '₪ למ׳' : '₪ לק״ג');
-                    var v = cur[m.key];
-                    return '<tr><td><b>' + esc(m.code || m.key) + '</b></td><td>' + esc(m.label || '') + ' <span class="kdiv-muted">' + unit + '</span></td>' +
-                        '<td><input type="number" step="0.01" min="0" data-code="' + esc(m.key) + '" value="' + (v !== undefined ? esc(v) : '') + '" placeholder="' + (isBase ? '' : 'כמו בסיסי') + '"></td>' +
-                        (isBase ? '' : '<td class="kdiv-muted">' + (st.winBase[m.key] !== undefined ? esc(st.winBase[m.key]) : '—') + '</td>') + '</tr>';
-                }).join('') + '</table>' +
-                (cust ? '' : (isBase && !Object.keys(st.winBase).length ? '<p class="kdiv-muted" style="margin-top:8px">עוד אין מחירון בסיסי לסיסטמות. עד שימולא, שורת סיסטמות תצא בלי מחיר.</p>' : '')) +
+                winTableHtml(cur, isBase ? null : numMap(st.winBase), true) + '</table>' +
+                (cust ? '' : (isBase && !Object.keys(st.winBase || {}).length ? '<p class="kdiv-muted" style="margin-top:8px">עוד אין מחירון בסיסי לסיסטמות. עד שימולא, שורת סיסטמות תצא בלי מחיר.</p>' : '')) +
                 '<div class="kdiv-row" style="margin-top:14px"><button type="button" class="kdiv-pri" data-v="save">שמירה</button><button type="button" data-v="x">סגור</button></div></div>';
         }
         ov.addEventListener('change', function (ev) { if (ev.target && ev.target.getAttribute('data-k') === 'who') { sel = ev.target.value; draw(); } });
@@ -956,16 +1028,12 @@
         if (!st.winLoaded) await loadWindowsPrices();
         var mine = numMap(customerWindowsPrices(cust)), base = numMap(windowsBase());
         var unit = function (m) { try { if (typeof klilUnitText === 'function') return klilUnitText(m); } catch (e) {} return m.unitType === 'unit6m' ? 'ליחידת 6 מ׳' : (m.unitType === 'perm' ? 'למטר' : 'לק״ג'); };
-        var rows = codesMeta().map(function (m) {
-            var v = mine[m.key] !== undefined ? mine[m.key] : base[m.key];
-            var ok = v !== undefined && isFinite(Number(v));
-            return '<tr><td><b>' + esc(m.code || m.key) + '</b></td><td>' + esc(m.label || '') + '</td><td style="text-align:left;font-weight:700;color:' + (ok ? '#15803d' : '#94a3b8') + '">' +
-                (ok ? Number(v).toFixed(2) + ' ₪ <span class="kdiv-muted">' + esc(unit(m)) + '</span>' : 'לא הוגדר') + '</td></tr>';
-        }).join('');
+        var merged = {}; Object.keys(base).forEach(function (k) { merged[k] = base[k]; }); Object.keys(mine).forEach(function (k) { merged[k] = mine[k]; });
+        var rows = winTableHtml(merged, null, false);
         var any = Object.keys(mine).length || Object.keys(base).length;
         var ov = document.createElement('div'); ov.className = 'kdiv-ov';
         ov.innerHTML = '<div class="kdiv-card" style="max-width:580px"><h3>💰 ' + (isAdmin() ? 'מחירון סיסטמות של הלקוח' : 'המחירון שלי: סיסטמות') + ' · ' + esc(cust.businessName || cust.username || '') + '</h3>' +
-            '<p class="kdiv-sub">אותם קודי צבע כמו בפרגולות, עם מחירים של סיסטמות. המחירים לפני מע״מ.</p>' +
+            '<p class="kdiv-sub">מחיר לק״ג לפי קבוצת הסדרה וקוד הצבע. המחירים לפני מע״מ.</p>' +
             (any ? '' : '<p style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:10px;border-radius:9px">⚠️ עדיין לא נקבע מחירון לסיסטמות.</p>') +
             '<table class="kdiv-tbl"><tr><th>קוד</th><th>תיאור</th><th style="text-align:left">מחיר</th></tr>' + rows + '</table>' +
             '<div class="kdiv-row" style="margin-top:14px"><button type="button" class="kdiv-pri" data-v="x">סגור</button></div></div>';
@@ -1018,7 +1086,7 @@
         var rk = rowKeyOf(c);
         var baseN = Object.keys(st.winBase || {}).length;
         var mineN = rk ? Object.keys(numMap(st.winEdits[rk])).length : 0;
-        var t = mineN ? ('אישי: ' + mineN + ' קודים, השאר מהבסיסי') : 'בסיסי, כמו לכל הלקוחות';
+        var t = mineN ? ('אישי: ' + mineN + ' מחירים, השאר מהבסיסי') : 'בסיסי, כמו לכל הלקוחות';
         if (!baseN) t += ' · המחירון הבסיסי עוד ריק, סיסטמות יוצגו ב-₪0';
         return t;
     }
@@ -1054,6 +1122,7 @@
         current: function () { var e = effective(); return e ? e.division : ''; },
         profileNo: profileNo, nextSeriesNo: nextSeriesNo,
         windowsBase: windowsBase, customerWindowsPrices: customerWindowsPrices, loadWindowsPrices: loadWindowsPrices,
+        windowsLinePrice: windowsLinePrice, winGroupOf: winGroupOf, mfBlockedLine: mfBlockedLine, WIN_GROUPS: WIN_GROUPS,
         formFields: formFields, openMissing: openMissing, openWindowsPrices: openWindowsPrices,
         quoteLineCheck: quoteLineCheck, quoteProfileAllowed: quoteProfileAllowed, apply: applyFilter, pick: pick,
         // 17.12: מעבר לתחום של טיוטה שמורה (כפתור "המשך לערוך" כשהמסך בתחום השני)
