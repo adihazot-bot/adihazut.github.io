@@ -63,10 +63,23 @@
         var rows = [];
         try { rows = (window.KlilDivisions && typeof window.KlilDivisions.seriesSummary === 'function') ? window.KlilDivisions.seriesSummary(items) : []; } catch (e) { rows = []; }
         if (!rows.length) return '';
+        // 18.12 (יורם): קבוצה (בייסיק, באוהאוס...), מתחתיה הסדרות שלה, וסיכום לכל קבוצה (פריטים, מוטות, משקל)
+        var groups = [], byG = {};
+        rows.forEach(function (r) {
+            var g = r.group || 'ללא קבוצה';
+            if (!byG[g]) { byG[g] = { name: g, rows: [] }; groups.push(byG[g]); }
+            byG[g].rows.push(r);
+        });
         var ti = 0, tb = 0, tk = 0, h = '';
-        rows.forEach(function (r, i) {
-            ti += r.items; tb += r.bars; tk += r.kg;
-            h += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="desc">' + esc(r.label) + '</td><td>' + r.items + '</td><td>' + r.bars + '</td><td>' + (r.kg > 0 ? kg(r.kg) : '—') + '</td></tr>';
+        groups.forEach(function (g) {
+            var gi = 0, gb = 0, gk = 0;
+            h += '<tr class="grh"><td class="desc" colspan="4">' + esc(g.name) + '</td></tr>';
+            g.rows.forEach(function (r, i) {
+                gi += r.items; gb += r.bars; gk += r.kg;
+                h += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="desc">' + esc(r.label) + '</td><td>' + r.items + '</td><td>' + r.bars + '</td><td>' + (r.kg > 0 ? kg(r.kg) : '—') + '</td></tr>';
+            });
+            h += '<tr class="gsub"><td class="desc">סה"כ ' + esc(g.name) + '</td><td>' + gi + '</td><td>' + gb + '</td><td>' + kg(gk) + '</td></tr>';
+            ti += gi; tb += gb; tk += gk;
         });
         return '<table class="lines ser"><thead><tr><th>סדרה</th><th>פריטים</th><th>כמות מוטות</th><th>משקל</th></tr></thead><tbody>' + h +
             '<tr class="tot"><td class="desc">סה"כ</td><td>' + ti + '</td><td>' + tb + '</td><td>' + kg(tk) + '</td></tr></tbody></table>';
@@ -92,7 +105,7 @@
             var price = num(p.unitPrice) > 0 ? money(p.unitPrice) + (allKg ? '' : ' <span class="u">' + esc(p.unitLabel || '') + '</span>') : '—';
             rows += '<tr' + (i % 2 ? ' class="alt"' : '') + '>' +
                 '<td>' + (i + 1) + '</td>' +
-                '<td class="sku">' + esc(sku) + '</td>' +
+                '<td class="sku">' + esc(sku) + (function () { var g = lineGrp(it); return g ? '<div class="grp">' + esc(g) + '</div>' : ''; })() + '</td>' +
                 '<td class="img">' + (img ? '<img src="' + esc(img) + '">' : '') + '</td>' +
                 '<td class="desc">' + esc(it.desc || '') + (it.note ? '<div class="note">' + esc(it.note) + '</div>' : '') + '</td>' +
                 '<td><b>' + q + '</b></td>' +
@@ -117,12 +130,12 @@
             '.title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.title h1{margin:0;font-size:22px;color:' + NAVY + '}.title img{height:40px}' +
             'table.lines{width:100%;border-collapse:collapse}table.lines th{background:' + NAVY + ';color:#fff;padding:6px 4px;font-size:11px}' +
             'table.lines td{border:1px solid #cbd5e1;padding:5px 4px;text-align:center;font-size:11px;vertical-align:middle}table.lines tr.alt td{background:#f8fafc}' +
-            'td.sku{color:' + NAVY + ';font-weight:bold;white-space:nowrap}td.desc{text-align:right}td.img img{max-width:70px;max-height:40px;object-fit:contain;mix-blend-mode:multiply}' +
+            'td.sku{color:' + NAVY + ';font-weight:bold;white-space:nowrap}td.sku .grp{font-size:9px;color:#7a5a00;font-weight:bold;margin-top:2px}td.desc{text-align:right}td.img img{max-width:70px;max-height:40px;object-fit:contain;mix-blend-mode:multiply}' +
             '.note{color:#92400e;font-size:10px}.u{color:#64748b;font-size:10px}tr{page-break-inside:avoid}' +
             '.bottom{display:flex;justify-content:space-between;gap:16px;margin-top:14px}.meta{line-height:1.6}' +
             'table.sum{border-collapse:collapse;min-width:300px}table.sum th{background:' + NAVY + ';color:#fff;padding:6px}table.sum td{border:1px solid ' + GOLD + ';padding:6px 10px}' +
             'table.sum td:last-child{text-align:center}table.sum tr.grand td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}' +
-            'table.ser{width:auto;min-width:420px;margin-top:12px}table.ser tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}' +
+            'table.ser{width:auto;min-width:420px;margin-top:12px}table.ser tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}table.ser tr.grh td{background:#e8eef8;font-weight:bold;color:' + NAVY + '}table.ser tr.gsub td{font-weight:bold;background:#f8fafc}' +
             '.sign{margin-top:22px;line-height:1.5}.sign b{color:' + NAVY + '}.foot{text-align:center;color:#64748b;font-size:9px;margin-top:4px}';
         return '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>' + (ord.__draftTitle ? esc(ord.__draftTitle) : 'אישור הזמנה ' + esc(ord.orderNumber)) + '</title><style>' + css + '</style></head><body>' +
             '<div class="top"><div class="co"><b>' + esc(CO.name) + '</b><div>' + esc(CO.addr) + '<br>עוסק מורשה ומספר תיק במע"מ: ' + esc(CO.vat) + '<br>' + esc(CO.mail) + '</div></div>' +
@@ -143,6 +156,26 @@
     }
 
     window.klilBuildOrderPrintHtml = buildHtml;
+    function lineGrp(it) { try { return (window.KlilDivisions && window.KlilDivisions.lineGroup) ? window.KlilDivisions.lineGroup(it) : ''; } catch (e) { return ''; } }
+    // 18.12 (יורם): שם הקבוצה גם בתצוגה של הזמנה שעוד לא נשלחה, מתחת למק"ט
+    function addDraftGroups(body, items) {
+        items = (items || []);
+        var tabs = body.querySelectorAll('table');
+        for (var t = 0; t < tabs.length; t++) {
+            var trs = tabs[t].querySelectorAll('tbody tr');
+            if (!items.length || trs.length < items.length) continue;
+            var okRows = true;
+            for (var i = 0; i < items.length; i++) { var c0 = trs[i].children[0]; if (!c0 || c0.textContent.trim() !== String(i + 1) || trs[i].children.length < 4) { okRows = false; break; } }
+            if (!okRows) continue;
+            for (var j = 0; j < items.length; j++) {
+                var g = lineGrp(items[j]); if (!g) continue;
+                var d = document.createElement('div');
+                d.className = 'kdiv-gchip'; d.textContent = g;
+                trs[j].children[2].appendChild(d);
+            }
+            return;
+        }
+    }
     function addDraftSeries(body, ord) {
         var old = document.getElementById('klilSerDraft'); if (old) old.remove();
         var t = seriesTable(ord && ord.items);
@@ -152,7 +185,7 @@
         host.style.cssText = 'margin-top:12px;';
         var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
         root.innerHTML = '<style>table{border-collapse:collapse;min-width:420px;font-family:Arial,sans-serif;font-size:13px}th{background:' + NAVY + ';color:#fff;padding:6px 10px}' +
-            'td{border:1px solid ' + GOLD + ';padding:5px 10px;text-align:center}td.desc{text-align:right}tr.alt td{background:#f8fafc}tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}</style><div dir="rtl">' + t + '</div>';
+            'td{border:1px solid ' + GOLD + ';padding:5px 10px;text-align:center}td.desc{text-align:right}tr.alt td{background:#f8fafc}tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}tr.grh td{background:#e8eef8;font-weight:bold;color:' + NAVY + ';text-align:right}tr.gsub td{font-weight:bold;background:#f1f5f9}</style><div dir="rtl">' + t + '</div>';
         body.appendChild(host);
     }
     // חלון "צפייה בהזמנה" על המסך באותו עיצוב (יורם 16.12). הכפתורים, ה-QR, קובץ האקסל ותיבת המלאי נשארים מהפונקציה המקורית.
@@ -163,7 +196,7 @@
             try {
                 var body = document.getElementById('excelModalBody'); if (!body) return res;
                 // 18.12 (יורם): הזמנה שעוד לא נשלחה נשארת בתצוגה הקיימת, ומתחתיה טבלת הסיכום לפי סדרה
-                if (!ord || !ord.orderNumber || ord.orderNumber === 'טיוטה-בסל') { addDraftSeries(body, ord); return res; }
+                if (!ord || !ord.orderNumber || ord.orderNumber === 'טיוטה-בסל') { try { addDraftGroups(body, ord && ord.items); } catch (e) {} addDraftSeries(body, ord); return res; }
                 var html = buildHtml(ord);
                 var css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'));
                 var inner = html.slice(html.indexOf('<body>') + 6, html.lastIndexOf('</body>'));

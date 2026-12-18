@@ -280,6 +280,7 @@
         // כל פרופילי הסיסטמות יושבים בקטגוריה אחת. אצל המנהל, בלי סדרה נבחרת, הכותרת שלה "סיסטמות" (השם השמור לא משתנה)
         '#main-app #cat-k9000 > .category-title{font-size:0!important}' +
         '#main-app #cat-k9000 > .category-title::after{content:"סיסטמות (כל הסדרות)";font-size:0.95rem}' +
+        '.kdiv-gchip{display:inline-block;background:#fef9e7;color:#002060;border:1px solid #c9a227;border-radius:999px;padding:0 8px;font-size:0.75rem;font-weight:700;margin:2px 0 3px;white-space:nowrap}' +
         '.kdiv-btag{display:inline-block;margin-inline-end:10px;background:#fff;color:#002060;font-weight:800;padding:2px 10px;border-radius:999px;font-size:0.85rem;white-space:nowrap}' +
         '#main-app .category-section .item-row.kdiv-gout{display:none!important}' +
         '.kdiv-groups{display:flex;flex-wrap:wrap;gap:6px}.kdiv-groups button{background:#fff;border:1.5px solid #c9d6ea;color:#002060;border-radius:999px;padding:5px 14px;cursor:pointer;font-weight:700;font-size:0.9rem}' +
@@ -685,13 +686,36 @@
         items.forEach(function (it) {
             if (!it) return;
             var k = lineSeries(it) || '';
-            if (!by[k]) { by[k] = { key: k, label: k ? seriesLabel(k) : 'ללא סדרה', items: 0, bars: 0, kg: 0 }; out.push(by[k]); }
+            if (!by[k]) { by[k] = { key: k, label: k ? seriesLabel(k) : 'ללא סדרה', group: groupOfSeries(k), items: 0, bars: 0, kg: 0 }; out.push(by[k]); }
             var q = Number(it.originalQty != null ? it.originalQty : it.qty), w = Number(it.weight);
             by[k].items += 1;
             by[k].bars += isFinite(q) ? q : 0;
             by[k].kg += isFinite(w) ? w : 0;
         });
         return out;
+    }
+    // 18.12 (יורם): ליד כל שורה בהזמנת סיסטמות שם הקבוצה (בייסיק, באוהאוס...), לפי הסדרה שממנה השורה נוספה
+    function groupOfSeries(k) {
+        k = String(k || '');
+        for (var i = 0; i < TILES.length; i++) if (TILES[i].series.indexOf(k) !== -1) return TILES[i].label;
+        return '';
+    }
+    function lineGroup(it) {
+        try { return (it && itemDiv(it) === W) ? groupOfSeries(lineSeries(it)) : ''; } catch (e) { return ''; }
+    }
+    function chipCart() {
+        var box = document.getElementById('cart-items'); if (!box) return;
+        var c = cart(), divs = box.querySelectorAll('.cart-item');
+        for (var i = 0; i < divs.length; i++) {
+            var g = lineGroup(c[i]), ch = divs[i].querySelector('.kdiv-gchip');
+            if (!g) { if (ch) ch.remove(); continue; }
+            if (!ch) {
+                ch = document.createElement('span'); ch.className = 'kdiv-gchip';
+                var at = divs[i].querySelector('.cart-item-details') || divs[i];
+                at.insertBefore(ch, at.firstChild);
+            }
+            if (ch.textContent !== g) ch.textContent = g;
+        }
     }
     function groupBySeries(c) {
         if (!c || c.length < 2) return false;
@@ -705,6 +729,11 @@
         return true;
     }
     function wrapAll() {
+        if (typeof window.renderCart === 'function' && !window.renderCart.__kdiv) {
+            var orc = window.renderCart;
+            var wrc = function () { var r = orc.apply(this, arguments); try { chipCart(); } catch (e) {} setTimeout(function () { try { chipCart(); } catch (e) {} }, 0); return r; };
+            wrc.__kdiv = true; window.renderCart = wrc;
+        }
         // 18.12 (יורם, איטיות): החיפוש בודק רק את התחום שבו נמצאים (פרופיל מתחום אחר ממילא לא מוצג)
         if (typeof window.computeSmartProfileSearchScore === 'function' && !window.computeSmartProfileSearchScore.__kdiv) {
             var os = window.computeSmartProfileSearchScore;
@@ -1254,7 +1283,7 @@
         current: function () { var e = effective(); return e ? e.division : ''; },
         profileNo: profileNo, nextSeriesNo: nextSeriesNo,
         windowsBase: windowsBase, customerWindowsPrices: customerWindowsPrices, loadWindowsPrices: loadWindowsPrices,
-        seriesSummary: seriesSummary,
+        seriesSummary: seriesSummary, lineGroup: lineGroup,
         windowsLinePrice: windowsLinePrice, winGroupOf: winGroupOf, mfBlockedLine: mfBlockedLine, WIN_GROUPS: WIN_GROUPS,
         formFields: formFields, openMissing: openMissing, openWindowsPrices: openWindowsPrices,
         quoteLineCheck: quoteLineCheck, quoteProfileAllowed: quoteProfileAllowed, apply: applyFilter, pick: pick,
