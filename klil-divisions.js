@@ -667,13 +667,13 @@
         }
         // בזמן חיפוש אחד: התחום נקבע פעם אחת והרשימה נקראת פעם אחת
         if (typeof window.filterItems === 'function' && !window.filterItems.__kdiv) {
-            var of = window.filterItems;
-            var wf = function () {
-                if (scoreEff) return of.apply(this, arguments);
+            var ofi = window.filterItems; // 18.12: שם משלו. השם of משמש גם לכוכבים למטה, ודרס את החיפוש
+            var wfi = function () {
+                if (scoreEff) return ofi.apply(this, arguments);
                 var own = !emRun; if (own) emRun = editsMap();
-                try { scoreEff = { v: effective() }; return of.apply(this, arguments); } finally { scoreEff = null; if (own) emRun = null; }
+                try { scoreEff = { v: effective() }; return ofi.apply(this, arguments); } finally { scoreEff = null; if (own) emRun = null; }
             };
-            wf.__kdiv = true; window.filterItems = wf;
+            wfi.__kdiv = true; window.filterItems = wfi;
         }
         if (typeof window.refreshFavoriteStarsUI === 'function' && !window.refreshFavoriteStarsUI.__kdiv) {
             var of = window.refreshFavoriteStarsUI;
