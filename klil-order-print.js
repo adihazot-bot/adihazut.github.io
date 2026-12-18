@@ -58,6 +58,20 @@
         return list.find(function (o) { return o.orderNumber === no; }) || null;
     }
 
+    // 18.12 (יורם): טבלת סיכום לפי סדרה, רק בהזמנת סיסטמות
+    function seriesTable(items) {
+        var rows = [];
+        try { rows = (window.KlilDivisions && typeof window.KlilDivisions.seriesSummary === 'function') ? window.KlilDivisions.seriesSummary(items) : []; } catch (e) { rows = []; }
+        if (!rows.length) return '';
+        var ti = 0, tb = 0, tk = 0, h = '';
+        rows.forEach(function (r, i) {
+            ti += r.items; tb += r.bars; tk += r.kg;
+            h += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="desc">' + esc(r.label) + '</td><td>' + r.items + '</td><td>' + r.bars + '</td><td>' + (r.kg > 0 ? kg(r.kg) : '—') + '</td></tr>';
+        });
+        return '<table class="lines ser"><thead><tr><th>סדרה</th><th>פריטים</th><th>כמות מוטות</th><th>משקל</th></tr></thead><tbody>' + h +
+            '<tr class="tot"><td class="desc">סה"כ</td><td>' + ti + '</td><td>' + tb + '</td><td>' + kg(tk) + '</td></tr></tbody></table>';
+    }
+
     function buildHtml(ord) {
         var items = ord.items || [];
         var cust = null;
@@ -108,6 +122,7 @@
             '.bottom{display:flex;justify-content:space-between;gap:16px;margin-top:14px}.meta{line-height:1.6}' +
             'table.sum{border-collapse:collapse;min-width:300px}table.sum th{background:' + NAVY + ';color:#fff;padding:6px}table.sum td{border:1px solid ' + GOLD + ';padding:6px 10px}' +
             'table.sum td:last-child{text-align:center}table.sum tr.grand td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}' +
+            'table.ser{width:auto;min-width:420px;margin-top:12px}table.ser tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}' +
             '.sign{margin-top:22px;line-height:1.5}.sign b{color:' + NAVY + '}.foot{text-align:center;color:#64748b;font-size:9px;margin-top:4px}';
         return '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>' + (ord.__draftTitle ? esc(ord.__draftTitle) : 'אישור הזמנה ' + esc(ord.orderNumber)) + '</title><style>' + css + '</style></head><body>' +
             '<div class="top"><div class="co"><b>' + esc(CO.name) + '</b><div>' + esc(CO.addr) + '<br>עוסק מורשה ומספר תיק במע"מ: ' + esc(CO.vat) + '<br>' + esc(CO.mail) + '</div></div>' +
@@ -116,6 +131,7 @@
             '<div style="text-align:left"><span class="mut">תאריך ההזמנה:</span> <b>' + esc(dateText(ord.createdAt)) + '</b><br><span class="mut">תאריך הדפסה:</span> ' + dmy(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '</div></div>' +
             '<div class="title"><h1>' + (ord.__draftTitle ? esc(ord.__draftTitle) : 'אישור הזמנה ' + esc(ord.orderNumber)) + (window.KlilDivisions ? ' · ' + esc(window.KlilDivisions.docLabel(ord.items)) : '') + '</h1>' + (ord.__draftTitle ? '' : '<img src="' + bc + '">') + '</div>' +
             '<table class="lines"><thead><tr><th>שורה</th><th>מק"ט</th><th>תמונה</th><th>תאור מוצר</th><th>כמות מוטות</th><th>צבע</th><th>אורך (מ\')</th><th>משקל</th><th>' + (allKg ? 'מחיר לק"ג' : 'מחיר') + '</th><th>סה"כ שורה</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+            seriesTable(items) +
             '<div class="bottom"><div class="meta"><span class="mut">הזמנתכם:</span><br>' + (src ? '<span class="mut">מקור:</span> ' + esc(src) + '<br>' : '') +
             (addr ? '<span class="mut">כתובת אספקה:</span> ' + esc(addr) + '<br>' : '') + '<span class="mut">סוכן:</span><br>' +
             (cust && cust.accountKey ? '<span class="mut">מס\' לקוח:</span> ' + esc(cust.accountKey) + '<br>' : '') + (cust && cust.companyId ? '<span class="mut">ח.פ לקוח:</span> ' + esc(cust.companyId) + '<br>' : '') +
