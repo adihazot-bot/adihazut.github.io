@@ -24,7 +24,15 @@
         { key: 'jamb', label: 'מזוזות', re: /^מזוז/ },
         { key: 'other', label: 'אחרים', re: null }
     ];
-    var SERIES = ['9000', '4400', '4500', '7000', '9200', '9400'].map(function (k) { return { key: k, label: 'קליל ' + k, groups: GROUPS }; });
+    // 18.12: 4400 ו-4500 הן סדרות ציר (בלי מסילות), אז יש להן קבוצות משלהן לפי תחילת התיאור, כמו ב-9000
+    var GROUPS_HINGED = [
+        { key: 'frame', label: 'משקופים', re: /^משקוף/ },
+        { key: 'sash', label: 'כנפיים', re: /^כנף/ },
+        { key: 'mull', label: 'חציצים', re: /^חציץ/ },
+        { key: 'bead', label: 'סרגלי זיגוג', re: /^סרגל/ },
+        { key: 'other', label: 'אחרים', re: null }
+    ];
+    var SERIES = ['9000', '4400', '4500', '7000', '9200', '9400'].map(function (k) { return { key: k, label: 'קליל ' + k, groups: (k === '4400' || k === '4500') ? GROUPS_HINGED : GROUPS }; });
     var NO_WEIGHT_OK = ['KGPL7999', 'KGP1312'];
     // 17.12 (יורם): חריג לפי מק"ט. "מעבר לרשת" (03400) ו"מסילה - מכסה לנתיב" (07651) באחרים, לא במסילות. שאר ה"מעבר" נשארים במסילות.
     var GROUP_BY_CAT = { '*': { '03400': 'other', '07651': 'other' } };
