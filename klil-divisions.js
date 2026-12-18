@@ -98,6 +98,12 @@
         { key: 'aux', label: 'פרופילי עזר', re: null },
         { key: 'sp', label: 'פרופילים מיוחדים', re: null }
     ];
+    // 18.12 (יורם): ב-8300 יותר מדי כפתורים. קורות, עמודים וחלונות הם כפתור אחד כל אחד, שפותח רשימה
+    var MENUS_BY_SERIES = { '8300': [
+        { key: 'mcol', label: 'עמודים', all: 'כל העמודים', sub: ['cl', 'ch'] },
+        { key: 'mbeam', label: 'קורות', all: 'כל הקורות', sub: ['bl', 'bh', 'bs'] },
+        { key: 'mwin', label: 'חלון נסתר ו-DK', all: 'שני החלונות', sub: ['hid', 'dk'] }
+    ] };
     var GROUPS_11000 = [
         { key: 'base', label: 'בסיסים ושלבים', re: null },
         { key: 'frame', label: 'משקופים ומסגרות', re: null }
@@ -167,7 +173,7 @@
     GROUP_BY_CAT['4100'] = {"06475": "frame", "07870": "frame", "07893": "frame", "07895": "frame", "07956": "frame", "07957": "frame", "08194": "frame", "08196": "frame", "08208": "frame", "04200": "sash", "04253": "sash", "05208": "sash", "07899": "sash", "08195": "sash", "08211": "sash", "08212": "sash", "08213": "sash", "08214": "sash", "08197": "sash", "08198": "sash", "08215": "sash", "08209": "sash", "08200": "sash", "08206": "sash", "08207": "sash", "07875": "mull", "07872": "mull", "08203": "mull", "08201": "mull", "08202": "mull", "08205": "mull", "08204": "mull", "08210": "mull", "04876": "bead", "05209": "bead", "05210": "bead", "05212": "bead", "05213": "bead", "05214": "bead", "05239": "bead", "05264": "bead", "05265": "bead", "07885": "trim", "07911": "trim", "03685": "other", "05235": "other", "06062": "other", "07912": "other"};
     GROUP_BY_CAT['49000'] = {"06952": "frame", "07462": "frame", "05468": "sash", "06953": "sash", "06954": "sash", "06956": "sash", "06957": "sash", "06959": "sash", "06960": "sash", "07390": "sash", "07391": "sash", "07392": "sash", "06977": "bead", "07386": "bead", "07387": "bead", "07388": "bead", "06958": "bead", "00286": "other"};
     GROUP_BY_CAT['14000'] = {"01612": "round", "02362": "round", "02444": "round", "02696": "round", "02970": "round", "02971": "round", "02972": "round", "03394": "round", "03486": "round", "03665": "round", "03676": "round", "03721": "round", "04195": "round", "04240": "round", "04265": "round", "04743": "round", "04828": "round", "04832": "round", "04848": "round", "06774": "round", "06775": "round", "01820": "misc", "01821": "misc", "91104": "misc", "91106": "misc", "91842": "misc", "91846": "misc", "93416": "misc", "07922": "misc", "02330": "hidden", "02822": "hidden", "03772": "hidden", "93413": "hidden", "08287": "hidden", "02968": "slope", "02969": "slope", "03310": "slam", "03311": "slam", "03355": "slam", "03356": "slam", "03357": "slam", "03358": "slam", "03911": "slam", "04184": "slam", "04534": "slam", "04873": "slam", "04874": "slam", "05261": "slam", "06447": "slam", "06488": "slam", "06646": "slam", "06789": "slam", "06791": "slam", "07307": "slam", "03961": "slam"};
-    var st = { group: 'all', active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
+    var st = { menuOpen: '', group: 'all', active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
 
     // ---------- עזרים ----------
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -219,6 +225,12 @@
         if (sqTimer) clearTimeout(sqTimer);
         sqTimer = setTimeout(runSearch, ev.key === 'Enter' ? 0 : 250);
     }
+    document.addEventListener('click', function (ev) {
+        if (!st.menuOpen) return;
+        var t = ev.target;
+        if (t && t.closest && t.closest('.kdiv-dd')) return;
+        st.menuOpen = ''; try { applyFilter(); } catch (e) {}
+    }, true);
     document.addEventListener('input', onSearchKey, true);
     document.addEventListener('keyup', onSearchKey, true);
     // תיבת החיפוש קראה לחיפוש ישירות בכל אות. מעבירים את זה לחיפוש שמחכה להפסקה
@@ -272,6 +284,8 @@
         '#main-app .category-section .item-row.kdiv-gout{display:none!important}' +
         '.kdiv-groups{display:flex;flex-wrap:wrap;gap:6px}.kdiv-groups button{background:#fff;border:1.5px solid #c9d6ea;color:#002060;border-radius:999px;padding:5px 14px;cursor:pointer;font-weight:700;font-size:0.9rem}' +
         '.kdiv-groups button.on{background:#002060;color:#fff;border-color:#002060}' +
+        '.kdiv-dd{position:relative;display:inline-block}.kdiv-ddl{position:absolute;top:calc(100% + 4px);right:0;z-index:1001;background:#fff;border:1px solid #c9d6ea;border-radius:10px;box-shadow:0 6px 18px rgba(0,32,96,.18);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:210px}' +
+        '.kdiv-ddl button{text-align:right;border-radius:8px!important;white-space:nowrap}' +
         '#kdivEmpty{background:#fff7e6;border:1px solid #f0d7a1;border-radius:10px;padding:14px;margin:8px 0;color:#7a5a00;text-align:center}' +
         '.kdiv-ov{position:fixed;inset:0;background:rgba(0,20,60,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px}' +
         '.kdiv-card{background:#fff;border-radius:16px;max-width:560px;width:100%;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.25);direction:rtl;max-height:90vh;overflow:auto}' +
@@ -400,8 +414,11 @@
                 if (kv === 'switch') return switchDivision();
                 if (kv === 'series') return switchSeries();
                 if (kv === 'todiv') return switchToOther();
+                    var mb = t && t.closest ? t.closest('button[data-kmenu]') : null;
+                    if (mb) { var mk = mb.getAttribute('data-kmenu'); st.menuOpen = st.menuOpen === mk ? '' : mk; applyFilter(); return; }
                     var btn = t && t.closest ? t.closest('button[data-kgrp]') : null;
                     if (!btn) return;
+                    st.menuOpen = '';
                     st.group = btn.getAttribute('data-kgrp');
                     var si = document.getElementById('searchInput');
                     if (si && si.value) { si.value = ''; try { window.filterItems(); } catch (e) {} }
@@ -512,6 +529,8 @@
         var sd = (eff && eff.division === W) ? seriesDef(eff.series) : null;
         var rows = document.querySelectorAll('#main-app .item-row');
         var counts = { all: 0 };
+        var menus = sd ? (MENUS_BY_SERIES[sd.key] || []) : [], selMenu = null;
+        for (var mi = 0; mi < menus.length; mi++) if (menus[mi].key === st.group) selMenu = menus[mi];
         for (var i = 0; i < rows.length; i++) {
             var r = rows[i], gout = false;
             var mine = !!(sd && r.dataset.division === W && inSer(r, eff.series) && r.dataset.kdivDemo !== '1');
@@ -530,7 +549,7 @@
                 var g = groupOf(r, sd);
                 if (r.dataset.kgroup !== g) r.dataset.kgroup = g;
                 if (!(!isAdmin() && r.dataset.kdivNoweight === '1')) { counts.all++; counts[g] = (counts[g] || 0) + 1; }
-                if (st.group !== 'all' && g !== st.group) gout = true;
+                if (st.group !== 'all' && g !== st.group && !(selMenu && selMenu.sub.indexOf(g) !== -1)) gout = true;
             }
             if (r.classList.contains('kdiv-gout') !== gout) r.classList.toggle('kdiv-gout', gout);
         }
@@ -542,9 +561,26 @@
             if (secs[k].classList.contains('kdiv-wsec') !== on) secs[k].classList.toggle('kdiv-wsec', on);
         }
         if (!sd) return '';
-        return [{ key: 'all', label: 'הכל' }].concat(sd.groups).map(function (g) {
-            return '<button type="button" data-kgrp="' + g.key + '" class="' + (st.group === g.key ? 'on' : '') + '">' + esc(g.label) + ' (' + (counts[g.key] || 0) + ')</button>';
-        }).join('');
+        var btn = function (g, lbl) { return '<button type="button" data-kgrp="' + g.key + '" class="' + (st.group === g.key ? 'on' : '') + '">' + esc(lbl || g.label) + ' (' + (counts[g.key] || 0) + ')</button>'; };
+        var menuOf = {}; menus.forEach(function (m) { var n = 0; m.sub.forEach(function (k) { menuOf[k] = m; n += counts[k] || 0; }); counts[m.key] = n; });
+        var done = {}, out = [btn({ key: 'all', label: 'הכל' })];
+        sd.groups.forEach(function (g) {
+            var m = menuOf[g.key];
+            if (!m) { out.push(btn(g)); return; }
+            if (done[m.key]) return;
+            done[m.key] = 1;
+            var leaf = null; sd.groups.forEach(function (x) { if (x.key === st.group && m.sub.indexOf(x.key) !== -1) leaf = x; });
+            var on = st.group === m.key || !!leaf, open = st.menuOpen === m.key;
+            var h = '<span class="kdiv-dd"><button type="button" data-kmenu="' + m.key + '" class="' + (on ? 'on' : '') + '">' +
+                esc(leaf ? leaf.label : m.label) + ' (' + (counts[leaf ? leaf.key : m.key] || 0) + ') ▾</button>';
+            if (open) {
+                h += '<span class="kdiv-ddl">' + btn({ key: m.key, label: m.all });
+                sd.groups.forEach(function (x) { if (m.sub.indexOf(x.key) !== -1) h += btn(x); });
+                h += '</span>';
+            }
+            out.push(h + '</span>');
+        });
+        return out.join('');
     }
     // המונה "כל הפרופילים" סופר רק את התחום והסדרה שבהם נמצאים
     function updateCount() {
@@ -567,7 +603,7 @@
         }
     }
 
-    function setActive(sel) { var prev = st.active; if (!sel || !prev || prev.series !== sel.series || prev.division !== sel.division) st.group = 'all'; st.active = sel ? { division: sel.division, series: sel.series || '' } : null; applyFilter(); }
+    function setActive(sel) { var prev = st.active; if (!sel || !prev || prev.series !== sel.series || prev.division !== sel.division) { st.group = 'all'; st.menuOpen = ''; } st.active = sel ? { division: sel.division, series: sel.series || '' } : null; applyFilter(); }
     // 17.12 (יורם): נבחר תחום. מודיעים, כדי שהטיוטה של אותו תחום תוצע ("להמשיך או הזמנה חדשה")
     function picked(sel) { try { window.dispatchEvent(new CustomEvent('klil:division-picked', { detail: { division: sel.division, series: sel.series || '' } })); } catch (e) {} }
     // 17.12 (יורם): החלפת תחום עם סל מלא: הסל נשמר בצד כהזמנה פתוחה של התחום שלו, והסל מתרוקן
