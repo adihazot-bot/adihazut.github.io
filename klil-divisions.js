@@ -263,6 +263,9 @@
         '.kdiv-big.kdiv-blue:hover{background:#0a2f7a;border-color:#c9a227}.kdiv-big.kdiv-blue small{color:#dbe4f3}' +
         '.kdiv-big.kdiv-blue{position:relative}.kdiv-logo{position:absolute;top:7px;left:8px;display:flex;align-items:flex-end;direction:rtl;pointer-events:none}' +
         '.kdiv-logo img{height:18px;width:auto;display:block}.kdiv-logo .kdiv-gw{color:#EC8F56;font-family:Arial Black,Heebo,sans-serif;font-weight:900;font-size:5.4px;line-height:.78;margin:0 0 1.7px -3.9px}' +
+        // 18.12 (יורם): בכניסה לסיסטמות 6 קוביות לפי הקבוצות של המחירון, ובתוך כל קובייה הסדרות שלה
+        '.kdiv-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 10px}.kdiv-tiles .kdiv-big{margin:0;min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}' +
+        '@media (max-width:560px){.kdiv-tiles{grid-template-columns:1fr 1fr}}' +
         '.kdiv-row{display:flex;gap:8px;justify-content:flex-start;margin-top:8px}.kdiv-row button{background:#fff;border:1px solid #94a3b8;border-radius:8px;padding:7px 14px;cursor:pointer}' +
         '.kdiv-row .kdiv-pri{background:#002060;color:#fff;border-color:#002060;font-weight:700}' +
         '.kdiv-tbl{width:100%;border-collapse:collapse;font-size:0.92rem}.kdiv-tbl th,.kdiv-tbl td{border-bottom:1px solid #e2e8f0;padding:6px 6px;text-align:right}' +
@@ -409,6 +412,17 @@
         if (tag.textContent !== txt) tag.textContent = txt;
     }
 
+    // 18.12 (יורם): הקוביות בכניסה לסיסטמות. 9200, מעקים, מונובלוקים והלבשות בבייסיק; רשת באוהאוס בבאוהאוס;
+    // 4900 SKY בקליל SKY; משקוף עיוור ZeroLine בזירו ליין (כמו באתר של קליל). הקוביות לא קובעות מחיר
+    var TILES = [
+        { k: 'BASIC', label: 'בייסיק', series: ['9000', '9200', '9400', '7000', '7500', '2000', '2200', '4400', '4500', '4750', '47500', '4900', '5500', '55000', '3100', '10000', '11000', '14000'] },
+        { k: 'SKY', label: 'קליל SKY', series: ['8300', '49000'] },
+        { k: 'BELGI', label: 'קליל בלגי', series: ['1300', '1700', '4100', '7100'] },
+        { k: 'BAUHAUS', label: 'באוהאוס', series: ['1600', '2600', '5600', '7600', '12000'] },
+        { k: 'BAUHAUS_T', label: 'באוהאוס טרמי', series: ['5800', '7800'] },
+        { k: 'ZERO', label: 'זירו ליין', series: ['5400', '7400', '13000'] }
+    ];
+    function tileSeries(t) { var out = []; t.series.forEach(function (k) { var d = seriesDef(k); if (d) out.push(d); }); return out; }
     // ---------- בחירת תחום (לקוח) ----------
     function closeOv(ov) { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }
     function pick(start) {
@@ -422,15 +436,24 @@
                     '<div class="kdiv-row"><button type="button" data-v="x">ביטול</button></div></div>';
             };
             var step2 = function () {
-                ov.innerHTML = '<div class="kdiv-card"><h3>' + esc(LABEL[W]) + '</h3><p class="kdiv-sub">איזו סדרה?</p>' +
-                    SERIES.map(function (s) { return '<button type="button" class="kdiv-big kdiv-blue" data-s="' + esc(s.key) + '">' + esc(s.label) + '</button>'; }).join('') +
-                    '<div class="kdiv-row">' + (start === 'series' ? '' : '<button type="button" data-v="back">חזרה</button>') + '<button type="button" data-v="x">ביטול</button></div></div>';
+                ov.innerHTML = '<div class="kdiv-card"><h3>' + esc(LABEL[W]) + '</h3><p class="kdiv-sub">איזו קבוצה?</p><div class="kdiv-tiles">' +
+                    TILES.map(function (t) { var n = tileSeries(t).length; return '<button type="button" class="kdiv-big kdiv-blue" data-t="' + esc(t.k) + '">' + esc(t.label) + '<small>' + n + (n === 1 ? ' סדרה' : ' סדרות') + '</small></button>'; }).join('') +
+                    '</div><div class="kdiv-row">' + (start === 'series' ? '' : '<button type="button" data-v="back">חזרה</button>') + '<button type="button" data-v="x">ביטול</button></div></div>';
+            };
+            var step3 = function (tk) {
+                var t = null; for (var i = 0; i < TILES.length; i++) if (TILES[i].k === tk) t = TILES[i];
+                if (!t) return step2();
+                ov.innerHTML = '<div class="kdiv-card"><h3>' + esc(t.label) + '</h3><p class="kdiv-sub">איזו סדרה?</p>' +
+                    tileSeries(t).map(function (s) { return '<button type="button" class="kdiv-big kdiv-blue" data-s="' + esc(s.key) + '">' + esc(s.label) + '</button>'; }).join('') +
+                    '<div class="kdiv-row"><button type="button" data-v="tiles">חזרה</button><button type="button" data-v="x">ביטול</button></div></div>';
             };
             ov.addEventListener('click', function (ev) {
                 var b = ev.target.closest ? ev.target.closest('button') : null;
                 if (!b) { if (ev.target === ov) done(null); return; }
-                var v = b.getAttribute('data-v'), s = b.getAttribute('data-s');
+                var v = b.getAttribute('data-v'), s = b.getAttribute('data-s'), tk = b.getAttribute('data-t');
                 if (s) return done({ division: W, series: s });
+                if (tk) return step3(tk);
+                if (v === 'tiles') return step2();
                 if (v === P) return done({ division: P, series: '' });
                 if (v === W) return step2(); // שלב הסדרה מוצג גם כשיש סדרה אחת, כי יתווספו עוד
                 if (v === 'back') return start === 'series' ? done(null) : step1();
