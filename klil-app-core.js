@@ -3264,7 +3264,7 @@ async function uploadProfileImageFile(client, rawFile, slugBase) {
     const storagePath = `profile_${safeSlug}_${Date.now()}.${ext}`;
     const { error: upErr } = await client.storage
         .from('product-images')
-        .upload(storagePath, rawFile, { upsert: true, contentType: rawFile.type || 'image/png' });
+        .upload(storagePath, rawFile, { upsert: true, contentType: rawFile.type || 'image/png', cacheControl: '2592000' });
     if (upErr) throw upErr;
     const { data: pubData } = client.storage.from('product-images').getPublicUrl(storagePath);
     if (pubData && pubData.publicUrl) return pubData.publicUrl;
@@ -3370,7 +3370,7 @@ window.saveProfileFromForm = async function() {
             const storagePath = `profile_${safeSlug}_${Date.now()}.${ext}`;
             const { error: upErr } = await client.storage
                 .from('product-images')
-                .upload(storagePath, rawFile, { upsert: true, contentType: rawFile.type || 'image/png' });
+                .upload(storagePath, rawFile, { upsert: true, contentType: rawFile.type || 'image/png', cacheControl: '2592000' });
             if (upErr) {
                 reportSupabaseWriteError('העלאת תמונה ל-Supabase Storage', upErr);
             } else {
