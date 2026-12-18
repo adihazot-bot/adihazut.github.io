@@ -49,11 +49,26 @@
         { key: 'bead', label: 'סרגלי זיגוג', re: /^סרגל/ },
         { key: 'aux', label: 'פרופילי עזר', re: null }
     ];
-    var GROUPS_BY_SERIES = { '4400': GROUPS_HINGED, '4500': GROUPS_HINGED, '7000': GROUPS_7000, '9200': GROUPS_7000, '9400': GROUPS_7000, '2000': GROUPS_2000, '2200': GROUPS_2200, '4750': GROUPS_HINGED, '47500': GROUPS_HINGED.slice(1), '4900': GROUPS_HINGED, '5500': GROUPS_HINGED, '55000': GROUPS_HINGED };
-    var GROUP_FALLBACK = { '2000': 'aux', '2200': 'aux' };
+    // 18.12 (יורם): 7500 ובלגי 1300 לפי החלוקה בקטלוג של קליל
+    var GROUPS_7500 = [
+        { key: 'sash', label: 'כנפיים', re: null },
+        { key: 'r2', label: 'מסילות 2 נתיבים', re: null },
+        { key: 'r3', label: 'מסילות 3 נתיבים', re: null },
+        { key: 'pocket', label: 'חלון כיס', re: null },
+        { key: 'gs', label: 'זכוכית ותריס', re: null },
+        { key: 'bead', label: 'סרגלי זיגוג', re: null },
+        { key: 'trim', label: 'הלבשות', re: null },
+        { key: 'aux', label: 'פרופילי עזר', re: null }
+    ];
+    var GROUPS_1300 = [
+        { key: 'shutter', label: 'תריס', re: null },
+        { key: 'other', label: 'אחרים', re: null }
+    ];
+    var GROUPS_BY_SERIES = { '4400': GROUPS_HINGED, '4500': GROUPS_HINGED, '7000': GROUPS_7000, '9200': GROUPS_7000, '9400': GROUPS_7000, '2000': GROUPS_2000, '2200': GROUPS_2200, '4750': GROUPS_HINGED, '47500': GROUPS_HINGED.slice(1), '4900': GROUPS_HINGED, '5500': GROUPS_HINGED, '55000': GROUPS_HINGED, '7500': GROUPS_7500, '1300': GROUPS_1300 };
+    var GROUP_FALLBACK = { '2000': 'aux', '2200': 'aux', '7500': 'aux' };
     // 18.12: ל-4750WW מפתח מספרי 47500 (המספור 47501 והלאה), והשם על הכפתור 'קליל 4750WW'
     var SERIES_LABEL = { '47500': 'קליל 4750WW', '55000': 'קליל 5500D' };
-    var SERIES = ['9000', '2000', '2200', '4400', '4500', '4750', '47500', '4900', '5500', '55000', '7000', '9200', '9400'].map(function (k) { return { key: k, label: SERIES_LABEL[k] || ('קליל ' + k), groups: GROUPS_BY_SERIES[k] || GROUPS, fallback: GROUP_FALLBACK[k] || 'other' }; });
+    var SERIES = ['9000', '1300', '2000', '2200', '4400', '4500', '4750', '47500', '4900', '5500', '55000', '7000', '7500', '9200', '9400'].map(function (k) { return { key: k, label: SERIES_LABEL[k] || ('קליל ' + k), groups: GROUPS_BY_SERIES[k] || GROUPS, fallback: GROUP_FALLBACK[k] || 'other' }; });
     var NO_WEIGHT_OK = ['KGPL7999', 'KGP1312'];
     // 17.12 (יורם): חריג לפי מק"ט. "מעבר לרשת" (03400) ו"מסילה - מכסה לנתיב" (07651) באחרים, לא במסילות. שאר ה"מעבר" נשארים במסילות.
     var GROUP_BY_CAT = { '*': { '03400': 'other', '07651': 'other' } };
@@ -73,6 +88,8 @@
     // 18.12 (יורם): 5500 ו-5500D לפי החלוקה בקטלוג; ל-5500D מפתח 55000 (המספור 55001 והלאה)
     GROUP_BY_CAT['5500'] = {'00285': 'other', '03685': 'other', '05129': 'other', '06119': 'frame', '06120': 'sash', '06121': 'mull', '06122': 'mull', '06123': 'other', '06124': 'bead', '06125': 'bead', '06126': 'sash', '06127': 'frame', '06128': 'bead', '06129': 'mull', '06130': 'mull', '06131': 'mull', '06137': 'other', '06138': 'mull', '06139': 'sash', '06170': 'bead', '06171': 'sash', '06172': 'bead', '06173': 'mull', '06174': 'mull', '06178': 'other', '06224': 'sash', '06225': 'sash', '06226': 'sash', '06227': 'sash', '06269': 'frame', '06270': 'sash', '06272': 'frame', '06275': 'bead', '06276': 'mull', '06277': 'bead', '06289': 'bead', '06290': 'bead', '06292': 'sash', '06293': 'sash', '06417': 'sash', '06418': 'sash', '06419': 'sash', '06420': 'bead', '06421': 'bead', '06422': 'bead', '06488': 'other', '06540': 'sash', '06541': 'sash', '06542': 'bead', '06646': 'other', '06761': 'sash', '06762': 'sash', '06763': 'bead', '06796': 'other', '07075': 'other', '07092': 'other', '07094': 'other', '07384': 'frame', '07422': 'mull', '07440': 'sash', '07924': 'other'};
     GROUP_BY_CAT['55000'] = {'00285': 'other', '03685': 'other', '06122': 'mull', '06123': 'other', '06129': 'mull', '06130': 'mull', '06131': 'mull', '06138': 'mull', '06172': 'bead', '06173': 'mull', '06174': 'mull', '06178': 'other', '06269': 'frame', '06270': 'sash', '06272': 'frame', '06276': 'mull', '06277': 'bead', '06292': 'sash', '06293': 'sash', '06417': 'sash', '06418': 'sash', '06419': 'sash', '06420': 'bead', '06421': 'bead', '06422': 'bead', '06488': 'other', '06540': 'sash', '06541': 'sash', '06542': 'bead', '06796': 'other', '07075': 'other', '07094': 'other', '07422': 'mull'};
+    GROUP_BY_CAT['7500'] = {'01612': 'trim', '02696': 'trim', '02775': 'bead', '03310': 'trim', '03311': 'trim', '03355': 'trim', '03356': 'trim', '03357': 'trim', '03358': 'trim', '03400': 'gs', '03634': 'pocket', '03646': 'gs', '03685': 'aux', '03700': 'gs', '03911': 'trim', '04184': 'trim', '04200': 'sash', '04261': 'gs', '04873': 'trim', '04874': 'trim', '04876': 'bead', '05000': 'gs', '05209': 'bead', '05212': 'bead', '05214': 'bead', '05261': 'trim', '05264': 'bead', '05958': 'r2', '05963': 'aux', '05965': 'aux', '05966': 'bead', '05970': 'r2', '05971': 'r3', '05976': 'r2', '05977': 'r3', '05987': 'aux', '05992': 'bead', '05994': 'aux', '05996': 'bead', '05999': 'r3', '06042': 'gs', '06043': 'gs', '06044': 'gs', '06045': 'gs', '06046': 'gs', '06073': 'gs', '06074': 'gs', '06148': 'aux', '06179': 'gs', '06180': 'gs', '06197': 'r3', '06198': 'r3', '06251': 'sash', '06252': 'sash', '06480': 'sash', '06481': 'sash', '06482': 'r2', '06483': 'r2', '06488': 'trim', '06507': 'sash', '06508': 'r2', '06509': 'r3', '06510': 'pocket', '06524': 'sash', '06525': 'sash', '06585': 'r2', '06586': 'r3', '06587': 'r2', '06588': 'r3', '06589': 'r2', '06590': 'r3', '06591': 'r2', '06603': 'r2', '06604': 'r3', '06646': 'trim', '06872': 'r2', '07317': 'sash', '07327': 'sash', '07412': 'r2', '07470': 'r2', '07579': 'r2', '03961': 'trim'};
+    GROUP_BY_CAT['1300'] = {'02157': 'shutter', '04935': 'other', '04949': 'other', '05000': 'shutter', '05270': 'shutter', '05271': 'shutter', '05272': 'shutter', '05891': 'shutter', '05983': 'other'};
     var st = { group: 'all', active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
 
     // ---------- עזרים ----------
