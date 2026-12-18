@@ -174,7 +174,9 @@
     function toast(m, t) { try { if (typeof showToast === 'function') showToast(m, t || 'info'); else alert(m); } catch (e) {} }
     function isAdmin() { try { return typeof isAdminAuthenticated !== 'undefined' && !!isAdminAuthenticated; } catch (e) { return false; } }
     function cart() { try { return (typeof orderCart !== 'undefined' && Array.isArray(orderCart)) ? orderCart : []; } catch (e) { return []; } }
-    function editsMap() { try { return (typeof getSavedProfileEditsMap === 'function' ? getSavedProfileEditsMap().edits : null) || {}; } catch (e) { return {}; } }
+    // 18.12: בזמן סינון אחד קוראים את מפת הפרופילים פעם אחת (במקום פעם לכל שורה, כ-2.4MB בכל קריאה). זה מה שהאט מעבר בין סדרות
+    var emRun = null;
+    function editsMap() { if (emRun) return emRun; try { return (typeof getSavedProfileEditsMap === 'function' ? getSavedProfileEditsMap().edits : null) || {}; } catch (e) { return {}; } }
     function seriesLabel(k) { for (var i = 0; i < SERIES.length; i++) if (SERIES[i].key === k) return SERIES[i].label; return k ? ('סדרה ' + k) : ''; }
     function rowById(id) { if (!id) return null; try { return document.querySelector('.item-row[data-id="' + String(id).replace(/"/g, '') + '"]'); } catch (e) { return null; } }
     function profileDiv(id) {
@@ -289,7 +291,8 @@
         if (isAdmin()) return cartDiv(); // מנהל: לפי הפרופיל הראשון
         return st.active || cartDiv();
     }
-    function applyFilter() {
+    function applyFilter() { if (emRun) return applyFilterRun(); emRun = editsMap(); try { return applyFilterRun(); } finally { emRun = null; } }
+    function applyFilterRun() {
         try { setTimeout(function () { if (typeof window.updateGlobalColorCategoryPill === 'function') window.updateGlobalColorCategoryPill(); }, 0); } catch (e) {}
         tagRows();
         // תצוגה מקדימה בלבד: שורות הדוגמה יורדות כשיש פרופילי חלונות אמיתיים
