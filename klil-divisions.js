@@ -175,8 +175,19 @@
     function isAdmin() { try { return typeof isAdminAuthenticated !== 'undefined' && !!isAdminAuthenticated; } catch (e) { return false; } }
     function cart() { try { return (typeof orderCart !== 'undefined' && Array.isArray(orderCart)) ? orderCart : []; } catch (e) { return []; } }
     // 18.12: בזמן סינון אחד קוראים את מפת הפרופילים פעם אחת (במקום פעם לכל שורה, כ-2.4MB בכל קריאה). זה מה שהאט מעבר בין סדרות
-    var emRun = null;
-    function editsMap() { if (emRun) return emRun; try { return (typeof getSavedProfileEditsMap === 'function' ? getSavedProfileEditsMap().edits : null) || {}; } catch (e) { return {}; } }
+    var emRun = null, emCache = { raw: null, map: null };
+    // 18.12: הרשימה מפוענחת מחדש רק כשהיא השתנתה בדפדפן (במקום כ-2MB בכל קריאה)
+    function editsRaw() { try { return (typeof safeGetStorage === 'function' && typeof STORAGE_KEY_PROFILE_EDITS !== 'undefined') ? safeGetStorage(STORAGE_KEY_PROFILE_EDITS) : null; } catch (e) { return null; } }
+    function editsMap() {
+        if (emRun) return emRun;
+        try {
+            var raw = editsRaw();
+            if (typeof raw === 'string' && raw && raw === emCache.raw && emCache.map) return emCache.map;
+            var m = (typeof getSavedProfileEditsMap === 'function' ? getSavedProfileEditsMap().edits : null) || {};
+            if (typeof raw === 'string' && raw) { emCache.raw = raw; emCache.map = m; }
+            return m;
+        } catch (e) { return {}; }
+    }
     function seriesLabel(k) { for (var i = 0; i < SERIES.length; i++) if (SERIES[i].key === k) return SERIES[i].label; return k ? ('סדרה ' + k) : ''; }
     function rowById(id) { if (!id) return null; try { return document.querySelector('.item-row[data-id="' + String(id).replace(/"/g, '') + '"]'); } catch (e) { return null; } }
     function profileDiv(id) {
@@ -199,9 +210,19 @@
         return l ? (',' + l + ',').indexOf(',' + s + ',') !== -1 : (r.dataset.series || '') === s;
     }
     function searchQ() { var si = document.getElementById('searchInput'); return si ? String(si.value || '').trim() : ''; }
-    // החיפוש מסנן מיד, בלי לחכות לסבב הבא
-    document.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'searchInput') setTimeout(function () { try { applyFilter(); } catch (e) {} }, 0); }, true);
-    document.addEventListener('keyup', function (ev) { if (ev.target && ev.target.id === 'searchInput') setTimeout(function () { try { applyFilter(); } catch (e) {} }, 0); }, true);
+    // 18.12 (יורם, איטיות בחיפוש): החיפוש רץ פעם אחת, כשמפסיקים להקליד לרגע (לא בכל אות, ולא שלוש פעמים לאות)
+    var sqTimer = null, scoreEff = null;
+    function runSearch() { sqTimer = null; try { if (typeof window.filterItems === 'function') window.filterItems(); } catch (e) {} try { applyFilter(); } catch (e) {} }
+    function onSearchKey(ev) {
+        if (!ev.target || ev.target.id !== 'searchInput') return;
+        if (ev.type === 'keyup' && ev.key && ev.key.length > 1 && ev.key !== 'Enter' && ev.key !== 'Backspace' && ev.key !== 'Delete') return; // חצים, Shift וכו'
+        if (sqTimer) clearTimeout(sqTimer);
+        sqTimer = setTimeout(runSearch, ev.key === 'Enter' ? 0 : 250);
+    }
+    document.addEventListener('input', onSearchKey, true);
+    document.addEventListener('keyup', onSearchKey, true);
+    // תיבת החיפוש קראה לחיפוש ישירות בכל אות. מעבירים את זה לחיפוש שמחכה להפסקה
+    function detachInlineSearch() { var si = document.getElementById('searchInput'); if (si && si.getAttribute('onkeyup')) { si.removeAttribute('onkeyup'); si.onkeyup = null; } }
     function activeSeries() { var e = effective(); return (e && e.division === W && e.series) ? e.series : ''; }
     function itemDiv(it) {
         if (!it) return P;
@@ -294,7 +315,17 @@
         if (isAdmin()) return cartDiv(); // מנהל: לפי הפרופיל הראשון
         return st.active || cartDiv();
     }
-    function applyFilter() { if (emRun) return applyFilterRun(); emRun = editsMap(); try { return applyFilterRun(); } finally { emRun = null; } }
+    function applyFilter() { if (emRun) return applyFilterRun(); emRun = editsMap(); try { return applyFilterRun(); } finally { emRun = null; try { lastSig = stateSig(); } catch (e) {} } }
+    // 18.12 (יורם, איטיות): הבדיקה ברקע (כל שנייה וחצי) מסננת מחדש רק כשמשהו השתנה
+    var lastSig = '';
+    function stateSig() {
+        var c = cart(), raw = emCache.raw;
+        return [document.querySelectorAll('#main-app .item-row').length, document.querySelectorAll('#main-app .item-row:not([data-division])').length,
+            searchQ(), st.active ? st.active.division + '|' + st.active.series : '', st.group, isAdmin() ? 1 : 0, document.body && document.body.classList.contains('kdiv-cust') ? 1 : 0,
+            c.length, c.map(function (x) { return x ? (x.itemId || '') + ':' + (x.series || '') : ''; }).join(','), raw ? raw.length : 0,
+            document.getElementById('kdivBar') ? 1 : 0, document.getElementById('smartSearchResultsContainer') ? 1 : 0].join('#');
+    }
+    function applyIfChanged() { editsMap(); if (stateSig() !== lastSig) applyFilter(); }
     function applyFilterRun() {
         try { setTimeout(function () { if (typeof window.updateGlobalColorCategoryPill === 'function') window.updateGlobalColorCategoryPill(); }, 0); } catch (e) {}
         tagRows();
@@ -488,7 +519,7 @@
             var ord = mine ? (parseInt(profileNo(r.dataset.id, eff.series), 10) || 0) : 0;
             var os = ord ? String(ord) : '';
             if (r.style.order !== os) r.style.order = os;
-            if (r.dataset.division === W && r.dataset.desc) {
+            if (r.dataset.division === W && r.dataset.desc && !r.classList.contains('kdiv-out')) { // 18.12: רק שורות שרואים
                 // פרופיל מסדרה אחרת (נמצא בחיפוש): המספר שלו בסדרה שלו, ושם הסדרה ליד
                 var other = !!(sd && !mine && r.dataset.kdivDemo !== '1');
                 var ser = other ? (r.dataset.series || '') : '';
@@ -620,6 +651,30 @@
         return true;
     }
     function wrapAll() {
+        // 18.12 (יורם, איטיות): החיפוש בודק רק את התחום שבו נמצאים (פרופיל מתחום אחר ממילא לא מוצג)
+        if (typeof window.computeSmartProfileSearchScore === 'function' && !window.computeSmartProfileSearchScore.__kdiv) {
+            var os = window.computeSmartProfileSearchScore;
+            var ws = function (row, q) {
+                try {
+                    if (row && row.dataset && row.dataset.kdivDemo !== '1') {
+                        var e = scoreEff ? scoreEff.v : effective(), d = row.dataset.division || P;
+                        if (e ? d !== e.division : (!isAdmin() && d === W)) return { match: false, score: 9999 };
+                    }
+                } catch (x) {}
+                return os.apply(this, arguments);
+            };
+            ws.__kdiv = true; window.computeSmartProfileSearchScore = ws;
+        }
+        // בזמן חיפוש אחד: התחום נקבע פעם אחת והרשימה נקראת פעם אחת
+        if (typeof window.filterItems === 'function' && !window.filterItems.__kdiv) {
+            var of = window.filterItems;
+            var wf = function () {
+                if (scoreEff) return of.apply(this, arguments);
+                var own = !emRun; if (own) emRun = editsMap();
+                try { scoreEff = { v: effective() }; return of.apply(this, arguments); } finally { scoreEff = null; if (own) emRun = null; }
+            };
+            wf.__kdiv = true; window.filterItems = wf;
+        }
         if (typeof window.refreshFavoriteStarsUI === 'function' && !window.refreshFavoriteStarsUI.__kdiv) {
             var of = window.refreshFavoriteStarsUI;
             var wf = function () { var r = of.apply(this, arguments); try { updateCount(); } catch (e) {} return r; };
@@ -1154,12 +1209,12 @@
     };
 
     function boot() {
-        wrapAll(); ensureFormFields(); previewDemo(); applyFilter();
+        wrapAll(); detachInlineSearch(); ensureFormFields(); previewDemo(); applyFilter();
         loadWindowsPrices();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 300); });
     else setTimeout(boot, 300);
     window.addEventListener('load', function () { setTimeout(function () { wrapAll(); previewDemo(); applyFilter(); }, 800); });
-    setInterval(function () { try { wrapAll(); previewDemo(); applyFilter(); fillWinSummaries(); } catch (e) {} }, 1500);
+    setInterval(function () { try { wrapAll(); detachInlineSearch(); previewDemo(); applyIfChanged(); fillWinSummaries(); } catch (e) {} }, 1500);
     setInterval(function () { try { loadWindowsPrices(); } catch (e) {} }, 60000);
 })(window, document);
