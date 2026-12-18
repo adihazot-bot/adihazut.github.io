@@ -675,6 +675,22 @@
         var pd = profileDiv(it.itemId);
         return pd.division === W ? (pd.series || '') : '';
     }
+    // 18.12 (יורם): בסוף הזמנת סיסטמות טבלה לפי סדרה: פריטים (שורות), מוטות, ק"ג. בלי מחיר. במסך ובהדפסה
+    function seriesSummary(items) {
+        items = Array.isArray(items) ? items : [];
+        if (docDiv(items) !== W) return [];
+        var out = [], by = {};
+        items.forEach(function (it) {
+            if (!it) return;
+            var k = lineSeries(it) || '';
+            if (!by[k]) { by[k] = { key: k, label: k ? seriesLabel(k) : 'ללא סדרה', items: 0, bars: 0, kg: 0 }; out.push(by[k]); }
+            var q = Number(it.originalQty != null ? it.originalQty : it.qty), w = Number(it.weight);
+            by[k].items += 1;
+            by[k].bars += isFinite(q) ? q : 0;
+            by[k].kg += isFinite(w) ? w : 0;
+        });
+        return out;
+    }
     function groupBySeries(c) {
         if (!c || c.length < 2) return false;
         var it = c[c.length - 1], k = lineSeries(it);
@@ -1236,6 +1252,7 @@
         current: function () { var e = effective(); return e ? e.division : ''; },
         profileNo: profileNo, nextSeriesNo: nextSeriesNo,
         windowsBase: windowsBase, customerWindowsPrices: customerWindowsPrices, loadWindowsPrices: loadWindowsPrices,
+        seriesSummary: seriesSummary,
         windowsLinePrice: windowsLinePrice, winGroupOf: winGroupOf, mfBlockedLine: mfBlockedLine, WIN_GROUPS: WIN_GROUPS,
         formFields: formFields, openMissing: openMissing, openWindowsPrices: openWindowsPrices,
         quoteLineCheck: quoteLineCheck, quoteProfileAllowed: quoteProfileAllowed, apply: applyFilter, pick: pick,
