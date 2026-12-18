@@ -402,7 +402,9 @@
         // "העבר תחום" עובר מיד לתחום השני (ההזמנה שהתחילה נשמרת בצד). "החלף סדרה" (בסיסטמות) פותח מיד את בחירת הסדרה, ואותה הזמנה ממשיכה.
         var sw = isAdmin() ? '' : ('<span class="kdiv-swb">' + (eff.division === W ? '<button type="button" class="kdiv-sw" data-kdiv="series">החלף סדרה</button>' : '') +
             '<button type="button" class="kdiv-sw" data-kdiv="todiv">העבר תחום</button></span>');
-        var html = (groupsHtml ? '<b class="kdiv-ser">' + esc(seriesLabel(eff.series)) + '</b><span class="kdiv-groups">' + groupsHtml + '</span>' : '') + sw;
+        // 18.12 (יורם): בפרגולות שם התחום כתוב בצד ימין של השורה של "העבר תחום", גם שהוא כתוב למעלה
+        var pl = (eff.division === P && sw) ? '<b class="kdiv-ser">' + esc(LABEL[P]) + '</b>' : '';
+        var html = (groupsHtml ? '<b class="kdiv-ser">' + esc(seriesLabel(eff.series)) + '</b><span class="kdiv-groups">' + groupsHtml + '</span>' : pl) + sw;
         if (!html) { if (bar) bar.remove(); }
         else {
             if (!bar) {
