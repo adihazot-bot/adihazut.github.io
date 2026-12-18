@@ -5011,7 +5011,7 @@ function createProfileRowElement(item) {
     div.dataset.cat = item.cat || '';
     div.dataset.weight = item.weight || 'מכירה לפי יחידה';
     div.innerHTML = `
-        <img src="${item.imgSrc || DEFAULT_PROFILE_SVG}" class="item-img" alt="${escapeXml(item.desc)}">
+        <img loading="lazy" decoding="async" src="${item.imgSrc || DEFAULT_PROFILE_SVG}" class="item-img" alt="${escapeXml(item.desc)}">
         <div class="item-details">
             <div class="item-title">${escapeXml(window.klilProfileNo ? window.klilProfileNo(item.id) : item.id)}. ${escapeXml(item.desc)}</div>
             <div class="item-meta">${formatMetaText(item.cat || '', item.weight || '')}</div>
