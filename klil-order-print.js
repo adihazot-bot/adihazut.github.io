@@ -92,7 +92,7 @@
             var price = num(p.unitPrice) > 0 ? money(p.unitPrice) + (allKg ? '' : ' <span class="u">' + esc(p.unitLabel || '') + '</span>') : '—';
             rows += '<tr' + (i % 2 ? ' class="alt"' : '') + '>' +
                 '<td>' + (i + 1) + '</td>' +
-                '<td class="sku">' + esc(sku) + '</td>' +
+                '<td class="sku">' + esc(sku) + (function () { var g = lineGrp(it); return g ? '<div class="grp">' + esc(g) + '</div>' : ''; })() + '</td>' +
                 '<td class="img">' + (img ? '<img src="' + esc(img) + '">' : '') + '</td>' +
                 '<td class="desc">' + esc(it.desc || '') + (it.note ? '<div class="note">' + esc(it.note) + '</div>' : '') + '</td>' +
                 '<td><b>' + q + '</b></td>' +
@@ -117,7 +117,7 @@
             '.title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.title h1{margin:0;font-size:22px;color:' + NAVY + '}.title img{height:40px}' +
             'table.lines{width:100%;border-collapse:collapse}table.lines th{background:' + NAVY + ';color:#fff;padding:6px 4px;font-size:11px}' +
             'table.lines td{border:1px solid #cbd5e1;padding:5px 4px;text-align:center;font-size:11px;vertical-align:middle}table.lines tr.alt td{background:#f8fafc}' +
-            'td.sku{color:' + NAVY + ';font-weight:bold;white-space:nowrap}td.desc{text-align:right}td.img img{max-width:70px;max-height:40px;object-fit:contain;mix-blend-mode:multiply}' +
+            'td.sku{color:' + NAVY + ';font-weight:bold;white-space:nowrap}td.sku .grp{font-size:9px;color:#7a5a00;font-weight:bold;margin-top:2px}td.desc{text-align:right}td.img img{max-width:70px;max-height:40px;object-fit:contain;mix-blend-mode:multiply}' +
             '.note{color:#92400e;font-size:10px}.u{color:#64748b;font-size:10px}tr{page-break-inside:avoid}' +
             '.bottom{display:flex;justify-content:space-between;gap:16px;margin-top:14px}.meta{line-height:1.6}' +
             'table.sum{border-collapse:collapse;min-width:300px}table.sum th{background:' + NAVY + ';color:#fff;padding:6px}table.sum td{border:1px solid ' + GOLD + ';padding:6px 10px}' +
@@ -143,6 +143,26 @@
     }
 
     window.klilBuildOrderPrintHtml = buildHtml;
+    function lineGrp(it) { try { return (window.KlilDivisions && window.KlilDivisions.lineGroup) ? window.KlilDivisions.lineGroup(it) : ''; } catch (e) { return ''; } }
+    // 18.12 (יורם): שם הקבוצה גם בתצוגה של הזמנה שעוד לא נשלחה, מתחת למק"ט
+    function addDraftGroups(body, items) {
+        items = (items || []);
+        var tabs = body.querySelectorAll('table');
+        for (var t = 0; t < tabs.length; t++) {
+            var trs = tabs[t].querySelectorAll('tbody tr');
+            if (!items.length || trs.length < items.length) continue;
+            var okRows = true;
+            for (var i = 0; i < items.length; i++) { var c0 = trs[i].children[0]; if (!c0 || c0.textContent.trim() !== String(i + 1) || trs[i].children.length < 4) { okRows = false; break; } }
+            if (!okRows) continue;
+            for (var j = 0; j < items.length; j++) {
+                var g = lineGrp(items[j]); if (!g) continue;
+                var d = document.createElement('div');
+                d.className = 'kdiv-gchip'; d.textContent = g;
+                trs[j].children[2].appendChild(d);
+            }
+            return;
+        }
+    }
     function addDraftSeries(body, ord) {
         var old = document.getElementById('klilSerDraft'); if (old) old.remove();
         var t = seriesTable(ord && ord.items);
@@ -163,7 +183,7 @@
             try {
                 var body = document.getElementById('excelModalBody'); if (!body) return res;
                 // 18.12 (יורם): הזמנה שעוד לא נשלחה נשארת בתצוגה הקיימת, ומתחתיה טבלת הסיכום לפי סדרה
-                if (!ord || !ord.orderNumber || ord.orderNumber === 'טיוטה-בסל') { addDraftSeries(body, ord); return res; }
+                if (!ord || !ord.orderNumber || ord.orderNumber === 'טיוטה-בסל') { try { addDraftGroups(body, ord && ord.items); } catch (e) {} addDraftSeries(body, ord); return res; }
                 var html = buildHtml(ord);
                 var css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'));
                 var inner = html.slice(html.indexOf('<body>') + 6, html.lastIndexOf('</body>'));
