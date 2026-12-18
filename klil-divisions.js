@@ -42,7 +42,7 @@
     GROUP_BY_CAT['4400'] = { '03400': 'other', '07651': 'other', '03811': 'frame', '04541': 'frame', '04861': 'frame', '03848': 'mull', '04289': 'sash' };
     GROUP_BY_CAT['4500'] = { '03400': 'other', '07651': 'other', '03450': 'frame', '04593': 'frame', '03811': 'frame', '03323': 'frame', '03848': 'mull', '03573': 'frame', '03662': 'frame', '03839': 'mull', '03849': 'sash', '04807': 'sash', '04821': 'frame', '04822': 'frame' };
     GROUP_BY_CAT['7000'] = { '03400': 'other', '07651': 'other', '03323': 'rails', '03662': 'rails', '03754': 'rails', '03757': 'rails', '04833': 'rails', '04973': 'rails', '06890': 'rails', '04744': 'jamb' };
-    GROUP_BY_CAT['9400'] = { '03400': 'other', '07651': 'other', '05912': 'rails', '05913': 'rails', '06549': 'sash', '06600': 'sash', '06951': 'sash', '05915': 'rails', '05916': 'rails' };
+    GROUP_BY_CAT['9400'] = { '03400': 'other', '07651': 'other', '05912': 'rails', '05913': 'rails', '06549': 'sash', '06600': 'sash', '06951': 'sash', '05915': 'rails', '05916': 'rails', '07417': 'sash' };
     var st = { group: 'all', active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
 
     // ---------- עזרים ----------
