@@ -354,15 +354,18 @@
     // 17.12 (יורם): נבחר תחום. מודיעים, כדי שהטיוטה של אותו תחום תוצע ("להמשיך או הזמנה חדשה")
     function picked(sel) { try { window.dispatchEvent(new CustomEvent('klil:division-picked', { detail: { division: sel.division, series: sel.series || '' } })); } catch (e) {} }
     // 17.12 (יורם): החלפת תחום עם סל מלא: הסל נשמר בצד כהזמנה פתוחה של התחום שלו, והסל מתרוקן
+    // 18.12 (יורם): בסיסטמות אפשר לערבב סדרות באותה הזמנה (9000 ו-4500 יחד). מעבר סדרה בתוך אותו תחום משאיר את הסל כמו שהוא.
+    // רק מעבר לתחום אחר (פרגולות <-> סיסטמות) שומר את הסל בצד כהזמנה פתוחה ומרוקן אותו.
     function switchDivision() {
-        var go = function () { pick().then(function (sel) { if (sel) { setActive(sel); picked(sel); } }); };
-        if (cart().length) {
+        pick().then(function (sel) {
+            if (!sel) return;
+            var items = cart().filter(function (it) { return it && it.itemId; });
+            if (!items.length) { setActive(sel); picked(sel); return; }
+            if (docDiv(items) === sel.division) { setActive(sel); return; }
             var KD = window.KlilOrderDraft;
             if (!KD || typeof KD.setAside !== 'function') { toast('כדי להחליף תחום צריך קודם לרוקן את הסל. בהזמנה אחת יש תחום אחד.', 'warning'); return; }
-            KD.setAside().then(function (ok) { if (ok) { applyFilter(); go(); } });
-            return;
-        }
-        go();
+            KD.setAside().then(function (ok) { if (ok) { applyFilter(); setActive(sel); picked(sel); } });
+        });
     }
 
     // ---------- עטיפות ----------
