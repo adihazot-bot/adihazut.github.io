@@ -63,13 +63,26 @@
         var rows = [];
         try { rows = (window.KlilDivisions && typeof window.KlilDivisions.seriesSummary === 'function') ? window.KlilDivisions.seriesSummary(items) : []; } catch (e) { rows = []; }
         if (!rows.length) return '';
-        var ti = 0, tb = 0, tk = 0, h = '';
-        rows.forEach(function (r, i) {
-            ti += r.items; tb += r.bars; tk += r.kg;
-            h += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="desc">' + esc(r.label) + '</td><td>' + esc(r.group || '—') + '</td><td>' + r.items + '</td><td>' + r.bars + '</td><td>' + (r.kg > 0 ? kg(r.kg) : '—') + '</td></tr>';
+        // 18.12 (יורם): קבוצה (בייסיק, באוהאוס...), מתחתיה הסדרות שלה, וסיכום לכל קבוצה (פריטים, מוטות, משקל)
+        var groups = [], byG = {};
+        rows.forEach(function (r) {
+            var g = r.group || 'ללא קבוצה';
+            if (!byG[g]) { byG[g] = { name: g, rows: [] }; groups.push(byG[g]); }
+            byG[g].rows.push(r);
         });
-        return '<table class="lines ser"><thead><tr><th>סדרה</th><th>קבוצה</th><th>פריטים</th><th>כמות מוטות</th><th>משקל</th></tr></thead><tbody>' + h +
-            '<tr class="tot"><td class="desc">סה"כ</td><td></td><td>' + ti + '</td><td>' + tb + '</td><td>' + kg(tk) + '</td></tr></tbody></table>';
+        var ti = 0, tb = 0, tk = 0, h = '';
+        groups.forEach(function (g) {
+            var gi = 0, gb = 0, gk = 0;
+            h += '<tr class="grh"><td class="desc" colspan="4">' + esc(g.name) + '</td></tr>';
+            g.rows.forEach(function (r, i) {
+                gi += r.items; gb += r.bars; gk += r.kg;
+                h += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="desc">' + esc(r.label) + '</td><td>' + r.items + '</td><td>' + r.bars + '</td><td>' + (r.kg > 0 ? kg(r.kg) : '—') + '</td></tr>';
+            });
+            h += '<tr class="gsub"><td class="desc">סה"כ ' + esc(g.name) + '</td><td>' + gi + '</td><td>' + gb + '</td><td>' + kg(gk) + '</td></tr>';
+            ti += gi; tb += gb; tk += gk;
+        });
+        return '<table class="lines ser"><thead><tr><th>סדרה</th><th>פריטים</th><th>כמות מוטות</th><th>משקל</th></tr></thead><tbody>' + h +
+            '<tr class="tot"><td class="desc">סה"כ</td><td>' + ti + '</td><td>' + tb + '</td><td>' + kg(tk) + '</td></tr></tbody></table>';
     }
 
     function buildHtml(ord) {
@@ -122,7 +135,7 @@
             '.bottom{display:flex;justify-content:space-between;gap:16px;margin-top:14px}.meta{line-height:1.6}' +
             'table.sum{border-collapse:collapse;min-width:300px}table.sum th{background:' + NAVY + ';color:#fff;padding:6px}table.sum td{border:1px solid ' + GOLD + ';padding:6px 10px}' +
             'table.sum td:last-child{text-align:center}table.sum tr.grand td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}' +
-            'table.ser{width:auto;min-width:420px;margin-top:12px}table.ser tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}' +
+            'table.ser{width:auto;min-width:420px;margin-top:12px}table.ser tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}table.ser tr.grh td{background:#e8eef8;font-weight:bold;color:' + NAVY + '}table.ser tr.gsub td{font-weight:bold;background:#f8fafc}' +
             '.sign{margin-top:22px;line-height:1.5}.sign b{color:' + NAVY + '}.foot{text-align:center;color:#64748b;font-size:9px;margin-top:4px}';
         return '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>' + (ord.__draftTitle ? esc(ord.__draftTitle) : 'אישור הזמנה ' + esc(ord.orderNumber)) + '</title><style>' + css + '</style></head><body>' +
             '<div class="top"><div class="co"><b>' + esc(CO.name) + '</b><div>' + esc(CO.addr) + '<br>עוסק מורשה ומספר תיק במע"מ: ' + esc(CO.vat) + '<br>' + esc(CO.mail) + '</div></div>' +
@@ -172,7 +185,7 @@
         host.style.cssText = 'margin-top:12px;';
         var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
         root.innerHTML = '<style>table{border-collapse:collapse;min-width:420px;font-family:Arial,sans-serif;font-size:13px}th{background:' + NAVY + ';color:#fff;padding:6px 10px}' +
-            'td{border:1px solid ' + GOLD + ';padding:5px 10px;text-align:center}td.desc{text-align:right}tr.alt td{background:#f8fafc}tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}</style><div dir="rtl">' + t + '</div>';
+            'td{border:1px solid ' + GOLD + ';padding:5px 10px;text-align:center}td.desc{text-align:right}tr.alt td{background:#f8fafc}tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}tr.grh td{background:#e8eef8;font-weight:bold;color:' + NAVY + ';text-align:right}tr.gsub td{font-weight:bold;background:#f1f5f9}</style><div dir="rtl">' + t + '</div>';
         body.appendChild(host);
     }
     // חלון "צפייה בהזמנה" על המסך באותו עיצוב (יורם 16.12). הכפתורים, ה-QR, קובץ האקסל ותיבת המלאי נשארים מהפונקציה המקורית.
