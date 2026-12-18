@@ -67,7 +67,7 @@
     var GROUPS_BY_SERIES = { '4400': GROUPS_HINGED, '4500': GROUPS_HINGED, '7000': GROUPS_7000, '9200': GROUPS_7000, '9400': GROUPS_7000, '2000': GROUPS_2000, '2200': GROUPS_2200, '4750': GROUPS_HINGED, '47500': GROUPS_HINGED.slice(1), '4900': GROUPS_HINGED, '5500': GROUPS_HINGED, '55000': GROUPS_HINGED, '7500': GROUPS_7500, '1300': GROUPS_1300 };
     var GROUP_FALLBACK = { '2000': 'aux', '2200': 'aux', '7500': 'aux' };
     // 18.12: ל-4750WW מפתח מספרי 47500 (המספור 47501 והלאה), והשם על הכפתור 'קליל 4750WW'
-    var SERIES_LABEL = { '47500': 'קליל 4750WW', '55000': 'קליל 5500D' };
+    var SERIES_LABEL = { '47500': 'קליל 4750WW', '55000': 'קליל 5500D', '1300': 'קליל בלגי 1300' };
     var SERIES = ['9000', '1300', '2000', '2200', '4400', '4500', '4750', '47500', '4900', '5500', '55000', '7000', '7500', '9200', '9400'].map(function (k) { return { key: k, label: SERIES_LABEL[k] || ('קליל ' + k), groups: GROUPS_BY_SERIES[k] || GROUPS, fallback: GROUP_FALLBACK[k] || 'other' }; });
     var NO_WEIGHT_OK = ['KGPL7999', 'KGP1312'];
     // 17.12 (יורם): חריג לפי מק"ט. "מעבר לרשת" (03400) ו"מסילה - מכסה לנתיב" (07651) באחרים, לא במסילות. שאר ה"מעבר" נשארים במסילות.
