@@ -442,6 +442,25 @@
         w.__kdiv = true; window[name] = w;
     }
 
+    // 18.12 (יורם): הזמנה בסיסטמות מסודרת לפי סדרות. שורה חדשה נכנסת אחרי השורה האחרונה של הסדרה שלה,
+    // סדרה חדשה נכנסת בסוף. כך הסדרות לפי סדר ההופעה הראשונה, ובתוך סדרה לפי סדר ההוספה.
+    function lineSeries(it) {
+        if (!it) return '';
+        if (it.series) return String(it.series);
+        var pd = profileDiv(it.itemId);
+        return pd.division === W ? (pd.series || '') : '';
+    }
+    function groupBySeries(c) {
+        if (!c || c.length < 2) return false;
+        var it = c[c.length - 1], k = lineSeries(it);
+        if (!k) return false;
+        var at = -1;
+        for (var i = c.length - 2; i >= 0; i--) if (lineSeries(c[i]) === k) { at = i; break; }
+        if (at === -1 || at === c.length - 2) return false;
+        c.splice(c.length - 1, 1);
+        c.splice(at + 1, 0, it);
+        return true;
+    }
     function wrapAll() {
         if (typeof window.refreshFavoriteStarsUI === 'function' && !window.refreshFavoriteStarsUI.__kdiv) {
             var of = window.refreshFavoriteStarsUI;
@@ -515,7 +534,7 @@
                 var n = cart().length;
                 var r = o4.apply(this, arguments);
                 var c = cart();
-                if (c.length > n) { var it = c[c.length - 1]; it.division = pd.division; if (pd.series) it.series = pd.series; }
+                if (c.length > n) { var it = c[c.length - 1]; it.division = pd.division; if (pd.series) it.series = pd.series; if (groupBySeries(c)) { try { renderCart(); } catch (e) {} } }
                 applyFilter();
                 return r;
             };
