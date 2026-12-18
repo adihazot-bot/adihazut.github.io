@@ -5625,6 +5625,28 @@ function skuPriceCodeForItem(item) {
 // A20 שייך רק לסיסטמות ורק ללבן (9016). השם הישן A20 = פסיבציה בוטל.
 const KLIL_WIN_WHITE_META = { key: 'A20', code: 'A20', label: 'לבן (סיסטמות)', unitType: 'kg' };
 window.KLIL_WIN_WHITE_META = KLIL_WIN_WHITE_META;
+// 18.12 (יורם): במחירון הסיסטמות של קליל IRON = A50 ומטאל = A70 (בפרגולות הם קוד אחד A50/A70), אילגון = AN220
+const KLIL_WIN_CODES_META = {
+    A20: KLIL_WIN_WHITE_META,
+    A50: { key: 'A50', code: 'A50', label: 'IRON (סיסטמות)', unitType: 'kg' },
+    A70: { key: 'A70', code: 'A70', label: 'מטאל (סיסטמות)', unitType: 'kg' }
+};
+window.KLIL_WIN_CODES_META = KLIL_WIN_CODES_META;
+function klilWinRemapCode(code, color) {
+    const col = String(color == null ? '' : color).toLowerCase().trim();
+    if (code === 'A20' || code === 'AN220') return code;
+    if (code === 'BA00' || code === 'RAW_IMPORT') return 'A00';
+    if (/איירון|iron|מגורען/.test(col) || col === 'a50') return 'A50';
+    if (code === 'A50_A70' || code === 'A70' || code === 'A50') return 'A70';
+    if (code === 'BA40') {
+        let g = null;
+        try { g = (window.KlilColors && typeof window.KlilColors.group === 'function') ? window.KlilColors.group(color) : null; } catch (e) {}
+        if (g === 'A50_A70' || /9006|9007|1035|1200|מטאל|metallic/.test(col) || col === 'a70') return 'A70';
+        return 'A40';
+    }
+    if (code === 'A01' && /אילגון|אנוד/.test(col)) return 'AN220';
+    return code;
+}
 function klilIsWindowsLine(item) {
     try {
         const D = window.KlilDivisions;
@@ -5652,6 +5674,12 @@ function klilIsPlainWhite(color) {
 }
 window.klilIsPlainWhite = klilIsPlainWhite;
 function detectPriceCodeForItem(item, defaultColor = 'לבן') {
+    const code = detectPriceCodeForItemBase(item, defaultColor);
+    if (!klilIsWindowsLine(item)) return code;
+    if (item && item.codeManual) return code === 'A50_A70' ? 'A70' : code;
+    return klilWinRemapCode(code, (item && item.color) || defaultColor || 'לבן');
+}
+function detectPriceCodeForItemBase(item, defaultColor = 'לבן') {
     if (!(item && item.priceCode)) { const sk = skuPriceCodeForItem(item); if (sk) return sk; }
     const _winLine = klilIsWindowsLine(item);
     if (_winLine && !(item && item.codeManual) && klilIsPlainWhite(item?.color || defaultColor || 'לבן')) return 'A20';
@@ -5745,7 +5773,7 @@ function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
                  unitPrice: Number(ap.toFixed(2)), lineSubtotal: Number((ap * (Number(item?.weight) || 0)).toFixed(2)) };
     }
     if (codeKey === 'RAW_IMPORT') codeKey = 'A00';
-    const meta = (codeKey === 'A20') ? KLIL_WIN_WHITE_META : (KLIL_PRICE_ITEMS_META.find(m => m.key === codeKey) || KLIL_PRICE_ITEMS_META[0]);
+    const meta = KLIL_WIN_CODES_META[codeKey] || KLIL_PRICE_ITEMS_META.find(m => m.key === codeKey) || KLIL_PRICE_ITEMS_META[0];
     // חלונות ודלתות: מחירון חלונות של הלקוח (אותם קודי צבע, מחיר משלו)
     const _divWin = !!(window.KlilDivisions && window.KlilDivisions.isWindowsItem && window.KlilDivisions.isWindowsItem(item));
     const prices = _divWin ? normalizePriceKeysObj(window.KlilDivisions.customerWindowsPrices(custObj))
@@ -5754,7 +5782,13 @@ function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
     if (!(unitPrice > 0) && Number(item?.unitPrice) > 0) {
         unitPrice = Number(item.unitPrice);
     }
-    if (!(unitPrice > 0)) {
+    if (!(unitPrice > 0) && _divWin) {
+        // 18.12: סיסטמות לפי מחירון קליל: קבוצת הסדרה × קוד הצבע (אישי של הלקוח, אחרת בסיסי)
+        let wv;
+        try { wv = window.KlilDivisions.windowsLinePrice ? window.KlilDivisions.windowsLinePrice(item, codeKey, custObj) : undefined; } catch (e) {}
+        unitPrice = (wv !== undefined && wv !== null && !isNaN(Number(wv))) ? Number(wv) : 0;
+    }
+    if (!(unitPrice > 0) && !_divWin) {
         let pVal = prices[codeKey];
         if ((pVal === null || pVal === undefined || pVal === '') && codeKey === 'PASS_IMPORT') {
             pVal = prices['A01'];
@@ -6378,7 +6412,7 @@ function injectCustomerAuthUI() {
         const refreshPill = () => {
             const val = (globalColorInput.value || '').trim() || 'לבן';
             const code = detectPriceCodeForItem({ desc: '', cat: '', weight: 5, qty: 1, length: 6, color: val }, val);
-            const meta = (code === 'A20' && window.KLIL_WIN_WHITE_META) ? window.KLIL_WIN_WHITE_META : KLIL_PRICE_ITEMS_META.find(m => m.key === code);
+            const meta = (window.KLIL_WIN_CODES_META && window.KLIL_WIN_CODES_META[code]) || KLIL_PRICE_ITEMS_META.find(m => m.key === code);
             catPill.textContent = meta ? `${meta.code}` : code;
             catPill.title = meta ? `קטגוריית תמחור: ${meta.code} (${meta.label})` : code;
         };
