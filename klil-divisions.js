@@ -17,15 +17,17 @@
     var LABEL = {}; LABEL[P] = 'פרגולות, גדרות ושערים'; LABEL[W] = 'סיסטמות';
     // 17.12 (יורם): כפתורי קבוצה לכל סדרה. פרופיל חדש נכנס לקבוצה לפי תחילת התיאור, או לפי שדה group שנשמר בפרופיל
     // 17.12 (יורם): כל השולבים נכנסים לכנפיים, לא לאחרים
-    var SERIES = [{ key: '9000', label: 'קליל 9000', groups: [
+    // 18.12 (יורם): עוד 5 סדרות של קליל, עם אותן קבוצות. פרופיל שמופיע בכמה סדרות הוא כרטיס אחד (seriesList), ובכל סדרה יש לו מספר משלו (serialBySeries)
+    var GROUPS = [
         { key: 'rails', label: 'מסילות', re: /^(מסיל|מעבר|משקוף)/ },
         { key: 'sash', label: 'כנפיים', re: /^(כנף|שולב)/ },
         { key: 'jamb', label: 'מזוזות', re: /^מזוז/ },
         { key: 'other', label: 'אחרים', re: null }
-    ] }];
+    ];
+    var SERIES = ['9000', '4400', '4500', '7000', '9200', '9400'].map(function (k) { return { key: k, label: 'קליל ' + k, groups: GROUPS }; });
     var NO_WEIGHT_OK = ['KGPL7999', 'KGP1312'];
     // 17.12 (יורם): חריג לפי מק"ט. "מעבר לרשת" (03400) ו"מסילה - מכסה לנתיב" (07651) באחרים, לא במסילות. שאר ה"מעבר" נשארים במסילות.
-    var GROUP_BY_CAT = { '9000': { '03400': 'other', '07651': 'other' } };
+    var GROUP_BY_CAT = { '*': { '03400': 'other', '07651': 'other' } };
     var st = { group: 'all', active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
 
     // ---------- עזרים ----------
@@ -38,11 +40,24 @@
     function rowById(id) { if (!id) return null; try { return document.querySelector('.item-row[data-id="' + String(id).replace(/"/g, '') + '"]'); } catch (e) { return null; } }
     function profileDiv(id) {
         var e = editsMap()[String(id)];
-        if (e && e.division === W) return { division: W, series: String(e.series || '') };
+        if (e && e.division === W) return { division: W, series: String(e.series || ''), seriesList: seriesListOf(e) };
         var r = rowById(id);
-        if (r && r.dataset.division === W) return { division: W, series: r.dataset.series || '' };
-        return { division: P, series: '' };
+        if (r && r.dataset.division === W) return { division: W, series: r.dataset.series || '', seriesList: (r.dataset.slist || '').split(',').filter(Boolean) };
+        return { division: P, series: '', seriesList: [] };
     }
+    // כל הסדרות של פרופיל, סדרת הבית ראשונה
+    function seriesListOf(e) {
+        var out = [], h = e && e.series ? String(e.series) : '';
+        if (h) out.push(h);
+        if (e && Array.isArray(e.seriesList)) e.seriesList.forEach(function (x) { x = String(x); if (x && out.indexOf(x) === -1) out.push(x); });
+        return out;
+    }
+    function inSer(r, s) {
+        if (!s) return false;
+        var l = r.dataset.slist;
+        return l ? (',' + l + ',').indexOf(',' + s + ',') !== -1 : (r.dataset.series || '') === s;
+    }
+    function activeSeries() { var e = effective(); return (e && e.division === W && e.series) ? e.series : ''; }
     function itemDiv(it) {
         if (!it) return P;
         if (it.division === W || it.division === P) return it.division;
@@ -81,6 +96,11 @@
         '@media (min-width:901px){body.kdiv-stk-on .cart-section{top:calc(var(--kdiv-stk-h,140px) + 10px) !important;max-height:calc(100vh - var(--kdiv-stk-h,140px) - 30px) !important}}' +
         '#kdivBar .kdiv-ser{font-weight:800;font-size:1.05rem}#kdivBar .kdiv-sw{margin-inline-start:auto;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:700}' +
         '#main-app .category-section.kdiv-wsec > .category-title{display:none!important}' +
+        // 18.12: בסדרה שבה נמצאים השורות מסודרות לפי המספר בסדרה (order), בלי להזיז אותן בדף
+        '#main-app .category-section.kdiv-wsec{display:flex;flex-direction:column}' +
+        // כל פרופילי הסיסטמות יושבים בקטגוריה אחת. אצל המנהל, בלי סדרה נבחרת, הכותרת שלה "סיסטמות" (השם השמור לא משתנה)
+        '#main-app #cat-k9000 > .category-title{font-size:0!important}' +
+        '#main-app #cat-k9000 > .category-title::after{content:"סיסטמות (כל הסדרות)";font-size:0.95rem}' +
         '.kdiv-btag{display:inline-block;margin-inline-end:10px;background:#fff;color:#002060;font-weight:800;padding:2px 10px;border-radius:999px;font-size:0.85rem;white-space:nowrap}' +
         '#main-app .category-section .item-row.kdiv-gout{display:none!important}' +
         '.kdiv-groups{display:flex;flex-wrap:wrap;gap:6px}.kdiv-groups button{background:#fff;border:1.5px solid #c9d6ea;color:#002060;border-radius:999px;padding:5px 14px;cursor:pointer;font-weight:700;font-size:0.9rem}' +
@@ -115,6 +135,8 @@
             var s = (d === W && e && e.series) ? String(e.series) : '';
             if (r.dataset.division !== d) r.dataset.division = d;
             if ((r.dataset.series || '') !== s) r.dataset.series = s;
+            var sl = (d === W && e && Array.isArray(e.seriesList) && e.seriesList.length > 1) ? seriesListOf(e).join(',') : '';
+            if ((r.dataset.slist || '') !== sl) { if (sl) r.dataset.slist = sl; else delete r.dataset.slist; }
             var nw = weightOk(r) ? '' : '1';
             if ((r.dataset.kdivNoweight || '') !== nw) { if (nw) r.dataset.kdivNoweight = nw; else delete r.dataset.kdivNoweight; }
         }
@@ -139,7 +161,7 @@
             if (eff) {
                 var d = r.dataset.division || P;
                 if (d !== eff.division) out = true;
-                else if (d === W && eff.series && (r.dataset.series || '') !== eff.series) out = true;
+                else if (d === W && eff.series && !inSer(r, eff.series)) out = true;
             } else if (!isAdmin() && r.dataset.division === W) out = true; // לקוח לפני בחירה: רק פרגולות
             if (r.classList.contains('kdiv-out') !== out) r.classList.toggle('kdiv-out', out);
         }
@@ -256,7 +278,7 @@
     function groupOf(row, sd) {
         var e = editsMap()[String(row.dataset.id || '')];
         if (e && e.group) return String(e.group);
-        var byCat = GROUP_BY_CAT[sd.key] || {};
+        var byCat = GROUP_BY_CAT[sd.key] || GROUP_BY_CAT['*'] || {};
         var c = String(row.dataset.cat || '').trim();
         if (byCat[c]) return byCat[c];
         var d = String(row.dataset.desc || '').trim();
@@ -270,7 +292,16 @@
         var counts = { all: 0 };
         for (var i = 0; i < rows.length; i++) {
             var r = rows[i], gout = false;
-            if (sd && r.dataset.division === W && (r.dataset.series || '') === eff.series && r.dataset.kdivDemo !== '1') {
+            var mine = !!(sd && r.dataset.division === W && inSer(r, eff.series) && r.dataset.kdivDemo !== '1');
+            // 18.12: בסדרה שבה נמצאים, הפרופילים מסודרים לפי המספר שלהם בסדרה, והמספר בכותרת הוא של הסדרה
+            var ord = mine ? (parseInt(profileNo(r.dataset.id, eff.series), 10) || 0) : 0;
+            var os = ord ? String(ord) : '';
+            if (r.style.order !== os) r.style.order = os;
+            if (r.dataset.division === W && r.dataset.desc) {
+                var te = r.querySelector('.item-title'), want = profileNo(r.dataset.id) + '. ' + r.dataset.desc;
+                if (te && te.textContent !== want) te.textContent = want;
+            }
+            if (mine) {
                 var g = groupOf(r, sd);
                 if (r.dataset.kgroup !== g) r.dataset.kgroup = g;
                 if (!(!isAdmin() && r.dataset.kdivNoweight === '1')) { counts.all++; counts[g] = (counts[g] || 0) + 1; }
@@ -281,7 +312,8 @@
         // כותרת הסדרה בתוך הקטלוג מוסתרת, כי שם הסדרה מופיע בשורת הכפתורים
         var secs = document.querySelectorAll('#main-app .category-section');
         for (var k = 0; k < secs.length; k++) {
-            var on = !!(sd && secs[k].querySelector('.item-row[data-division="' + W + '"][data-series="' + eff.series + '"]'));
+            var on = false;
+            if (sd) { var wr = secs[k].querySelectorAll('.item-row[data-division="' + W + '"]'); for (var q = 0; q < wr.length; q++) if (inSer(wr[q], eff.series)) { on = true; break; } }
             if (secs[k].classList.contains('kdiv-wsec') !== on) secs[k].classList.toggle('kdiv-wsec', on);
         }
         if (!sd) return '';
@@ -416,7 +448,8 @@
             var w4 = function (row) {
                 if (!row) return o4.apply(this, arguments);
                 if (row.dataset.kdivDemo === '1') { toast('זה פרופיל לדוגמה בתצוגה המקדימה, הוא לא נכנס להזמנה.', 'info'); return; }
-                var pd = { division: row.dataset.division || P, series: row.dataset.series || '' };
+                var as = activeSeries();
+                var pd = { division: row.dataset.division || P, series: (as && inSer(row, as)) ? as : (row.dataset.series || '') };
                 var cd = cartDiv();
                 if (cd && cd.division !== pd.division) {
                     toast('אי אפשר לערבב בהזמנה אחת ' + LABEL[cd.division] + ' עם ' + LABEL[pd.division] + '. פותחים הזמנה נפרדת.', 'error');
@@ -448,7 +481,7 @@
         }
         if (typeof window.editProfileById === 'function' && !window.editProfileById.__kdiv) {
             var o6 = window.editProfileById;
-            var w6 = function (id) { var r = o6.apply(this, arguments); ensureFormFields(); var pd = profileDiv(id); setFormFields(pd.division, pd.series); seriesNote(); try { var t = document.getElementById('mgrFormTitle'), no = profileNo(id); if (t && no !== String(id)) t.textContent = t.textContent.replace('#' + id, '#' + no); } catch (e) {} return r; };
+            var w6 = function (id) { var r = o6.apply(this, arguments); ensureFormFields(); var pd = profileDiv(id); setFormFields(pd.division, pd.series, pd.seriesList); seriesNote(); try { var t = document.getElementById('mgrFormTitle'), no = profileNo(id); if (t && no !== String(id)) t.textContent = t.textContent.replace('#' + id, '#' + no); } catch (e) {} return r; };
             w6.__kdiv = true; window.editProfileById = w6;
         }
         if (typeof window.saveProfileFromForm === 'function' && !window.saveProfileFromForm.__kdiv) {
@@ -473,14 +506,20 @@
         f1.innerHTML = '<label>תחום</label><select id="mgrFieldDivision"><option value="' + P + '">' + esc(LABEL[P]) + '</option><option value="' + W + '">' + esc(LABEL[W]) + '</option></select>';
         var f2 = document.createElement('div'); f2.className = 'mgr-field kdiv-field'; f2.id = 'mgrFieldSeriesWrap';
         f2.innerHTML = '<label>סדרה (סיסטמות)</label><select id="mgrFieldSeries">' + SERIES.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.label) + '</option>'; }).join('') + '</select>';
+        // 18.12: פרופיל משותף. מסמנים באילו סדרות נוספות הוא מופיע. המספר בכל סדרה נקבע בשרת ולא משתנה
+        f2.innerHTML += '<div id="mgrFieldSeriesAlso" style="margin-top:6px;font-size:0.85rem;"><div style="color:#556;margin-bottom:3px;">מופיע גם ב:</div>' + SERIES.map(function (s) { return '<label style="display:inline-flex;align-items:center;gap:4px;margin-left:12px;font-weight:normal;"><input type="checkbox" data-also="' + esc(s.key) + '">' + esc(s.key) + '</label>'; }).join('') + '</div>';
         host.insertAdjacentElement('afterend', f1);
         f1.insertAdjacentElement('afterend', f2);
         document.getElementById('mgrFieldDivision').addEventListener('change', function () { f2.style.display = this.value === W ? '' : 'none'; newFormId(); });
-        var sEl = document.getElementById('mgrFieldSeries'); if (sEl) sEl.addEventListener('change', newFormId);
+        var sEl = document.getElementById('mgrFieldSeries'); if (sEl) sEl.addEventListener('change', function () { alsoSync(); newFormId(); });
     }
     // 17.12: מספר סידורי לפי סדרה (9000: 9001, 9002...). השרת קובע את המספר הסופי ולא ממחזר מספר.
-    function profileNo(id) {
+    function profileNo(id, ser) {
         var e = editsMap()[String(id)];
+        if (e && e.division === W && e.serialBySeries && typeof e.serialBySeries === 'object') {
+            var s = ser || activeSeries();
+            if (s && e.serialBySeries[s]) return String(e.serialBySeries[s]);
+        }
         return (e && e.serialNo) ? String(e.serialNo) : String(id == null ? '' : id);
     }
     function nextSeriesNo(ser) {
@@ -489,6 +528,7 @@
         Object.keys(m).forEach(function (k) {
             var e = m[k] || {}, n = parseInt(e.serialNo, 10), ki = parseInt(k, 10);
             if (String(e.series || '') === String(ser) && n > max) max = n;
+            var b = e.serialBySeries && parseInt(e.serialBySeries[ser], 10); if (b > max) max = b;
             if (ki > base && ki < base + 100 && ki > max) max = ki;
         });
         var next = max + 1;
@@ -519,18 +559,38 @@
         if (!n) { n = document.createElement('div'); n.id = 'mgrFieldSerialNote'; n.style.cssText = 'font-size:0.78rem;color:#667;margin-top:4px;'; host.appendChild(n); }
         n.textContent = 'מספר פנימי של המערכת: ' + orig;
     }
-    function setFormFields(div, ser) {
+    function alsoSync() {
+        var b = document.getElementById('mgrFieldSeries'), h = b ? b.value : '';
+        document.querySelectorAll('#mgrFieldSeriesAlso input[data-also]').forEach(function (c) {
+            var me = c.getAttribute('data-also') === h; c.disabled = me; if (me) c.checked = false; c.parentNode.style.opacity = me ? '0.4' : '';
+        });
+    }
+    function setFormFields(div, ser, list) {
         var a = document.getElementById('mgrFieldDivision'), b = document.getElementById('mgrFieldSeries'), w = document.getElementById('mgrFieldSeriesWrap');
         if (!a) return;
         a.value = div === W ? W : P;
         if (b) b.value = ser || SERIES[0].key;
         if (w) w.style.display = a.value === W ? '' : 'none';
+        var l = list || [];
+        document.querySelectorAll('#mgrFieldSeriesAlso input[data-also]').forEach(function (c) { c.checked = l.indexOf(c.getAttribute('data-also')) !== -1; });
+        alsoSync();
     }
     function formFields(prev) {
         var a = document.getElementById('mgrFieldDivision'), b = document.getElementById('mgrFieldSeries');
         var d = a ? a.value : ((prev && prev.division) || P);
-        if (d === W) return { division: W, series: b ? b.value : ((prev && prev.series) || SERIES[0].key) };
-        return { division: P, series: '' };
+        if (d !== W) return { division: P, series: '' };
+        var home = b ? b.value : ((prev && prev.series) || SERIES[0].key);
+        var out = { division: W, series: home };
+        var list = [home], boxes = document.querySelectorAll('#mgrFieldSeriesAlso input[data-also]');
+        if (boxes.length) boxes.forEach(function (c) { var k = c.getAttribute('data-also'); if (c.checked && list.indexOf(k) === -1) list.push(k); });
+        else seriesListOf(prev).forEach(function (k) { if (list.indexOf(k) === -1) list.push(k); });
+        if (list.length > 1) {
+            out.seriesList = list;
+            var old = (prev && prev.serialBySeries) || {}, m = {};
+            list.forEach(function (k) { if (old[k]) m[k] = old[k]; });
+            out.serialBySeries = m;
+        }
+        return out;
     }
     function warnMissing(id) {
         var r = rowById(id);
