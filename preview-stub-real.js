@@ -129,7 +129,10 @@
 // preview only: #supplied opens the orders list already filtered to "סופק"
 (function(){ if (location.hash !== '#supplied') return; var t = setInterval(function(){ try { if (typeof setSupplierStatusFilter === 'function' && document.getElementById('supplierKpiDashboard') && document.getElementById('supplierKpiDashboard').offsetParent) { setSupplierStatusFilter('סופק'); clearInterval(t); } } catch(e){} }, 400); })();
 
-(function(){ if (location.hash !== '#cust') return; var t = setInterval(function(){ try { if (typeof applySavedProfileEdits !== 'function' || !window.KlilDivisions || !document.querySelector('.item-row')) return; clearInterval(t);
+(function(){ if (location.hash !== '#cust') return; var n = 0; var t = setInterval(function(){ n++; try { if (typeof applySavedProfileEdits !== 'function' || !window.KlilDivisions || n < 6) return; clearInterval(t);
   try { isAdminAuthenticated = false; } catch (e) {}
+  try { if (typeof window.ensureCatalogAndAdminUIReady === 'function') window.ensureCatalogAndAdminUIReady(); } catch (e) {}
   document.getElementById('welcome-screen').style.display = 'none'; document.getElementById('main-app').style.display = 'block';
-  applySavedProfileEdits(); window.KlilDivisions.activate('windows'); } catch (e) {} }, 500); })();
+  try { applySavedProfileEdits(); } catch (e) {}
+  setTimeout(function () { try { window.KlilDivisions.activate('windows'); } catch (e) {} document.title = 'CUST ' + document.querySelectorAll('.item-row').length; }, 1500);
+  } catch (e) { document.title = 'ERR ' + e.message; } }, 500); })();
