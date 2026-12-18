@@ -686,7 +686,7 @@
         items.forEach(function (it) {
             if (!it) return;
             var k = lineSeries(it) || '';
-            if (!by[k]) { by[k] = { key: k, label: k ? seriesLabel(k) : 'ללא סדרה', items: 0, bars: 0, kg: 0 }; out.push(by[k]); }
+            if (!by[k]) { by[k] = { key: k, label: k ? seriesLabel(k) : 'ללא סדרה', group: groupOfSeries(k), items: 0, bars: 0, kg: 0 }; out.push(by[k]); }
             var q = Number(it.originalQty != null ? it.originalQty : it.qty), w = Number(it.weight);
             by[k].items += 1;
             by[k].bars += isFinite(q) ? q : 0;

@@ -66,10 +66,10 @@
         var ti = 0, tb = 0, tk = 0, h = '';
         rows.forEach(function (r, i) {
             ti += r.items; tb += r.bars; tk += r.kg;
-            h += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="desc">' + esc(r.label) + '</td><td>' + r.items + '</td><td>' + r.bars + '</td><td>' + (r.kg > 0 ? kg(r.kg) : '—') + '</td></tr>';
+            h += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="desc">' + esc(r.label) + '</td><td>' + esc(r.group || '—') + '</td><td>' + r.items + '</td><td>' + r.bars + '</td><td>' + (r.kg > 0 ? kg(r.kg) : '—') + '</td></tr>';
         });
-        return '<table class="lines ser"><thead><tr><th>סדרה</th><th>פריטים</th><th>כמות מוטות</th><th>משקל</th></tr></thead><tbody>' + h +
-            '<tr class="tot"><td class="desc">סה"כ</td><td>' + ti + '</td><td>' + tb + '</td><td>' + kg(tk) + '</td></tr></tbody></table>';
+        return '<table class="lines ser"><thead><tr><th>סדרה</th><th>קבוצה</th><th>פריטים</th><th>כמות מוטות</th><th>משקל</th></tr></thead><tbody>' + h +
+            '<tr class="tot"><td class="desc">סה"כ</td><td></td><td>' + ti + '</td><td>' + tb + '</td><td>' + kg(tk) + '</td></tr></tbody></table>';
     }
 
     function buildHtml(ord) {
