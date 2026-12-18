@@ -106,7 +106,8 @@
         '#kdivBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f1f5fb;border:1px solid #c9d6ea;border-right:4px solid #c9a227;border-radius:10px;padding:6px 12px;margin:6px 0 8px;font-size:0.95rem;color:#002060}' +
         '.top-sticky-area > #kdivBar{max-width:1180px;margin:6px auto 0;box-sizing:border-box}' +
         '@media (min-width:901px){body.kdiv-stk-on .cart-section{top:calc(var(--kdiv-stk-h,140px) + 10px) !important;max-height:calc(100vh - var(--kdiv-stk-h,140px) - 30px) !important}}' +
-        '#kdivBar .kdiv-ser{font-weight:800;font-size:1.05rem}#kdivBar .kdiv-sw{margin-inline-start:auto;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:700}' +
+        '#kdivBar .kdiv-swb{margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap}' +
+        '#kdivBar .kdiv-ser{font-weight:800;font-size:1.05rem}#kdivBar .kdiv-sw{background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:700}' +
         '#main-app .category-section.kdiv-wsec > .category-title{display:none!important}' +
         // 18.12: בסדרה שבה נמצאים השורות מסודרות לפי המספר בסדרה (order), בלי להזיז אותן בדף
         '#main-app .category-section.kdiv-wsec{display:flex;flex-direction:column}' +
@@ -215,7 +216,10 @@
         if (!wrap) return;
         var bar = document.getElementById('kdivBar');
         if (!eff) { if (bar) bar.remove(); var e0 = document.getElementById('kdivEmpty'); if (e0) e0.remove(); return; }
-        var sw = isAdmin() ? '' : '<button type="button" class="kdiv-sw" data-kdiv="switch">החלף תחום</button>';
+        // 18.12 (יורם): במקום "החלף תחום" (שואל קודם פרגולות או סיסטמות) שני כפתורים ישירים.
+        // "העבר תחום" עובר מיד לתחום השני (ההזמנה שהתחילה נשמרת בצד). "החלף סדרה" (בסיסטמות) פותח מיד את בחירת הסדרה, ואותה הזמנה ממשיכה.
+        var sw = isAdmin() ? '' : ('<span class="kdiv-swb">' + (eff.division === W ? '<button type="button" class="kdiv-sw" data-kdiv="series">החלף סדרה</button>' : '') +
+            '<button type="button" class="kdiv-sw" data-kdiv="todiv">העבר תחום</button></span>');
         var html = (groupsHtml ? '<b class="kdiv-ser">' + esc(seriesLabel(eff.series)) + '</b><span class="kdiv-groups">' + groupsHtml + '</span>' : '') + sw;
         if (!html) { if (bar) bar.remove(); }
         else {
@@ -224,7 +228,10 @@
                 wrap.insertBefore(bar, wrap.firstChild);
                 bar.addEventListener('click', function (ev) {
                     var t = ev.target;
-                    if (t && t.getAttribute && t.getAttribute('data-kdiv') === 'switch') return switchDivision();
+                    var kv = t && t.getAttribute ? t.getAttribute('data-kdiv') : '';
+                if (kv === 'switch') return switchDivision();
+                if (kv === 'series') return switchSeries();
+                if (kv === 'todiv') return switchToOther();
                     var btn = t && t.closest ? t.closest('button[data-kgrp]') : null;
                     if (!btn) return;
                     st.group = btn.getAttribute('data-kgrp');
@@ -270,7 +277,7 @@
 
     // ---------- בחירת תחום (לקוח) ----------
     function closeOv(ov) { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }
-    function pick() {
+    function pick(start) {
         return new Promise(function (resolve) {
             var ov = document.createElement('div'); ov.className = 'kdiv-ov';
             var done = function (v) { closeOv(ov); resolve(v); };
@@ -283,7 +290,7 @@
             var step2 = function () {
                 ov.innerHTML = '<div class="kdiv-card"><h3>' + esc(LABEL[W]) + '</h3><p class="kdiv-sub">איזו סדרה?</p>' +
                     SERIES.map(function (s) { return '<button type="button" class="kdiv-big kdiv-blue" data-s="' + esc(s.key) + '">' + esc(s.label) + '</button>'; }).join('') +
-                    '<div class="kdiv-row"><button type="button" data-v="back">חזרה</button><button type="button" data-v="x">ביטול</button></div></div>';
+                    '<div class="kdiv-row">' + (start === 'series' ? '' : '<button type="button" data-v="back">חזרה</button>') + '<button type="button" data-v="x">ביטול</button></div></div>';
             };
             ov.addEventListener('click', function (ev) {
                 var b = ev.target.closest ? ev.target.closest('button') : null;
@@ -292,10 +299,10 @@
                 if (s) return done({ division: W, series: s });
                 if (v === P) return done({ division: P, series: '' });
                 if (v === W) return step2(); // שלב הסדרה מוצג גם כשיש סדרה אחת, כי יתווספו עוד
-                if (v === 'back') return step1();
+                if (v === 'back') return start === 'series' ? done(null) : step1();
                 if (v === 'x') return done(null);
             });
-            step1();
+            if (start === 'series') step2(); else step1();
             document.body.appendChild(ov);
         });
     }
@@ -377,6 +384,24 @@
     // 17.12 (יורם): החלפת תחום עם סל מלא: הסל נשמר בצד כהזמנה פתוחה של התחום שלו, והסל מתרוקן
     // 18.12 (יורם): בסיסטמות אפשר לערבב סדרות באותה הזמנה (9000 ו-4500 יחד). מעבר סדרה בתוך אותו תחום משאיר את הסל כמו שהוא.
     // רק מעבר לתחום אחר (פרגולות <-> סיסטמות) שומר את הסל בצד כהזמנה פתוחה ומרוקן אותו.
+    // מעבר לבחירה שכבר נעשתה: אותו תחום משאיר את הסל, תחום אחר שומר את הסל בצד ומרוקן אותו
+    function goTo(sel) {
+        if (!sel) return;
+        var items = cart().filter(function (it) { return it && it.itemId; });
+        if (!items.length) { setActive(sel); picked(sel); return; }
+        if (docDiv(items) === sel.division) { setActive(sel); return; }
+        var KD = window.KlilOrderDraft;
+        if (!KD || typeof KD.setAside !== 'function') { toast('כדי להחליף תחום צריך קודם לרוקן את הסל. בהזמנה אחת יש תחום אחד.', 'warning'); return; }
+        KD.setAside().then(function (ok) { if (ok) { applyFilter(); setActive(sel); picked(sel); } });
+    }
+    // "החלף סדרה": ישר לבחירת סדרה בסיסטמות, אותה הזמנה ממשיכה
+    function switchSeries() { pick('series').then(goTo); }
+    // "העבר תחום": מסיסטמות ישר לפרגולות; מפרגולות ישר לבחירת סדרה בסיסטמות
+    function switchToOther() {
+        var eff = effective();
+        if (eff && eff.division === W) return goTo({ division: P, series: '' });
+        pick('series').then(goTo);
+    }
     function switchDivision() {
         pick().then(function (sel) {
             if (!sel) return;
