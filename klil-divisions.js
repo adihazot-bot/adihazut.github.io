@@ -34,7 +34,24 @@
     ];
     // 18.12 (יורם): ב-7000, 9200 ו-9400 כפתור "הלבשות", וכל ההלבשות עוברות אליו מ"אחרים"
     var GROUPS_7000 = GROUPS.slice(0, 3).concat([{ key: 'trim', label: 'הלבשות', re: /^הלבש/ }], GROUPS.slice(3));
-    var SERIES = ['9000', '4400', '4500', '7000', '9200', '9400'].map(function (k) { return { key: k, label: 'קליל ' + k, groups: (k === '4400' || k === '4500') ? GROUPS_HINGED : ((k === '7000' || k === '9200' || k === '9400') ? GROUPS_7000 : GROUPS) }; });
+    // 18.12 (יורם): 2000 ו-2200 מקבלות כפתורים לפי החלוקה שלהן בקטלוג של קליל. פרופיל שלא שויך נכנס לפרופילי עזר
+    var GROUPS_2000 = [
+        { key: 'w66', label: 'פרופילים 66 מ"מ', re: null },
+        { key: 'w80', label: 'פרופילים 80 מ"מ', re: null },
+        { key: 'mull', label: 'מחיצות', re: null },
+        { key: 'bead', label: 'סרגלי זיגוג', re: /^סרגל/ },
+        { key: 'aux', label: 'פרופילי עזר', re: null }
+    ];
+    var GROUPS_2200 = [
+        { key: 'rails', label: 'מסילות ומזוזות', re: /^(מסיל|מזוז)/ },
+        { key: 'sash', label: 'כנפיים', re: /^(כנף|שולב)/ },
+        { key: 'blind', label: 'כנף עם צלון', re: null },
+        { key: 'bead', label: 'סרגלי זיגוג', re: /^סרגל/ },
+        { key: 'aux', label: 'פרופילי עזר', re: null }
+    ];
+    var GROUPS_BY_SERIES = { '4400': GROUPS_HINGED, '4500': GROUPS_HINGED, '7000': GROUPS_7000, '9200': GROUPS_7000, '9400': GROUPS_7000, '2000': GROUPS_2000, '2200': GROUPS_2200 };
+    var GROUP_FALLBACK = { '2000': 'aux', '2200': 'aux' };
+    var SERIES = ['9000', '2000', '2200', '4400', '4500', '7000', '9200', '9400'].map(function (k) { return { key: k, label: 'קליל ' + k, groups: GROUPS_BY_SERIES[k] || GROUPS, fallback: GROUP_FALLBACK[k] || 'other' }; });
     var NO_WEIGHT_OK = ['KGPL7999', 'KGP1312'];
     // 17.12 (יורם): חריג לפי מק"ט. "מעבר לרשת" (03400) ו"מסילה - מכסה לנתיב" (07651) באחרים, לא במסילות. שאר ה"מעבר" נשארים במסילות.
     var GROUP_BY_CAT = { '*': { '03400': 'other', '07651': 'other' } };
@@ -44,6 +61,9 @@
     GROUP_BY_CAT['7000'] = { '03400': 'other', '07651': 'other', '03323': 'rails', '03662': 'rails', '03754': 'rails', '03757': 'rails', '04833': 'rails', '04973': 'rails', '06890': 'rails', '04744': 'jamb' };
     GROUP_BY_CAT['9400'] = { '03400': 'other', '07651': 'other', '05912': 'rails', '05913': 'rails', '06549': 'sash', '06600': 'sash', '06951': 'sash', '05915': 'rails', '05916': 'rails', '07417': 'sash' };
     GROUP_BY_CAT['9200'] = { '03400': 'other', '07651': 'other', '05912': 'rails', '05913': 'rails', '05915': 'rails', '05916': 'rails', '05295': 'sash', '06549': 'sash', '06600': 'sash', '06951': 'sash' };
+    // 18.12: 2000 ו-2200, כל פרופיל לפי הקבוצה שלו בקטלוג של קליל (מהדורה 8)
+    GROUP_BY_CAT['2000'] = {'01366': 'w66', '01444': 'w80', '01761': 'w66', '01935': 'w66', '01936': 'aux', '01989': 'aux', '02454': 'w66', '02455': 'w66', '02497': 'w66', '02498': 'bead', '02534': 'w66', '02840': 'w66', '02841': 'w66', '02949': 'w66', '02976': 'w66', '03295': 'bead', '03397': 'w66', '03473': 'w80', '03616': 'w80', '03629': 'mull', '03681': 'w66', '04587': 'bead', '04597': 'aux', '04768': 'aux', '04797': 'w66', '04799': 'bead', '04800': 'bead', '04820': 'aux', '04860': 'w66', '04875': 'bead', '04986': 'w66', '04987': 'w66', '05425': 'mull', '06113': 'bead', '03008': 'aux'};
+    GROUP_BY_CAT['2200'] = {'03685': 'aux', '04604': 'aux', '04605': 'aux', '04609': 'sash', '04610': 'sash', '04611': 'sash', '04612': 'sash', '04614': 'aux', '04615': 'bead', '04616': 'bead', '04617': 'bead', '06107': 'aux', '06145': 'rails', '06163': 'blind', '06164': 'blind', '06165': 'blind', '06168': 'blind', '06184': 'aux', '06279': 'bead', '06373': 'aux', '06374': 'rails', '06375': 'rails', '06376': 'blind', '06377': 'blind', '06378': 'blind', '06379': 'blind', '06380': 'rails', '06382': 'bead', '06387': 'blind', '06388': 'blind', '06389': 'blind', '06503': 'rails', '06504': 'rails', '06677': 'blind', '06740': 'blind', '06788': 'aux', '06999': 'blind', '07300': 'blind', '07306': 'bead', '07404': 'blind', '07416': 'sash', '07691': 'sash', '04016': 'aux', '04021': 'aux', '05014': 'aux', '05153': 'aux', '02030': 'aux'};
     var st = { group: 'all', active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
 
     // ---------- עזרים ----------
@@ -325,7 +345,7 @@
         var d = String(row.dataset.desc || '').trim();
         var g = sd.groups;
         for (var i = 0; i < g.length; i++) if (g[i].re && g[i].re.test(d)) return g[i].key;
-        return 'other';
+        return sd.fallback || 'other';
     }
     function applyGroups(eff) {
         var sd = (eff && eff.division === W) ? seriesDef(eff.series) : null;
