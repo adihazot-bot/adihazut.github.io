@@ -65,6 +65,10 @@
         var l = r.dataset.slist;
         return l ? (',' + l + ',').indexOf(',' + s + ',') !== -1 : (r.dataset.series || '') === s;
     }
+    function searchQ() { var si = document.getElementById('searchInput'); return si ? String(si.value || '').trim() : ''; }
+    // החיפוש מסנן מיד, בלי לחכות לסבב הבא
+    document.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'searchInput') setTimeout(function () { try { applyFilter(); } catch (e) {} }, 0); }, true);
+    document.addEventListener('keyup', function (ev) { if (ev.target && ev.target.id === 'searchInput') setTimeout(function () { try { applyFilter(); } catch (e) {} }, 0); }, true);
     function activeSeries() { var e = effective(); return (e && e.division === W && e.series) ? e.series : ''; }
     function itemDiv(it) {
         if (!it) return P;
@@ -163,15 +167,18 @@
         if (!body) return;
         body.classList.toggle('kdiv-cust', !isAdmin());
         var eff = effective();
+        // 18.12 (יורם): בתוך סדרה בסיסטמות, חיפוש למעלה (למשל מק"ט של קליל) מוצא פרופיל גם מסדרה אחרת של סיסטמות, כדי להוסיף אותו לאותה הזמנה. לעולם לא מפרגולות
+        var xq = (eff && eff.division === W && eff.series) ? searchQ() : '';
         var rows = document.querySelectorAll('#main-app .item-row');
         for (var i = 0; i < rows.length; i++) {
-            var r = rows[i], out = false;
+            var r = rows[i], out = false, xs = false;
             if (eff) {
                 var d = r.dataset.division || P;
                 if (d !== eff.division) out = true;
-                else if (d === W && eff.series && !inSer(r, eff.series)) out = true;
+                else if (d === W && eff.series && !inSer(r, eff.series)) { if (xq && r.dataset.kdivDemo !== '1') xs = true; else out = true; }
             } else if (!isAdmin() && r.dataset.division === W) out = true; // לקוח לפני בחירה: רק פרגולות
             if (r.classList.contains('kdiv-out') !== out) r.classList.toggle('kdiv-out', out);
+            if (r.classList.contains('kdiv-xs') !== xs) r.classList.toggle('kdiv-xs', xs);
         }
         var secs = document.querySelectorAll('#main-app .category-section');
         var anyVisible = false;
@@ -179,7 +186,7 @@
             var has = false, rr = secs[k].querySelectorAll('.item-row');
             for (var j = 0; j < rr.length; j++) {
                 var x = rr[j];
-                if (x.classList.contains('kdiv-out')) continue;
+                if (x.classList.contains('kdiv-out') || x.classList.contains('kdiv-xs')) continue;
                 if (!isAdmin() && x.dataset.kdivNoweight === '1') continue;
                 has = true; break;
             }
@@ -306,7 +313,10 @@
             var os = ord ? String(ord) : '';
             if (r.style.order !== os) r.style.order = os;
             if (r.dataset.division === W && r.dataset.desc) {
-                var te = r.querySelector('.item-title'), want = profileNo(r.dataset.id) + '. ' + r.dataset.desc;
+                // פרופיל מסדרה אחרת (נמצא בחיפוש): המספר שלו בסדרה שלו, ושם הסדרה ליד
+                var other = !!(sd && !mine && r.dataset.kdivDemo !== '1');
+                var ser = other ? (r.dataset.series || '') : '';
+                var te = r.querySelector('.item-title'), want = profileNo(r.dataset.id, ser || undefined) + '. ' + r.dataset.desc + (other && ser ? ' (' + seriesLabel(ser) + ')' : '');
                 if (te && te.textContent !== want) te.textContent = want;
             }
             if (mine) {
@@ -333,13 +343,13 @@
     function updateCount() {
         var el = document.getElementById('allProfilesCountBadge');
         if (!el) return;
-        var n = document.querySelectorAll('.item-row:not(.kdiv-out)').length;
+        var n = document.querySelectorAll('.item-row:not(.kdiv-out):not(.kdiv-xs)').length;
         if (el.textContent !== String(n)) el.textContent = n;
         // 17.12 (יורם): המועדפים נספרים רק בתחום שבו הלקוח נמצא. מועדפים של פרגולות לא נספרים בסיסטמות, ולהפך
         var fb = document.getElementById('favProfilesCountBadge');
         if (fb && typeof getCurrentUserFavorites === 'function') {
             var favs = getCurrentUserFavorites() || [], seen = {}, f = 0;
-            var vis = document.querySelectorAll('#main-app .item-row:not(.kdiv-out)');
+            var vis = document.querySelectorAll('#main-app .item-row:not(.kdiv-out):not(.kdiv-xs)');
             for (var i = 0; i < vis.length; i++) {
                 var id = String(vis[i].dataset.id || '');
                 if (!id || seen[id]) continue;
@@ -530,6 +540,7 @@
         if (e && e.division === W && e.serialBySeries && typeof e.serialBySeries === 'object') {
             var s = ser || activeSeries();
             if (s && e.serialBySeries[s]) return String(e.serialBySeries[s]);
+            if (e.series && e.serialBySeries[String(e.series)]) return String(e.serialBySeries[String(e.series)]);
         }
         return (e && e.serialNo) ? String(e.serialNo) : String(id == null ? '' : id);
     }
