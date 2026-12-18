@@ -38,7 +38,7 @@
     var GROUP_BY_CAT = { '*': { '03400': 'other', '07651': 'other' } };
     // 18.12 (יורם): ב-4400 פרופילים שעוברים מ"אחרים" לקבוצה שלהם
     GROUP_BY_CAT['4400'] = { '03400': 'other', '07651': 'other', '03811': 'frame', '04541': 'frame', '04861': 'frame', '03848': 'mull', '04289': 'sash' };
-    GROUP_BY_CAT['4500'] = { '03400': 'other', '07651': 'other', '03450': 'frame', '04593': 'frame', '03811': 'frame', '03323': 'frame', '03848': 'mull' };
+    GROUP_BY_CAT['4500'] = { '03400': 'other', '07651': 'other', '03450': 'frame', '04593': 'frame', '03811': 'frame', '03323': 'frame', '03848': 'mull', '03573': 'frame', '03662': 'frame', '03839': 'mull', '03849': 'sash', '04807': 'sash', '04821': 'frame', '04822': 'frame' };
     var st = { group: 'all', active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
 
     // ---------- עזרים ----------
