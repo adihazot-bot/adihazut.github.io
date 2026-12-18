@@ -2994,9 +2994,21 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
     const edits = mapObj.edits || {};
     const deleted = Array.isArray(mapObj.deleted) ? mapObj.deleted : [];
 
+    // 18.12 (יורם, איטיות): מפה אחת של שורות ושל קטגוריות במקום חיפוש בכל הדף לכל פרופיל, וכתיבה רק כשמשהו השתנה
+    const rowById = new Map();
+    document.querySelectorAll('.item-row').forEach(r => { const k = r.dataset.id; if (k !== undefined && !rowById.has(k)) rowById.set(k, r); });
+    const findRow = id => { if (id === undefined || id === null) return null; const r = rowById.get(String(id)); return (r && r.isConnected) ? r : null; };
+    let secByTitle = null;
+    const secTitleMap = () => {
+        if (!secByTitle) {
+            secByTitle = new Map();
+            document.querySelectorAll('.category-section').forEach(sec => { const t = sec.querySelector('.category-title'); if (t) secByTitle.set(t.textContent.trim(), sec); });
+        }
+        return secByTitle;
+    };
     deleted.forEach(delId => {
-        const row = document.querySelector(`.item-row[data-id="${delId}"]`);
-        if (row) row.remove();
+        const row = findRow(delId);
+        if (row) { row.remove(); rowById.delete(String(delId)); }
     });
 
     Object.keys(edits).forEach(keyId => {
@@ -3008,10 +3020,7 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
             targetSec = document.getElementById(item.catSecId);
         }
         if (!targetSec && item.catName) {
-            document.querySelectorAll('.category-section').forEach(sec => {
-                const t = sec.querySelector('.category-title');
-                if (t && t.textContent.trim() === item.catName.trim()) targetSec = sec;
-            });
+            targetSec = secTitleMap().get(item.catName.trim()) || null;
             if (!targetSec) {
                 const mainContainer = document.querySelector('.main-content-wrapper .container');
                 if (mainContainer) {
@@ -3020,25 +3029,30 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
                     targetSec.id = item.catSecId || ('cat-' + (document.querySelectorAll('.category-section').length + 1));
                     targetSec.innerHTML = `<div class="category-title">${escapeXml(item.catName)}</div>`;
                     mainContainer.appendChild(targetSec);
+                    secTitleMap().set(item.catName.trim(), targetSec);
                 }
             }
         }
         if (!targetSec) targetSec = document.querySelector('.category-section');
 
-        let row = document.querySelector(`.item-row[data-id="${keyId}"]`) || document.querySelector(`.item-row[data-id="${item.id}"]`);
+        let row = findRow(keyId) || findRow(item.id);
         if (row) {
-            row.dataset.id = item.id || keyId;
-            row.dataset.desc = item.desc || row.dataset.desc;
-            row.dataset.cat = item.cat !== undefined ? item.cat : row.dataset.cat;
-            row.dataset.weight = item.weight || row.dataset.weight;
+            const setDs = (k, v) => { v = String(v); if (row.dataset[k] !== v) row.dataset[k] = v; }; // כמו השמה רגילה, רק בלי לכתוב אותו ערך שוב
+            setDs('id', item.id || keyId);
+            if (!rowById.has(row.dataset.id)) rowById.set(row.dataset.id, row);
+            setDs('desc', item.desc || row.dataset.desc);
+            setDs('cat', item.cat !== undefined ? item.cat : row.dataset.cat);
+            setDs('weight', item.weight || row.dataset.weight);
 
             const titleEl = row.querySelector('.item-title');
             if (titleEl) {
-                titleEl.textContent = `${window.klilProfileNo ? window.klilProfileNo(row.dataset.id) : row.dataset.id}. ${row.dataset.desc}`;
+                const tt = `${window.klilProfileNo ? window.klilProfileNo(row.dataset.id) : row.dataset.id}. ${row.dataset.desc}`;
+                if (titleEl.textContent !== tt) titleEl.textContent = tt;
             }
             const metaEl = row.querySelector('.item-meta');
             if (metaEl && typeof formatMetaText === 'function') {
-                metaEl.innerHTML = formatMetaText(row.dataset.cat || '', row.dataset.weight || '');
+                const mh = formatMetaText(row.dataset.cat || '', row.dataset.weight || '');
+                if (metaEl.innerHTML !== mh) metaEl.innerHTML = mh;
             }
             const customSrc = (item.customImgUrl && /^https?:\/\//i.test(item.customImgUrl))
                 ? item.customImgUrl
@@ -3047,11 +3061,11 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
             if (customSrc) {
                 const imgEl = row.querySelector('.item-img');
                 if (imgEl) {
-                    imgEl.src = customSrc;
-                    imgEl.alt = row.dataset.desc;
+                    if (imgEl.getAttribute('src') !== customSrc) imgEl.src = customSrc;
+                    if (imgEl.alt !== row.dataset.desc) imgEl.alt = row.dataset.desc;
                 }
             }
-            row.dataset.dimImg = profileDimImgUrl(item);
+            setDs('dimImg', profileDimImgUrl(item));
             if (targetSec && row.closest('.category-section') !== targetSec) {
                 targetSec.appendChild(row);
             }
@@ -3065,6 +3079,7 @@ function applySavedProfileEdits(forceEvenIfHidden = false) {
             });
             newRow.dataset.dimImg = profileDimImgUrl(item);
             targetSec.appendChild(newRow);
+            if (!rowById.has(newRow.dataset.id)) rowById.set(newRow.dataset.id, newRow);
         }
     });
 
@@ -6616,7 +6631,7 @@ function refreshProfileQrBadgesInCatalog() {
         const barcode = getProfileBarcodeCode(id, sku);
         const imgEl = row.querySelector('.item-img');
         if (imgEl) {
-            imgEl.title = 'לחץ להגדלת התמונה וצפייה בתעודת הזהות של הפרופיל';
+            if (imgEl.title !== 'לחץ להגדלת התמונה וצפייה בתעודת הזהות של הפרופיל') imgEl.title = 'לחץ להגדלת התמונה וצפייה בתעודת הזהות של הפרופיל';
             imgEl.onclick = function(e) {
                 e.stopPropagation();
                 openSingleProfileQrModal(id);
@@ -6628,7 +6643,8 @@ function refreshProfileQrBadgesInCatalog() {
         // עדכון טקסט המק"ט והמשקל כך שיציג גם את המק"ט/ברקוד
         const metaEl = details.querySelector('.item-meta');
         if (metaEl && typeof formatMetaText === 'function') {
-            metaEl.innerHTML = formatMetaText(sku, row.dataset.weight || '');
+            const mh = formatMetaText(sku, row.dataset.weight || '');
+            if (metaEl.innerHTML !== mh) metaEl.innerHTML = mh;
         }
 
         let qrBtn = details.querySelector('.btn-profile-qr-badge');
@@ -6642,7 +6658,8 @@ function refreshProfileQrBadgesInCatalog() {
             };
             details.appendChild(qrBtn);
         }
-        qrBtn.innerHTML = `🪪 תעודת זהות: <b>${escapeXml(barcode)}</b>`;
+        const qh = `🪪 תעודת זהות: <b>${escapeXml(barcode)}</b>`;
+        if (qrBtn.innerHTML !== qh) qrBtn.innerHTML = qh;
     });
 }
 
@@ -6755,13 +6772,9 @@ function refreshFavoriteStarsUI() {
 
     document.querySelectorAll('.btn-fav-star').forEach(btn => {
         const id = String(btn.dataset.favId || '');
-        if (favs.includes(id)) {
-            btn.className = 'btn-fav-star is-fav';
-            btn.innerHTML = '⭐ במועדפים';
-        } else {
-            btn.className = 'btn-fav-star';
-            btn.innerHTML = '☆ הוסף למועדפים';
-        }
+        const on = favs.includes(id), cn = on ? 'btn-fav-star is-fav' : 'btn-fav-star', tx = on ? '⭐ במועדפים' : '☆ הוסף למועדפים';
+        if (btn.className !== cn) btn.className = cn;
+        if (btn.textContent !== tx) btn.textContent = tx;
     });
 }
 
@@ -7067,8 +7080,8 @@ function enhanceProfileControlsWithLabelsAndColor() {
             w3.appendChild(colIn);
         } else if (colIn) {
             const tag = controls.querySelector('.ctrl-default-color-tag');
-            if (tag) tag.textContent = globalColor;
-            colIn.placeholder = globalColor;
+            if (tag && tag.textContent !== globalColor) tag.textContent = globalColor;
+            if (colIn.placeholder !== globalColor) colIn.placeholder = globalColor;
         }
         if (addBtn && !addBtn.textContent.includes('➕')) {
             addBtn.innerHTML = '➕ הוסף לסל';
