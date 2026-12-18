@@ -22,7 +22,7 @@
         try { var st = window[n]; st.setItem('__klil_t', '1'); st.removeItem('__klil_t'); ok = true; } catch (e) {}
         if (!ok) { try { Object.defineProperty(window, n, { value: memStore(), configurable: true }); } catch (e) {} }
     });
-    try { window.sessionStorage.setItem('klil_auth_admin_token_v1', 'PREVIEW'); } catch (e) {}
+    if (location.hash !== '#cust') { try { window.sessionStorage.setItem('klil_auth_admin_token_v1', 'PREVIEW'); } catch (e) {} }
 
     var now = new Date();
     function iso(d) { var x = new Date(now.getTime() - d * 86400000); return x.toISOString(); }
@@ -128,3 +128,8 @@
 
 // preview only: #supplied opens the orders list already filtered to "סופק"
 (function(){ if (location.hash !== '#supplied') return; var t = setInterval(function(){ try { if (typeof setSupplierStatusFilter === 'function' && document.getElementById('supplierKpiDashboard') && document.getElementById('supplierKpiDashboard').offsetParent) { setSupplierStatusFilter('סופק'); clearInterval(t); } } catch(e){} }, 400); })();
+
+(function(){ if (location.hash !== '#cust') return; var t = setInterval(function(){ try { if (typeof applySavedProfileEdits !== 'function' || !window.KlilDivisions || !document.querySelector('.item-row')) return; clearInterval(t);
+  try { isAdminAuthenticated = false; } catch (e) {}
+  document.getElementById('welcome-screen').style.display = 'none'; document.getElementById('main-app').style.display = 'block';
+  applySavedProfileEdits(); window.KlilDivisions.activate('windows'); } catch (e) {} }, 500); })();
