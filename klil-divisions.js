@@ -193,6 +193,17 @@
             if (has) anyVisible = true;
             if (secs[k].classList.contains('kdiv-empty') === has) secs[k].classList.toggle('kdiv-empty', !has);
         }
+        // מספר התוצאות בחיפוש סופר רק מה שהלקוח רואה (לא פרופילים מתחום אחר)
+        var sb = document.getElementById('smartSearchResultsContainer');
+        if (sb && sb.style.display !== 'none') {
+            var tt = sb.querySelector('.category-title');
+            if (tt) {
+                var nv = 0, sr = sb.querySelectorAll('.item-row');
+                for (var v = 0; v < sr.length; v++) if (!sr[v].classList.contains('kdiv-out') && !(!isAdmin() && sr[v].dataset.kdivNoweight === '1')) nv++;
+                var nt = tt.textContent.replace(/\((\d+) פרופילים/, '(' + nv + ' פרופילים');
+                if (nt !== tt.textContent) tt.textContent = nt;
+            }
+        }
         var gh = applyGroups(eff);
         renderBar(eff, anyVisible, gh);
         bannerTag(eff);
