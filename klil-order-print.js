@@ -143,14 +143,27 @@
     }
 
     window.klilBuildOrderPrintHtml = buildHtml;
+    function addDraftSeries(body, ord) {
+        var old = document.getElementById('klilSerDraft'); if (old) old.remove();
+        var t = seriesTable(ord && ord.items);
+        if (!t) return;
+        var host = document.createElement('div');
+        host.id = 'klilSerDraft';
+        host.style.cssText = 'margin-top:12px;';
+        var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+        root.innerHTML = '<style>table{border-collapse:collapse;min-width:420px;font-family:Arial,sans-serif;font-size:13px}th{background:' + NAVY + ';color:#fff;padding:6px 10px}' +
+            'td{border:1px solid ' + GOLD + ';padding:5px 10px;text-align:center}td.desc{text-align:right}tr.alt td{background:#f8fafc}tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}</style><div dir="rtl">' + t + '</div>';
+        body.appendChild(host);
+    }
     // חלון "צפייה בהזמנה" על המסך באותו עיצוב (יורם 16.12). הכפתורים, ה-QR, קובץ האקסל ותיבת המלאי נשארים מהפונקציה המקורית.
     var prevRender = window.renderOrderFormWithQrIntoModal;
     if (typeof prevRender === 'function') {
         window.renderOrderFormWithQrIntoModal = function (ord) {
             var res = prevRender.apply(this, arguments);
             try {
-                if (!ord || !ord.orderNumber || ord.orderNumber === 'טיוטה-בסל') return res;
                 var body = document.getElementById('excelModalBody'); if (!body) return res;
+                // 18.12 (יורם): הזמנה שעוד לא נשלחה נשארת בתצוגה הקיימת, ומתחתיה טבלת הסיכום לפי סדרה
+                if (!ord || !ord.orderNumber || ord.orderNumber === 'טיוטה-בסל') { addDraftSeries(body, ord); return res; }
                 var html = buildHtml(ord);
                 var css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'));
                 var inner = html.slice(html.indexOf('<body>') + 6, html.lastIndexOf('</body>'));
