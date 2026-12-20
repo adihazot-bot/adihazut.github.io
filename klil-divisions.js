@@ -19,7 +19,9 @@
     function serDiv(d) { return d === W || d === C; }
     // 20.12 (יורם): קיר מסך נפתח ללקוח מסוים. השרת שולח את הפרופילים רק למנהל ולמי שנפתח לו, אז אם הם כאן, מותר לו
     var curtainSeen = { v: false, t: 0 };
-    function custCurtain() { var n = Date.now(); if (n - curtainSeen.t > 2000) { curtainSeen.v = !!document.querySelector('.item-row[data-division="curtain"]'); curtainSeen.t = n; } return curtainSeen.v; }
+    // 20.12: גם לפי הסימון שהשרת שולח בפרטי הלקוח המחובר, כי בחירת התחום יכולה להיפתח לפני שהקטלוג צויר
+    function custFlag() { try { var c = (typeof currentLoggedCustomer !== 'undefined') ? currentLoggedCustomer : null; return !!(c && !c.isAdmin && (c.curtain === true || c.curtain === 'true')); } catch (e) { return false; } }
+    function custCurtain() { if (custFlag()) return true; var n = Date.now(); if (n - curtainSeen.t > 2000) { curtainSeen.v = !!document.querySelector('.item-row[data-division="curtain"]'); curtainSeen.t = n; } return curtainSeen.v; }
     // 17.12 (יורם): כפתורי קבוצה לכל סדרה. פרופיל חדש נכנס לקבוצה לפי תחילת התיאור, או לפי שדה group שנשמר בפרופיל
     // 17.12 (יורם): כל השולבים נכנסים לכנפיים, לא לאחרים
     // 18.12 (יורם): עוד 5 סדרות של קליל, עם אותן קבוצות. פרופיל שמופיע בכמה סדרות הוא כרטיס אחד (seriesList), ובכל סדרה יש לו מספר משלו (serialBySeries)
