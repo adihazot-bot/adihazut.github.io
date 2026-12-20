@@ -7,13 +7,13 @@
 (function () {
     'use strict';
     if (window.KlilOrderDraft) return;
-    var DIVS = ['pergola', 'windows'];
+    var DIVS = ['pergola', 'windows', 'curtain']; // 20.12: קיר מסך, ללקוח שנפתח לו
 
     var MAX = 3;          // עד 3 הזמנות פתוחות לכל לקוח בכל תחום (יורם 17.12)
     var st = {
         token: '',        // הטוקן שלפיו נטענו הטיוטות
         loaded: false,    // נקרא מהשרת לטוקן הזה
-        drafts: { pergola: [], windows: [] },   // בכל תחום: [{id, division, items, notes, updated_at}] מהחדשה לישנה
+        drafts: { pergola: [], windows: [], curtain: [] },   // בכל תחום: [{id, division, items, notes, updated_at}] מהחדשה לישנה
         curId: null,      // הטיוטה שהסל הנוכחי שמור בה (null = עוד לא נשמר)
         lastSent: '',     // מה נשמר לאחרונה (JSON כולל התחום)
         saving: false,
@@ -113,13 +113,13 @@
     // ---------- טעינה מהשרת ----------
     function load() {
         var t = token();
-        if (!t || isAdminCtx()) { st.token = t; st.loaded = false; st.drafts = { pergola: [], windows: [] }; st.curId = null; renderBar(); return; }
+        if (!t || isAdminCtx()) { st.token = t; st.loaded = false; st.drafts = { pergola: [], windows: [], curtain: [] }; st.curId = null; renderBar(); return; }
         st.token = t; st.loaded = false;
         rpc('klil_draft3_list', { p_token: t }).then(function (r) {
             if (t !== token()) return;
             if (!r || r.ok === false) { st.loaded = false; renderBar(); return; }
             st.loaded = true;
-            st.drafts = { pergola: [], windows: [] };
+            st.drafts = { pergola: [], windows: [], curtain: [] };
             (Array.isArray(r.drafts) ? r.drafts : []).forEach(function (d) {
                 if (d && d.id != null && okDiv(d.division) && Array.isArray(d.items) && d.items.length) st.drafts[d.division].push(d);
             });
