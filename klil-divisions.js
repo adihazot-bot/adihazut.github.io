@@ -1123,19 +1123,20 @@
                 }).join('');
         }).join('');
     }
-    async function openWindowsPrices(preSel) {
+    async function openWindowsPrices(preSel, mountEl) {
         if (!isAdmin()) return;
+        var inline = !!(mountEl && mountEl.nodeType === 1); // 20.12: גם בתוך חלון המחירונים, לא רק כחלון קופץ
         await loadWindowsPrices();
         var custs = [];
         try { custs = (typeof customersList !== 'undefined' ? customersList : []).filter(function (c) { return c && c.approved !== false && !c.deleted && rowKeyOf(c); }); } catch (e) {}
         custs.sort(function (a, b) { return String(a.businessName || '').localeCompare(String(b.businessName || ''), 'he'); });
-        var ov = document.createElement('div'); ov.className = 'kdiv-ov';
+        var ov = document.createElement('div'); ov.className = inline ? 'kdiv-wp-inline' : 'kdiv-ov';
         var sel = (preSel !== undefined && preSel !== null) ? String(preSel) : '';
         function draw() {
             var isBase = !sel;
             var cur = isBase ? numMap(st.winBase) : numMap(st.winEdits[sel]);
             var cust = isBase ? null : custs.filter(function (c) { return rowKeyOf(c) === sel; })[0];
-            ov.innerHTML = '<div class="kdiv-card" style="max-width:640px"><h3>מחירון סיסטמות</h3>' +
+            ov.innerHTML = '<div class="kdiv-card" style="max-width:' + (inline ? '760px;box-shadow:none;border:1.5px solid #cbd5e1;max-height:none' : '640px') + '"><h3>מחירון סיסטמות</h3>' +
                 '<p class="kdiv-sub">מחיר לק״ג לפי קבוצת הסדרה וקוד הצבע, כמו במחירון של קליל. ללקוח בלי מחיר אישי מוצג המחיר הבסיסי.</p>' +
                 '<div class="kdiv-field" style="margin-bottom:12px"><label style="font-weight:700;color:#002060">מחירון של</label><select data-k="who">' +
                 '<option value="">מחירון בסיסי (לכל הלקוחות)</option>' +
@@ -1144,12 +1145,12 @@
                 '<table class="kdiv-tbl"><tr><th>קוד</th><th>תיאור</th><th>מחיר</th>' + (isBase ? '' : '<th>בסיסי</th>') + '</tr>' +
                 winTableHtml(cur, isBase ? null : numMap(st.winBase), true) + '</table>' +
                 (cust ? '' : (isBase && !Object.keys(st.winBase || {}).length ? '<p class="kdiv-muted" style="margin-top:8px">עוד אין מחירון בסיסי לסיסטמות. עד שימולא, שורת סיסטמות תצא בלי מחיר.</p>' : '')) +
-                '<div class="kdiv-row" style="margin-top:14px"><button type="button" class="kdiv-pri" data-v="save">שמירה</button><button type="button" data-v="x">סגור</button></div></div>';
+                '<div class="kdiv-row" style="margin-top:14px"><button type="button" class="kdiv-pri" data-v="save">שמירה</button>' + (inline ? '' : '<button type="button" data-v="x">סגור</button>') + '</div></div>';
         }
         ov.addEventListener('change', function (ev) { if (ev.target && ev.target.getAttribute('data-k') === 'who') { sel = ev.target.value; draw(); } });
         ov.addEventListener('click', async function (ev) {
             var b = ev.target.closest ? ev.target.closest('button') : null;
-            if (ev.target === ov || (b && b.getAttribute('data-v') === 'x')) return closeOv(ov);
+            if (!inline && (ev.target === ov || (b && b.getAttribute('data-v') === 'x'))) return closeOv(ov);
             if (!b || b.getAttribute('data-v') !== 'save') return;
             var vals = {};
             ov.querySelectorAll('input[data-code]').forEach(function (inp) { var v = String(inp.value || '').trim(); if (v !== '' && isFinite(Number(v)) && Number(v) >= 0) vals[inp.getAttribute('data-code')] = Number(v); });
@@ -1165,7 +1166,7 @@
             } else toast('השמירה לא הצליחה' + (r && r.reason === 'auth' ? ': צריך להתחבר מחדש כמנהל.' : '. נסה שוב.'), 'error');
         });
         draw();
-        document.body.appendChild(ov);
+        if (inline) { mountEl.innerHTML = ''; mountEl.appendChild(ov); } else document.body.appendChild(ov);
     }
 
     // ---------- "המחירון שלי" בעולם החלונות (17.12) ----------
