@@ -5075,13 +5075,14 @@ function renderMgrProfileList() {
 
         const imgEl = r.querySelector('.item-img');
         const imgSrc = imgEl ? imgEl.src : DEFAULT_PROFILE_SVG;
-        const qrSvg = typeof window.generateQrSvgDataUri === 'function' ? window.generateQrSvgDataUri(barcode, 44) : '';
+        // 20.12: ה-QR מוסתר בכל האתר (16.12), אז לא מייצרים אותו לכל פרופיל. זה לקח כשנייה בכל פתיחה של הרשימה
+        const qrSvg = (!window.KLIL_QR_OFF && typeof window.generateQrSvgDataUri === 'function') ? window.generateQrSvgDataUri(barcode, 44) : '';
 
         const itemDiv = document.createElement('div');
         itemDiv.className = 'mgr-item-row';
         itemDiv.innerHTML = `
             <div class="mgr-item-info">
-                <img src="${imgSrc}" style="width:46px;height:46px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:2px;">
+                <img loading="lazy" decoding="async" src="${imgSrc}" style="width:46px;height:46px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:2px;">
                 ${qrSvg ? `<img src="${qrSvg}" title="QR פרופיל: ${escapeXml(barcode)}" style="width:44px;height:44px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:2px;cursor:pointer;" onclick="if(window.openSingleProfileQrModal) window.openSingleProfileQrModal('${escapeXml(id)}')">` : ''}
                 <div>
                     <div style="font-weight:bold;color:#002060;">#${escapeXml(window.klilProfileNo ? window.klilProfileNo(id) : id)} - ${escapeXml(desc)}</div>
@@ -5283,7 +5284,7 @@ document.addEventListener('focusin', function (ev) {
 });
 </script>
 <script src="klil-colors.js?v=20261214_2" defer></script>
-<script src="klil-app-core.js?v=20261220_cur1" defer></script>
+<script src="klil-app-core.js?v=20261220_lazy1" defer></script>
 <script src="klil-order-print.js?v=20261218_grp2" defer></script>
 <!-- KLIL_AUTH_JS_END -->
 <script src="klil-sync.js?v=20261216_3" defer></script>
