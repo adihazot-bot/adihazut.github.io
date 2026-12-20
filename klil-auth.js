@@ -731,6 +731,17 @@
             var rawSession = safeGetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, true);
             var rawRemember = safeGetStorage(STORAGE_KEY_CURRENT_CUST_REMEMBER);
             var raw = rawSession || rawRemember;
+            // 20.12 (יורם, F5 במנהל מנתק): כניסה מחלון "ממשק ספק" לא שמרה את רשומת המנהל, אז אחרי F5 הופיעה תיבת הכניסה.
+            // מנהל עם אסימון תקף מקבל את הרשומה מחדש (השרת עדיין בודק את האסימון מיד אחרי זה)
+            if (tokA && isAdminAuthenticated && currentLoggedAdminUser) {
+                var pr = null; try { pr = raw ? JSON.parse(raw) : null; } catch (e2) { pr = null; }
+                if (!pr || !pr.isAdmin) {
+                    var ad = currentLoggedAdminUser;
+                    var cc = { username: ad.username, businessName: 'מנהל: ' + (ad.fullName || ad.username) + ' - קליל גולן', deliveryLocation: '', isAdmin: true };
+                    try { safeSetStorage(STORAGE_KEY_CURRENT_CUST_SESSION, JSON.stringify(sanitizeSessionUser(cc)), true); } catch (e3) {}
+                    raw = JSON.stringify(cc);
+                }
+            }
             if (raw) {
                 var parsed = JSON.parse(raw);
                 if (parsed && parsed.username) {
@@ -757,6 +768,45 @@
         validateTimer = setTimeout(function () { validateTimer = null; validateSessions(); }, 50);
     }
 
+    // 20.12 (יורם): F5 משאיר במקום: חלון הניהול והלשונית שלו, או מסך ההזמנה. נשמר רק בלשונית הזו של הדפדפן
+    var PLACE_KEY = 'klil_last_place_v1', lastMgrTab = '', placeDone = false;
+    function setPlace(v) { try { if (v) window.sessionStorage.setItem(PLACE_KEY, v); else window.sessionStorage.removeItem(PLACE_KEY); } catch (e) {} }
+    function getPlace() { try { return window.sessionStorage.getItem(PLACE_KEY) || ''; } catch (e) { return ''; } }
+    function shown(id) { var el = document.getElementById(id); if (!el) return false; try { return window.getComputedStyle(el).display !== 'none'; } catch (e) { return el.style.display !== 'none'; } }
+    function rememberPlace() {
+        if (!adminToken() && !custToken()) { setPlace(''); return; }
+        if (isAdminAuthenticated && shown('profileManagerOverlay')) setPlace('mgr:' + (lastMgrTab || 'orders'));
+        else if (shown('main-app')) setPlace('order');
+        else setPlace('');
+    }
+    window.addEventListener('pagehide', rememberPlace);
+    window.addEventListener('beforeunload', rememberPlace);
+    function watchMgrTab() {
+        var f = window.switchMgrTab;
+        if (typeof f !== 'function' || f.__klilPlace) return;
+        var w = function (tab) { lastMgrTab = String(tab || ''); return f.apply(this, arguments); };
+        Object.keys(f).forEach(function (k) { w[k] = f[k]; });
+        w.__klilPlace = true;
+        window.switchMgrTab = w;
+    }
+    window.addEventListener('load', function () { setTimeout(watchMgrTab, 0); });
+    function restorePlaceSoon() {
+        if (placeDone) return; placeDone = true;
+        var p = getPlace(); setPlace('');
+        if (!p) return;
+        setTimeout(function () {
+            try {
+                if (p.indexOf('mgr:') === 0 && isAdminAuthenticated && typeof window.openProfileManager === 'function') {
+                    var t = p.slice(4) || 'orders'; if (t === 'form') t = 'list';
+                    window.openProfileManager(t);
+                    if (t !== 'orders' && typeof window.switchMgrTab === 'function') window.switchMgrTab(t);
+                } else if (p === 'order' && (currentLoggedCustomer || isAdminAuthenticated) && typeof window.startOrder === 'function') {
+                    window.startOrder();
+                }
+            } catch (e) {}
+        }, 300);
+    }
+
     async function validateSessions() {
         var tokA = adminToken();
         var tokC = custToken();
@@ -770,6 +820,7 @@
                 }
                 currentLoggedAdminUser = Object.assign({}, currentLoggedAdminUser || {}, a, { isMaster: !!a.isMaster });
                 afterAdminLogin(tokA);
+                restorePlaceSoon();
             } else if (r.data && r.data.ok === false) {
                 toast('ההתחברות כמנהל פגה. התחבר מחדש.', 'info');
                 forceLocalLogout();
@@ -788,6 +839,7 @@
                     } catch (e) {}
                     try { syncPricesFromFirebaseControl(true); } catch (e) {}
                 }
+                restorePlaceSoon();
             } else if (rc.data && rc.data.ok === false) {
                 toast(rc.data.reason === 'blocked' ? 'חשבונך אינו פעיל או ממתין לאישור. פנה להנהלת קליל גולן.' : 'ההתחברות פגה. התחבר מחדש.', 'info');
                 forceLocalLogout();
