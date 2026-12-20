@@ -399,8 +399,11 @@
         else h += tableHtml(list, false);
         return h + '</div>';
     }
+    // 20.12 (יורם): הפאנלים של מלאי, רכש, מצבעה ויציאה בחלון ההזמנה הם למנהל בלבד. לקוח לא רואה אותם
+    function adminNow() { try { return typeof isAdminAuthenticated !== 'undefined' && !!isAdminAuthenticated; } catch (e) { return false; } }
     function injectOrderPanel() {
         var ov = document.getElementById('largeOrderViewEditOverlay');
+        if (!adminNow()) { var x = ov && ov.querySelector('#klilOrderPaint'); if (x) x.remove(); return; }
         if (!ov || ov.style.display === 'none' || !st.orderNo) return;
         var anchor = ov.querySelector('#largeOrdTotalsBar');
         if (!anchor) return;
