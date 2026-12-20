@@ -3186,11 +3186,13 @@ window.renderMgrProfileList = function() {
     const listContainer = document.getElementById('mgrItemsListContainer');
     if (q && listContainer && typeof computeSmartProfileSearchScore === 'function') {
         const rows = Array.from(listContainer.querySelectorAll('.mgr-item-row'));
+        // 20.12: מחפשים את השורה בקטלוג פעם אחת לכל המספרים (קודם חיפוש מלא לכל שורה)
+        const byId = new Map(); document.querySelectorAll('.item-row').forEach(el => { const k = String(el.dataset.id || '').trim(); if (k && !byId.has(k)) byId.set(k, el); });
         const scored = rows.map((r, idx) => {
             const editBtn = r.querySelector('button[onclick*="editProfileById"]');
             const m = editBtn ? (editBtn.getAttribute('onclick') || '').match(/'([^']+)'/) : null;
             const pid = m ? m[1] : '';
-            const catRow = pid ? findProfileRowById(pid) : null;
+            const catRow = pid ? (byId.get(String(pid).trim()) || null) : null;
             const sc = catRow ? computeSmartProfileSearchScore(catRow, q).score : 50;
             return { el: r, score: sc, idx };
         });
