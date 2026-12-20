@@ -493,6 +493,7 @@
     async function formStock(no) {
         var body = document.getElementById('excelModalBody'); if (!body || !no) return;
         var old = document.getElementById('klilFormStock'); if (old) old.remove();
+        if (!adminNow()) return; // 20.12: דוח יתרות למנהל בלבד
         var r = await rpc('klil_order_line_short', { p_token: token(), p_order: no });
         body = document.getElementById('excelModalBody');
         if (!body || !r || !r.ok || !(r.lines || []).length) return;
@@ -1198,8 +1199,11 @@
         h += '<div class="muted" style="margin-top:6px">יציאה ללקוח היא רישום פנימי של הוצאת מלאי, לא תעודת משלוח רשמית.</div>';
         return h + '</div>';
     }
+    // 20.12 (יורם): הפאנלים של מלאי, רכש, מצבעה ויציאה בחלון ההזמנה הם למנהל בלבד. לקוח לא רואה אותם
+    function adminNow() { try { return typeof isAdminAuthenticated !== 'undefined' && !!isAdminAuthenticated; } catch (e) { return false; } }
     function injectOrderPanel(force) {
         var ov = document.getElementById('largeOrderViewEditOverlay');
+        if (!adminNow()) { var x = ov && ov.querySelector('#klilOrderPurchase'); if (x) x.remove(); return; }
         if (!ov || ov.style.display === 'none' || !st.ord.no) return;
         var anchor = ov.querySelector('#klilOrderPaint') || ov.querySelector('#largeOrdTotalsBar');
         if (!anchor) return;
