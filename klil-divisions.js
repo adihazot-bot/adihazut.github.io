@@ -202,8 +202,16 @@
     var emRun = null, emCache = { raw: null, map: null };
     // 18.12: הרשימה מפוענחת מחדש רק כשהיא השתנתה בדפדפן (במקום כ-2MB בכל קריאה)
     function editsRaw() { try { return (typeof safeGetStorage === 'function' && typeof STORAGE_KEY_PROFILE_EDITS !== 'undefined') ? safeGetStorage(STORAGE_KEY_PROFILE_EDITS) : null; } catch (e) { return null; } }
+    // 20.12 (יורם, איטיות ברשימת הפרופילים): בתוך אותה פעולה הרשימה נקראת פעם אחת. קודם כל מספר פרופיל קרא מחדש כ-2MB מהדפדפן (פעמיים לכל אחת מ-1,906 השורות)
+    var emTick = null;
     function editsMap() {
         if (emRun) return emRun;
+        if (emTick) return emTick;
+        var mm = editsMapRead();
+        emTick = mm; setTimeout(function () { emTick = null; }, 0);
+        return mm;
+    }
+    function editsMapRead() {
         try {
             var raw = editsRaw();
             if (typeof raw === 'string' && raw && raw === emCache.raw && emCache.map) return emCache.map;
@@ -750,6 +758,11 @@
         return true;
     }
     function wrapAll() {
+        if (typeof window.safeSetStorage === 'function' && !window.safeSetStorage.__kdiv) {
+            var oss = window.safeSetStorage;
+            var wss = function () { emTick = null; return oss.apply(this, arguments); };
+            wss.__kdiv = true; window.safeSetStorage = wss;
+        }
         if (typeof window.renderCart === 'function' && !window.renderCart.__kdiv) {
             var orc = window.renderCart;
             var wrc = function () { var r = orc.apply(this, arguments); try { chipCart(); } catch (e) {} setTimeout(function () { try { chipCart(); } catch (e) {} }, 0); return r; };
