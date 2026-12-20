@@ -101,7 +101,7 @@
             var id = el.getAttribute('data-id');
             if (!id || seen[id]) return; seen[id] = 1;
             out.push({ id: id, cat: el.getAttribute('data-cat') || '', desc: el.getAttribute('data-desc') || '', weight: num(el.getAttribute('data-weight')), inactive: el.getAttribute('data-inactive') === '1',
-                    div: el.getAttribute('data-division') === 'windows' ? 'w' : 'p', series: el.getAttribute('data-series') || '' });
+                    div: el.getAttribute('data-division') === 'windows' ? 'w' : (el.getAttribute('data-division') === 'curtain' ? 'c' : 'p'), series: el.getAttribute('data-series') || '' });
         });
         _cat = out;
         return out;
@@ -321,7 +321,7 @@
     async function savePo() {
         var d = st.dlg; if (!d || st.busy) return;
         var p = d.p;
-        if (!d.locked && poDivs(p.items).length > 1) { toast('אי אפשר לערבב בהזמנת רכש אחת פרגולות וסיסטמות. מוציאים את השורות של אחד מהם להזמנה נפרדת.', 'error'); return; }
+        if (!d.locked && poDivs(p.items).length > 1) { toast('אי אפשר לערבב בהזמנת רכש אחת פרגולות, סיסטמות וקיר מסך. מוציאים את השורות של אחד מהם להזמנה נפרדת.', 'error'); return; }
         if (!d.locked) {
             var spl = splitPlan(p);
             if (spl.err) { toast(spl.err, 'error'); return; }
@@ -1298,8 +1298,9 @@
         var b = st.bld, d = st.dlg, sup = supplierById(d.p.supplier_id) || {};
         var h = '<div class="box klil-pur"><h3>📋 חלון הזמנות רכש · ' + esc(sup.name || '') + '</h3>' +
             '<div class="muted" style="margin-bottom:8px">מסמנים כמות ליד כל פרופיל, ולוחצים "העלה לרכש". השורות נכנסות להזמנת הרכש, ושם רושמים את סכום ההזמנה, ההובלות והמכס.</div>';
-        h += '<div class="u-bar">' + (b.fixed ? '<b>' + (b.div === 'w' ? '🪟 סיסטמות' : '🏡 פרגולות, גדרות ושערים') + '</b><span class="muted">(לפי השורות שכבר בהזמנה. לא מערבבים בהזמנה אחת)</span>' :
-            '<button class="u-btn' + (b.div === 'p' ? ' go' : '') + '" onclick="KlilPurchase.bld(\'div\',\'p\')">🏡 פרגולות, גדרות ושערים</button><button class="u-btn' + (b.div === 'w' ? ' go' : '') + '" onclick="KlilPurchase.bld(\'div\',\'w\')">🪟 סיסטמות</button>');
+        var DL = { p: '🏡 פרגולות, גדרות ושערים', w: '🪟 סיסטמות', c: '🏢 קיר מסך' };
+        h += '<div class="u-bar">' + (b.fixed ? '<b>' + (DL[b.div] || DL.p) + '</b><span class="muted">(לפי השורות שכבר בהזמנה. לא מערבבים בהזמנה אחת)</span>' :
+            '<button class="u-btn' + (b.div === 'p' ? ' go' : '') + '" onclick="KlilPurchase.bld(\'div\',\'p\')">🏡 פרגולות, גדרות ושערים</button><button class="u-btn' + (b.div === 'w' ? ' go' : '') + '" onclick="KlilPurchase.bld(\'div\',\'w\')">🪟 סיסטמות</button>' + (catalog().some(function (c) { return c.div === 'c'; }) ? '<button class="u-btn' + (b.div === 'c' ? ' go' : '') + '" onclick="KlilPurchase.bld(\'div\',\'c\')">🏢 קיר מסך</button>' : ''));
         if (b.div === 'w') {
             var sers = {}; catalog().forEach(function (c) { if (c.div === 'w' && c.series && skuFor(d.p.supplier_id, { itemId: c.id, cat: c.cat })) sers[c.series] = 1; });
             h += '<select onchange="KlilPurchase.bld(\'ser\',this.value)"><option value="">כל הסדרות</option>' + Object.keys(sers).sort(function (x, y) { return num(x) - num(y); }).map(function (k) { return '<option value="' + esc(k) + '"' + (b.ser === k ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select>';
@@ -1656,7 +1657,7 @@
             renderDlg();
         },
         openBuilder: openBuilder, bldDone: bldDone, bldClose: bldClose,
-        bld: function (k, v) { if (!st.bld) return; if (k === 'div' && !st.bld.fixed) { st.bld.div = v === 'w' ? 'w' : 'p'; st.bld.ser = ''; } if (k === 'ser') st.bld.ser = v || ''; if (k === 'q') st.bld.q = v || ''; renderBuilder(); },
+        bld: function (k, v) { if (!st.bld) return; if (k === 'div' && !st.bld.fixed) { st.bld.div = (v === 'w' || v === 'c') ? v : 'p'; st.bld.ser = ''; } if (k === 'ser') st.bld.ser = v || ''; if (k === 'q') st.bld.q = v || ''; renderBuilder(); },
         bldQty: function (id, v) { if (st.bld) { var n = Math.max(0, Math.floor(num(v))); if (n > 0) st.bld.qty[id] = n; else delete st.bld.qty[id]; renderBuilder(); } },
         bldLen: function (id, v) { if (st.bld) { st.bld.len[id] = num(v) > 0 ? num(v) : 6; renderBuilder(); } },
         removeItem: function (i) { var d = st.dlg; if (d && d.kind === 'po' && !d.locked) { d.p.items.splice(i, 1); renderDlg(); } },

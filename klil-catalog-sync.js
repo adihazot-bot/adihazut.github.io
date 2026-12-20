@@ -15,6 +15,13 @@
     var TOKEN_ADMIN = 'klil_auth_admin_token_v1';
     var LOCAL_KEY = 'klil_golan_profile_edits_v3';
     var SINCE_KEY = 'klil_catalog_since_v1';
+    // 20.12: קיר מסך נשלח מהשרת רק למנהל. כשמתחלף מי שמחובר (מנהל או לא), מושכים את כל הקטלוג מחדש
+    var SCOPE_KEY = 'klil_catalog_scope_v1';
+    function admTok() {
+        try { var v = window.sessionStorage.getItem('klil_auth_admin_token_v1'); if (v) return v; } catch (e) {}
+        try { var w = window.localStorage.getItem('klil_auth_admin_token_v1'); if (w) return w; } catch (e) {}
+        return '';
+    }
     var PENDING_KEY = 'klil_catalog_pending_v1';
     var MIGRATED_KEY = 'klil_catalog_migrated_v1';
     var SNAPSHOT_KEY = 'klil_catalog_premigration_v1';
@@ -268,10 +275,13 @@
         st.pulling = true;
         try {
             await flushPending();
+            var tok = admTok(), scope = tok ? 'a' : 'p';
+            if (lsGet(SCOPE_KEY, null) !== scope) full = true;
             var since = full ? null : lsGet(SINCE_KEY, null);
-            var r = await rpc('klil_catalog_list', { p_since: since });
-            if (r && r.ok && since && !st.serverNonEmpty) { since = null; r = await rpc('klil_catalog_list', { p_since: null }); }
+            var r = await rpc('klil_catalog_list', { p_since: since, p_token: tok || null });
+            if (r && r.ok && since && !st.serverNonEmpty) { since = null; r = await rpc('klil_catalog_list', { p_since: null, p_token: tok || null }); }
             if (!r || !r.ok) { st.lastPullOk = false; st.lastError = r && r.reason; return; }
+            lsSet(SCOPE_KEY, scope);
             st.lastPullOk = true;
             var rows = Array.isArray(r.rows) ? r.rows : [];
             var map;

@@ -13,8 +13,10 @@
     'use strict';
     if (window.KlilDivisions) return;
 
-    var P = 'pergola', W = 'windows';
-    var LABEL = {}; LABEL[P] = 'פרגולות, גדרות ושערים'; LABEL[W] = 'סיסטמות';
+    var P = 'pergola', W = 'windows', C = 'curtain';
+    var LABEL = {}; LABEL[P] = 'פרגולות, גדרות ושערים'; LABEL[W] = 'סיסטמות'; LABEL[C] = 'קיר מסך';
+    // 20.12 (יורם): קיר מסך (קטלוג אקסטל M50) הוא תחום שלישי, רק למנהל בשלב הזה. כמו סיסטמות הוא לפי סדרה, ולא מתערבב עם שני האחרים
+    function serDiv(d) { return d === W || d === C; }
     // 17.12 (יורם): כפתורי קבוצה לכל סדרה. פרופיל חדש נכנס לקבוצה לפי תחילת התיאור, או לפי שדה group שנשמר בפרופיל
     // 17.12 (יורם): כל השולבים נכנסים לכנפיים, לא לאחרים
     // 18.12 (יורם): עוד 5 סדרות של קליל, עם אותן קבוצות. פרופיל שמופיע בכמה סדרות הוא כרטיס אחד (seriesList), ובכל סדרה יש לו מספר משלו (serialBySeries)
@@ -173,6 +175,22 @@
     GROUP_BY_CAT['4100'] = {"06475": "frame", "07870": "frame", "07893": "frame", "07895": "frame", "07956": "frame", "07957": "frame", "08194": "frame", "08196": "frame", "08208": "frame", "04200": "sash", "04253": "sash", "05208": "sash", "07899": "sash", "08195": "sash", "08211": "sash", "08212": "sash", "08213": "sash", "08214": "sash", "08197": "sash", "08198": "sash", "08215": "sash", "08209": "sash", "08200": "sash", "08206": "sash", "08207": "sash", "07875": "mull", "07872": "mull", "08203": "mull", "08201": "mull", "08202": "mull", "08205": "mull", "08204": "mull", "08210": "mull", "04876": "bead", "05209": "bead", "05210": "bead", "05212": "bead", "05213": "bead", "05214": "bead", "05239": "bead", "05264": "bead", "05265": "bead", "07885": "trim", "07911": "trim", "03685": "other", "05235": "other", "06062": "other", "07912": "other"};
     GROUP_BY_CAT['49000'] = {"06952": "frame", "07462": "frame", "05468": "sash", "06953": "sash", "06954": "sash", "06956": "sash", "06957": "sash", "06959": "sash", "06960": "sash", "07390": "sash", "07391": "sash", "07392": "sash", "06977": "bead", "07386": "bead", "07387": "bead", "07388": "bead", "06958": "bead", "00286": "other"};
     GROUP_BY_CAT['14000'] = {"01612": "round", "02362": "round", "02444": "round", "02696": "round", "02970": "round", "02971": "round", "02972": "round", "03394": "round", "03486": "round", "03665": "round", "03676": "round", "03721": "round", "04195": "round", "04240": "round", "04265": "round", "04743": "round", "04828": "round", "04832": "round", "04848": "round", "06774": "round", "06775": "round", "01820": "misc", "01821": "misc", "91104": "misc", "91106": "misc", "91842": "misc", "91846": "misc", "93416": "misc", "07922": "misc", "02330": "hidden", "02822": "hidden", "03772": "hidden", "93413": "hidden", "08287": "hidden", "02968": "slope", "02969": "slope", "03310": "slam", "03311": "slam", "03355": "slam", "03356": "slam", "03357": "slam", "03358": "slam", "03911": "slam", "04184": "slam", "04534": "slam", "04873": "slam", "04874": "slam", "05261": "slam", "06447": "slam", "06488": "slam", "06646": "slam", "06789": "slam", "06791": "slam", "07307": "slam", "03961": "slam"};
+    // 20.12: קיר מסך M50, הקבוצות לפי הכותרות בקטלוג של אקסטל. חמש הקבוצות הקטנות בכפתור רשימה אחד
+    var GROUPS_M50 = [
+        { key: 'col', label: 'עמודים', re: null },
+        { key: 'beam', label: 'קורות', re: null },
+        { key: 'cover', label: 'מכסים', re: null },
+        { key: 'bead', label: 'סרגלי זיגוג', re: null },
+        { key: 'riser', label: 'הגבהות', re: null },
+        { key: 'bond', label: 'פרופילי הדבקה', re: null },
+        { key: 'frame', label: 'מסגרות', re: null },
+        { key: 'exp', label: 'מחברי התפשטות', re: null },
+        { key: 'aux', label: 'פרופילי עזר', re: null }
+    ];
+    MENUS_BY_SERIES['50000'] = [{ key: 'mmore', label: 'עזר וחיבורים', all: 'כל העזר והחיבורים', sub: ['riser', 'bond', 'frame', 'exp', 'aux'] }];
+    var SERIES_C = [{ key: '50000', label: 'אקסטל M50', groups: GROUPS_M50, fallback: 'aux' }];
+    var SER_ALL = SERIES.concat(SERIES_C);
+    function seriesDivOf(k) { for (var i = 0; i < SERIES_C.length; i++) if (SERIES_C[i].key === k) return C; return W; }
     var st = { menuOpen: '', group: 'all', active: null, winBase: {}, winEdits: {}, winMine: null, winLoaded: false };
 
     // ---------- עזרים ----------
@@ -194,13 +212,13 @@
             return m;
         } catch (e) { return {}; }
     }
-    function seriesLabel(k) { for (var i = 0; i < SERIES.length; i++) if (SERIES[i].key === k) return SERIES[i].label; return k ? ('סדרה ' + k) : ''; }
+    function seriesLabel(k) { for (var i = 0; i < SER_ALL.length; i++) if (SER_ALL[i].key === k) return SER_ALL[i].label; return k ? ('סדרה ' + k) : ''; }
     function rowById(id) { if (!id) return null; try { return document.querySelector('.item-row[data-id="' + String(id).replace(/"/g, '') + '"]'); } catch (e) { return null; } }
     function profileDiv(id) {
         var e = editsMap()[String(id)];
-        if (e && e.division === W) return { division: W, series: String(e.series || ''), seriesList: seriesListOf(e) };
+        if (e && serDiv(e.division)) return { division: e.division, series: String(e.series || ''), seriesList: seriesListOf(e) };
         var r = rowById(id);
-        if (r && r.dataset.division === W) return { division: W, series: r.dataset.series || '', seriesList: (r.dataset.slist || '').split(',').filter(Boolean) };
+        if (r && serDiv(r.dataset.division)) return { division: r.dataset.division, series: r.dataset.series || '', seriesList: (r.dataset.slist || '').split(',').filter(Boolean) };
         return { division: P, series: '', seriesList: [] };
     }
     // כל הסדרות של פרופיל, סדרת הבית ראשונה
@@ -235,17 +253,17 @@
     document.addEventListener('keyup', onSearchKey, true);
     // תיבת החיפוש קראה לחיפוש ישירות בכל אות. מעבירים את זה לחיפוש שמחכה להפסקה
     function detachInlineSearch() { var si = document.getElementById('searchInput'); if (si && si.getAttribute('onkeyup')) { si.removeAttribute('onkeyup'); si.onkeyup = null; } }
-    function activeSeries() { var e = effective(); return (e && e.division === W && e.series) ? e.series : ''; }
+    function activeSeries() { var e = effective(); return (e && serDiv(e.division) && e.series) ? e.series : ''; }
     function itemDiv(it) {
         if (!it) return P;
-        if (it.division === W || it.division === P) return it.division;
+        if (it.division === W || it.division === P || it.division === C) return it.division;
         return it.itemId ? profileDiv(it.itemId).division : P;
     }
     function cartDiv() {
         var c = cart();
         for (var i = 0; i < c.length; i++) if (c[i] && (c[i].itemId || c[i].division)) {
             var d = itemDiv(c[i]);
-            return { division: d, series: d === W ? String(c[i].series || profileDiv(c[i].itemId).series || '') : '' };
+            return { division: d, series: serDiv(d) ? String(c[i].series || profileDiv(c[i].itemId).series || '') : '' };
         }
         return null;
     }
@@ -316,11 +334,11 @@
             var r = rows[i], id = r.dataset.id;
             if (!id || r.dataset.kdivDemo === '1') continue;
             var e = m[String(id)];
-            var d = (e && e.division === W) ? W : P;
-            var s = (d === W && e && e.series) ? String(e.series) : '';
+            var d = (e && serDiv(e.division)) ? e.division : P;
+            var s = (serDiv(d) && e && e.series) ? String(e.series) : '';
             if (r.dataset.division !== d) r.dataset.division = d;
             if ((r.dataset.series || '') !== s) r.dataset.series = s;
-            var sl = (d === W && e && Array.isArray(e.seriesList) && e.seriesList.length > 1) ? seriesListOf(e).join(',') : '';
+            var sl = (serDiv(d) && e && Array.isArray(e.seriesList) && e.seriesList.length > 1) ? seriesListOf(e).join(',') : '';
             if ((r.dataset.slist || '') !== sl) { if (sl) r.dataset.slist = sl; else delete r.dataset.slist; }
             var nw = weightOk(r) ? '' : '1';
             if ((r.dataset.kdivNoweight || '') !== nw) { if (nw) r.dataset.kdivNoweight = nw; else delete r.dataset.kdivNoweight; }
@@ -352,15 +370,16 @@
         body.classList.toggle('kdiv-cust', !isAdmin());
         var eff = effective();
         // 18.12 (יורם): בתוך סדרה בסיסטמות, חיפוש למעלה (למשל מק"ט של קליל) מוצא פרופיל גם מסדרה אחרת של סיסטמות, כדי להוסיף אותו לאותה הזמנה. לעולם לא מפרגולות
-        var xq = (eff && eff.division === W && eff.series) ? searchQ() : '';
+        var xq = (eff && serDiv(eff.division) && eff.series) ? searchQ() : '';
         var rows = document.querySelectorAll('#main-app .item-row');
         for (var i = 0; i < rows.length; i++) {
             var r = rows[i], out = false, xs = false;
             if (eff) {
                 var d = r.dataset.division || P;
                 if (d !== eff.division) out = true;
-                else if (d === W && eff.series && !inSer(r, eff.series)) { if (xq && r.dataset.kdivDemo !== '1') xs = true; else out = true; }
+                else if (serDiv(d) && eff.series && !inSer(r, eff.series)) { if (xq && r.dataset.kdivDemo !== '1') xs = true; else out = true; }
             } else if (!isAdmin() && r.dataset.division === W) out = true; // לקוח לפני בחירה: רק פרגולות
+            if (!isAdmin() && r.dataset.division === C) out = true; // 20.12: קיר מסך רק למנהל
             if (r.classList.contains('kdiv-out') !== out) r.classList.toggle('kdiv-out', out);
             if (r.classList.contains('kdiv-xs') !== xs) r.classList.toggle('kdiv-xs', xs);
         }
@@ -439,7 +458,7 @@
         var em = document.getElementById('kdivEmpty');
         if (!anyVisible) {
             if (!em) { em = document.createElement('div'); em.id = 'kdivEmpty'; if (bar && bar.parentNode === wrap) bar.insertAdjacentElement('afterend', em); else wrap.insertBefore(em, wrap.firstChild); }
-            em.textContent = 'עדיין אין פרופילים ב' + (eff.division === W ? ('סדרה ' + seriesLabel(eff.series)) : 'תחום הזה') + '. הם יתווספו בקרוב.';
+            em.textContent = 'עדיין אין פרופילים ב' + (serDiv(eff.division) ? ('סדרה ' + seriesLabel(eff.series)) : 'תחום הזה') + '. הם יתווספו בקרוב.';
         } else if (em) em.remove();
     }
     function stkSync(st) {
@@ -454,7 +473,7 @@
         var host = banner.firstElementChild;
         var tag = document.getElementById('kdivBannerTag');
         if (!eff || !host) { if (tag) tag.remove(); return; }
-        var txt = (eff.division === W ? '🪟 ' : '🏡 ') + LABEL[eff.division] + (eff.division === W && eff.series ? ' · ' + seriesLabel(eff.series) : '');
+        var txt = divIcon(eff.division) + LABEL[eff.division] + (serDiv(eff.division) && eff.series ? ' · ' + seriesLabel(eff.series) : '');
         if (!tag || tag.parentNode !== host || host.firstChild !== tag) {
             if (tag) tag.remove();
             tag = document.createElement('span'); tag.id = 'kdivBannerTag'; tag.className = 'kdiv-btag';
@@ -473,6 +492,7 @@
         { k: 'BAUHAUS_T', label: 'באוהאוס טרמי', series: ['5800', '7800'] },
         { k: 'ZERO', label: 'זירו ליין', series: ['5400', '7400', '13000'] }
     ];
+    function divIcon(d) { return d === W ? '🪟 ' : (d === C ? '🏢 ' : '🏡 '); }
     function tileSeries(t) { var out = []; t.series.forEach(function (k) { var d = seriesDef(k); if (d) out.push(d); }); return out; }
     // ---------- בחירת תחום (לקוח) ----------
     function closeOv(ov) { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }
@@ -515,7 +535,7 @@
         });
     }
     // ---------- כפתורי קבוצה בתוך סדרה (מסילות, כנפיים, מזוזות, אחרים) ----------
-    function seriesDef(k) { for (var i = 0; i < SERIES.length; i++) if (SERIES[i].key === k) return SERIES[i]; return null; }
+    function seriesDef(k) { for (var i = 0; i < SER_ALL.length; i++) if (SER_ALL[i].key === k) return SER_ALL[i]; return null; }
     function groupOf(row, sd) {
         if (sd.key === '14000') { var t14 = (GROUP_BY_CAT['14000'] || {})[String(row.dataset.cat || '').trim()]; if (t14) return t14; }
         var e = editsMap()[String(row.dataset.id || '')];
@@ -529,19 +549,19 @@
         return sd.fallback || 'other';
     }
     function applyGroups(eff) {
-        var sd = (eff && eff.division === W) ? seriesDef(eff.series) : null;
+        var sd = (eff && serDiv(eff.division)) ? seriesDef(eff.series) : null;
         var rows = document.querySelectorAll('#main-app .item-row');
         var counts = { all: 0 };
         var menus = sd ? (MENUS_BY_SERIES[sd.key] || []) : [], selMenu = null;
         for (var mi = 0; mi < menus.length; mi++) if (menus[mi].key === st.group) selMenu = menus[mi];
         for (var i = 0; i < rows.length; i++) {
             var r = rows[i], gout = false;
-            var mine = !!(sd && r.dataset.division === W && inSer(r, eff.series) && r.dataset.kdivDemo !== '1');
+            var mine = !!(sd && r.dataset.division === eff.division && inSer(r, eff.series) && r.dataset.kdivDemo !== '1');
             // 18.12: בסדרה שבה נמצאים, הפרופילים מסודרים לפי המספר שלהם בסדרה, והמספר בכותרת הוא של הסדרה
             var ord = mine ? (parseInt(profileNo(r.dataset.id, eff.series), 10) || 0) : 0;
             var os = ord ? String(ord) : '';
             if (r.style.order !== os) r.style.order = os;
-            if (r.dataset.division === W && r.dataset.desc && !r.classList.contains('kdiv-out')) { // 18.12: רק שורות שרואים
+            if (serDiv(r.dataset.division) && r.dataset.desc && !r.classList.contains('kdiv-out')) { // 18.12: רק שורות שרואים
                 // פרופיל מסדרה אחרת (נמצא בחיפוש): המספר שלו בסדרה שלו, ושם הסדרה ליד
                 var other = !!(sd && !mine && r.dataset.kdivDemo !== '1');
                 var ser = other ? (r.dataset.series || '') : '';
@@ -560,7 +580,7 @@
         var secs = document.querySelectorAll('#main-app .category-section');
         for (var k = 0; k < secs.length; k++) {
             var on = false;
-            if (sd) { var wr = secs[k].querySelectorAll('.item-row[data-division="' + W + '"]'); for (var q = 0; q < wr.length; q++) if (inSer(wr[q], eff.series)) { on = true; break; } }
+            if (sd) { var wr = secs[k].querySelectorAll('.item-row[data-division="' + eff.division + '"]'); for (var q = 0; q < wr.length; q++) if (inSer(wr[q], eff.series)) { on = true; break; } }
             if (secs[k].classList.contains('kdiv-wsec') !== on) secs[k].classList.toggle('kdiv-wsec', on);
         }
         if (!sd) return '';
@@ -650,10 +670,10 @@
     }
     function docLabel(items) { return LABEL[docDiv(items)]; }
     function badgeHtml(items) {
-        var w = docDiv(items) === W;
+        var d = docDiv(items), w = serDiv(d);
         return '<span class="kdiv-badge" style="display:inline-block;font-size:0.78rem;font-weight:bold;padding:2px 9px;border-radius:999px;' +
             (w ? 'background:#e0f2fe;color:#075985;border:1px solid #7dd3fc' : 'background:#f1f5f9;color:#334155;border:1px solid #cbd5e1') + '">' +
-            (w ? '🪟 ' : '🏡 ') + LABEL[w ? W : P] + '</span>';
+            divIcon(d) + LABEL[d] + '</span>';
     }
     function wrapCard(name) {
         var f = window[name];
@@ -676,12 +696,12 @@
         if (!it) return '';
         if (it.series) return String(it.series);
         var pd = profileDiv(it.itemId);
-        return pd.division === W ? (pd.series || '') : '';
+        return serDiv(pd.division) ? (pd.series || '') : '';
     }
     // 18.12 (יורם): בסוף הזמנת סיסטמות טבלה לפי סדרה: פריטים (שורות), מוטות, ק"ג. בלי מחיר. במסך ובהדפסה
     function seriesSummary(items) {
         items = Array.isArray(items) ? items : [];
-        if (docDiv(items) !== W) return [];
+        if (!serDiv(docDiv(items))) return [];
         var out = [], by = {};
         items.forEach(function (it) {
             if (!it) return;
@@ -698,6 +718,7 @@
     function groupOfSeries(k) {
         k = String(k || '');
         for (var i = 0; i < TILES.length; i++) if (TILES[i].series.indexOf(k) !== -1) return TILES[i].label;
+        if (seriesDivOf(k) === C) return LABEL[C];
         return '';
     }
     function lineGroup(it) {
@@ -742,6 +763,7 @@
                     if (row && row.dataset && row.dataset.kdivDemo !== '1') {
                         var e = scoreEff ? scoreEff.v : effective(), d = row.dataset.division || P;
                         if (e ? d !== e.division : (!isAdmin() && d === W)) return { match: false, score: 9999 };
+                        if (!isAdmin() && d === C) return { match: false, score: 9999 }; // 20.12: קיר מסך רק למנהל
                     }
                 } catch (x) {}
                 return os.apply(this, arguments);
@@ -893,20 +915,32 @@
         var host = cat ? cat.closest('.mgr-field') : null;
         if (!host) return;
         var f1 = document.createElement('div'); f1.className = 'mgr-field kdiv-field';
-        f1.innerHTML = '<label>תחום</label><select id="mgrFieldDivision"><option value="' + P + '">' + esc(LABEL[P]) + '</option><option value="' + W + '">' + esc(LABEL[W]) + '</option></select>';
+        f1.innerHTML = '<label>תחום</label><select id="mgrFieldDivision"><option value="' + P + '">' + esc(LABEL[P]) + '</option><option value="' + W + '">' + esc(LABEL[W]) + '</option><option value="' + C + '">' + esc(LABEL[C]) + '</option></select>';
         var f2 = document.createElement('div'); f2.className = 'mgr-field kdiv-field'; f2.id = 'mgrFieldSeriesWrap';
-        f2.innerHTML = '<label>סדרה (סיסטמות)</label><select id="mgrFieldSeries">' + SERIES.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.label) + '</option>'; }).join('') + '</select>';
+        f2.innerHTML = '<label>סדרה</label><select id="mgrFieldSeries">' + SER_ALL.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.label) + '</option>'; }).join('') + '</select>';
         // 18.12: פרופיל משותף. מסמנים באילו סדרות נוספות הוא מופיע. המספר בכל סדרה נקבע בשרת ולא משתנה
         f2.innerHTML += '<div id="mgrFieldSeriesAlso" style="margin-top:6px;font-size:0.85rem;"><div style="color:#556;margin-bottom:3px;">מופיע גם ב:</div>' + SERIES.map(function (s) { return '<label style="display:inline-flex;align-items:center;gap:4px;margin-left:12px;font-weight:normal;"><input type="checkbox" data-also="' + esc(s.key) + '">' + esc(s.key) + '</label>'; }).join('') + '</div>';
         host.insertAdjacentElement('afterend', f1);
         f1.insertAdjacentElement('afterend', f2);
-        document.getElementById('mgrFieldDivision').addEventListener('change', function () { f2.style.display = this.value === W ? '' : 'none'; newFormId(); });
+        document.getElementById('mgrFieldDivision').addEventListener('change', function () { seriesForDiv(this.value); newFormId(); });
         var sEl = document.getElementById('mgrFieldSeries'); if (sEl) sEl.addEventListener('change', function () { alsoSync(); newFormId(); });
+    }
+    // 20.12: בטופס, רשימת הסדרות לפי התחום. בקיר מסך אין "מופיע גם ב"
+    function seriesForDiv(d, ser) {
+        var w = document.getElementById('mgrFieldSeriesWrap'), b = document.getElementById('mgrFieldSeries'), al = document.getElementById('mgrFieldSeriesAlso');
+        if (w) w.style.display = serDiv(d) ? '' : 'none';
+        if (al) al.style.display = d === W ? '' : 'none';
+        if (!b) return;
+        for (var i = 0; i < b.options.length; i++) { var o = b.options[i], ok = seriesDivOf(o.value) === d; o.hidden = !ok; o.disabled = !ok; }
+        var want = ser || b.value;
+        if (seriesDivOf(want) !== d) want = (d === C ? SERIES_C[0] : SERIES[0]).key;
+        b.value = want;
+        alsoSync();
     }
     // 17.12: מספר סידורי לפי סדרה (9000: 9001, 9002...). השרת קובע את המספר הסופי ולא ממחזר מספר.
     function profileNo(id, ser) {
         var e = editsMap()[String(id)];
-        if (e && e.division === W && e.serialBySeries && typeof e.serialBySeries === 'object') {
+        if (e && serDiv(e.division) && e.serialBySeries && typeof e.serialBySeries === 'object') {
             var s = ser || activeSeries();
             if (s && e.serialBySeries[s]) return String(e.serialBySeries[s]);
             if (e.series && e.serialBySeries[String(e.series)]) return String(e.serialBySeries[String(e.series)]);
@@ -931,7 +965,7 @@
         var orig = document.getElementById('mgrEditOriginalId'), idEl = document.getElementById('mgrFieldId');
         if (!idEl || (orig && orig.value)) return;
         var f = formFields();
-        if (f.division === W) { var n = nextSeriesNo(f.series); if (n) idEl.value = n; }
+        if (serDiv(f.division)) { var n = nextSeriesNo(f.series); if (n) idEl.value = n; }
         else if (typeof window.getNextProfileId === 'function') idEl.value = window.getNextProfileId();
         seriesNote();
     }
@@ -959,9 +993,8 @@
     function setFormFields(div, ser, list) {
         var a = document.getElementById('mgrFieldDivision'), b = document.getElementById('mgrFieldSeries'), w = document.getElementById('mgrFieldSeriesWrap');
         if (!a) return;
-        a.value = div === W ? W : P;
-        if (b) b.value = ser || SERIES[0].key;
-        if (w) w.style.display = a.value === W ? '' : 'none';
+        a.value = serDiv(div) ? div : P;
+        seriesForDiv(a.value, ser);
         var l = list || [];
         document.querySelectorAll('#mgrFieldSeriesAlso input[data-also]').forEach(function (c) { c.checked = l.indexOf(c.getAttribute('data-also')) !== -1; });
         alsoSync();
@@ -969,6 +1002,7 @@
     function formFields(prev) {
         var a = document.getElementById('mgrFieldDivision'), b = document.getElementById('mgrFieldSeries');
         var d = a ? a.value : ((prev && prev.division) || P);
+        if (d === C) return { division: C, series: (b && seriesDivOf(b.value) === C) ? b.value : SERIES_C[0].key };
         if (d !== W) return { division: P, series: '' };
         var home = b ? b.value : ((prev && prev.series) || SERIES[0].key);
         var out = { division: W, series: home };
@@ -1054,7 +1088,7 @@
         var rk = rowKeyOf(c);
         return rk ? numMap(st.winEdits[rk]) : {};
     }
-    function isWindowsItem(it) { return itemDiv(it) === W; }
+    function isWindowsItem(it) { return serDiv(itemDiv(it)); } // 20.12: גם קיר מסך עובר במסלול הסדרות. אין לו קבוצת מחיר, אז אין מחיר עד שיוחלט
 
     // 18.12 (יורם): מחירון קליל לסיסטמות (פברואר 2026). מחיר לק"ג = קבוצת הסדרה × קוד הצבע.
     // סדרות שלא מופיעות במחירון של קליל (9200, 4900 SKY, רשת באוהאוס, משקוף עיוור ZERO LINE) בלי קבוצה עד שיוחלט
@@ -1279,7 +1313,7 @@
 
     window.klilProfileNo = function (id) { try { return profileNo(id); } catch (e) { return String(id == null ? '' : id); } };
     window.KlilDivisions = {
-        PERGOLA: P, WINDOWS: W, SERIES: SERIES, label: function (d) { return LABEL[d] || ''; }, docDiv: docDiv, docLabel: docLabel, badgeHtml: badgeHtml,
+        PERGOLA: P, WINDOWS: W, CURTAIN: C, serDiv: serDiv, SERIES: SERIES, label: function (d) { return LABEL[d] || ''; }, docDiv: docDiv, docLabel: docLabel, badgeHtml: badgeHtml,
         profileDiv: profileDiv, itemDiv: itemDiv, cartDiv: cartDiv, isWindowsItem: isWindowsItem,
         current: function () { var e = effective(); return e ? e.division : ''; },
         profileNo: profileNo, nextSeriesNo: nextSeriesNo,

@@ -45,7 +45,8 @@
     function barHtml() {
         var h = '<h3>💰 מחירונים</h3><div class="kpv-div">' +
             '<button type="button" data-kpv-div="p" class="' + (st.div === 'p' ? 'on' : '') + '">🏡 פרגולות, גדרות ושערים</button>' +
-            '<button type="button" data-kpv-div="w" class="' + (st.div === 'w' ? 'on' : '') + '">🪟 סיסטמות</button></div>';
+            '<button type="button" data-kpv-div="w" class="' + (st.div === 'w' ? 'on' : '') + '">🪟 סיסטמות</button>' +
+            '<button type="button" data-kpv-div="c" class="' + (st.div === 'c' ? 'on' : '') + '">🏢 קיר מסך</button></div>';
         if (st.div === 'p') {
             h += '<div class="kpv-parts">' + PARTS.map(function (p) {
                 return '<button type="button" data-kpv-part="' + p.k + '" class="' + (st.part === p.k ? 'on' : '') + '">' + p.label + '</button>';
@@ -73,9 +74,11 @@
             var off = k !== st.part;
             if (el.classList.contains('kpv-part-off') !== off) el.classList.toggle('kpv-part-off', off);
         });
-        var w = st.div === 'w';
+        var w = st.div === 'w' || st.div === 'c';
         if (t.classList.contains('kpv-win') !== w) t.classList.toggle('kpv-win', w);
-        if (w && !st.winDrawn) drawWin(win);
+        // 20.12 (יורם): לקיר מסך עוד אין ספקים ומחירים, אז אין מחירון
+        if (st.div === 'c') { if (st.winDrawn !== 'c') { st.winDrawn = 'c'; win.innerHTML = '<div style="color:#334155;padding:14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px">🏢 לקיר מסך עוד אין מחירון. בשלב הזה הוא רק למנהל, ופרופיל של קיר מסך נכנס להזמנה בלי מחיר.</div>'; } }
+        else if (w && st.winDrawn !== true) drawWin(win);
     }
     function drawWin(win) {
         st.winDrawn = true;
@@ -89,7 +92,7 @@
         var b = ev.target && ev.target.closest ? ev.target.closest('#kpvBar button') : null;
         if (!b) return;
         var d = b.getAttribute('data-kpv-div'), p = b.getAttribute('data-kpv-part');
-        if (d) { st.div = d; if (d === 'w') st.winDrawn = false; } // כניסה לסיסטמות טוענת את המחירון מחדש
+        if (d) { st.div = d; if (d === 'w' || d === 'c') st.winDrawn = false; } // כניסה לסיסטמות טוענת את המחירון מחדש
         if (p) st.part = p;
         save(); apply();
     });
