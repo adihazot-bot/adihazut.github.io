@@ -10520,7 +10520,9 @@ function renderGlobalAdminAuditLogDock() {
 
     const headerIdentity = document.getElementById('headerLoggedAdminIdentity');
     if (headerIdentity) {
-        headerIdentity.innerHTML = `${roleTag}: ${escapeXml(actorLbl)}`;
+        // 20.12 (יורם): בכותרת בלי שם המשתמש בסוגריים. ביומן הפעולות הוא נשאר
+        const headerName = (currentLoggedAdminUser && currentLoggedAdminUser.fullName) ? currentLoggedAdminUser.fullName : 'יורם - מנהל ראשי';
+        headerIdentity.innerHTML = `${roleTag}: ${escapeXml(headerName)}`;
     }
     const dockAdminLbl = document.getElementById('dockActiveAdminLabel');
     if (dockAdminLbl) {
