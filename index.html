@@ -5061,9 +5061,31 @@ function renderMgrProfileList() {
     if (!listEl) return;
     const q = (document.getElementById('mgrSearchInput')?.value || '').toLowerCase().trim();
     listEl.innerHTML = '';
-    const rows = Array.from(document.querySelectorAll('.item-row'));
+    const allRows = Array.from(document.querySelectorAll('.item-row'));
     const tabBtn = document.getElementById('mgrTabListBtn');
-    if (tabBtn) tabBtn.textContent = `📋 רשימת פרופילים (${rows.length})`;
+    if (tabBtn) tabBtn.textContent = `📋 רשימת פרופילים (${allRows.length})`;
+    // 20.12 (יורם): קודם בוחרים תחום (ובסיסטמות סדרה), ורק הפרופילים שלו מוצגים. חיפוש מוצא בכל התחומים
+    const pick = (window.__mgrPick = window.__mgrPick || (function () { try { return JSON.parse(sessionStorage.getItem('klil_mgr_pick_v1') || '{}'); } catch (e) { return {}; } })());
+    const divOf = r => r.dataset.division || 'pergola';
+    const cnt = { pergola: 0, windows: 0, curtain: 0 }, sers = {};
+    allRows.forEach(r => { const d = divOf(r); cnt[d] = (cnt[d] || 0) + 1; if (d === 'windows' && r.dataset.series) sers[r.dataset.series] = (sers[r.dataset.series] || 0) + 1; });
+    let bar = document.getElementById('mgrDivPick');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'mgrDivPick'; bar.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px;direction:rtl'; listEl.parentNode.insertBefore(bar, listEl); }
+    const bst = on => 'padding:8px 14px;border-radius:8px;font-weight:bold;cursor:pointer;border:2px solid #002060;' + (on ? 'background:#002060;color:#fff' : 'background:#fff;color:#002060');
+    const divBtn = (d, lbl) => cnt[d] ? `<button type="button" data-mgr-div="${d}" style="${bst(pick.div === d)}">${lbl} (${cnt[d]})</button>` : '';
+    const serKeys = Object.keys(sers).sort((x, y) => Number(x) - Number(y));
+    const serLbl = k => (window.KlilDivisions && window.KlilDivisions.SERIES ? ((window.KlilDivisions.SERIES.find(x => x.key === k) || {}).label || k) : k);
+    bar.innerHTML = divBtn('pergola', '🏡 פרגולות, גדרות ושערים') + divBtn('windows', '🪟 סיסטמות') + divBtn('curtain', '🏢 קיר מסך') +
+        (pick.div === 'windows' ? `<select id="mgrSerPick" style="padding:7px;border-radius:8px;border:1px solid #94a3b8"><option value="">בוחרים סדרה</option>${serKeys.map(k => `<option value="${k}"${pick.ser === k ? ' selected' : ''}>${escapeXml(serLbl(k))} (${sers[k]})</option>`).join('')}</select>` : '');
+    if (!bar.__wired) {
+        bar.__wired = true;
+        bar.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-mgr-div]'); if (!b) return; pick.div = b.getAttribute('data-mgr-div'); pick.ser = ''; try { sessionStorage.setItem('klil_mgr_pick_v1', JSON.stringify(pick)); } catch (e) {} renderMgrProfileList(); });
+        bar.addEventListener('change', ev => { if (ev.target.id !== 'mgrSerPick') return; pick.ser = ev.target.value; try { sessionStorage.setItem('klil_mgr_pick_v1', JSON.stringify(pick)); } catch (e) {} renderMgrProfileList(); });
+    }
+    const inSer = (r, s) => { const l = r.dataset.slist; return l ? (',' + l + ',').indexOf(',' + s + ',') !== -1 : (r.dataset.series || '') === s; };
+    const rows = q ? allRows : allRows.filter(r => pick.div && divOf(r) === pick.div && (!pick.ser || inSer(r, pick.ser)));
+    if (!q && !pick.div) { listEl.innerHTML = '<div style="padding:14px;color:#475569">בוחרים תחום למעלה, או מחפשים לפי מספר, מק״ט או שם בכל התחומים.</div>'; return; }
+    if (!q && pick.div === 'windows' && !pick.ser) { listEl.innerHTML = '<div style="padding:14px;color:#475569">בוחרים סדרה למעלה, או מחפשים לפי מספר, מק״ט או שם בכל התחומים.</div>'; return; }
 
     rows.forEach(r => {
         const id = r.dataset.id || '';
@@ -5284,7 +5306,7 @@ document.addEventListener('focusin', function (ev) {
 });
 </script>
 <script src="klil-colors.js?v=20261214_2" defer></script>
-<script src="klil-app-core.js?v=20261220_lazy1" defer></script>
+<script src="klil-app-core.js?v=20261220_fast4" defer></script>
 <script src="klil-order-print.js?v=20261218_grp2" defer></script>
 <!-- KLIL_AUTH_JS_END -->
 <script src="klil-sync.js?v=20261216_3" defer></script>
@@ -5301,7 +5323,7 @@ document.addEventListener('focusin', function (ev) {
 <script src="klil-qr-off.js?v=20261216_1" defer></script>
 <script src="klil-sticky.js?v=20261216_1" defer></script>
 <script src="klil-login-look.js?v=20261217_01" defer></script>
-<script src="klil-divisions.js?v=20261220_cf1" defer></script>
+<script src="klil-divisions.js?v=20261220_fast3" defer></script>
 <script src="klil-order-review.js?v=20261217_side1" defer></script>
 <script src="klil-order-draft.js?v=20261220_cc1" defer></script>
 <script src="klil-banner-msgs.js?v=20261217_bnr2" defer></script>
