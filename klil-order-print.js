@@ -137,7 +137,7 @@
             'table.sum td:last-child{text-align:center}table.sum tr.grand td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}' +
             'table.ser{width:auto;min-width:420px;margin-top:12px}table.ser tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}table.ser tr.grh td{background:#e8eef8;font-weight:bold;color:' + NAVY + '}table.ser tr.gsub td{font-weight:bold;background:#f8fafc}' +
             '.sign{margin-top:22px;line-height:1.5}.sign b{color:' + NAVY + '}.foot{text-align:center;color:#64748b;font-size:9px;margin-top:4px}';
-        return '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>' + (ord.__draftTitle ? esc(ord.__draftTitle) : 'אישור הזמנה ' + esc(ord.orderNumber)) + '</title><style>' + css + '</style></head><body>' +
+        return '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>' + (ord.__draftTitle ? esc(ord.__draftTitle) : 'אישור הזמנה ' + esc(ord.orderNumber)) + '</title>' + (window.klilScoreFontsLink || '') + '<style>' + css + '</style></head><body>' +
             '<div class="top"><div class="co"><b>' + esc(CO.name) + '</b><div>' + esc(CO.addr) + '<br>עוסק מורשה ומספר תיק במע"מ: ' + esc(CO.vat) + '<br>' + esc(CO.mail) + '</div></div>' +
             '<div class="brand"><span class="gw">גולן</span><img class="logo" src="' + esc(logo) + '"></div></div><div class="gold"></div>' +
             '<div class="to"><div><span class="lbl">לכבוד</span><br><b>' + esc(custName) + '</b>' + (addr ? '<br>' + esc(addr) : '') + (contact ? '<br>איש קשר: ' + esc(contact) : '') + '</div>' +
@@ -152,7 +152,7 @@
             '<br><span class="mut">פריטים: <b>' + items.length + '</b> | מוטות: <b>' + tq + '</b> | משקל: <b>' + kg(tw) + '</b></span></div>' +
             '<table class="sum"><tr><th colspan="2">סיכום לתשלום</th></tr><tr><td>סה"כ לפני מע"מ</td><td>' + money(fin.subtotal) + '</td></tr>' + (function () { var d = num(ord.discountAmount != null ? ord.discountAmount : fin.discount); return d > 0 ? '<tr><td>הנחה</td><td>-' + money(d) + '</td></tr>' : ''; })() + '' +
             '<tr><td>מע"מ ' + esc(fin.vatRatePct) + '%</td><td>' + money(fin.vatAmount) + '</td></tr><tr class="grand"><td>סה"כ כולל מע"מ</td><td>' + money(fin.totalWithVat) + '</td></tr></table></div>' +
-            '<div class="sign">בברכה,<br><b>' + esc(CO.name) + '</b></div><div class="gold thin"></div><div class="foot">הופק באמצעות אסקור</div></body></html>';
+            '<div class="sign">בברכה,<br><b>' + esc(CO.name) + '</b></div><div class="gold thin"></div><div class="foot">הופק באמצעות ' + (window.klilScoreLogo ? window.klilScoreLogo(16, { valign: 'baseline' }) : 'SCORE') + '</div></body></html>';
     }
 
     window.klilBuildOrderPrintHtml = buildHtml;
