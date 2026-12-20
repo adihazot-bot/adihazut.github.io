@@ -22,10 +22,8 @@
                 try { window.KlilInventory.setView('stock'); } catch (e) {}
                 setTimeout(function () { try { window.KlilInventory.openIssue(); } catch (e) {} }, 150);
             } },
+            // 20.12 (יורם): כניסה אחת "מחירונים", ובתוכה בחירה בין פרגולות לסיסטמות (klil-prices-view.js)
             { key: 'prices', label: 'מחירונים', tab: 'prices' },
-            { key: 'win-prices', label: 'מחירון סיסטמות', tab: 'prices', sub: function () {
-                setTimeout(function () { try { window.KlilDivisions && window.KlilDivisions.openWindowsPrices(); } catch (e) {} }, 120);
-            }, action: true },
             { key: 'analytics', label: 'דוחות מכירה', tab: 'analytics' },
             { key: 'banner-msgs', label: 'הודעות בבאנר ללקוחות', tab: 'customers', sub: function () {
                 setTimeout(function () { try { window.KlilBannerMsgs && window.KlilBannerMsgs.openAdmin(); } catch (e) {} }, 120);
