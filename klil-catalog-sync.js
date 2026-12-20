@@ -17,6 +17,11 @@
     var SINCE_KEY = 'klil_catalog_since_v1';
     // 20.12: קיר מסך נשלח מהשרת רק למנהל. כשמתחלף מי שמחובר (מנהל או לא), מושכים את כל הקטלוג מחדש
     var SCOPE_KEY = 'klil_catalog_scope_v1';
+    function custTok() {
+        try { var v = window.sessionStorage.getItem('klil_auth_cust_token_v1'); if (v) return v; } catch (e) {}
+        try { var w = window.localStorage.getItem('klil_auth_cust_token_v1'); if (w) return w; } catch (e) {}
+        return '';
+    }
     function admTok() {
         try { var v = window.sessionStorage.getItem('klil_auth_admin_token_v1'); if (v) return v; } catch (e) {}
         try { var w = window.localStorage.getItem('klil_auth_admin_token_v1'); if (w) return w; } catch (e) {}
@@ -275,7 +280,8 @@
         st.pulling = true;
         try {
             await flushPending();
-            var tok = admTok(), scope = tok ? 'a' : 'p';
+            // 20.12: לקוח שנפתח לו קיר מסך מקבל אותו מהשרת לפי הטוקן שלו. מי שמחובר משתנה = משיכה מלאה
+            var atok = admTok(), ctok = custTok(), tok = atok || ctok, scope = atok ? 'a' : (ctok ? 'c' + ctok.slice(0, 8) : 'p');
             if (lsGet(SCOPE_KEY, null) !== scope) full = true;
             var since = full ? null : lsGet(SINCE_KEY, null);
             var r = await rpc('klil_catalog_list', { p_since: since, p_token: tok || null });

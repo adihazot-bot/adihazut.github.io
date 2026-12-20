@@ -17,6 +17,9 @@
     var LABEL = {}; LABEL[P] = 'פרגולות, גדרות ושערים'; LABEL[W] = 'סיסטמות'; LABEL[C] = 'קיר מסך';
     // 20.12 (יורם): קיר מסך (קטלוג אקסטל M50) הוא תחום שלישי, רק למנהל בשלב הזה. כמו סיסטמות הוא לפי סדרה, ולא מתערבב עם שני האחרים
     function serDiv(d) { return d === W || d === C; }
+    // 20.12 (יורם): קיר מסך נפתח ללקוח מסוים. השרת שולח את הפרופילים רק למנהל ולמי שנפתח לו, אז אם הם כאן, מותר לו
+    var curtainSeen = { v: false, t: 0 };
+    function custCurtain() { var n = Date.now(); if (n - curtainSeen.t > 2000) { curtainSeen.v = !!document.querySelector('.item-row[data-division="curtain"]'); curtainSeen.t = n; } return curtainSeen.v; }
     // 17.12 (יורם): כפתורי קבוצה לכל סדרה. פרופיל חדש נכנס לקבוצה לפי תחילת התיאור, או לפי שדה group שנשמר בפרופיל
     // 17.12 (יורם): כל השולבים נכנסים לכנפיים, לא לאחרים
     // 18.12 (יורם): עוד 5 סדרות של קליל, עם אותן קבוצות. פרופיל שמופיע בכמה סדרות הוא כרטיס אחד (seriesList), ובכל סדרה יש לו מספר משלו (serialBySeries)
@@ -313,6 +316,7 @@
         '.kdiv-big:hover{border-color:#c9a227;background:#fffdf5}.kdiv-big small{display:block;font-weight:500;color:#64748b;font-size:0.85rem;margin-top:3px}' +
         '.kdiv-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 10px}.kdiv-pair .kdiv-big{margin:0;text-align:center}' +
         '@media (max-width:420px){.kdiv-pair{grid-template-columns:1fr}}' +
+        '.kdiv-pair .kdiv-big[data-v="curtain"]{grid-column:1/-1}' +
         '.kdiv-big.kdiv-blue{text-align:center;background:#002060;border-color:#002060;color:#fff;box-shadow:0 2px 8px rgba(0,32,96,.25)}' +
         '.kdiv-big.kdiv-blue:hover{background:#0a2f7a;border-color:#c9a227}.kdiv-big.kdiv-blue small{color:#dbe4f3}' +
         '.kdiv-big.kdiv-blue{position:relative}.kdiv-logo{position:absolute;top:7px;left:8px;display:flex;align-items:flex-end;direction:rtl;pointer-events:none}' +
@@ -379,7 +383,7 @@
                 if (d !== eff.division) out = true;
                 else if (serDiv(d) && eff.series && !inSer(r, eff.series)) { if (xq && r.dataset.kdivDemo !== '1') xs = true; else out = true; }
             } else if (!isAdmin() && r.dataset.division === W) out = true; // לקוח לפני בחירה: רק פרגולות
-            if (!isAdmin() && r.dataset.division === C) out = true; // 20.12: קיר מסך רק למנהל
+            if (!isAdmin() && r.dataset.division === C && !custCurtain()) out = true; // 20.12: קיר מסך רק למנהל ולמי שנפתח לו
             if (r.classList.contains('kdiv-out') !== out) r.classList.toggle('kdiv-out', out);
             if (r.classList.contains('kdiv-xs') !== xs) r.classList.toggle('kdiv-xs', xs);
         }
@@ -503,7 +507,8 @@
             var step1 = function () {
                 ov.innerHTML = '<div class="kdiv-card"><h3>הזמנה חדשה</h3><p class="kdiv-sub">באיזה תחום ההזמנה? בהזמנה אחת אפשר לבחור פרופילים מתחום אחד בלבד.</p>' +
                     '<div class="kdiv-pair"><button type="button" class="kdiv-big kdiv-blue" data-v="' + P + '">' + esc(LABEL[P]) + '<small>הקטלוג הקיים</small></button>' +
-                    '<button type="button" class="kdiv-big kdiv-blue" data-v="' + W + '"><span class="kdiv-logo" aria-hidden="true"><span class="kdiv-gw">גולן</span><img src="klil-logo-header.png" alt=""></span>' + esc(LABEL[W]) + '<small>בחירת סדרה בשלב הבא</small></button></div>' +
+                    '<button type="button" class="kdiv-big kdiv-blue" data-v="' + W + '"><span class="kdiv-logo" aria-hidden="true"><span class="kdiv-gw">גולן</span><img src="klil-logo-header.png" alt=""></span>' + esc(LABEL[W]) + '<small>בחירת סדרה בשלב הבא</small></button>' +
+                    (custCurtain() ? '<button type="button" class="kdiv-big kdiv-blue" data-v="' + C + '">' + esc(LABEL[C]) + '<small>' + esc(SERIES_C[0].label) + '</small></button>' : '') + '</div>' +
                     '<div class="kdiv-row"><button type="button" data-v="x">ביטול</button></div></div>';
             };
             var step2 = function () {
@@ -526,6 +531,7 @@
                 if (tk) return step3(tk);
                 if (v === 'tiles') return step2();
                 if (v === P) return done({ division: P, series: '' });
+                if (v === C) return done({ division: C, series: SERIES_C[0].key });
                 if (v === W) return step2(); // שלב הסדרה מוצג גם כשיש סדרה אחת, כי יתווספו עוד
                 if (v === 'back') return start === 'series' ? done(null) : step1();
                 if (v === 'x') return done(null);
@@ -647,6 +653,7 @@
     // "העבר תחום": מסיסטמות ישר לפרגולות; מפרגולות ישר לבחירת סדרה בסיסטמות
     function switchToOther() {
         var eff = effective();
+        if (custCurtain()) return pick().then(goTo); // 20.12: שלושה תחומים: "העבר תחום" שואל לאיזה
         if (eff && eff.division === W) return goTo({ division: P, series: '' });
         pick('series').then(goTo);
     }
@@ -763,7 +770,7 @@
                     if (row && row.dataset && row.dataset.kdivDemo !== '1') {
                         var e = scoreEff ? scoreEff.v : effective(), d = row.dataset.division || P;
                         if (e ? d !== e.division : (!isAdmin() && d === W)) return { match: false, score: 9999 };
-                        if (!isAdmin() && d === C) return { match: false, score: 9999 }; // 20.12: קיר מסך רק למנהל
+                        if (!isAdmin() && d === C && !custCurtain()) return { match: false, score: 9999 }; // 20.12: קיר מסך רק למנהל ולמי שנפתח לו
                     }
                 } catch (x) {}
                 return os.apply(this, arguments);
@@ -1323,7 +1330,7 @@
         formFields: formFields, openMissing: openMissing, openWindowsPrices: openWindowsPrices,
         quoteLineCheck: quoteLineCheck, quoteProfileAllowed: quoteProfileAllowed, apply: applyFilter, pick: pick,
         // 17.12: מעבר לתחום של טיוטה שמורה (כפתור "המשך לערוך" כשהמסך בתחום השני)
-        activate: function (div) { if (div !== P && div !== W) return; var e = effective(); if (e && e.division === div) return; setActive({ division: div, series: div === W ? SERIES[0].key : '' }); },
+        activate: function (div) { if (div !== P && div !== W && div !== C) return; var e = effective(); if (e && e.division === div) return; setActive({ division: div, series: div === W ? SERIES[0].key : (div === C ? SERIES_C[0].key : '') }); },
         winCardHtml: winCardHtml, fillWinSummaries: fillWinSummaries
     };
 
