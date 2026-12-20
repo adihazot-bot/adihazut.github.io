@@ -1885,6 +1885,8 @@ function getProfileBarcodeCode(itemId, sku) {
 window.getProfileBarcodeCode = getProfileBarcodeCode;
 
 function generateQrMatrix(text) {
+    // 20.12 (יורם): QR לא מופיע באתר (16.12), אז גם לא מייצרים אותו. הנתונים נשארים. להחזרה: window.KLIL_QR_ON = true
+    if (!window.KLIL_QR_ON) return null;
     if (typeof window.QRCodeEngine !== 'function') return null;
     try {
         const rawText = String(text || '');
