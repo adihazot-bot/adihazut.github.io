@@ -70,7 +70,7 @@
       var a = document.createElement('div');
       a.id = 'klilLoginArt';
       a.innerHTML = (PHOTOS.length ? photoTiles() : art) +
-        '<div class="kl-brand"><b>אסקור</b><span>פרגולות · גדרות · מעקות</span></div>';
+        '<div class="kl-brand"><b>' + (window.klilScoreLogo ? window.klilScoreLogo(78) : 'SCORE') + '</b><span>פרגולות · גדרות · מעקות</span></div>';
       document.body.appendChild(a);
     }
     var lg = document.querySelector('#welcome-screen .klil-golan-brand-row img');
@@ -78,7 +78,7 @@
     if (!document.getElementById('klilLoginWelcome')) {
       var h = document.createElement('div');
       h.id = 'klilLoginWelcome';
-      h.innerHTML = '<div class="kl-hi">ברוכים הבאים ל</div><div class="kl-name">אסקור</div>' +
+      h.innerHTML = '<div class="kl-hi">ברוכים הבאים ל</div><div class="kl-name">' + (window.klilScoreLogo ? window.klilScoreLogo(54) : 'SCORE') + '</div>' +
         '<div class="kl-sub">מערכת ההזמנות של קליל גולן</div><div class="kl-bar"></div>';
       var brand = w.querySelector('.klil-golan-brand-row');
       if (brand && brand.nextSibling) w.insertBefore(h, brand.nextSibling); else w.insertBefore(h, w.firstChild);
