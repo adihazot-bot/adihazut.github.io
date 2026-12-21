@@ -1211,6 +1211,71 @@
         st.q = c ? (c.cat || String(id)) : String(id); st.view = 'incoming';
         if (window.switchMgrTab) { wrapSwitch(); window.switchMgrTab('purchase'); } else showTab();
     }
+    // 21.12 (יורם): "מצב פרופיל" בלחיצה אחת מכרטיס הפרופיל: מלאי עכשיו, שמירות, ומה בדרך, לפי הזמנה ולפי קונטיינר
+    var psId = null;
+    async function profileStatus(id) {
+        psId = String(id); renderPs();
+        var w = [];
+        if (!st.loaded) w.push(refresh());
+        if (!st.availLoaded) w.push(loadAvail());
+        try { await Promise.all(w); } catch (e) {}
+        if (!st.availLoaded) { try { await loadAvail(); } catch (e) {} }
+        renderPs();
+    }
+    function renderPs() {
+        var el = document.getElementById('klilProfStat');
+        if (psId == null) { if (el) el.remove(); return; }
+        if (!el) { el = document.createElement('div'); el.id = 'klilProfStat'; document.body.appendChild(el); }
+        var id = psId, c = catById(id) || { cat: id, desc: '' }, no = window.klilProfileNo ? window.klilProfileNo(id) : id;
+        var css = '<style>#klilProfStat{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100050;display:flex;align-items:flex-start;justify-content:center;padding:24px 10px;overflow:auto;direction:rtl}' +
+            '#klilProfStat .box{position:relative;background:#fff;border-radius:12px;max-width:980px;width:100%;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.25)}' +
+            '#klilProfStat h3{margin:0 0 4px;color:#002060}#klilProfStat h4{margin:16px 0 6px;color:#002060}#klilProfStat table{width:100%;border-collapse:collapse;font-size:13px}' +
+            '#klilProfStat th,#klilProfStat td{border:1px solid #e2e8f0;padding:5px 7px;text-align:right;vertical-align:top}#klilProfStat th{background:#f1f5f9}' +
+            '#klilProfStat .muted{color:#64748b;font-size:12px}#klilProfStat .sum{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}#klilProfStat .sum span{background:#f1f5f9;border-radius:8px;padding:6px 10px}' +
+            '#klilProfStat .sea td{background:#eff6ff}#klilProfStat .sup td{background:#fff7ed}#klilProfStat .dlg-x{position:absolute;top:10px;left:12px;border:0;background:none;font-size:20px;cursor:pointer;color:#475569}</style>';
+        var h = css + '<div class="box"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.profileStatusClose()">✕</button>' +
+            '<h3>📊 מצב פרופיל · ' + esc(no) + ' · ' + esc(c.cat || '') + '</h3><div class="muted">' + esc(c.desc || '') + '</div>';
+        if (!st.loaded || !st.availLoaded) { el.innerHTML = h + '<div class="muted" style="margin-top:12px">טוען…</div></div>'; return; }
+        // מלאי עכשיו
+        var av = st.avail.filter(function (a) { return String(a.profile_id) === id; }).sort(function (a, b) { return num(a.length_m) - num(b.length_m) || String(a.state).localeCompare(String(b.state)); });
+        var tot = { on: 0, res: 0, free: 0, painter: 0 };
+        av.forEach(function (a) { if (a.state === 'painter') tot.painter += num(a.on_hand); else { tot.on += num(a.on_hand); tot.res += num(a.reserved); tot.free += num(a.available); } });
+        var inc = incomingRows().filter(function (r) { return String(r.it.itemId) === id; })
+            .sort(function (a, b) { return String(a.po.expected_date || '9').localeCompare(String(b.po.expected_date || '9')); });
+        var tIn = 0, tSea = 0; inc.forEach(function (r) { tIn += r.left; r.sea.forEach(function (x) { tSea += x.qty; }); });
+        h += '<div class="sum"><span>במחסן: <b>' + fmt(tot.on, 0) + '</b></span><span>שמור: <b>' + fmt(tot.res, 0) + '</b></span><span>פנוי: <b>' + fmt(tot.free, 0) + '</b></span>' +
+            (tot.painter ? '<span>אצל הצבעי: <b>' + fmt(tot.painter, 0) + '</b></span>' : '') +
+            '<span>בדרך: <b>' + fmt(tIn, 0) + '</b> (בים ' + fmt(tSea, 0) + ', אצל הספק ' + fmt(tIn - tSea, 0) + ')</span></div>';
+        h += '<h4>מלאי עכשיו</h4>';
+        if (!av.length) h += '<div class="muted">אין מלאי של הפרופיל הזה.</div>';
+        else h += '<table><thead><tr><th>אורך</th><th>מצב</th><th>צבע</th><th>במחסן</th><th>שמור</th><th>פנוי</th></tr></thead><tbody>' + av.map(function (a) {
+            return '<tr><td>' + fmt(a.length_m, 1) + ' מ׳</td><td>' + esc(STATE_LABEL[a.state] || a.state) + '</td><td>' + esc(a.color || '') + '</td><td>' + fmt(a.on_hand, 0) + '</td><td>' + (num(a.reserved) ? fmt(a.reserved, 0) : '–') + '</td><td>' + (a.state === 'painter' ? '<span class="muted">אצל הצבעי</span>' : fmt(a.available, 0)) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+        var res = (st.reservations || []).filter(function (r) { return String(r.profile_id) === id && r.status === 'פעיל'; });
+        if (res.length) h += '<h4>שמור להזמנות לקוח</h4><table><thead><tr><th>הזמנה</th><th>אורך</th><th>צבע</th><th>כמות</th><th>מקור</th></tr></thead><tbody>' + res.map(function (r) {
+            return '<tr><td>' + esc(r.order_number || '') + '</td><td>' + fmt(r.length_m, 1) + ' מ׳</td><td>' + esc(r.color || '') + '</td><td><b>' + fmt(r.qty, 0) + '</b></td><td>' + esc(r.source_ref || '') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+        // בדרך: לכל שורת הזמנה, מה בים לפי קונטיינר ומה עוד אצל הספק
+        h += '<h4>בדרך</h4>';
+        if (!inc.length) h += '<div class="muted">אין כרגע סחורה בדרך לפרופיל הזה.</div>';
+        else {
+            h += '<table><thead><tr><th>הזמנת רכש</th><th>סטטוס</th><th>ספק</th><th>ייעוד</th><th>אורך</th><th>צבע</th><th>איפה</th><th>מוטות</th><th>ק״ג</th><th>מגיע</th></tr></thead><tbody>';
+            inc.forEach(function (r) {
+                var po = r.po, it = r.it, kgBar = r.left > 0 ? r.kg / r.left : 0, parts = [], seaT = 0;
+                r.sea.forEach(function (x) { seaT += x.qty; parts.push({ cls: 'sea', where: '🚢 בים · <span style="direction:ltr;display:inline-block">' + esc(x.container) + '</span>', q: x.qty, eta: x.eta ? dShort(x.eta) : '—' }); });
+                if (r.left - seaT > 0) parts.push({ cls: 'sup', where: 'אצל הספק', q: r.left - seaT, eta: (dShort(po.expected_date) || '—') + (isLate(po) ? ' · באיחור' : '') });
+                parts.forEach(function (p, k) {
+                    h += '<tr class="' + p.cls + '">' + (k === 0 ? '<td rowspan="' + parts.length + '"><a href="#" onclick="KlilPurchase.profileStatusClose();KlilPurchase.editPo(\'' + jsq(po.po_number) + '\');return false">' + esc(po.po_number) + '</a></td>' +
+                        '<td rowspan="' + parts.length + '">' + badge(po.status) + '</td><td rowspan="' + parts.length + '">' + esc(po.supplier_name || '') + '</td>' +
+                        '<td rowspan="' + parts.length + '">' + (po.customer_order_number ? 'ללקוח · ' + esc(po.customer_order_number) : 'למלאי') + '</td>' +
+                        '<td rowspan="' + parts.length + '">' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td rowspan="' + parts.length + '">' + esc(it.color || 'גולמי') + '</td>' : '') +
+                        '<td>' + p.where + '</td><td><b>' + fmt(p.q, 0) + '</b></td><td>' + (kgBar > 0 ? fmt(kgBar * p.q, 1) : '—') + '</td><td>' + esc(p.eta) + '</td></tr>';
+                });
+            });
+            h += '</tbody></table>';
+        }
+        el.innerHTML = h + '</div>';
+    }
     // קיצור מכרטיס הפרופיל: כפתור "בדרך" ליד הכותרת בעריכת פרופיל
     (function hookProfileCard() {
         var tries = 0, t = setInterval(function () {
@@ -1221,10 +1286,10 @@
                     try {
                         var title = document.getElementById('mgrFormTitle'); if (!title) return r;
                         var b = document.getElementById('klilIncomingBtn');
-                        if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'klilIncomingBtn'; b.textContent = '🚚 בדרך'; b.title = 'מה מהפרופיל הזה בדרך בהזמנות רכש';
+                        if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'klilIncomingBtn'; b.textContent = '📊 מצב פרופיל'; b.title = 'מלאי עכשיו, שמירות, ומה בדרך לפי הזמנה וקונטיינר';
                             b.style.cssText = 'margin-inline-start:10px;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:6px 12px;font-weight:bold;cursor:pointer';
                             title.parentNode.insertBefore(b, title.nextSibling); }
-                        b.onclick = function () { incomingFor(id); }; b.style.display = '';
+                        b.onclick = function () { profileStatus(id); }; b.style.display = '';
                         if (!title.__klilObs) { title.__klilObs = new MutationObserver(function () { var bb = document.getElementById('klilIncomingBtn'); if (bb) bb.style.display = /^✏️/.test(title.textContent.trim()) ? '' : 'none'; }); title.__klilObs.observe(title, { childList: true, characterData: true, subtree: true }); }
                     } catch (e) {}
                     return r;
@@ -1840,6 +1905,8 @@
             });
             return out;
         },
+        profileStatus: profileStatus,
+        profileStatusClose: function () { psId = null; renderPs(); },
         seaAssign: async function (no, lines, container, eta) {
             var r = await rpc('klil_po_sea', { p_token: token(), p_po: no, p_lines: lines, p_container: container, p_eta: eta || null });
             return r || { ok: false };
