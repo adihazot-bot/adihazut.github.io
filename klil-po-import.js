@@ -244,8 +244,14 @@
         inp.click();
     }
 
+    function fromRows(rows, fileName, ocr) { // לבדיקות: טבלה מוכנה במקום קובץ
+        var ctx = window.KlilPurchase.importCtx(); if (!ctx || !ctx.supplierId) return false;
+        css(); var ix = buildIndex(ctx.supplierId), maps = savedMaps();
+        st = { fileName: fileName || 'test', rows: rows, ocr: !!ocr, ix: ix, sup: ctx.supplierId, ptype: (maps[ctx.supplierId] && maps[ctx.supplierId].ptype) || 'unit' };
+        st.map = guessMap(rows, ix, maps[ctx.supplierId]); st.lines = buildLines(); render(); return true;
+    }
     window.KlilPoImport = {
-        start: start,
+        start: start, _fromRows: fromRows,
         map: function (role, v) {
             if (!st) return;
             if (role === 'header') st.map.header = Math.max(0, parseInt(v, 10) || 0) - 1;
