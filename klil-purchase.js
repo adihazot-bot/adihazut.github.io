@@ -1024,7 +1024,8 @@
             P + ' .empty{padding:14px;text-align:center;color:#64748b}' + P + ' .wrap{overflow-x:auto}',
             P + ' .warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:7px 10px;font-size:0.85rem;margin:8px 0}',
             P + ' .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;margin-bottom:10px}',
-            P + ' .grid label{display:flex;flex-direction:column;gap:3px;font-size:0.82rem;color:#334155}',
+            P + ' .grid label{display:flex;flex-direction:column;gap:3px;font-size:0.82rem;color:#334155;min-width:0}',
+            P + ' .grid{align-items:start}' + P + ' .grid label > .lbl{display:block;min-height:1.2em;line-height:1.2}' + P + ' .grid label > input,' + P + ' .grid label > select,' + P + ' .grid .cur-wrap > input{width:100%;box-sizing:border-box;min-width:0}' + P + ' .grid .cur-wrap > input{flex:1}',
             P + ' .free{color:#166534;font-weight:bold}' + P + ' .resv{color:#9a3412;font-weight:bold}' + P + ' .neg{color:#b91c1c;font-weight:bold}',
             P + ' h4{margin:10px 0 6px;color:#002060}',
             '#klilPurDlg .po-tots{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:8px 0}',
@@ -1389,7 +1390,7 @@
         return '<div class="u-bar" style="margin-top:10px"><button class="u-btn ' + (cls || 'go') + '" onclick="KlilPurchase.' + saveFn + '()"' + b + '>' + saveLabel + '</button>' +
             '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>ביטול</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div>';
     }
-    function field(label, inner) { return '<label' + (/class="req-star req-miss"/.test(label) ? ' class="req-miss-lbl"' : '') + '>' + label + inner + '</label>'; }
+    function field(label, inner) { return '<label' + (/class="req-star req-miss"/.test(label) ? ' class="req-miss-lbl"' : '') + '><span class="lbl">' + label + '</span>' + inner + '</label>'; }
     function req(label, missing) { return label + ' <span class="req-star' + (missing ? ' req-miss' : '') + '">* חובה</span>'; }
     function inp(key, val, type, extra) {
         return '<input type="' + (type || 'text') + '" value="' + esc(val == null ? '' : val) + '" onchange="KlilPurchase.set(\'' + key + '\', this.value)"' + (extra || '') + '>';
