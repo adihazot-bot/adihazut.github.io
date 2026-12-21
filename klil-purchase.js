@@ -400,7 +400,7 @@
         var lines = [], rpo0 = poByNumber(d.no), hasTot = num(d.totalKg) > 0, split = rpo0 ? recvSplit(rpo0, d) : {}, theoM = rpo0 ? recvTheoMap(rpo0, d) : {}, noKg = !hasTot && Object.keys(d.qty).some(function (k) { return num(d.qty[k]) > 0 && !(num(d.kg[k]) > 0); });
         Object.keys(d.qty).forEach(function (k) {
             var q = num(d.qty[k]);
-            if (q > 0) lines.push({ i: Number(k), qty: q, overTo: (d.overTo || {})[k] || null, weightKg: hasTot ? (num(split[k]) > 0 ? num(split[k]) : null) : (num(d.kg[k]) > 0 ? num(d.kg[k]) : (num(theoM[k]) > 0 ? num(theoM[k]) : null)) });
+            if (q > 0) lines.push({ i: Number(k), qty: q, container: String(d.container || '').trim() || null, overTo: (d.overTo || {})[k] || null, weightKg: hasTot ? (num(split[k]) > 0 ? num(split[k]) : null) : (num(d.kg[k]) > 0 ? num(d.kg[k]) : (num(theoM[k]) > 0 ? num(theoM[k]) : null)) });
         });
         if (!lines.length) { toast('לא סומנו מוטות לקליטה', 'error'); return; }
         var rpo = poByNumber(d.no), rgot = rpo ? receivedPerLine(rpo) : {};
@@ -1512,6 +1512,11 @@
         });
         h += '</tbody></table></div>';
         h += '<div style="margin-top:8px"><b>משקל כולל בפועל:</b> <input type="number" min="0" step="0.1" style="width:110px" value="' + esc(d.totalKg || '') + '" placeholder="' + fmt(recvTheoTotal(po, d), 1) + '" onchange="KlilPurchase.dlgTotalKg(this.value)"> ק״ג <span class="muted">מחושב: ' + fmt(recvTheoTotal(po, d), 1) + ' ק״ג</span></div>';
+        // 21.12 (יורם): הזמנה שמגיעה בכמה קונטיינרים. מספר קונטיינר לכל קליטה, ורשימה של מה הגיע בכל אחד
+        h += '<div style="margin-top:8px"><b>מספר קונטיינר:</b> <input type="text" maxlength="40" style="width:160px;direction:ltr" value="' + esc(d.container || '') + '" placeholder="לא חובה" onchange="KlilPurchase.dlgContainer(this.value)"></div>';
+        var byCont = {}, contOrder = [];
+        (po.received_items || []).forEach(function (x) { var k = x.container || (x.at ? 'קליטה ' + dShort(x.at) : 'בלי מספר קונטיינר'); if (!byCont[k]) { byCont[k] = { q: 0, kg: 0 }; contOrder.push(k); } byCont[k].q += num(x.qty); byCont[k].kg += num(x.weight); });
+        if (contOrder.length) h += '<div class="muted" style="margin-top:6px">כבר נקלט: ' + contOrder.map(function (k) { return '<b>' + esc(k) + '</b> ' + fmt(byCont[k].q, 0) + ' מוטות' + (byCont[k].kg > 0 ? ', ' + fmt(byCont[k].kg, 1) + ' ק״ג' : ''); }).join(' · ') + '</div>';
         if (num(po.received_weight) > 0 || (po.received_items || []).length) h += '<div class="muted" style="margin-top:6px">נקלט עד עכשיו: ' + fmt(po.received_weight, 1) + ' ק״ג' +
             (po.cost_per_kg_ils != null ? ' · עלות לק״ג נוכחית ₪' + fmt(po.cost_per_kg_ils, 2) : '') + '</div>';
         h += '<div class="warn">משקל בפועל: כולל (מתחלק בין השורות לפי המשקל המחושב) או בכל שורה. כשיש משקל כולל, הוא קובע. בלי משקל נקלט המשקל המחושב. לפי המשקל מחושבת העלות לק״ג.</div>';
@@ -1705,7 +1710,8 @@
                         kgPerBar: num(lineKg({ itemId: it.itemId, qty: 1, length: it.length })), price: linePrice(it) };
                 }) };
         },
-        recvApply: function (byLine, totalKg) {
+        dlgContainer: function (v) { if (st.dlg && st.dlg.kind === 'recv') st.dlg.container = String(v || '').trim().slice(0, 40); },
+        recvApply: function (byLine, totalKg, container) {
             var d = st.dlg; if (!d || d.kind !== 'recv') return false;
             var po = poByNumber(d.no); if (!po) return false;
             var got = receivedPerLine(po);
@@ -1716,6 +1722,7 @@
                 if (x && num(x.kg) > 0) d.kg[i] = num(x.kg); else delete d.kg[i];
             });
             if (num(totalKg) > 0) d.totalKg = num(totalKg);
+            if (container && !d.container) d.container = String(container).slice(0, 40);
             renderDlg(); return true;
         },
         importCatalog: function () { return catalog(); },

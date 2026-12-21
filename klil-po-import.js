@@ -445,7 +445,10 @@
             if (!st || st.mode !== 'recv') return;
             var c = recvCompare(), by = {};
             c.res.forEach(function (r) { by[r.it.i] = { qty: r.qty, kg: r.kgAll && r.kg > 0 ? r.kg : 0 }; });
-            if (!window.KlilPurchase.recvApply(by)) { toast('חלון הקליטה נסגר. הכמויות לא נכנסו.', 'error'); return; }
+            // מספר קונטיינר מהקובץ: 4 אותיות ו-7 ספרות (תקן מכולות), רק אם יש אחד בלבד
+            var conts = {}; st.rows.slice(0, 400).forEach(function (r) { r.forEach(function (cell) { String(cell || '').toUpperCase().replace(/\b([A-Z]{4})\s?(\d{6})\s?(\d)\b/g, function (m0, a1, a2, a3) { conts[a1 + a2 + a3] = 1; return m0; }); }); });
+            var cl = Object.keys(conts);
+            if (!window.KlilPurchase.recvApply(by, null, cl.length === 1 ? cl[0] : '')) { toast('חלון הקליטה נסגר. הכמויות לא נכנסו.', 'error'); return; }
             var maps = savedMaps(); maps[st.mapKey] = Object.assign({}, st.map); try { localStorage.setItem(MAP_KEY, JSON.stringify(maps)); } catch (e) {}
             var left = c.extra.length + c.unknown.length + c.ambig.length;
             st = null; render();
