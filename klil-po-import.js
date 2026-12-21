@@ -265,6 +265,7 @@
             css(); busy('קורא את הקובץ…');
             try {
                 var got = await readAny(f), rows = got.rows, ocr = got.ocr;
+                if (window.KlilPurchase.importSkuReady && !(await window.KlilPurchase.importSkuReady())) toast('קודי הספקים לא נטענו. שורות עם קוד ספק יופיעו כלא מזוהות.', 'error');
                 begin(rows, f.name, ocr, ctx, recv);
                 busy(null); render();
             } catch (e) { busy(null); toast('הייבוא נכשל: ' + (e && e.message ? e.message : e), 'error'); }
@@ -550,6 +551,7 @@
             css(); busy('קורא את הקובץ…');
             try {
                 var rows = await readAny(f);
+                if (window.KlilPurchase.importSkuReady && !(await window.KlilPurchase.importSkuReady())) toast('קודי הספקים לא נטענו. שורות עם קוד ספק יופיעו כלא מזוהות.', 'error');
                 beginCont(rows.rows, f.name, rows.ocr);
                 busy(null); render();
             } catch (e) { busy(null); toast('הקליטה נכשלה: ' + (e && e.message ? e.message : e), 'error'); }
