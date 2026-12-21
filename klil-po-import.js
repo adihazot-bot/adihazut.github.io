@@ -543,6 +543,18 @@
         var cl = findContainers(rows); st.container = cl.length === 1 ? cl[0] : '';
         st.lines = buildLines();
     }
+    // 21.12 (יורם): ספק יכול לטעות ולכתוב מספר קונטיינר ישן. לפני "סמן בים" או "קלוט" מזהירים אם כבר נעשה איתו משהו
+    function histWarn(container, forSea) {
+        if (!container || !window.KlilPurchase.containerHistory) return true;
+        var h = window.KlilPurchase.containerHistory(container), parts = [];
+        var d = function (v) { v = String(v || ''); return v ? v.slice(0, 10).split('-').reverse().join('.') : ''; };
+        var fmt = function (g) { return g.po + ': ' + g.lines + ' שורות, ' + g.bars.toLocaleString('he-IL') + ' מוטות, ' + (Math.round(g.kg * 10) / 10).toLocaleString('he-IL') + ' ק"ג' + (g.at ? ', ב־' + d(g.at) : ''); };
+        if (h.recv.length) parts.push('נקלט בעבר:\n' + h.recv.map(fmt).join('\n'));
+        if (forSea && h.sea.length) parts.push('סומן בים:\n' + h.sea.map(function (g) { return fmt(g) + (g.eta ? ', מגיע ' + d(g.eta) : ''); }).join('\n'));
+        if (!parts.length) return true;
+        var head = h.recv.length ? 'קונטיינר ' + container + ' כבר נקלט בעבר. להמשיך?' : 'קונטיינר ' + container + ' כבר סומן בים בעבר. להמשיך?';
+        return window.confirm(head + '\n\n' + parts.join('\n\n') + (forSea && h.sea.length ? '\n\nאם תמשיך, הסימון הקודם שלו יוחלף.' : ''));
+    }
     async function startContainer() {
         if (!window.KlilPurchase || !window.KlilPurchase.containerCtx) return;
         var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv,.pdf,image/*';
@@ -571,9 +583,10 @@
             if (!st.container) { toast('צריך מספר קונטיינר כדי לסמן בים.', 'error'); return; }
             var bad = order.filter(function (k) { return ['נשלח לספק', 'אושר ע"י ספק', 'בדרך', 'התקבל חלקית'].indexOf(byPo[k].p.status) < 0; });
             if (bad.length) { toast('אי אפשר לסמן בים הזמנה בסטטוס הזה: ' + bad.map(function (k) { return k + ' (' + byPo[k].p.status + ')'; }).join(', '), 'error'); return; }
+            if (!histWarn(st.container, true)) return;
             var msg = 'הסחורה תסומן כנמצאת בים. שום דבר לא ייכנס למלאי. להמשיך?\n\nקונטיינר ' + st.container + (st.eta ? ', מגיע ' + st.eta.split('-').reverse().join('.') : '') + '\n' +
                 order.map(function (k) { var t = 0; Object.keys(byPo[k].lines).forEach(function (i) { t += byPo[k].lines[i].qty; }); return k + ': ' + t + ' מוטות'; }).join('\n') +
-                (st._need ? '\n\n' + st._need + ' שורות בלי הזמנה לא יסומנו.' : '') + '\n\nאם הקונטיינר כבר סומן, הסימון הקודם שלו יוחלף.';
+                (st._need ? '\n\n' + st._need + ' שורות בלי הזמנה לא יסומנו.' : '') + '';
             if (!window.confirm(msg)) return;
             st.busy = true; render();
             var done = [], failed = [];
@@ -596,6 +609,7 @@
             var missOver = [];
             order.forEach(function (k) { var g = byPo[k]; if (g.p.forStock) return; Object.keys(g.lines).forEach(function (i) { var L = g.lines[i]; if (L.qty > L.it.left && !st.over[k + '|' + i]) missOver.push(k + ' ' + L.it.cat); }); });
             if (missOver.length) { toast('צריך לבחור לכל עודף: למלאי פנוי או להזמנת הלקוח. ' + missOver.join(', '), 'error'); return; }
+            if (!histWarn(st.container, false)) return;
             // 21.12 (יורם): נוסח ברור, עם סך המוטות והק״ג שנכנסים למלאי
             var totBars = 0, totKg = 0, perPo = order.map(function (k) { var t = 0; Object.keys(byPo[k].lines).forEach(function (i) { var L = byPo[k].lines[i]; if (!(L.qty > 0)) return; t += L.qty; var calc = num(L.it.kgPerBar) * L.qty; totKg += L.kgAll && L.kg > 0 ? L.kg : (calc > 0 ? calc : 0); }); totBars += t; return k + ': ' + t + ' מוטות'; });
             var msg = 'שים לב: ' + totBars.toLocaleString('he-IL') + ' מוטות, ' + (Math.round(totKg * 10) / 10).toLocaleString('he-IL') + ' ק"ג, ייכנסו עכשיו למלאי. לקלוט?\n\n' +

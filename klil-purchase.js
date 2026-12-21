@@ -1814,6 +1814,32 @@
             });
             return { suppliers: sups, pos: pos };
         },
+        // 21.12 (יורם): מה כבר נעשה בעבר עם מספר הקונטיינר הזה, כדי להזהיר לפני שדורסים או קולטים שוב
+        containerHistory: function (container) {
+            var key = String(container || '').replace(/\s+/g, '').toUpperCase(), out = { sea: [], recv: [] };
+            if (!key) return out;
+            var same = function (c) { return String(c || '').replace(/\s+/g, '').toUpperCase() === key; };
+            (st.pos || []).forEach(function (po) {
+                var add = function (list, e, bars, kg) {
+                    var g = list.filter(function (x) { return x.po === po.po_number; })[0];
+                    if (!g) { g = { po: po.po_number, lines: 0, bars: 0, kg: 0, at: '', eta: '' }; list.push(g); }
+                    g.lines++; g.bars += bars; g.kg += kg;
+                    if (String(e.at || '') > g.at) g.at = String(e.at || '');
+                    if (e.eta) g.eta = String(e.eta);
+                };
+                (po.sea_items || []).forEach(function (e) {
+                    if (!same(e.container)) return;
+                    var it = (po.items || [])[e.line] || {};
+                    add(out.sea, e, num(e.qty), num(lineKg({ itemId: it.itemId, qty: num(e.qty), length: it.length })));
+                });
+                (po.received_items || []).forEach(function (e) {
+                    if (!same(e.container)) return;
+                    var it = (po.items || [])[e.line] || {};
+                    add(out.recv, e, num(e.qty), num(e.weight) > 0 ? num(e.weight) : num(lineKg({ itemId: e.itemId || it.itemId, qty: num(e.qty), length: e.length || it.length })));
+                });
+            });
+            return out;
+        },
         seaAssign: async function (no, lines, container, eta) {
             var r = await rpc('klil_po_sea', { p_token: token(), p_po: no, p_lines: lines, p_container: container, p_eta: eta || null });
             return r || { ok: false };
