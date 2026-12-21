@@ -9431,8 +9431,12 @@ function renderSupplierOrderEditorBody() {
         return `<option value="${escapeXml(id)}">${escapeXml(window.klilProfileNo ? window.klilProfileNo(id) : id)}. ${escapeXml(desc)} (${escapeXml(barcode)})</option>`;
     }).join('');
 
+    // 21.12 (יורם): מחיר לשורה, רק כשההזמנה לא טופלה. השרת נועל גם הוא
+    const supPriceEditable = !!isAdminAuthenticated && klilOrderUnhandledStatus(o.status);
+    const supPricingCust = getPricingCustomerForActiveOrder(o.customerUsername);
     const rowsHtml = (o.items || []).map((it, idx) => {
         const barcode = getProfileBarcodeCode(it.itemId, it.cat);
+        const pInfo = calculateOrderItemPricing(it, supPricingCust, o.defaultColor || 'לבן');
         return `
         <tr style="border-bottom:1px solid #cbd5e1;">
             <td style="padding:6px; text-align:center; font-weight:bold;">${idx + 1}</td>
@@ -9441,6 +9445,10 @@ function renderSupplierOrderEditorBody() {
             <td style="padding:6px;"><input type="number" min="1" value="${it.qty || 1}" oninput="updateSupplierEditItem(${idx}, 'qty', this.value)" style="width:65px; padding:5px; border:1px solid #002060; border-radius:6px; text-align:center; font-weight:bold;"></td>
             <td style="padding:6px;"><input type="number" min="0.5" step="0.5" value="${it.length || 6}" oninput="updateSupplierEditItem(${idx}, 'length', this.value)" style="width:65px; padding:5px; border:1px solid #cbd5e1; border-radius:6px; text-align:center;"></td>
             <td style="padding:6px;"><input type="text" value="${escapeXml(it.color || 'לבן')}" oninput="updateSupplierEditItem(${idx}, 'color', this.value)" style="width:95px; padding:5px; border:1px solid #cbd5e1; border-radius:6px;"></td>
+            <td style="padding:6px; text-align:center; white-space:nowrap;">${supPriceEditable
+                ? `<input type="number" min="0" step="0.01" value="${Number(it.customUnitPrice) > 0 ? Number(it.customUnitPrice) : ''}" placeholder="${Number(pInfo.unitPrice || 0).toFixed(2)}" title="מחיר ידני לשורה. ריק = לפי המחירון" oninput="updateSupplierEditItem(${idx}, 'price', this.value)" style="width:80px; padding:5px; border:1px solid #f59e0b; border-radius:6px; text-align:center;"><div style="font-size:0.7rem; color:#64748b;">${escapeXml(pInfo.unitLabel || '')}</div>`
+                : (Number(pInfo.unitPrice) > 0 ? `${formatIlsMoney(pInfo.unitPrice)}<div style="font-size:0.7rem; color:#64748b;">${escapeXml(pInfo.unitLabel || '')}</div>` : '-')}</td>
+            <td id="supLine_${idx}" style="padding:6px; text-align:center; font-weight:bold; color:#002060;">${pInfo.lineSubtotal > 0 ? formatIlsMoney(pInfo.lineSubtotal) : '-'}</td>
             <td style="padding:6px;"><input type="text" value="${escapeXml(it.note || '')}" placeholder="הערה..." oninput="updateSupplierEditItem(${idx}, 'note', this.value)" style="width:140px; padding:5px; border:1px solid #cbd5e1; border-radius:6px;"></td>
             <td style="padding:6px; text-align:center;"><button type="button" onclick="removeSupplierEditItem(${idx})" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:4px 8px; cursor:pointer; font-weight:bold;">🗑️</button></td>
         </tr>`;
@@ -9491,6 +9499,8 @@ function renderSupplierOrderEditorBody() {
                         <th style="padding:8px;">כמות</th>
                         <th style="padding:8px;">אורך (מ')</th>
                         <th style="padding:8px;">צבע</th>
+                        <th style="padding:8px;">${supPriceEditable ? 'מחיר (ניתן לשינוי)' : 'מחיר'}</th>
+                        <th style="padding:8px;">סה״כ שורה</th>
                         <th style="padding:8px;">הערה</th>
                         <th style="padding:8px;">הסר</th>
                     </tr>
@@ -9498,7 +9508,22 @@ function renderSupplierOrderEditorBody() {
                 <tbody>${rowsHtml}</tbody>
             </table>
         </div>
+        <div id="supEdTotals" style="margin-top:10px; text-align:center; font-weight:bold; color:#002060;"></div>
     `;
+    supEditorRefreshTotals();
+}
+
+function supEditorRefreshTotals() {
+    const o = supplierEditingOrderClone; if (!o) return;
+    const cust = getPricingCustomerForActiveOrder(o.customerUsername);
+    const fin = calculateOrderFinancialTotals(o.items || [], cust, o.defaultColor || 'לבן');
+    (o.items || []).forEach((it, i) => {
+        const c = document.getElementById('supLine_' + i);
+        const p = fin.itemBreakdowns && fin.itemBreakdowns[i];
+        if (c && p) c.textContent = p.lineSubtotal > 0 ? formatIlsMoney(p.lineSubtotal) : '-';
+    });
+    const el = document.getElementById('supEdTotals');
+    if (el) el.innerHTML = fin.totalWithVat > 0 ? `לפני מע״מ: ${formatIlsMoney(fin.subtotal)} | כולל מע״מ: ${formatIlsMoney(fin.totalWithVat)}` : '';
 }
 
 function updateSupplierEditItem(idx, field, val) {
@@ -9511,9 +9536,15 @@ function updateSupplierEditItem(idx, field, val) {
         if (baseW > 0) {
             item.weight = Number(((baseW / 6) * (Number(item.length) || 6) * (Number(item.qty) || 1)).toFixed(2));
         }
+    } else if (field === 'price') {
+        if (!isAdminAuthenticated || !klilOrderUnhandledStatus(supplierEditingOrderClone.status)) return;
+        const pv = parseFloat(val);
+        if (!isNaN(pv) && pv > 0) item.customUnitPrice = Number(pv.toFixed(2));
+        else delete item.customUnitPrice;
     } else {
         item[field] = val;
     }
+    supEditorRefreshTotals();
 }
 
 function removeSupplierEditItem(idx) {
@@ -9558,6 +9589,19 @@ async function saveSupplierEditedOrder() {
         totalU += Number(it.qty) || 0;
         totalW += Number(it.weight) || 0;
     });
+    // 21.12: מחירי השורות והסה״כ מחושבים מחדש לפני השמירה (כולל מחיר ידני)
+    try {
+        const sc = getPricingCustomerForActiveOrder(supplierEditingOrderClone.customerUsername);
+        const dc = supplierEditingOrderClone.defaultColor || 'לבן';
+        (supplierEditingOrderClone.items || []).forEach(it => {
+            const pi = calculateOrderItemPricing(it, sc, dc);
+            it.priceCode = pi.codeKey; it.unitPrice = pi.unitPrice; it.lineSubtotal = pi.lineSubtotal;
+        });
+        const ft = calculateOrderFinancialTotals(supplierEditingOrderClone.items || [], sc, dc);
+        supplierEditingOrderClone.subtotalBeforeVat = ft.subtotal;
+        supplierEditingOrderClone.vatAmount = ft.vatAmount;
+        supplierEditingOrderClone.totalWithVat = ft.totalWithVat;
+    } catch (e) { console.error('sup editor totals', e); }
     supplierEditingOrderClone.totalUnits = totalU;
     supplierEditingOrderClone.totalWeight = Number(totalW.toFixed(2));
     supplierEditingOrderClone.updatedAt = new Date().toLocaleString('he-IL', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
