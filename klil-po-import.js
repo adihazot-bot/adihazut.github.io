@@ -289,7 +289,7 @@
         var ctx = window.KlilPurchase && window.KlilPurchase.importCtx && window.KlilPurchase.importCtx();
         var h3 = dlg.querySelector('.box > h3');
         if (!ctx || ctx.locked || !h3 || dlg.querySelector('#klilPoImpBtn')) return;
-        var b = document.createElement('button'); b.id = 'klilPoImpBtn'; b.type = 'button'; b.className = 'u-btn';
+        var b = document.createElement('button'); b.id = 'klilPoImpBtn'; b.type = 'button'; b.className = 'u-btn go'; b.style.background = '#16a34a'; b.style.color = '#fff'; b.style.borderColor = '#16a34a';
         b.textContent = '📥 ייבוא הזמנה מקובץ (אקסל, PDF, תמונה)'; b.style.marginInlineStart = '10px';
         b.onclick = function () { start(); };
         h3.appendChild(b);
