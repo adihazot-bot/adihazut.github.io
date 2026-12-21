@@ -1082,6 +1082,7 @@
         if (typeof orig !== 'function' || orig.__klilPurchase) return;
         var wrapped = function (tab) {
             if (tab === 'purchase') { showTab(); return; }
+            if (window.KlilColFilter) window.KlilColFilter.reset('incoming');
             var el = document.getElementById('mgrTabPurchase'); if (el) el.style.display = 'none';
             var b = document.getElementById('mgrTabPurchaseBtn'); if (b) b.classList.remove('active');
             var res = orig.apply(this, arguments);
@@ -1291,6 +1292,16 @@
         }
         el.innerHTML = h + '</div>';
     }
+    // 21.12: סגירת חלון הניהול מנקה את הסינונים של "בדרך", כדי שסינון שנשכח לא יסתיר שורות
+    (function hookCloseMgr() {
+        var tries = 0, t = setInterval(function () {
+            var orig = window.closeProfileManager;
+            if (typeof orig === 'function' && !orig.__klilCf) {
+                var w = function () { try { if (window.KlilColFilter) window.KlilColFilter.reset('incoming'); } catch (e) {} return orig.apply(this, arguments); };
+                w.__klilCf = true; window.closeProfileManager = w; clearInterval(t);
+            } else if (++tries > 60) clearInterval(t);
+        }, 500);
+    })();
     // קיצור מכרטיס הפרופיל: כפתור "בדרך" ליד הכותרת בעריכת פרופיל
     (function hookProfileCard() {
         var tries = 0, t = setInterval(function () {
@@ -1803,7 +1814,7 @@
     window.KlilPurchase = {
         __init: true,
         refresh: refresh, loadAvail: loadAvail, reservedFor: reservedFor,
-        view: function (v) { st.view = v; renderTab(); if (v === 'stock') loadAvail(); if (v === 'sku' || !st.sku.loaded) loadSku(); },
+        view: function (v) { if (st.view === 'incoming' && v !== 'incoming' && window.KlilColFilter) window.KlilColFilter.reset('incoming'); st.view = v; renderTab(); if (v === 'stock') loadAvail(); if (v === 'sku' || !st.sku.loaded) loadSku(); },
         search: function (v) {
             st.q = v; renderTab();
             var i = document.querySelector('#mgrTabPurchase .u-bar input[type=text]');

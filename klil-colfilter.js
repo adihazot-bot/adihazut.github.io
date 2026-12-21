@@ -87,6 +87,7 @@
         },
         clear: function () { if (!pop) return; var t = pop.t; if (F[t]) delete F[t][pop.k]; changed(t); },
         clearAll: function (t) { delete F[t]; changed(t); },
+        reset: function (t) { delete F[t]; if (pop && pop.t === t) { pop = null; renderPop(); } }, // בלי ציור מחדש, כשעוזבים את המסך
         close: function () { pop = null; renderPop(); }
     };
 })();
