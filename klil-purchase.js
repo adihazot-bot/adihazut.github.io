@@ -40,6 +40,12 @@
     function r3(v) { return Math.round(num(v) * 1000) / 1000; }
     function fmt(v, d) { return num(v).toLocaleString('he-IL', { maximumFractionDigits: d == null ? 2 : d }); }
     function money(v, cur) { return (CUR_SIGN[cur] || '') + fmt(v, 2); }
+    // 21.12 (יורם): סימן המטבע ליד כל שדה סכום, וגם הסכום בפורמט עם פסיקים מתחתיו
+    function curSign(cur) { return CUR_SIGN[cur] || cur || ''; }
+    function curInp(key, val, cur) {
+        return '<span class="cur-wrap"><span class="cur-sign">' + esc(curSign(cur)) + '</span>' + inp(key, val, 'number', ' step="0.01" min="0"') + '</span>' +
+            (num(val) > 0 ? '<span class="cur-fmt">' + esc(money(num(val), cur)) + '</span>' : '');
+    }
     function dShort(v) { try { return v ? new Date(v).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; } catch (e) { return ''; } }
     function todayIso() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
     function toast(msg, type) { try { if (typeof showToast === 'function') showToast(msg, type || 'info'); else alert(msg); } catch (e) {} }
@@ -1024,7 +1030,7 @@
             '#klilPurDlg .po-tots .tot-box.grand{background:#002060;color:#fff;border-color:#002060}',
             '#klilPurBld{position:fixed;inset:0;z-index:1000008;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px}#klilPurBld .box{background:#f8fafc;border-radius:12px;max-width:1100px;width:100%;max-height:94vh;overflow:auto;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}#klilPurDlg{position:fixed;inset:0;z-index:1000006;background:rgba(15,23,42,.6);display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px 14px}',
             '#klilPurDlg .box{background:#f8fafc;border-radius:12px;max-width:980px;width:100%;max-height:92vh;overflow:auto;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
-            '#klilPurDlg h3{margin:0 0 10px;color:#002060}',
+            '#klilPurDlg h3{margin:0 0 10px;color:#002060}#klilPurDlg .cur-wrap{display:flex;align-items:center;gap:4px}#klilPurDlg .cur-wrap input{flex:1;min-width:0}#klilPurDlg .cur-sign{font-weight:bold;color:#002060;min-width:14px;text-align:center}#klilPurDlg .cur-fmt{display:block;font-size:.75rem;color:#475569;margin-top:2px;direction:ltr;text-align:right}',
             '#klilOrderPurchase{margin-top:12px}'
         ].join('\n');
         document.head.appendChild(s);
@@ -1444,17 +1450,17 @@
         // עלויות
         h += '<div class="grid" style="margin-top:10px">' +
             (c.priced ? field('סכום ההזמנה', '<input disabled value="' + esc(money(c.total, p.currency)) + '">')
-                      : field('סכום ההזמנה (' + esc(p.currency) + ')', inp('p.total_amount', p.total_amount, 'number', ' step="0.01" min="0"'))) +
+                      : field('סכום ההזמנה (' + esc(curSign(p.currency)) + ')', curInp('p.total_amount', p.total_amount, p.currency))) +
             // הזמנה מקומית: בלי הובלה ימית, מכס והובלה יבשתית (אלא אם כבר נרשם בהן סכום)
             (p.po_type === 'local' && !num(p.freight_cost) && !num(p.customs_cost) && !num(p.other_costs) ? '' :
-            field('הובלה ימית (' + esc(p.currency) + ')', inp('p.freight_cost', p.freight_cost, 'number', ' step="0.01" min="0"')) +
-            field('מכס (₪)', inp('p.customs_cost', p.customs_cost, 'number', ' step="0.01" min="0"')) +
-            field('הובלה יבשתית ופריקת מכולה (' + esc(p.currency) + ')', inp('p.other_costs', p.other_costs, 'number', ' step="0.01" min="0"'))) +
+            field('הובלה ימית (' + esc(curSign(p.currency)) + ')', curInp('p.freight_cost', p.freight_cost, p.currency)) +
+            field('מכס (₪)', curInp('p.customs_cost', p.customs_cost, 'ILS')) +
+            field('הובלה יבשתית ופריקת מכולה (' + esc(curSign(p.currency)) + ')', curInp('p.other_costs', p.other_costs, p.currency))) +
             '</div>';
         var sp = splitPlan(p);
         if (!locked && !c.priced && p.items.length && num(p.total_amount) > 0) h += sp.err ? '<div class="warn">' + esc(sp.err) + '</div>' :
             '<div class="muted" style="margin:6px 0">סכום ההזמנה יתחלק בין השורות לפי משקל: ' + esc(money(sp.perKg, p.currency)) + ' לק״ג, לכל שורה שאין לה מחיר. החלוקה נרשמת כשפותחים או שומרים.</div>';
-        if (!locked && p.items.length) h += '<div class="u-bar" style="margin:8px 0">מחיר לק״ג לכל השורות (' + esc(p.currency) + '): <input id="klilPoKgAll" type="number" min="0" step="0.001" style="width:90px" value="' + esc(d.kgAll == null ? '' : d.kgAll) + '"> <button class="u-btn" onclick="KlilPurchase.priceAll()">החל על כל השורות</button></div>';
+        if (!locked && p.items.length) h += '<div class="u-bar" style="margin:8px 0">מחיר לק״ג לכל השורות (' + esc(curSign(p.currency)) + '): <input id="klilPoKgAll" type="number" min="0" step="0.001" style="width:90px" value="' + esc(d.kgAll == null ? '' : d.kgAll) + '"> <button class="u-btn" onclick="KlilPurchase.priceAll()">החל על כל השורות</button></div>';
         if (p.po_type === 'local' && c.priced) {
             var vat = r2(c.total * 0.18);
             h += '<div class="po-tots">' +
