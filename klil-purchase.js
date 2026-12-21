@@ -1662,6 +1662,28 @@
             renderDlg();
         },
         openBuilder: openBuilder, bldDone: bldDone, bldClose: bldClose,
+        // 21.12 (יורם): ייבוא הזמנה מקובץ ספק (klil-po-import.js)
+        importCtx: function () {
+            var d = st.dlg; if (!d || d.kind !== 'po') return null;
+            var sup = st.suppliers.filter(function (s) { return Number(s.id) === Number(d.p.supplier_id); })[0] || null;
+            return { locked: !!d.locked, supplierId: d.p.supplier_id ? Number(d.p.supplier_id) : null, supplierName: sup ? sup.name : '' };
+        },
+        importCatalog: function () { return catalog(); },
+        importSku: function () { if (!st.sku.loaded) loadSku(); return st.sku.rows.slice(); },
+        importApply: function (lines) {
+            var d = st.dlg; if (!d || d.kind !== 'po' || d.locked) return null;
+            var added = 0, merged = 0;
+            (lines || []).forEach(function (ln) {
+                var c = catById(ln.itemId); if (!c) return;
+                var L = num(ln.length) || 6, q = Math.floor(num(ln.qty)); if (!(q > 0)) return;
+                var col = String(ln.color || '').trim(), pr = ln.price === '' || ln.price == null ? '' : num(ln.price);
+                var ex = d.p.items.filter(function (it) { return String(it.itemId) === String(c.id) && num(it.length || 6) === L && String(it.color || '') === col; })[0];
+                if (ex) { ex.qty = num(ex.qty) + q; if (pr !== '' && (ex.price === '' || ex.price == null)) { ex.price = pr; ex.ptype = ln.ptype === 'kg' ? 'kg' : 'unit'; } merged++; }
+                else { var ni = { itemId: c.id, cat: c.cat, desc: c.desc, qty: q, length: L, color: col, price: pr, ptype: ln.ptype === 'kg' ? 'kg' : 'unit' }; if (col) ni.coat = 'c'; d.p.items.push(ni); added++; }
+            });
+            renderDlg();
+            return { added: added, merged: merged };
+        },
         bld: function (k, v) { if (!st.bld) return; if (k === 'div' && !st.bld.fixed) { st.bld.div = (v === 'w' || v === 'c') ? v : 'p'; st.bld.ser = ''; } if (k === 'ser') st.bld.ser = v || ''; if (k === 'q') st.bld.q = v || ''; renderBuilder(); },
         bldQty: function (id, v) { if (st.bld) { var n = Math.max(0, Math.floor(num(v))); if (n > 0) st.bld.qty[id] = n; else delete st.bld.qty[id]; renderBuilder(); } },
         bldLen: function (id, v) { if (st.bld) { st.bld.len[id] = num(v) > 0 ? num(v) : 6; renderBuilder(); } },
