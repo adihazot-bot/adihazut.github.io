@@ -1093,7 +1093,7 @@
     }
     function poTable(list) {
         if (!list.length) return '<div class="empty">אין הזמנות רכש</div>';
-        var h = '<div class="wrap"><table><thead><tr><th>הזמנה</th><th>ספק</th><th>סוג</th><th>סטטוס</th><th>הוזמן</th><th>צפוי</th><th>ללקוח</th><th>מוטות</th><th>סכום</th><th>עלות לק״ג</th><th></th></tr></thead><tbody>';
+        var h = '<div class="wrap"><table><thead><tr><th>הזמנה</th><th>ספק</th><th>סוג</th><th>סטטוס</th><th>הוזמן</th><th>צפוי</th><th>התקבל</th><th>ללקוח</th><th>מוטות</th><th>סכום</th><th>עלות לק״ג</th><th></th></tr></thead><tbody>';
         list.forEach(function (po) {
             var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0;
             var statusCell = (open && !received)
@@ -1109,6 +1109,8 @@
             h += '<tr><td class="num">' + esc(po.po_number) + links + '</td><td>' + esc(po.supplier_name || '') + '</td><td>' + originLabel(po.po_type) + '</td>' +
                 '<td>' + statusCell + '</td><td>' + esc(dShort(po.order_date)) + '</td>' +
                 '<td class="' + (isLate(po) ? 'late' : '') + '">' + esc(dShort(po.expected_date) || '—') + (isLate(po) ? '<div class="late">באיחור</div>' : '') + '</td>' +
+                // 21.12 (יורם): תאריך הקליטה בפועל. בקליטה חלקית: תאריך הקליטה האחרונה
+                '<td>' + (po.received_at && received ? esc(dShort(po.received_at)) + (po.status === 'התקבל חלקית' ? '<div class="muted">קליטה אחרונה, חלקית</div>' : '') : '—') + '</td>' +
                 '<td>' + esc(po.customer_order_number || (po.for_stock ? 'מלאי' : '')) + '</td>' +
                 '<td>' + fmt(poQty(po), 0) + (got ? '<div class="muted">התקבל ' + fmt(got, 0) + '</div>' : '') + '</td>' +
                 '<td>' + (po.total_amount != null ? money(po.total_amount, po.currency) : '—') + (po.landed_cost_ils != null ? '<div class="muted">נחתת ₪' + fmt(po.landed_cost_ils, 0) + '</div>' : '') + '</td>' +
