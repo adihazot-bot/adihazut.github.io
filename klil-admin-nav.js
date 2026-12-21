@@ -41,6 +41,7 @@
         { key: 'stock', icon: '📦', title: 'מלאי', items: [
             { key: 'stock', label: 'מלאי לפי מיקום', tab: 'inventory', sub: function () { window.KlilInventory && window.KlilInventory.setView('stock'); } },
             { key: 'reserved', label: 'שריונים ופנוי', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('stock'); } },
+            { key: 'incoming', label: '🚚 בדרך', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('incoming'); } },
             { key: 'log', label: 'יומן תנועות', tab: 'inventory', sub: function () { window.KlilInventory && window.KlilInventory.setView('log'); } },
             { key: 'count', label: 'ספירה / תיקון', tab: 'inventory', sub: function () {
                 if (!window.KlilInventory) return;
