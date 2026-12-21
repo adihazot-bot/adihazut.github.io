@@ -1244,13 +1244,13 @@
         if (!el) { el = document.createElement('div'); el.id = 'klilProfStat'; document.body.appendChild(el); }
         var id = psId, c = catById(id) || { cat: id, desc: '' }, no = window.klilProfileNo ? window.klilProfileNo(id) : id;
         var css = '<style>#klilProfStat{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100050;display:flex;align-items:flex-start;justify-content:center;padding:24px 10px;overflow:auto;direction:rtl}' +
-            '#klilProfStat .box{position:relative;background:#fff;border-radius:12px;max-width:980px;width:100%;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.25)}' +
+            '#klilProfStat .box{position:relative;text-align:right;direction:rtl;background:#fff;border-radius:12px;max-width:980px;width:100%;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.25)}' +
             '#klilProfStat h3{margin:0 0 4px;color:#002060}#klilProfStat h4{margin:16px 0 6px;color:#002060}#klilProfStat table{width:100%;border-collapse:collapse;font-size:13px}' +
             '#klilProfStat th,#klilProfStat td{border:1px solid #e2e8f0;padding:5px 7px;text-align:right;vertical-align:top}#klilProfStat th{background:#f1f5f9}' +
             '#klilProfStat .muted{color:#64748b;font-size:12px}#klilProfStat .sum{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}#klilProfStat .sum span{background:#f1f5f9;border-radius:8px;padding:6px 10px}' +
             '#klilProfStat .sea td{background:#eff6ff}#klilProfStat .sup td{background:#fff7ed}#klilProfStat .dlg-x{position:absolute;top:10px;left:12px;border:0;background:none;font-size:20px;cursor:pointer;color:#475569}</style>';
         var h = css + '<div class="box"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.profileStatusClose()">✕</button>' +
-            '<h3>📊 מצב פרופיל · ' + esc(no) + ' · ' + esc(c.cat || '') + '</h3><div class="muted">' + esc(c.desc || '') + '</div>';
+            '<h3 style="margin:0;padding-left:30px">📊 מצב פרופיל · ' + esc(no) + ' · ' + esc(c.cat || '') + '</h3><div style="display:block;font-size:1.25rem;font-weight:bold;color:#0f172a;margin:4px 0 0;padding:0;text-align:right">' + esc(c.desc || '') + '</div>';
         if (!st.loaded || !st.availLoaded) { el.innerHTML = h + '<div class="muted" style="margin-top:12px">טוען…</div></div>'; return; }
         // מלאי עכשיו
         var av = st.avail.filter(function (a) { return String(a.profile_id) === id; }).sort(function (a, b) { return num(a.length_m) - num(b.length_m) || String(a.state).localeCompare(String(b.state)); });
