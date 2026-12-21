@@ -567,6 +567,8 @@
         locked: function () { return Object.keys(lockedSet); },
         refreshLocks: refreshLocks,
         setActive: setActive,
+        isInactive: isInactive,
+        canManage: function () { return canManage(); },
         _readPristine: readPristineCatalog
     };
 

@@ -44,7 +44,47 @@
         grid.__klilLay = true;
         return true;
     }
+    // 21.12 (יורם): סטטוס פעיל / לא פעיל בחלון העריכה. לא פעיל = נסתר. משתמש באותה פעולה של "סמן כלא פעיל" ברשימה
+    function curId() { var o = document.getElementById('mgrEditOriginalId'); return o && o.value.trim() ? o.value.trim() : ''; }
+    function statusField() {
+        var host = document.querySelector('#mgrTabForm .kfl-sec .kfl-grid');
+        if (!host) return null;
+        var f = document.getElementById('kflActiveWrap');
+        if (!f) {
+            f = document.createElement('div'); f.className = 'mgr-field'; f.id = 'kflActiveWrap';
+            f.innerHTML = '<label>סטטוס</label><select id="kflActive" style="font-weight:bold"><option value="1">🟢 פעיל</option><option value="0">⏸️ לא פעיל (נסתר)</option></select>' +
+                '<div class="kfl-hint">לא פעיל: נסתר מהלקוחות ולא מוצע בהצעות ובהזמנות חדשות. נשאר בהזמנות קיימות, בהזמנות רכש ובמלאי. נשמר מיד.</div>';
+            host.insertBefore(f, host.firstChild);
+            f.querySelector('select').addEventListener('change', onStatus);
+        }
+        return f;
+    }
+    function refreshStatus() {
+        var f = statusField(); if (!f) return;
+        var cs = window.KlilCatalogSync, id = curId(), title = document.getElementById('mgrFormTitle');
+        var editing = !!id && title && /^✏️/.test(title.textContent.trim());
+        var ok = editing && cs && cs.setActive && cs.isInactive && (!cs.canManage || cs.canManage());
+        f.style.display = ok ? '' : 'none';
+        if (ok) { var sel = f.querySelector('select'); sel.value = cs.isInactive(id) ? '0' : '1'; sel.style.color = sel.value === '1' ? '#15803d' : '#b45309'; }
+    }
+    async function onStatus(e) {
+        var sel = e.target, cs = window.KlilCatalogSync, id = curId(); if (!cs || !id) return;
+        var active = sel.value === '1';
+        var no = window.klilProfileNo ? window.klilProfileNo(id) : id, desc = (document.getElementById('mgrFieldDesc') || {}).value || '';
+        var name = no + (desc ? ' · ' + desc : '');
+        var q = active ? 'להחזיר את הפרופיל ' + name + ' לפעיל? הוא יחזור להופיע ללקוחות ובהזמנות חדשות.'
+            : 'לסמן את הפרופיל ' + name + ' כלא פעיל?\nהוא ייעלם מהלקוחות ולא יוצע בהצעות ובהזמנות חדשות.\nהוא נשאר בהזמנות קיימות, בהזמנות רכש ובמלאי.';
+        if (!window.confirm(q)) { refreshStatus(); return; }
+        sel.disabled = true;
+        try { await cs.setActive(id, active); } finally { sel.disabled = false; refreshStatus(); }
+    }
+    var obsOn = false;
+    function watchTitle() {
+        var t = document.getElementById('mgrFormTitle'); if (!t || obsOn) return;
+        obsOn = true; new MutationObserver(function () { setTimeout(refreshStatus, 50); }).observe(t, { childList: true, characterData: true, subtree: true });
+        refreshStatus();
+    }
     // שדות שנוספים אחר כך (תחום/סדרה נוספים ליד הקטגוריה) נכנסים לבד לקבוצת הפרטים, כי הם נוספים ליד שדה שכבר שם
-    var tries = 0, t = setInterval(function () { if (lay() || ++tries > 240) clearInterval(t); }, 500);
-    window.KlilFormLayout = { lay: lay };
+    var tries = 0, t = setInterval(function () { if (lay()) { watchTitle(); clearInterval(t); } else if (++tries > 240) clearInterval(t); }, 500);
+    window.KlilFormLayout = { lay: lay, refreshStatus: refreshStatus };
 })();
