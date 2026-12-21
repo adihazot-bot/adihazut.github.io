@@ -1022,7 +1022,7 @@
             '#klilPurDlg .po-tots{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:8px 0}',
             '#klilPurDlg .po-tots .tot-box{display:flex;justify-content:space-between;gap:12px;width:250px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px;background:#fff}',
             '#klilPurDlg .po-tots .tot-box.grand{background:#002060;color:#fff;border-color:#002060}',
-            '#klilPurBld{position:fixed;inset:0;z-index:1000008;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px}#klilPurBld .box{background:#f8fafc;border-radius:12px;max-width:1100px;width:100%;max-height:94vh;overflow:auto;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}#klilPurDlg{position:fixed;inset:0;z-index:1000006;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px}',
+            '#klilPurBld{position:fixed;inset:0;z-index:1000008;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px}#klilPurBld .box{background:#f8fafc;border-radius:12px;max-width:1100px;width:100%;max-height:94vh;overflow:auto;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}#klilPurDlg{position:fixed;inset:0;z-index:1000006;background:rgba(15,23,42,.6);display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px 14px}',
             '#klilPurDlg .box{background:#f8fafc;border-radius:12px;max-width:980px;width:100%;max-height:92vh;overflow:auto;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
             '#klilPurDlg h3{margin:0 0 10px;color:#002060}',
             '#klilOrderPurchase{margin-top:12px}'
@@ -1358,9 +1358,14 @@
         }
         var k = st.dlg.kind;
         var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : shipHtml();
+        // 21.12 (יורם: "החלון קופץ"): לא לצייר מחדש כשאין שינוי, ולשמור את מקום הגלילה בחלון
+        var html = '<div class="box klil-pur">' + inner + '</div>';
+        if (el.__html === html) return;
+        var oldBox = el.querySelector('.box'), y = oldBox ? oldBox.scrollTop : 0, sameDlg = el.__dlg === st.dlg;
         var focusId = document.activeElement && document.activeElement.id;
-        el.innerHTML = '<div class="box klil-pur">' + inner + '</div>';
-        if (focusId) { var f = document.getElementById(focusId); if (f) try { f.focus(); } catch (e) {} }
+        el.innerHTML = html; el.__html = html; el.__dlg = st.dlg;
+        var nb = el.querySelector('.box'); if (nb && sameDlg) nb.scrollTop = y;
+        if (focusId) { var f = document.getElementById(focusId); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }
     }
     function busyBtns(saveLabel, saveFn, cls) {
         var b = st.busy ? ' disabled' : '';
