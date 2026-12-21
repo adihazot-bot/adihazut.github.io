@@ -1839,6 +1839,8 @@
         },
         importCatalog: function () { return catalog(); },
         importSku: function () { if (!st.sku.loaded) loadSku(); return st.sku.rows.slice(); },
+        // 21.12: לחכות שקודי הספקים ייטענו לפני שמתאימים קובץ, אחרת קוד ספק נראה "לא זוהה"
+        importSkuReady: async function () { for (var i = 0; i < 40 && !st.sku.loaded; i++) { if (!st.sku.loading) loadSku(); await new Promise(function (r) { setTimeout(r, 250); }); } return st.sku.loaded; },
         importApply: function (lines) {
             var d = st.dlg; if (!d || d.kind !== 'po' || d.locked) return null;
             var added = 0, merged = 0;
