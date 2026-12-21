@@ -1353,9 +1353,18 @@
         st.bld = null; renderBuilder();
     }
 
+    // 21.12 (יורם: התאריך נשמר כהיום, מחיקת ההובלה לא נשמרה): לא מציירים את החלון מחדש בזמן שהעכבר לחוץ,
+    // כדי שלחיצה על "שמור" אחרי עריכת שדה לא תלך לאיבוד. מציירים מיד כשהעכבר משתחרר.
+    if (!window.__klilPurPtr) {
+        window.__klilPurPtr = true;
+        document.addEventListener('pointerdown', function () { st.ptrDown = true; }, true);
+        var up = function () { st.ptrDown = false; if (st.pendingRender) { st.pendingRender = false; setTimeout(renderDlg, 0); } };
+        document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
+    }
     function renderDlg() {
         var el = document.getElementById('klilPurDlg');
-        if (!st.dlg) { if (el) el.remove(); return; }
+        if (!st.dlg) { st.pendingRender = false; if (el) el.remove(); return; }
+        if (st.ptrDown && el && el.__dlg === st.dlg) { st.pendingRender = true; return; }
         injectCss();
         if (!el) {
             el = document.createElement('div'); el.id = 'klilPurDlg';
@@ -1589,6 +1598,11 @@
         var parts = path.split('.'), obj = d[parts[0]];
         if (!obj) return;
         obj[parts[1]] = v;
+        // תאריך: בלוח השנה כל שינוי של יום/חודש/שנה שולח שינוי. ציור מחדש סגר את לוח השנה ועצר את ההקלדה באמצע, לכן רק מעדכנים את הסימון
+        if (d.kind === 'po' && parts[1] === 'expected_date') {
+            try { document.querySelectorAll('#klilPurDlg input[type="date"]').forEach(function (i) { var l = i.closest('label'), r = l && l.querySelector('.req-star'); if (l) l.classList.toggle('req-miss-lbl', !v); if (r) r.classList.toggle('req-miss', !v); }); } catch (e) {}
+            return;
+        }
         if (d.kind === 'po' && parts[1] === 'supplier_id') {
             var s = supplierById(v);
             if (s && !d.locked) { d.p.po_type = s.origin; d.p.currency = s.origin === 'local' ? 'ILS' : 'USD'; }
