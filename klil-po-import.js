@@ -195,7 +195,7 @@
             return h;
         };
         var ok = st.lines.filter(function (l) { return l.on && l.itemId && l.qty > 0; }).length;
-        var h = '<div class="box"><h3>📥 ייבוא הזמנה מקובץ · ' + esc(st.fileName) + '</h3>';
+        var h = '<div class="box"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPoImport.close()">✕</button><h3>📥 ייבוא הזמנה מקובץ · ' + esc(st.fileName) + '</h3>';
         if (st.ocr) h += '<div class="warn">הקובץ סרוק, הטקסט זוהה מתמונה. כדאי לעבור על כל שורה: זיהוי כזה טועה לפעמים במספרים.</div>';
         h += '<div class="maps">' + ROLES.map(function (r) { return '<label>' + r[1] + ' <select onchange="KlilPoImport.map(\'' + r[0] + '\',this.value)">' + colOpt(r[0]) + '</select></label>'; }).join('') +
             '<label>שורת כותרת <input type="number" min="0" value="' + (st.map.header + 1) + '" style="width:60px" onchange="KlilPoImport.map(\'header\',this.value)"></label>' +
@@ -222,7 +222,8 @@
         var s = document.createElement('style'); s.id = 'klilPoImpCss';
         s.textContent = '#klilPoImp{position:fixed;inset:0;z-index:1000010;background:rgba(15,23,42,.6);display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px;direction:rtl;font-family:inherit}' +
             '#klilPoImp .box{background:#f8fafc;border-radius:12px;max-width:1100px;width:100%;max-height:90vh;display:flex;flex-direction:column;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}' +
-            '#klilPoImp h3{margin:0 0 8px;color:#002060}#klilPoImp .maps{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0;font-size:.85rem}' +
+            '#klilPoImp .box{position:relative}#klilPoImp .dlg-x{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:18px;line-height:1;cursor:pointer;padding:0}#klilPoImp .dlg-x:hover{background:#fee2e2;color:#b91c1c}' +
+            '#klilPoImp h3{margin:0 0 8px;color:#002060;padding-left:44px}#klilPoImp .maps{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0;font-size:.85rem}' +
             '#klilPoImp .tbl{overflow:auto;flex:1;border:1px solid #cbd5e1;border-radius:8px;background:#fff;margin-top:6px}#klilPoImp table{width:100%;border-collapse:collapse;font-size:.85rem}' +
             '#klilPoImp th{background:#002060;color:#fff;padding:6px;position:sticky;top:0}#klilPoImp td{border-bottom:1px solid #e2e8f0;padding:4px 6px}' +
             '#klilPoImp .sum{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0;font-weight:bold;font-size:.88rem}#klilPoImp .sum span{padding:4px 10px;border-radius:999px;background:#e2e8f0}#klilPoImp .sum .ok{background:#dcfce7;color:#166534}#klilPoImp .sum .ov{background:#dbeafe;color:#1e3a8a}#klilPoImp .sum .sh{background:#ffedd5;color:#9a3412}#klilPoImp .sum .bad{background:#fee2e2;color:#991b1b}' +
@@ -334,7 +335,7 @@
             else if (r.qty > left) { nOver++; if (!(left > 0)) nDoneOver++; }
             else nShort++;
         });
-        var h = '<div class="box"><h3>📄 השוואה לקובץ הספק · ' + esc(st.ctx.poNumber) + ' · ' + esc(st.fileName) + '</h3>';
+        var h = '<div class="box"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPoImport.close()">✕</button><h3>📄 השוואה לקובץ הספק · ' + esc(st.ctx.poNumber) + ' · ' + esc(st.fileName) + '</h3>';
         if (st.ocr) h += '<div class="warn">הקובץ סרוק, הטקסט זוהה מתמונה. כדאי לבדוק כל מספר: זיהוי כזה טועה לפעמים.</div>';
         h += '<div class="maps">' + ROLES.map(function (r) { return '<label>' + r[1] + ' <select onchange="KlilPoImport.map(\'' + r[0] + '\',this.value)">' + colOpt(r[0]) + '</select></label>'; }).join('') +
             '<label>שורת כותרת <input type="number" min="0" value="' + (st.map.header + 1) + '" style="width:60px" onchange="KlilPoImport.map(\'header\',this.value)"></label>' +
@@ -471,7 +472,7 @@
             return h;
         };
         var supOpts = st.ctx.suppliers.filter(function (x) { return st.ctx.pos.some(function (p) { return p.supplierId === x.id; }); });
-        var h = '<div class="box"><h3>📦 קליטת קונטיינר · ' + esc(st.fileName) + '</h3>';
+        var h = '<div class="box"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPoImport.close()">✕</button><h3>📦 קליטת קונטיינר · ' + esc(st.fileName) + '</h3>';
         if (st.ocr) h += '<div class="warn">הקובץ סרוק, הטקסט זוהה מתמונה. כדאי לבדוק כל מספר: זיהוי כזה טועה לפעמים.</div>';
         h += '<div class="maps"><label>ספק <select onchange="KlilPoImport.contSup(this.value)">' + supOpts.map(function (x) { return '<option value="' + x.id + '"' + (x.id === Number(st.sup) ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
             '<label>מספר קונטיינר <input type="text" maxlength="40" style="width:150px;direction:ltr" value="' + esc(st.container || '') + '" onchange="KlilPoImport.contNo(this.value)"></label>' +
