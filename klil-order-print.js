@@ -151,7 +151,7 @@
             (ord.orderNotes ? '<span class="mut">הערות:</span> ' + esc(ord.orderNotes) + '<br>' : '') +
             '<br><span class="mut">פריטים: <b>' + items.length + '</b> | מוטות: <b>' + tq + '</b> | משקל: <b>' + kg(tw) + '</b></span></div>' +
             '<table class="sum"><tr><th colspan="2">סיכום לתשלום</th></tr><tr><td>סה"כ לפני מע"מ</td><td>' + money(fin.subtotal) + '</td></tr>' + (function () { var d = num(ord.discountAmount != null ? ord.discountAmount : fin.discount); return d > 0 ? '<tr><td>הנחה</td><td>-' + money(d) + '</td></tr>' : ''; })() + '' +
-            '<tr><td>מע"מ ' + esc(fin.vatRatePct) + '%</td><td>' + money(fin.vatAmount) + '</td></tr><tr class="grand"><td>סה"כ כולל מע"מ</td><td>' + money(fin.totalWithVat) + '</td></tr></table></div>' +
+            '<tr><td>מע"מ ' + esc(fin.vatRatePct) + '%</td><td>' + money(fin.vatAmount) + '</td></tr><tr class="grand"><td>סה"כ כולל מע"מ</td><td>' + money(fin.totalWithVat) + '</td></tr></table><div class="mut" style="font-size:11px;margin-top:4px;">המחיר משוער לפי משקל תאורטי, החיוב הסופי לפי משקל בפועל.</div></div>' +
             '<div class="sign">בברכה,<br><b>' + esc(CO.name) + '</b></div><div class="gold thin"></div><div class="foot">הופק באמצעות ' + (window.klilScoreLogo ? window.klilScoreLogo(16, { valign: 'baseline' }) : 'SCORE') + '</div></body></html>';
     }
 

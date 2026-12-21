@@ -7476,6 +7476,7 @@ function updateCartAndFooterFinancialSummary() {
                     <span>סה״כ לתשלום כולל מע״מ:</span>
                     <span>${formatIlsMoney(totals.totalWithVat)}</span>
                 </div>
+                <div class="klil-price-note" style="color:#667781; font-size:0.8rem; margin-top:4px; text-align:center;">המחיר משוער לפי משקל תאורטי, החיוב הסופי לפי משקל בפועל.</div>
             `;
         }
     }
@@ -8550,6 +8551,7 @@ function renderLargeOrderViewEditModal() {
                     סה״כ: <b>${totU} יח'</b> | <b>${totW.toFixed(2)} ק״ג</b>` +
                     (fin.totalWithVat > 0 ? ` | לפני מע״מ: <b>${formatIlsMoney(fin.subtotal)}</b> | כולל מע״מ: <b style="color:#002060;">${formatIlsMoney(fin.totalWithVat)}</b>` : '') + `
                 </div>
+                ${fin.totalWithVat > 0 ? '<div class="klil-price-note" style="color:#667781; font-size:0.8rem; margin-top:4px; text-align:center;">המחיר משוער לפי משקל תאורטי, החיוב הסופי לפי משקל בפועל.</div>' : ''}
             </div>
             <div style="padding:12px 20px; background:#f1f5f9; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -9292,7 +9294,7 @@ function renderOrderFormWithQrIntoModal(ord) {
                     <span>${formatIlsMoney(finTotals.totalWithVat)}</span>
                 </div>
             </div>
-            <div style="color:#667781; font-size:0.85rem; margin-top:8px; text-align:right;">המשקל בהזמנה תיאורטי. החיוב לפי משקל בפועל בעת האספקה.</div>
+            <div style="color:#667781; font-size:0.85rem; margin-top:8px; text-align:right;">המחיר משוער לפי משקל תאורטי, החיוב הסופי לפי משקל בפועל.</div>
         `;
     }
 
