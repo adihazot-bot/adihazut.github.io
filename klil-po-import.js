@@ -120,8 +120,10 @@
         if (ix.byCat[k]) return { c: ix.byCat[k], how: 'מק״ט קליל' };
         return null;
     }
+    // 21.12: עמודות שנשמרו לספק משמשות רק לקובץ עם אותה שורת כותרת. קובץ במבנה אחר מנוחש מחדש
+    function sigOf(rows, h) { return h >= 0 && rows[h] ? norm(rows[h].join('|')) : ''; }
     function guessMap(rows, ix, saved) {
-        if (saved && saved.code != null) return saved;
+        if (saved && saved.code != null && saved.sig != null && saved.sig === sigOf(rows, saved.header)) return saved;
         var width = rows.reduce(function (a, r) { return Math.max(a, r.length); }, 0), m = { header: -1 };
         // שורת כותרת: הראשונה מבין 15 שיש בה מילה של מק"ט וגם של כמות
         for (var h = 0; h < Math.min(rows.length, 15); h++) {
@@ -136,6 +138,10 @@
             if (i < 0) i = hdr.findIndex(function (c, j) { return free(j) && okCell(c) && HINTS[role].test(c); });
             if (i >= 0) m[role] = i;
         });
+        if (m.header >= 0) { // קוד קליל קודם לקוד הספק כשיש את שניהם
+            var kc = rows[m.header].findIndex(function (c) { return /(קוד קליל|מק["״']?ט קליל|klil)/i.test(String(c)); });
+            if (kc >= 0 && !Object.keys(m).some(function (k) { return k !== 'header' && k !== 'code' && m[k] === kc; })) m.code = kc;
+        }
         if (m.header >= 0 && m.price != null && /(ק["״]?ג|kg)/i.test(rows[m.header][m.price])) m.ptypeGuess = 'kg';
         if (m.code == null) { // לפי התוכן: העמודה עם הכי הרבה התאמות לקטלוג
             var best = -1, bestN = 0;
@@ -516,8 +522,8 @@
         if (unk.length) h += '<h4>מק״טים שלא זוהו</h4><table><tbody>' + unk.map(function (a) { return '<tr><td>' + esc(a.l.raw) + '</td><td><select onchange="KlilPoImport.line(' + a.li + ',\'itemId\',this.value)">' + catOptions('') + '</select></td><td>' + fmtN(a.l.qty) + '</td></tr>'; }).join('') + '</tbody></table>';
         h += '</div><div class="muted" style="margin-top:6px">הקליטה נשמרת לכל הזמנה בנפרד, לפי הכללים שלה. שורות שלא שויכו לא נקלטות.</div>' +
             '<div class="muted" style="margin-top:4px">🚢 "סמן בים": הפקינג ליסט הגיע לפני הסחורה. השורות משויכות להזמנות ולקונטיינר ונראות בלשונית "בדרך", בלי להיכנס למלאי. בהגעה קולטים את אותו קונטיינר כרגיל.</div>' +
-            '<div class="bar"><button class="go" onclick="KlilPoImport.contSave()"' + (order.length && !st.busy ? '' : ' disabled') + '>✅ קלוט ' + order.length + ' הזמנות</button>' +
-            '<button onclick="KlilPoImport.contSea()" style="background:#1e3a8a;color:#fff;border-color:#1e3a8a"' + (order.length && !st.busy ? '' : ' disabled') + '>🚢 סמן בים (לא נכנס למלאי)</button><button onclick="KlilPoImport.close()">סגור</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div></div>';
+            '<div class="bar"><button onclick="KlilPoImport.contSea()" style="background:#1e3a8a;color:#fff;border-color:#1e3a8a"' + (order.length && !st.busy ? '' : ' disabled') + '>🚢 סמן בים (לא נכנס למלאי)</button>' +
+            '<button class="go" style="margin-inline-start:28px" onclick="KlilPoImport.contSave()"' + (order.length && !st.busy ? '' : ' disabled') + '>✅ קלוט למלאי ' + order.length + ' הזמנות</button><button onclick="KlilPoImport.close()">סגור</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div></div>';
         var box = el.querySelector('.tbl'), y = box ? box.scrollTop : 0;
         el.innerHTML = h;
         var nb = el.querySelector('.tbl'); if (nb) nb.scrollTop = y;
@@ -588,7 +594,7 @@
             var missOver = [];
             order.forEach(function (k) { var g = byPo[k]; if (g.p.forStock) return; Object.keys(g.lines).forEach(function (i) { var L = g.lines[i]; if (L.qty > L.it.left && !st.over[k + '|' + i]) missOver.push(k + ' ' + L.it.cat); }); });
             if (missOver.length) { toast('צריך לבחור לכל עודף: למלאי פנוי או להזמנת הלקוח. ' + missOver.join(', '), 'error'); return; }
-            var msg = 'לקלוט את הקונטיינר' + (st.container ? ' ' + st.container : '') + ' ל־' + order.length + ' הזמנות רכש?\n' + order.map(function (k) { var t = 0; Object.keys(byPo[k].lines).forEach(function (i) { t += byPo[k].lines[i].qty; }); return k + ': ' + t + ' מוטות'; }).join('\n') +
+            var msg = '⚠️ קליטה מכניסה את הסחורה למלאי עכשיו.\nאם הסחורה עוד בים, לחץ ביטול ואז "סמן בים".\n\nלקלוט למלאי את הקונטיינר' + (st.container ? ' ' + st.container : '') + ' ל־' + order.length + ' הזמנות רכש?\n' + order.map(function (k) { var t = 0; Object.keys(byPo[k].lines).forEach(function (i) { t += byPo[k].lines[i].qty; }); return k + ': ' + t + ' מוטות'; }).join('\n') +
                 (st._need ? '\n\n' + st._need + ' שורות בלי הזמנה לא ייקלטו.' : '');
             if (!window.confirm(msg)) return;
             st.busy = true; render();
@@ -601,7 +607,7 @@
                 var r = await window.KlilPurchase.receiveLines(k, lines);
                 if (r && r.ok) done.push(k + ' (' + (r.status || 'נקלט') + ')'); else failed.push(k + ': ' + ((r && (r.detail || r.reason)) || 'שגיאה'));
             }
-            var maps = savedMaps(); maps[st.mapKey] = Object.assign({}, st.map); try { localStorage.setItem(MAP_KEY, JSON.stringify(maps)); } catch (e) {}
+            var maps = savedMaps(); maps[st.mapKey] = Object.assign({}, st.map, { sig: sigOf(st.rows, st.map.header) }); try { localStorage.setItem(MAP_KEY, JSON.stringify(maps)); } catch (e) {}
             st = null; render();
             try { await window.KlilPurchase.refresh(); } catch (e) {}
             toast((done.length ? 'נקלטו: ' + done.join(', ') : 'שום הזמנה לא נקלטה') + (failed.length ? '. לא נקלטו: ' + failed.join('; ') : ''), failed.length ? 'error' : 'success');
@@ -632,7 +638,7 @@
             var conts = {}; st.rows.slice(0, 400).forEach(function (r) { r.forEach(function (cell) { String(cell || '').toUpperCase().replace(/\b([A-Z]{4})\s?(\d{6})\s?(\d)\b/g, function (m0, a1, a2, a3) { conts[a1 + a2 + a3] = 1; return m0; }); }); });
             var cl = Object.keys(conts);
             if (!window.KlilPurchase.recvApply(by, null, cl.length === 1 ? cl[0] : '')) { toast('חלון הקליטה נסגר. הכמויות לא נכנסו.', 'error'); return; }
-            var maps = savedMaps(); maps[st.mapKey] = Object.assign({}, st.map); try { localStorage.setItem(MAP_KEY, JSON.stringify(maps)); } catch (e) {}
+            var maps = savedMaps(); maps[st.mapKey] = Object.assign({}, st.map, { sig: sigOf(st.rows, st.map.header) }); try { localStorage.setItem(MAP_KEY, JSON.stringify(maps)); } catch (e) {}
             var left = c.extra.length + c.unknown.length + c.ambig.length;
             st = null; render();
             toast('הכמויות מהקובץ נכנסו לקליטה' + (left ? '. ' + left + ' שורות מהקובץ לא נכנסו (לא בהזמנה, לא זוהו או לא נבחרה שורה)' : '') + '. בודקים ולוחצים "קלוט".', 'success');
@@ -643,7 +649,7 @@
                 .map(function (l) { return { itemId: l.itemId, qty: l.qty, length: l.length, color: l.color, price: l.price, ptype: st.ptype }; });
             var res = window.KlilPurchase.importApply(pick);
             if (!res) { toast('חלון הזמנת הרכש נסגר או ננעל. השורות לא נוספו.', 'error'); return; }
-            var maps = savedMaps(); maps[st.mapKey || st.sup] = Object.assign({}, st.map, { ptype: st.ptype }); try { localStorage.setItem(MAP_KEY, JSON.stringify(maps)); } catch (e) {}
+            var maps = savedMaps(); maps[st.mapKey || st.sup] = Object.assign({}, st.map, { ptype: st.ptype, sig: sigOf(st.rows, st.map.header) }); try { localStorage.setItem(MAP_KEY, JSON.stringify(maps)); } catch (e) {}
             var skipped = st.lines.length - pick.length;
             st = null; render();
             toast('נוספו ' + res.added + ' שורות' + (res.merged ? ', ו-' + res.merged + ' שורות קיימות קיבלו כמות' : '') + (skipped ? '. ' + skipped + ' שורות לא נכנסו' : '') + '. בודקים ושומרים את הזמנת הרכש כרגיל.', 'success');
