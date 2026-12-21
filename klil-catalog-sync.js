@@ -110,7 +110,7 @@
             if (Array.isArray(r.locked) && r.locked.length) {
                 r.locked.forEach(function (x) { lockedSet[String(x.id)] = 1; });
                 var names = r.locked.map(function (x) { return '#' + x.id + (x.desc ? ' ' + x.desc : ''); }).join(', ');
-                toast('🔒 השינוי בפרופיל ' + names + ' לא נשמר: הפרופיל מופיע בהצעת מחיר או בהזמנה, ולכן אי אפשר למחוק אותו או לשנות מספר, מק״ט, משקל או מידות. אפשר לסמן אותו כלא פעיל ולפתוח פרופיל חדש במקומו.', 'error');
+                toast('🔒 השינוי בפרופיל ' + names + ' לא נשמר: הפרופיל מופיע בהצעת מחיר, בהזמנה או בהזמנת רכש, ולכן אי אפשר למחוק אותו או לשנות מספר, מק״ט, משקל או מידות. אפשר לסמן אותו כלא פעיל ולפתוח פרופיל חדש במקומו.', 'error');
             }
             return true;
         }
@@ -375,7 +375,7 @@
     }
 
 
-    // ---------- נעילת פרופיל שמופיע בהצעה או בהזמנה, וסימון "לא פעיל" ----------
+    // ---------- נעילת פרופיל שמופיע בהצעה, בהזמנה או בהזמנת רכש, וסימון "לא פעיל" ----------
     // השרת חוסם מחיקה ושינוי של מספר, מק״ט, משקל ומידות. כאן רק מראים את זה בממשק.
     var lockedSet = {};
     async function loadLocked() {
@@ -429,7 +429,7 @@
                 var tags = document.createElement('div');
                 tags.className = 'klil-lock-tags';
                 tags.innerHTML = (off ? '<span class="klil-lock-tag off">⏸️ לא פעיל: לא מוצע בהזמנות חדשות</span>' : '') +
-                    (locked ? '<span class="klil-lock-tag">🔒 מופיע בהצעה או בהזמנה: מספר, מק״ט, משקל ומידות נעולים</span>' : '');
+                    (locked ? '<span class="klil-lock-tag">🔒 מופיע בהצעה, בהזמנה או בהזמנת רכש: מספר, מק״ט, משקל ומידות נעולים</span>' : '');
                 info.appendChild(tags);
             }
             var act = r.querySelector('.mgr-item-actions');
@@ -470,7 +470,7 @@
         LOCK_FIELDS.forEach(function (fid) {
             var el = document.getElementById(fid);
             if (!el) return;
-            if (locked) { el.disabled = true; el.title = 'נעול: הפרופיל מופיע בהצעה או בהזמנה'; }
+            if (locked) { el.disabled = true; el.title = 'נעול: הפרופיל מופיע בהצעה, בהזמנה או בהזמנת רכש'; }
             else if (el.title.indexOf('נעול') === 0) { el.disabled = false; el.title = ''; }
         });
         var note = document.getElementById('klilLockNote');
@@ -483,7 +483,7 @@
             note.id = 'klilLockNote';
             anchor.parentNode.insertBefore(note, anchor);
         }
-        note.textContent = '🔒 הפרופיל מופיע בהצעת מחיר או בהזמנה. מספר, מק״ט, משקל ומידות נעולים. אפשר לשנות קטגוריה ותמונה. אם יש טעות: סמן אותו כלא פעיל ופתח פרופיל חדש.';
+        note.textContent = '🔒 הפרופיל מופיע בהצעת מחיר, בהזמנה או בהזמנת רכש. מספר, מק״ט, משקל ומידות נעולים. אפשר לשנות קטגוריה ותמונה. אם יש טעות: סמן אותו כלא פעיל ופתח פרופיל חדש.';
     }
     function wrapLockUi() {
         if (typeof window.renderMgrProfileList === 'function' && !window.renderMgrProfileList.__klilLock) {
@@ -518,7 +518,7 @@
             var wd = function (row) {
                 var id = row && row.dataset ? String(row.dataset.id || '') : '';
                 if (id && isLocked(id)) {
-                    toast('🔒 אי אפשר למחוק את פרופיל ' + rowName(id) + ': הוא מופיע בהצעת מחיר או בהזמנה. אפשר לסמן אותו כלא פעיל.', 'error');
+                    toast('🔒 אי אפשר למחוק את פרופיל ' + rowName(id) + ': הוא מופיע בהצעת מחיר, בהזמנה או בהזמנת רכש. אפשר לסמן אותו כלא פעיל.', 'error');
                     return false;
                 }
                 return origDel.apply(this, arguments);
