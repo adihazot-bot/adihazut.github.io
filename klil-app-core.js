@@ -8400,6 +8400,11 @@ function updateLargeOrderDraftItem(idx, field, val) {
         delete it.lineSubtotal;
     } else if (field === 'note') {
         it.note = String(val || '');
+    } else if (field === 'price') {
+        if (!isAdminAuthenticated || !klilOrderUnhandledStatus(_largeOrderEditDraft.status)) return;
+        const pv = parseFloat(val);
+        if (!isNaN(pv) && pv > 0) it.customUnitPrice = Number(pv.toFixed(2));
+        else delete it.customUnitPrice;
     }
 
     let unitWeight6m = 0;
@@ -8450,12 +8455,20 @@ function removeLargeOrderDraftItem(idx) {
 }
 window.removeLargeOrderDraftItem = removeLargeOrderDraftItem;
 
+function klilOrderUnhandledStatus(st) {
+    const s = String(st == null ? '' : st).trim();
+    return s === '' || s === 'חדשה' || s.includes('לא טופל') || s.includes('התקבלה') || s.includes('עודכנה');
+}
+window.klilOrderUnhandledStatus = klilOrderUnhandledStatus;
+
 function renderLargeOrderViewEditModal() {
     const ov = document.getElementById('largeOrderViewEditOverlay');
     if (!ov || !_largeOrderEditDraft) return;
     const o = _largeOrderEditDraft;
     const locked = isOrderLockedForCustomerEdit(o) && !isAdminAuthenticated;
     const meta = getStageMeta(o.status);
+    // 21.12 (יורם): מחיר לשורה, מנהל בלבד, רק כשההזמנה לא טופלה. השרת נועל גם הוא
+    const priceEditable = !!isAdminAuthenticated && klilOrderUnhandledStatus(o.status);
     const pricingCust = getPricingCustomerForActiveOrder(o.customerUsername);
 
     let totU = 0, totW = 0;
@@ -8489,6 +8502,9 @@ function renderLargeOrderViewEditModal() {
                     ${locked ? escapeXml(it.color || 'לבן') : `<input type="text" value="${escapeXml(it.color || 'לבן')}" oninput="updateLargeOrderDraftItem(${idx}, 'color', this.value)" style="width:115px; padding:5px; border:1px solid #94a3b8; border-radius:6px; text-align:center;">`}
                 </td>
                 <td style="padding:8px; text-align:center;"><span id="largeOrdCode_${idx}" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; border-radius:5px; padding:2px 7px; font-weight:bold; font-size:0.82rem;">${escapeXml(pInfo.codeKey)}</span></td>
+                <td style="padding:6px; text-align:center; white-space:nowrap;">${priceEditable
+                    ? `<input type="number" min="0" step="0.01" value="${Number(it.customUnitPrice) > 0 ? Number(it.customUnitPrice) : ''}" placeholder="${Number(pInfo.unitPrice || 0).toFixed(2)}" title="מחיר ידני לשורה. ריק = לפי המחירון" oninput="updateLargeOrderDraftItem(${idx}, 'price', this.value)" style="width:78px; padding:5px; border:1px solid #f59e0b; border-radius:6px; text-align:center;"><div style="font-size:0.7rem; color:#64748b;">${escapeXml(pInfo.unitLabel || '')}${Number(it.customUnitPrice) > 0 ? ' · ידני' : ''}</div>`
+                    : (Number(pInfo.unitPrice) > 0 ? `${formatIlsMoney(pInfo.unitPrice)}<div style="font-size:0.7rem; color:#64748b;">${escapeXml(pInfo.unitLabel || '')}</div>` : '-')}</td>
                 <td id="largeOrdWt_${idx}" style="padding:8px; text-align:center;">${Number(it.weight || 0).toFixed(2)} ק״ג</td>
                 <td id="largeOrdSub_${idx}" style="padding:8px; text-align:center; font-weight:bold; color:#002060;">${pInfo.lineSubtotal > 0 ? formatIlsMoney(pInfo.lineSubtotal) : '-'}</td>
                 <td style="padding:8px;">
@@ -8538,6 +8554,7 @@ function renderLargeOrderViewEditModal() {
                                 <th style="padding:9px;">אורך (מ')</th>
                                 <th style="padding:9px;">צבע</th>
                                 <th style="padding:9px;">קוד מחיר</th>
+                                <th style="padding:9px;">${priceEditable ? 'מחיר (ניתן לשינוי)' : 'מחיר'}</th>
                                 <th style="padding:9px;">משקל</th>
                                 <th style="padding:9px;">סה״כ שורה</th>
                                 <th style="padding:9px;">הערה</th>
@@ -8629,6 +8646,9 @@ async function saveLargeOrderViewEditModal() {
                 items: existing.items,
                 total_units: existing.totalUnits,
                 total_weight: existing.totalWeight,
+                subtotal_before_vat: existing.subtotalBeforeVat,
+                vat_amount: existing.vatAmount,
+                total_with_vat: existing.totalWithVat,
                 revision: existing.revision,
                 updated_at: new Date().toISOString()
             }) : null);
