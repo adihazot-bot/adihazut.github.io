@@ -1697,11 +1697,12 @@
             var d = st.dlg; if (!d || d.kind !== 'recv') return null;
             var po = poByNumber(d.no); if (!po) return null;
             var got = receivedPerLine(po);
-            return { poNumber: po.po_number, supplierId: po.supplier_id ? Number(po.supplier_id) : null, supplierName: po.supplier_name || '',
+            return { currency: po.currency || 'ILS', poNumber: po.po_number, supplierId: po.supplier_id ? Number(po.supplier_id) : null, supplierName: po.supplier_name || '',
                 items: (po.items || []).map(function (it, i) {
                     var skr = skuFor(po.supplier_id, it);
                     return { i: i, itemId: String(it.itemId), cat: it.cat || '', desc: it.desc || '', length: num(it.length) || 6, color: it.color || '',
-                        ordered: num(it.qty), got: num(got[i]), left: Math.max(0, num(it.qty) - num(got[i])), supCode: skr ? skr.supplier_code : '' };
+                        ordered: num(it.qty), got: num(got[i]), left: Math.max(0, num(it.qty) - num(got[i])), supCode: skr ? skr.supplier_code : '',
+                        kgPerBar: num(lineKg({ itemId: it.itemId, qty: 1, length: it.length })), price: linePrice(it) };
                 }) };
         },
         recvApply: function (byLine, totalKg) {

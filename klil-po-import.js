@@ -222,6 +222,9 @@
             '#klilPoImp .tbl{overflow:auto;flex:1;border:1px solid #cbd5e1;border-radius:8px;background:#fff;margin-top:6px}#klilPoImp table{width:100%;border-collapse:collapse;font-size:.85rem}' +
             '#klilPoImp th{background:#002060;color:#fff;padding:6px;position:sticky;top:0}#klilPoImp td{border-bottom:1px solid #e2e8f0;padding:4px 6px}' +
             '#klilPoImp .sum{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0;font-weight:bold;font-size:.88rem}#klilPoImp .sum span{padding:4px 10px;border-radius:999px;background:#e2e8f0}#klilPoImp .sum .ok{background:#dcfce7;color:#166534}#klilPoImp .sum .ov{background:#dbeafe;color:#1e3a8a}#klilPoImp .sum .sh{background:#ffedd5;color:#9a3412}#klilPoImp .sum .bad{background:#fee2e2;color:#991b1b}' +
+            '#klilPoImp .okline{background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:6px 10px;margin:4px 0;font-size:.85rem;color:#166534;font-weight:bold}' +
+            '#klilPoImp .mis{color:#b91c1c;font-weight:bold}#klilPoImp tr.misr td:first-child{box-shadow:inset -4px 0 0 #dc2626}#klilPoImp th .sub{font-weight:normal;font-size:.72rem;opacity:.85}' +
+            '#klilPoImp td.kgbad{color:#b91c1c;font-weight:bold}#klilPoImp td.kgok{color:#166534}#klilPoImp tr.tot td{background:#e2e8f0}' +
             '#klilPoImp tr.okr td{background:#f0fdf4}#klilPoImp tr.ovr td{background:#eff6ff}#klilPoImp tr.shr td{background:#fff7ed}#klilPoImp h4{margin:10px 6px 4px;color:#002060}' +
             '#klilPoImp tr.bad td{background:#fee2e2}#klilPoImp tr.mid td{background:#ffedd5}#klilPoImp select{max-width:330px}' +
             '#klilPoImp .muted{color:#64748b;font-size:.78rem}#klilPoImp .warn{background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:6px 10px;margin:4px 0;font-size:.85rem}' +
@@ -280,7 +283,7 @@
     // ---------- קליטה מקובץ הספק: השוואה לשורות הזמנת הרכש ----------
     function recvCompare() {
         var items = st.ctx.items, hasLen = st.map.length != null;
-        var res = items.map(function (it) { return { it: it, qty: 0, kg: 0, kgAll: true, n: 0 }; });
+        var res = items.map(function (it) { return { it: it, qty: 0, kg: 0, kgAll: true, n: 0, lens: {}, cols: {}, codes: {}, prices: {} }; });
         var extra = [], unknown = [], ambig = [];
         st.lines.forEach(function (l, li) {
             if (!l.on) return;
@@ -289,12 +292,18 @@
             if (l.target != null && l.target !== '') cands = items.filter(function (it) { return it.i === Number(l.target); });
             else {
                 cands = items.filter(function (it) { return it.itemId === String(l.itemId) && (!hasLen || Math.abs(it.length - num(l.length)) < 0.05); });
+                // אורך שונה מההזמנה: משייכים לשורה של אותו פרופיל אם יש רק אחת, ומסמנים את ההפרש באורך
+                if (!cands.length && hasLen) { var same = items.filter(function (it) { return it.itemId === String(l.itemId); }); if (same.length === 1) cands = same; }
                 if (cands.length > 1 && l.color) { var nc = norm(l.color), c2 = cands.filter(function (it) { return norm(it.color) && nc.indexOf(norm(it.color)) >= 0; }); if (c2.length === 1) cands = c2; }
             }
             if (!cands.length) { extra.push(li); return; }
             if (cands.length > 1) { ambig.push(li); return; }
             var r = res[cands[0].i], q = l.qty > 0 ? l.qty : 0;
             r.qty += q; r.n++; if (l.kg > 0) r.kg += l.kg; else if (q > 0) r.kgAll = false;
+            if (hasLen) r.lens[fmtN(l.length, 3)] = 1;
+            if (st.map.color != null) r.cols[String(l.color || '').trim() || '—'] = 1;
+            r.codes[String(l.raw).trim()] = 1;
+            if (st.map.price != null && l.price !== '' && isFinite(num(l.price))) r.prices[num(l.price)] = 1;
         });
         return { res: res, extra: extra, unknown: unknown, ambig: ambig };
     }
@@ -318,19 +327,80 @@
         });
         var h = '<div class="box"><h3>📄 השוואה לקובץ הספק · ' + esc(st.ctx.poNumber) + ' · ' + esc(st.fileName) + '</h3>';
         if (st.ocr) h += '<div class="warn">הקובץ סרוק, הטקסט זוהה מתמונה. כדאי לבדוק כל מספר: זיהוי כזה טועה לפעמים.</div>';
-        h += '<div class="maps">' + ROLES.filter(function (r) { return r[0] !== 'price'; }).map(function (r) { return '<label>' + r[1] + ' <select onchange="KlilPoImport.map(\'' + r[0] + '\',this.value)">' + colOpt(r[0]) + '</select></label>'; }).join('') +
-            '<label>שורת כותרת <input type="number" min="0" value="' + (st.map.header + 1) + '" style="width:60px" onchange="KlilPoImport.map(\'header\',this.value)"></label></div>';
+        h += '<div class="maps">' + ROLES.map(function (r) { return '<label>' + r[1] + ' <select onchange="KlilPoImport.map(\'' + r[0] + '\',this.value)">' + colOpt(r[0]) + '</select></label>'; }).join('') +
+            '<label>שורת כותרת <input type="number" min="0" value="' + (st.map.header + 1) + '" style="width:60px" onchange="KlilPoImport.map(\'header\',this.value)"></label>' +
+            '<label>המחיר בקובץ הוא <select onchange="KlilPoImport.ptype(this.value)"><option value="unit"' + (st.ptype !== 'kg' ? ' selected' : '') + '>למוט</option><option value="kg"' + (st.ptype === 'kg' ? ' selected' : '') + '>לק״ג</option></select></label></div>';
+        // 21.12 (יורם): מספר ההזמנה שכתוב בקובץ מול הזמנת הרכש
+        var poNums = {}; st.rows.slice(0, 400).forEach(function (r) { r.forEach(function (cell) { String(cell || '').replace(/\bP\.?O\.?\s*(?:no\.?|#|:)?\s*[-:]?\s*([A-Z]*\d[\w-]{2,})/gi, function (m0, n) { poNums[String(n).toUpperCase()] = 1; return m0; }); }); });
+        var poList = Object.keys(poNums), mine = norm(st.ctx.poNumber).replace(/^PO-?/, '');
+        var poMatch = poList.some(function (n) { return n.replace(/^PO-?/, '').replace(/^-/, '') === mine; });
+        h += !poList.length ? '<div class="warn">מספר הזמנה: לא נמצא בקובץ. כדאי לוודא שהקובץ שייך ל־' + esc(st.ctx.poNumber) + '.</div>'
+            : poMatch ? '<div class="okline">✓ מספר ההזמנה בקובץ תואם ל־' + esc(st.ctx.poNumber) + '</div>'
+            : '<div class="warn">מספר הזמנה: בקובץ כתוב ' + esc(poList.slice(0, 3).join(', ')) + ', וזו ' + esc(st.ctx.poNumber) + '. כדאי לוודא שזה הקובץ הנכון (ייתכן שזה המספר של הספק).</div>';
         h += '<div class="sum"><span class="ok">✓ תואם: ' + nOk + '</span><span class="ov">▲ עודף: ' + nOver + '</span><span class="sh">▼ חוסר: ' + nShort + '</span>' +
             '<span class="ex">לא בהזמנה: ' + c.extra.length + '</span><span class="bad">לא זוהה: ' + c.unknown.length + '</span>' + (c.ambig.length ? '<span class="bad">צריך לבחור שורה: ' + c.ambig.length + '</span>' : '') + '</div>';
-        h += '<div class="tbl"><table><thead><tr><th>פרופיל</th><th>מק״ט ספק</th><th>אורך</th><th>צבע</th><th>הוזמן</th><th>כבר נקלט</th><th>נותר</th><th>בקובץ</th><th>הפרש</th><th>משקל בקובץ</th></tr></thead><tbody>';
+        // 21.12 (יורם): השוואת משקלים. המשקל המחושב הוא לכמות שבקובץ, כדי שהפרש הכמות לא ייראה כהפרש משקל
+        var hasKg = st.map.weight != null, hasLen = st.map.length != null, tCalc = 0, tFile = 0, kgRows = 0;
+        var pct = function (a, b) { return b > 0 ? (a - b) / b * 100 : 0; };
+        var kgCell = function (file, calc, full) {
+            if (!hasKg) return '<td class="muted">—</td><td class="muted">—</td>';
+            if (!(file > 0)) return '<td>' + (calc > 0 ? fmtN(calc, 1) : '—') + '</td><td class="muted">אין משקל בקובץ</td>';
+            var d = file - calc, p = pct(file, calc), big = Math.abs(p) >= 3;
+            return '<td>' + (calc > 0 ? fmtN(calc, 1) : '—') + '</td><td class="' + (big ? 'kgbad' : 'kgok') + '">' + (calc > 0 ? (d > 0 ? '+' : '') + fmtN(d, 1) + ' ק״ג (' + (p > 0 ? '+' : '') + fmtN(p, 1) + '%)' : '—') + (full ? '' : '<div class="muted">חלק מהשורות בלי משקל</div>') + '</td>';
+        };
+        // משקל מוט לפי האורך שבקובץ, אם הוא שונה מההזמנה
+        var barKg = function (r) { var L = Object.keys(r.lens); var f = L.length === 1 && num(L[0]) > 0 ? num(L[0]) / r.it.length : 1; return num(r.it.kgPerBar) * f; };
+        var priceCell = function (r) {
+            var it = r.it, pp = it.price, kgPer = barKg(r);
+            var poTxt = pp ? fmtN(pp.v, 3) + (pp.kg ? ' לק״ג' : ' למוט') : 'אין מחיר';
+            if (!r.n) return esc(poTxt) + '<div class="muted">—</div>';
+            if (st.map.price == null) return esc(poTxt) + '<div class="muted">לא בקובץ</div>';
+            var fp = Object.keys(r.prices).map(Number);
+            if (!fp.length) return esc(poTxt) + '<div class="muted">לא בקובץ</div>';
+            if (!pp) return 'אין מחיר בהזמנה<div>' + esc(fp.map(function (v) { return fmtN(v, 3); }).join(', ')) + (st.ptype === 'kg' ? ' לק״ג' : ' למוט') + '</div>';
+            // אותה יחידה: אם הקובץ לק"ג וההזמנה למוט (או להפך), ממירים לפי משקל המוט
+            var conv = function (v) { var fk = st.ptype === 'kg'; if (fk === !!pp.kg) return v; if (!(kgPer > 0)) return NaN; return pp.kg ? v / kgPer : v * kgPer; };
+            var vals = fp.map(conv);
+            if (vals.some(function (v) { return !isFinite(v); })) return esc(poTxt) + '<div class="muted">אין משקל לפרופיל, אי אפשר להשוות</div>';
+            var same = vals.every(function (v) { return Math.abs(v - pp.v) < 0.0005 + pp.v * 0.001; });
+            if (same) return '<span class="kgok">✓</span> ' + esc(poTxt);
+            var v0 = vals[0], p = pp.v > 0 ? (v0 - pp.v) / pp.v * 100 : 0;
+            return '<span class="mis">' + esc(poTxt) + ' ≠ ' + esc(vals.map(function (v) { return fmtN(v, 3); }).join(', ')) + '</span><div class="muted">' + (p > 0 ? '+' : '') + fmtN(p, 1) + '%</div>';
+        };
+        if (!hasKg) h += '<div class="warn">בקובץ לא נמצאה עמודת משקל, לכן אין השוואת משקלים. אם יש עמודה כזו, אפשר לבחור אותה למעלה ב"משקל".</div>';
+        h += '<div class="tbl"><table><thead><tr><th>פרופיל</th><th>מק״ט ספק<div class="sub">הזמנה / קובץ</div></th><th>אורך<div class="sub">הזמנה / קובץ</div></th><th>צבע<div class="sub">הזמנה / קובץ</div></th><th>הוזמן</th><th>כבר נקלט</th><th>נותר</th><th>בקובץ</th><th>הפרש</th><th>משקל בקובץ</th><th>משקל מחושב</th><th>הפרש משקל</th><th>מחיר (' + esc(st.ctx.currency) + ')<div class="sub">הזמנה / קובץ</div></th></tr></thead><tbody>';
         c.res.forEach(function (r) {
             var it = r.it, diff = r.qty - it.left, cls = diff === 0 ? 'okr' : diff > 0 ? 'ovr' : 'shr';
+            var calcKg = Math.round(barKg(r) * r.qty * 100) / 100;
+            if (hasKg && r.kg > 0 && calcKg > 0) { tFile += r.kg; tCalc += calcKg; kgRows++; }
             var txt = diff === 0 ? '✓ תואם' : diff > 0 ? '▲ עודף ' + fmtN(diff) : (r.qty ? '▼ חוסר ' + fmtN(-diff) : '▼ לא בקובץ');
             if (diff > 0 && !(it.left > 0)) txt += '<div class="muted">השורה כבר נקלטה במלואה, העודף לא ייכנס לקליטה</div>';
-            h += '<tr class="' + cls + '"><td><b>' + esc(it.cat) + '</b><div class="muted">' + esc(it.desc) + '</div></td><td>' + esc(it.supCode || '—') + '</td><td>' + fmtN(it.length, 2) + ' מ׳</td><td>' + esc(it.color || 'גולמי') + '</td>' +
-                '<td>' + fmtN(it.ordered) + '</td><td>' + fmtN(it.got) + '</td><td>' + fmtN(it.left) + '</td><td><b>' + fmtN(r.qty) + '</b></td><td>' + txt + '</td><td>' + (r.kg > 0 ? fmtN(r.kg, 1) + ' ק״ג' : '—') + '</td></tr>';
+            // 21.12 (יורם): יחידות, מידות, מק״טים, צבע ומשקל, הזמנה מול קובץ
+            var inFile = r.n > 0, pair = function (po, vals, mapped, same) {
+                if (!inFile) return esc(po) + '<div class="muted">—</div>';
+                if (!mapped) return esc(po) + '<div class="muted">לא בקובץ</div>';
+                return same ? '<span class="kgok">✓</span> ' + esc(po) : '<span class="mis">' + esc(po) + ' ≠ ' + esc(vals.join(', ')) + '</span>';
+            };
+            var lens = Object.keys(r.lens), cols = Object.keys(r.cols), codes = Object.keys(r.codes);
+            var lenSame = lens.length === 1 && Math.abs(num(lens[0]) - it.length) < 0.05;
+            var colSame = cols.length === 1 && norm(cols[0] === '—' ? '' : cols[0]) === norm(it.color);
+            var codeSame = codes.every(function (k) { return (it.supCode && norm(k) === norm(it.supCode)) || norm(k) === norm(it.cat); });
+            if (inFile && ((hasLen && !lenSame) || (st.map.color != null && !colSame) || !codeSame || /class="mis"/.test(priceCell(r)))) cls += ' misr';
+            h += '<tr class="' + cls + '"><td><b>' + esc(it.cat) + '</b><div class="muted">' + esc(it.desc) + '</div></td>' +
+                '<td>' + pair(it.supCode || it.cat, codes, true, codeSame) + '</td>' +
+                '<td>' + pair(fmtN(it.length, 2) + ' מ׳', lens.map(function (x) { return x + ' מ׳'; }), hasLen, lenSame) + '</td>' +
+                '<td>' + pair(it.color || 'גולמי', cols, st.map.color != null, colSame) + '</td>' +
+                '<td>' + fmtN(it.ordered) + '</td><td>' + fmtN(it.got) + '</td><td>' + fmtN(it.left) + '</td><td><b>' + fmtN(r.qty) + '</b></td><td>' + txt + '</td><td>' + (r.kg > 0 ? fmtN(r.kg, 1) + ' ק״ג' : '—') + '</td>' +
+                kgCell(r.kg, calcKg, r.kgAll) + '<td>' + priceCell(r) + '</td></tr>';
         });
+        var tOrd = 0, tGot = 0, tLeft = 0, tQty = 0;
+        c.res.forEach(function (r) { tOrd += r.it.ordered; tGot += r.it.got; tLeft += r.it.left; tQty += r.qty; });
+        var tq = tQty - tLeft, tdK = tFile - tCalc, tp = pct(tFile, tCalc), kgOn = hasKg && kgRows;
+        h += '<tr class="tot"><td colspan="4"><b>סה״כ</b></td><td><b>' + fmtN(tOrd) + '</b></td><td><b>' + fmtN(tGot) + '</b></td><td><b>' + fmtN(tLeft) + '</b></td><td><b>' + fmtN(tQty) + '</b></td>' +
+            '<td class="' + (tq === 0 ? 'kgok' : 'kgbad') + '"><b>' + (tq === 0 ? '✓' : (tq > 0 ? '+' : '') + fmtN(tq)) + '</b></td>' +
+            (kgOn ? '<td><b>' + fmtN(tFile, 1) + ' ק״ג</b></td><td><b>' + fmtN(tCalc, 1) + ' ק״ג</b></td><td class="' + (Math.abs(tp) >= 3 ? 'kgbad' : 'kgok') + '"><b>' + (tdK > 0 ? '+' : '') + fmtN(tdK, 1) + ' ק״ג (' + (tp > 0 ? '+' : '') + fmtN(tp, 1) + '%)</b></td>' : '<td></td><td></td><td></td>') + '<td></td></tr>';
         h += '</tbody></table>';
+        if (hasKg) h += '<div class="muted" style="margin:4px 6px">המשקל המחושב הוא לפי הכמות שבקובץ ומשקל הפרופיל בקטלוג. הפרש של 3% ומעלה מסומן באדום.</div>';
         var row = function (li, extraCell) {
             var l = st.lines[li];
             return '<tr><td>' + esc(l.raw) + '</td><td>' + extraCell + '</td><td>' + fmtN(l.qty) + '</td><td>' + fmtN(l.length, 2) + ' מ׳</td><td>' + esc(l.color || '') + '</td><td>' + (l.kg > 0 ? fmtN(l.kg, 1) : '—') + '</td>' +
