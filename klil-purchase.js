@@ -1413,19 +1413,22 @@
     }
     function poHtml() {
         var d = st.dlg, p = d.p, c = poCalc(p), locked = d.locked;
+        // 21.12 (יורם, "מסכים"): בהזמנה שנקלטה במלואה נשארים פתוחים רק שער, עלויות והערות
+        var full = locked && ['התקבל', 'נסגר ידנית'].indexOf(p.status) >= 0;
         var sups = st.suppliers.filter(function (s) { return s.active !== false || Number(s.id) === Number(p.supplier_id); });
         var h = '<h3>' + (p.id ? 'הזמנת רכש ' + esc(p.po_number) : 'הזמנת רכש חדשה') + '</h3>';
         if (p.parent_po_number) h += '<div class="muted" style="margin-bottom:6px">המשך של ' + esc(p.parent_po_number) + ' (שורות שחסרו שם)</div>';
-        if (locked) h += '<div class="warn">כבר נקלטה סחורה מההזמנה הזו: אפשר לעדכן תאריך, שער ועלויות, אבל לא פריטים.</div>';
+        if (full) h += '<div class="warn">ההזמנה נקלטה: אפשר לעדכן רק שער, עלויות (הובלה, מכס) והערות.</div>';
+        else if (locked) h += '<div class="warn">כבר נקלטה סחורה מההזמנה הזו: אפשר לעדכן תאריך, שער ועלויות, אבל לא ספק ופריטים.</div>';
         h += '<div class="grid">' +
-            field(req('ספק', !p.supplier_id), '<select onchange="KlilPurchase.set(\'p.supplier_id\', this.value)"><option value="">בחר ספק</option>' +
+            field(req('ספק', !p.supplier_id), '<select onchange="KlilPurchase.set(\'p.supplier_id\', this.value)"' + (locked ? ' disabled' : '') + '><option value="">בחר ספק</option>' +
                 sups.map(function (s) { return '<option value="' + Number(s.id) + '"' + (Number(s.id) === Number(p.supplier_id) ? ' selected' : '') + '>' + esc(s.name) + ' (' + originLabel(s.origin) + ')</option>'; }).join('') + '</select>') +
             field('סוג', '<select onchange="KlilPurchase.set(\'p.po_type\', this.value)"' + (locked ? ' disabled' : '') + '><option value="local"' + (p.po_type === 'local' ? ' selected' : '') + '>מקומי</option><option value="abroad"' + (p.po_type === 'abroad' ? ' selected' : '') + '>חו"ל</option></select>') +
             field('מטבע', '<input readonly value="' + esc(p.currency || 'ILS') + '" title="נקבע לפי הספק: מקומי בשקלים, חו&quot;ל בדולרים">') +
             (p.currency !== 'ILS' ? field(req('שער ל-₪', !(Number(p.exchange_rate) > 0)), inp('p.exchange_rate', p.exchange_rate, 'number', ' step="0.0001" min="0"')) : '') +
-            field(req('תאריך אספקה צפוי', !p.expected_date), inp('p.expected_date', p.expected_date || '', 'date')) +
+            field(req('תאריך אספקה צפוי', !p.expected_date), inp('p.expected_date', p.expected_date || '', 'date', full ? ' disabled' : '')) +
             field('אספקה אל', '<select onchange="KlilPurchase.set(\'p.delivery_to\', this.value)"' + (locked ? ' disabled' : '') + '>' + Object.keys(DELIVER_TO).map(function (k) { return '<option value="' + k + '"' + ((p.delivery_to || 'business') === k ? ' selected' : '') + '>' + DELIVER_TO[k] + '</option>'; }).join('') + '</select>') +
-            (p.delivery_to === 'other' ? field(req('מקום אספקה', !String(p.delivery_note || '').trim()), inp('p.delivery_note', p.delivery_note || '', 'text')) : '') +
+            (p.delivery_to === 'other' ? field(req('מקום אספקה', !String(p.delivery_note || '').trim()), inp('p.delivery_note', p.delivery_note || '', 'text', locked ? ' disabled' : '')) : '') +
             field(req('ייעוד', !p.purpose), '<select onchange="KlilPurchase.set(\'p.purpose\', this.value)"' + (locked ? ' disabled' : '') + '><option value=""' + (!p.purpose ? ' selected' : '') + '>בחר</option>' +
                 '<option value="stock"' + (p.purpose === 'stock' ? ' selected' : '') + '>למלאי</option><option value="order"' + (p.purpose === 'order' ? ' selected' : '') + '>להזמנת לקוח</option></select>') +
             (p.purpose === 'order' ? field(req('הזמנת לקוח', !p.customer_order_number), '<select onchange="KlilPurchase.set(\'p.customer_order_number\', this.value)"' + (locked ? ' disabled' : '') + '>' +
