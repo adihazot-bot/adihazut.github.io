@@ -1028,6 +1028,7 @@
             P + ' .grid{align-items:start}' + P + ' .grid label > .lbl{display:block;min-height:1.2em;line-height:1.2}' + P + ' .grid label > input,' + P + ' .grid label > select,' + P + ' .grid .cur-wrap > input{width:100%;box-sizing:border-box;min-width:0}' + P + ' .grid .cur-wrap > input{flex:1}',
             P + ' .free{color:#166534;font-weight:bold}' + P + ' .resv{color:#9a3412;font-weight:bold}' + P + ' .neg{color:#b91c1c;font-weight:bold}',
             P + ' h4{margin:10px 0 6px;color:#002060}',
+            '#klilPurDlg .box{position:relative}#klilPurDlg .dlg-x{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:18px;line-height:1;cursor:pointer;z-index:2}#klilPurDlg .dlg-x:hover{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}#klilPurDlg .box > h3{padding-left:44px}',
             '#klilPurDlg .po-tots{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:8px 0}',
             '#klilPurDlg .po-tots .tot-box{display:flex;justify-content:space-between;gap:12px;width:250px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px;background:#fff}',
             '#klilPurDlg .po-tots .tot-box.grand{background:#002060;color:#fff;border-color:#002060}',
@@ -1381,7 +1382,8 @@
         var k = st.dlg.kind;
         var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : shipHtml();
         // 21.12 (יורם: "החלון קופץ"): לא לצייר מחדש כשאין שינוי, ולשמור את מקום הגלילה בחלון
-        var html = '<div class="box klil-pur">' + inner + '</div>';
+        // 21.12 (יורם): X לסגירה בראש כל חלון של רכש
+        var html = '<div class="box klil-pur"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.close()">✕</button>' + inner + '</div>';
         if (el.__html === html) return;
         var oldBox = el.querySelector('.box'), y = oldBox ? oldBox.scrollTop : 0, sameDlg = el.__dlg === st.dlg;
         var focusId = document.activeElement && document.activeElement.id;
