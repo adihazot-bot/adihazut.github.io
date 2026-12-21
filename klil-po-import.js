@@ -476,6 +476,7 @@
         if (st.ocr) h += '<div class="warn">הקובץ סרוק, הטקסט זוהה מתמונה. כדאי לבדוק כל מספר: זיהוי כזה טועה לפעמים.</div>';
         h += '<div class="maps"><label>ספק <select onchange="KlilPoImport.contSup(this.value)">' + supOpts.map(function (x) { return '<option value="' + x.id + '"' + (x.id === Number(st.sup) ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
             '<label>מספר קונטיינר <input type="text" maxlength="40" style="width:150px;direction:ltr" value="' + esc(st.container || '') + '" onchange="KlilPoImport.contNo(this.value)"></label>' +
+            '<label>מגיע (לסימון בים) <input type="date" value="' + esc(st.eta || '') + '" onchange="KlilPoImport.contEta(this.value)"></label>' +
             ROLES.filter(function (r) { return r[0] !== 'price'; }).map(function (r) { return '<label>' + r[1] + ' <select onchange="KlilPoImport.map(\'' + r[0] + '\',this.value)">' + colOpt(r[0]) + '</select></label>'; }).join('') +
             '<label>שורת כותרת <input type="number" min="0" value="' + (st.map.header + 1) + '" style="width:60px" onchange="KlilPoImport.map(\'header\',this.value)"></label></div>';
         if (st.map.po == null) h += '<div class="warn">בקובץ לא נמצאה עמודת מספר הזמנה. כל שורה משויכת לפי המק״ט, וכשהמק״ט פתוח ביותר מהזמנה אחת צריך לבחור.</div>';
@@ -514,7 +515,9 @@
         if (none.length) h += '<h4>בקובץ ולא באף הזמנה פתוחה של הספק</h4><table><tbody>' + none.map(function (a) { var cc = st.ix.byId[String(a.l.itemId)]; return '<tr><td>' + esc(a.l.raw) + '</td><td>' + esc(cc ? cc.cat + ' · ' + cc.desc : '') + '</td><td>' + fmtN(a.l.qty) + '</td><td>' + esc(a.l.po || '') + '</td></tr>'; }).join('') + '</tbody></table>';
         if (unk.length) h += '<h4>מק״טים שלא זוהו</h4><table><tbody>' + unk.map(function (a) { return '<tr><td>' + esc(a.l.raw) + '</td><td><select onchange="KlilPoImport.line(' + a.li + ',\'itemId\',this.value)">' + catOptions('') + '</select></td><td>' + fmtN(a.l.qty) + '</td></tr>'; }).join('') + '</tbody></table>';
         h += '</div><div class="muted" style="margin-top:6px">הקליטה נשמרת לכל הזמנה בנפרד, לפי הכללים שלה. שורות שלא שויכו לא נקלטות.</div>' +
-            '<div class="bar"><button class="go" onclick="KlilPoImport.contSave()"' + (order.length && !st.busy ? '' : ' disabled') + '>✅ קלוט ' + order.length + ' הזמנות</button><button onclick="KlilPoImport.close()">סגור</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div></div>';
+            '<div class="muted" style="margin-top:4px">🚢 "סמן בים": הפקינג ליסט הגיע לפני הסחורה. השורות משויכות להזמנות ולקונטיינר ונראות בלשונית "בדרך", בלי להיכנס למלאי. בהגעה קולטים את אותו קונטיינר כרגיל.</div>' +
+            '<div class="bar"><button class="go" onclick="KlilPoImport.contSave()"' + (order.length && !st.busy ? '' : ' disabled') + '>✅ קלוט ' + order.length + ' הזמנות</button>' +
+            '<button onclick="KlilPoImport.contSea()" style="background:#1e3a8a;color:#fff;border-color:#1e3a8a"' + (order.length && !st.busy ? '' : ' disabled') + '>🚢 סמן בים (לא נכנס למלאי)</button><button onclick="KlilPoImport.close()">סגור</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div></div>';
         var box = el.querySelector('.tbl'), y = box ? box.scrollTop : 0;
         el.innerHTML = h;
         var nb = el.querySelector('.tbl'); if (nb) nb.scrollTop = y;
@@ -552,6 +555,31 @@
         start: start, _fromRows: fromRows, startContainer: startContainer,
         contSup: function (v) { if (!st || st.mode !== 'cont') return; st.sup = Number(v); st.ix = buildIndex(st.sup); st.mapKey = 'c' + st.sup; st.lines = buildLines(); render(); },
         contNo: function (v) { if (st && st.mode === 'cont') st.container = String(v || '').trim().slice(0, 40); },
+        contEta: function (v) { if (st && st.mode === 'cont') st.eta = v || ''; },
+        contSea: async function () {
+            if (!st || st.mode !== 'cont' || st.busy) return;
+            var byPo = st._byPo || {}, order = st._order || [];
+            if (!order.length) return;
+            if (!st.container) { toast('צריך מספר קונטיינר כדי לסמן בים.', 'error'); return; }
+            var bad = order.filter(function (k) { return ['נשלח לספק', 'אושר ע"י ספק', 'בדרך', 'התקבל חלקית'].indexOf(byPo[k].p.status) < 0; });
+            if (bad.length) { toast('אי אפשר לסמן בים הזמנה בסטטוס הזה: ' + bad.map(function (k) { return k + ' (' + byPo[k].p.status + ')'; }).join(', '), 'error'); return; }
+            var msg = 'לסמן את קונטיינר ' + st.container + ' כ"בים"' + (st.eta ? ', מגיע ' + st.eta.split('-').reverse().join('.') : '') + '?\nשום דבר לא נכנס למלאי.\n' +
+                order.map(function (k) { var t = 0; Object.keys(byPo[k].lines).forEach(function (i) { t += byPo[k].lines[i].qty; }); return k + ': ' + t + ' מוטות'; }).join('\n') +
+                (st._need ? '\n\n' + st._need + ' שורות בלי הזמנה לא יסומנו.' : '') + '\n\nאם הקונטיינר כבר סומן, הסימון הקודם שלו יוחלף.';
+            if (!window.confirm(msg)) return;
+            st.busy = true; render();
+            var done = [], failed = [];
+            for (var n = 0; n < order.length; n++) {
+                var k = order[n], g = byPo[k], lines = [];
+                Object.keys(g.lines).forEach(function (i) { var L = g.lines[i]; if (L.qty > 0) lines.push({ i: Number(i), qty: L.qty }); });
+                if (!lines.length) continue;
+                var r = await window.KlilPurchase.seaAssign(k, lines, st.container, st.eta || null);
+                if (r && r.ok) done.push(k); else failed.push(k + ': ' + ((r && (r.detail || r.reason)) || 'שגיאה'));
+            }
+            st = null; render();
+            try { await window.KlilPurchase.refresh(); } catch (e) {}
+            toast((done.length ? 'סומן בים: ' + done.join(', ') + '. לא נכנס למלאי, רואים בלשונית "בדרך"' : 'שום הזמנה לא סומנה') + (failed.length ? '. לא סומנו: ' + failed.join('; ') : ''), failed.length ? 'error' : 'success');
+        },
         contOver: function (no, i, v) { if (st && st.mode === 'cont') { st.over[no + '|' + i] = v || ''; } },
         contSave: async function () {
             if (!st || st.mode !== 'cont' || st.busy) return;
