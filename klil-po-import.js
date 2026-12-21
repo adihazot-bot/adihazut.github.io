@@ -19,6 +19,16 @@
         color: /(צבע|גוון|colou?r|finish|ral)/i,
         price: /(מחיר|price|unit ?price|usd|\$|₪)/i
     };
+    // 21.12 (דוגמת וואצ'אנג): קודם מילה חזקה, ורק אחר כך החלשה. "משקל למטר" הוא לא אורך, "סכום" הוא לא מחיר
+    var STRONG = {
+        code: /(קוד ספק|מק["״']?ט ספק|supplier code|customer no|^מק["״']?ט$|^code$|^item$)/i,
+        qty: /(כמות|qty|quantity|pcs|pieces)/i,
+        length: /(אורך|length)/i,
+        color: /(צבע|גוון|colou?r)/i,
+        price: /(מחיר|price)/i
+    };
+    var NOT = { length: /(משקל|weight)/i, price: /(סכום|amount|total|סה["״]?כ)/i, code: /(שורה|^#$|line)/i };
+    var TOTAL_ROW = /^(סה["״]?כ|total|sum)/i;
     var st = null;
 
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -115,9 +125,14 @@
             if (HINTS.code.test(t) && HINTS.qty.test(t)) { m.header = h; break; }
         }
         if (m.header >= 0) ROLES.forEach(function (r) {
-            var i = rows[m.header].findIndex(function (c) { return HINTS[r[0]].test(c); });
-            if (i >= 0 && !Object.keys(m).some(function (k) { return m[k] === i && k !== 'header'; })) m[r[0]] = i;
+            var role = r[0], hdr = rows[m.header];
+            var free = function (i) { return !Object.keys(m).some(function (k) { return m[k] === i && k !== 'header'; }); };
+            var okCell = function (c) { return !(NOT[role] && NOT[role].test(c)); };
+            var i = hdr.findIndex(function (c, j) { return free(j) && okCell(c) && STRONG[role].test(String(c).trim()); });
+            if (i < 0) i = hdr.findIndex(function (c, j) { return free(j) && okCell(c) && HINTS[role].test(c); });
+            if (i >= 0) m[role] = i;
         });
+        if (m.header >= 0 && m.price != null && /(ק["״]?ג|kg)/i.test(rows[m.header][m.price])) m.ptypeGuess = 'kg';
         if (m.code == null) { // לפי התוכן: העמודה עם הכי הרבה התאמות לקטלוג
             var best = -1, bestN = 0;
             for (var c = 0; c < width; c++) {
@@ -141,6 +156,7 @@
             if (i <= m.header) return;
             var code = m.code != null ? r[m.code] : '';
             if (!String(code || '').trim()) return;
+            if (TOTAL_ROW.test(String(code).trim()) || r.some(function (c) { return TOTAL_ROW.test(String(c).trim()); }) && !matchCode(st.ix, code)) return; // שורת סיכום
             var hit = matchCode(st.ix, code);
             var qty = m.qty != null ? num(r[m.qty]) : NaN, len = m.length != null ? num(r[m.length]) : NaN;
             if (isFinite(len) && len > 100) len = len / 1000; // מ"מ למטר
@@ -237,6 +253,7 @@
                 var ix = buildIndex(ctx.supplierId), maps = savedMaps();
                 st = { fileName: f.name, rows: rows, ocr: ocr, ix: ix, sup: ctx.supplierId, ptype: (maps[ctx.supplierId] && maps[ctx.supplierId].ptype) || 'unit' };
                 st.map = guessMap(rows, ix, maps[ctx.supplierId]);
+                if (!(maps[ctx.supplierId] && maps[ctx.supplierId].ptype) && st.map.ptypeGuess) st.ptype = st.map.ptypeGuess;
                 st.lines = buildLines();
                 busy(null); render();
             } catch (e) { busy(null); toast('הייבוא נכשל: ' + (e && e.message ? e.message : e), 'error'); }
@@ -248,7 +265,7 @@
         var ctx = window.KlilPurchase.importCtx(); if (!ctx || !ctx.supplierId) return false;
         css(); var ix = buildIndex(ctx.supplierId), maps = savedMaps();
         st = { fileName: fileName || 'test', rows: rows, ocr: !!ocr, ix: ix, sup: ctx.supplierId, ptype: (maps[ctx.supplierId] && maps[ctx.supplierId].ptype) || 'unit' };
-        st.map = guessMap(rows, ix, maps[ctx.supplierId]); st.lines = buildLines(); render(); return true;
+        st.map = guessMap(rows, ix, maps[ctx.supplierId]); if (!(maps[ctx.supplierId] && maps[ctx.supplierId].ptype) && st.map.ptypeGuess) st.ptype = st.map.ptypeGuess; st.lines = buildLines(); render(); return true;
     }
     window.KlilPoImport = {
         start: start, _fromRows: fromRows,
