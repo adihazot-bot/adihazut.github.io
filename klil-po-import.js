@@ -483,7 +483,7 @@
         if (st.ocr) h += '<div class="warn">הקובץ סרוק, הטקסט זוהה מתמונה. כדאי לבדוק כל מספר: זיהוי כזה טועה לפעמים.</div>';
         h += '<div class="maps"><label>ספק <select onchange="KlilPoImport.contSup(this.value)">' + supOpts.map(function (x) { return '<option value="' + x.id + '"' + (x.id === Number(st.sup) ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
             '<label>מספר קונטיינר <input type="text" maxlength="40" style="width:150px;direction:ltr" value="' + esc(st.container || '') + '" onchange="KlilPoImport.contNo(this.value)"></label>' +
-            '<label>מגיע (לסימון בים) <input type="date" value="' + esc(st.eta || '') + '" onchange="KlilPoImport.contEta(this.value)"></label>' +
+            '<label>מגיע (לסימון בים) <span style="color:#dc2626">*</span> <input type="date" value="' + esc(st.eta || '') + '" onchange="KlilPoImport.contEta(this.value)"></label>' +
             ROLES.filter(function (r) { return r[0] !== 'price'; }).map(function (r) { return '<label>' + r[1] + ' <select onchange="KlilPoImport.map(\'' + r[0] + '\',this.value)">' + colOpt(r[0]) + '</select></label>'; }).join('') +
             '<label>שורת כותרת <input type="number" min="0" value="' + (st.map.header + 1) + '" style="width:60px" onchange="KlilPoImport.map(\'header\',this.value)"></label></div>';
         if (st.map.po == null) h += '<div class="warn">בקובץ לא נמצאה עמודת מספר הזמנה. כל שורה משויכת לפי המק״ט, וכשהמק״ט פתוח ביותר מהזמנה אחת צריך לבחור.</div>';
@@ -581,6 +581,7 @@
             var byPo = st._byPo || {}, order = st._order || [];
             if (!order.length) return;
             if (!st.container) { toast('צריך מספר קונטיינר כדי לסמן בים.', 'error'); return; }
+            if (!st.eta) { toast('צריך למלא תאריך הגעה ("מגיע") כדי לסמן בים.', 'error'); return; }
             var bad = order.filter(function (k) { return ['נשלח לספק', 'אושר ע"י ספק', 'בדרך', 'התקבל חלקית'].indexOf(byPo[k].p.status) < 0; });
             if (bad.length) { toast('אי אפשר לסמן בים הזמנה בסטטוס הזה: ' + bad.map(function (k) { return k + ' (' + byPo[k].p.status + ')'; }).join(', '), 'error'); return; }
             if (!histWarn(st.container, true)) return;
