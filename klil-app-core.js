@@ -3263,7 +3263,11 @@ function mgrDimFormFill(url) {
     if (clr && !clr.__kdim) {
         clr.__kdim = true;
         clr.addEventListener('click', function () {
-            if (!window.confirm('להסיר את התמונה עם המידות מהפרופיל הזה? התמונה הרגילה נשארת.')) return;
+            // 21.12 (יורם): אישור עם שם הפרופיל, ומה בדיוק קורה
+            const pid = (document.getElementById('mgrEditOriginalId') || {}).value || (document.getElementById('mgrFieldId') || {}).value || '';
+            const pdesc = (document.getElementById('mgrFieldDesc') || {}).value || '';
+            const pname = (pid ? (window.klilProfileNo ? window.klilProfileNo(pid) : pid) : '') + (pdesc ? ' · ' + pdesc : '');
+            if (!window.confirm('להסיר את התמונה עם המידות' + (pname ? ' של ' + pname : '') + '?\n\nהתמונה הרגילה נשארת.\nההסרה נשמרת רק כשלוחצים "שמור". אם סוגרים בלי לשמור, שום דבר לא משתנה.')) return;
             mgrDimFormFill('');
             mgrDimRemoveRequested = true;
         });
