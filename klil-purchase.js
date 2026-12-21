@@ -1192,6 +1192,7 @@
                 return !q || [p.po_number, p.supplier_name, p.customer_order_number, p.status].join(' ').toLowerCase().indexOf(q) >= 0;
             });
             list.sort(function (a, b) { var n = function (x) { return parseInt(String(x.po_number || '').replace(/\D/g, ''), 10) || 0; }; return n(b) - n(a); }); // החדשה ראשונה (יורם 15.12)
+            if (st.view === 'open' || st.view === 'all') h += '<div class="u-bar" style="margin:6px 0"><button class="u-btn go" onclick="KlilPoImport.startContainer()" style="background:#16a34a;color:#fff;border-color:#16a34a">📦 קליטת קונטיינר (כמה הזמנות רכש בקובץ אחד)</button></div>';
             h += poTable(list);
         }
         var fid = document.activeElement && document.activeElement.id;
@@ -1709,6 +1710,26 @@
                         ordered: num(it.qty), got: num(got[i]), left: Math.max(0, num(it.qty) - num(got[i])), supCode: skr ? skr.supplier_code : '',
                         kgPerBar: num(lineKg({ itemId: it.itemId, qty: 1, length: it.length })), price: linePrice(it) };
                 }) };
+        },
+        // 21.12 (יורם): קליטה לפי קונטיינר, קובץ אחד לכמה הזמנות רכש של אותו ספק
+        containerCtx: function () {
+            var sups = st.suppliers.filter(function (x) { return x.active !== false; }).map(function (x) { return { id: Number(x.id), name: x.name, origin: x.origin }; });
+            var pos = st.pos.filter(function (po) { return OPEN.indexOf(po.status) >= 0 && po.status !== 'טיוטה'; }).map(function (po) {
+                var got = receivedPerLine(po);
+                return { poNumber: po.po_number, supplierId: Number(po.supplier_id), supplierName: po.supplier_name || '', poType: po.po_type, status: po.status,
+                    forStock: !po.customer_order_number, customerOrder: po.customer_order_number || '', currency: po.currency || 'ILS',
+                    items: (po.items || []).map(function (it, i) {
+                        var skr = skuFor(po.supplier_id, it);
+                        return { i: i, itemId: String(it.itemId), cat: it.cat || '', desc: it.desc || '', length: num(it.length) || 6, color: it.color || '',
+                            ordered: num(it.qty), got: num(got[i]), left: Math.max(0, num(it.qty) - num(got[i])), supCode: skr ? skr.supplier_code : '',
+                            kgPerBar: num(lineKg({ itemId: it.itemId, qty: 1, length: it.length })), price: linePrice(it) };
+                    }) };
+            });
+            return { suppliers: sups, pos: pos };
+        },
+        receiveLines: async function (no, lines) {
+            var r = await rpc('klil_po_receive', { p_token: token(), p_po: no, p_lines: lines });
+            return r || { ok: false };
         },
         dlgContainer: function (v) { if (st.dlg && st.dlg.kind === 'recv') st.dlg.container = String(v || '').trim().slice(0, 40); },
         recvApply: function (byLine, totalKg, container) {
