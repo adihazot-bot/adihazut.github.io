@@ -1185,10 +1185,25 @@
             if (!q) return true;
             return [r.it.itemId, r.it.cat, r.it.desc, r.it.color, r.po.po_number, r.po.supplier_name, r.po.customer_order_number, r.po.status].join(' ').toLowerCase().indexOf(q) >= 0;
         }).sort(function (a, b) { return String(a.it.cat || '').localeCompare(String(b.it.cat || '')) || num(a.it.length) - num(b.it.length) || String(a.po.expected_date || '9').localeCompare(String(b.po.expected_date || '9')); });
+        // 21.12 (יורם): סינון בסגנון אקסל בכותרות
+        var CF = window.KlilColFilter, before = rows.length, cfOn = 0;
+        var cols = {
+            prof: function (r) { return [r.it.cat || r.it.itemId]; },
+            len: function (r) { return [fmt(num(r.it.length) || 6, 2) + ' מ׳']; },
+            color: function (r) { return [r.it.color || 'גולמי']; },
+            po: function (r) { return [r.po.po_number]; },
+            status: function (r) { return [r.po.status]; },
+            sup: function (r) { return [r.po.supplier_name || '']; },
+            eta: function (r) { return [dShort(r.po.expected_date) || '—']; },
+            sea: function (r) { var t = 0, v = r.sea.map(function (c) { t += c.qty; return c.container; }); if (t < r.left) v.push('עוד לא יצא'); return v; },
+            dest: function (r) { return [r.po.customer_order_number ? 'ללקוח · ' + r.po.customer_order_number : 'למלאי']; }
+        };
+        if (CF) { rows = CF.apply('incoming', rows, cols, renderTab); cfOn = CF.active('incoming'); }
+        var th = function (k, label) { return '<th>' + (CF ? CF.head('incoming', k, label) : esc(label)) + '</th>'; };
         var tq = 0, tk = 0, ts = 0; rows.forEach(function (r) { tq += r.left; tk += r.kg; r.sea.forEach(function (c) { ts += c.qty; }); });
-        var h = '<div class="muted" style="margin-bottom:6px">שורות פתוחות בהזמנות רכש' + (q ? ' שמתאימות לחיפוש' : '') + ': <b>' + rows.length + '</b> · מוטות בדרך: <b>' + fmt(tq, 0) + '</b> · משקל: <b>' + fmt(tk, 1) + ' ק״ג</b>' + (ts ? ' · מתוכם בים: <b>' + fmt(ts, 0) + '</b>' : '') + '. אפשר לחפש לפי מק״ט, תיאור, צבע, הזמנה או לקוח.</div>';
-        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>אורך</th><th>צבע</th><th>נותרו מוטות</th><th>ק״ג</th><th>הזמנת רכש</th><th>סטטוס</th><th>ספק</th><th>צפוי</th><th>בים</th><th>ייעוד</th></tr></thead><tbody>';
-        if (!rows.length) h += '<tr><td colspan="11" class="empty">' + (all.length ? 'אין שורות בדרך שמתאימות לחיפוש' : 'אין כרגע סחורה בדרך') + '</td></tr>';
+        var h = '<div class="muted" style="margin-bottom:6px">שורות פתוחות בהזמנות רכש' + (q ? ' שמתאימות לחיפוש' : '') + ': <b>' + rows.length + '</b>' + (cfOn ? ' (מוצגות ' + rows.length + ' מתוך ' + before + ', ' + (cfOn === 1 ? 'סינון אחד' : cfOn + ' סינונים') + ' · <a href="#" onclick="KlilColFilter.clearAll(\'incoming\');return false">נקה סינונים</a>)' : '') + ' · מוטות בדרך: <b>' + fmt(tq, 0) + '</b> · משקל: <b>' + fmt(tk, 1) + ' ק״ג</b>' + (ts ? ' · מתוכם בים: <b>' + fmt(ts, 0) + '</b>' : '') + '. אפשר לחפש לפי מק״ט, תיאור, צבע, הזמנה או לקוח.</div>';
+        h += '<div class="wrap"><table><thead><tr>' + th('prof', 'פרופיל') + th('len', 'אורך') + th('color', 'צבע') + '<th>נותרו מוטות</th><th>ק״ג</th>' + th('po', 'הזמנת רכש') + th('status', 'סטטוס') + th('sup', 'ספק') + th('eta', 'צפוי') + th('sea', 'בים') + th('dest', 'ייעוד') + '</tr></thead><tbody>';
+        if (!rows.length) h += '<tr><td colspan="11" class="empty">' + (all.length ? 'אין שורות בדרך שמתאימות לחיפוש או לסינון' : 'אין כרגע סחורה בדרך') + '</td></tr>';
         rows.forEach(function (r) {
             var po = r.po, it = r.it, late = isLate(po);
             h += '<tr><td><b>' + esc(it.cat || it.itemId) + '</b><div class="muted">' + esc(it.desc || '') + '</div></td><td>' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td>' + esc(it.color || 'גולמי') + '</td>' +
