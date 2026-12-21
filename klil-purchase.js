@@ -1692,6 +1692,31 @@
             var sup = st.suppliers.filter(function (s) { return Number(s.id) === Number(d.p.supplier_id); })[0] || null;
             return { locked: !!d.locked, supplierId: d.p.supplier_id ? Number(d.p.supplier_id) : null, supplierName: sup ? sup.name : '' };
         },
+        // 21.12 (יורם): קליטה מקובץ הספק, השוואה שורה שורה
+        recvCtx: function () {
+            var d = st.dlg; if (!d || d.kind !== 'recv') return null;
+            var po = poByNumber(d.no); if (!po) return null;
+            var got = receivedPerLine(po);
+            return { poNumber: po.po_number, supplierId: po.supplier_id ? Number(po.supplier_id) : null, supplierName: po.supplier_name || '',
+                items: (po.items || []).map(function (it, i) {
+                    var skr = skuFor(po.supplier_id, it);
+                    return { i: i, itemId: String(it.itemId), cat: it.cat || '', desc: it.desc || '', length: num(it.length) || 6, color: it.color || '',
+                        ordered: num(it.qty), got: num(got[i]), left: Math.max(0, num(it.qty) - num(got[i])), supCode: skr ? skr.supplier_code : '' };
+                }) };
+        },
+        recvApply: function (byLine, totalKg) {
+            var d = st.dlg; if (!d || d.kind !== 'recv') return false;
+            var po = poByNumber(d.no); if (!po) return false;
+            var got = receivedPerLine(po);
+            (po.items || []).forEach(function (it, i) {
+                var left = Math.max(0, num(it.qty) - num(got[i])); if (!(left > 0)) return;
+                var x = byLine[i];
+                d.qty[i] = x ? Math.max(0, Math.floor(num(x.qty))) : 0;
+                if (x && num(x.kg) > 0) d.kg[i] = num(x.kg); else delete d.kg[i];
+            });
+            if (num(totalKg) > 0) d.totalKg = num(totalKg);
+            renderDlg(); return true;
+        },
         importCatalog: function () { return catalog(); },
         importSku: function () { if (!st.sku.loaded) loadSku(); return st.sku.rows.slice(); },
         importApply: function (lines) {

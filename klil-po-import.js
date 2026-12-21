@@ -11,13 +11,14 @@
         ocr: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
     };
     var MAP_KEY = 'klil_po_import_map_v1';
-    var ROLES = [['code', 'מק״ט'], ['qty', 'כמות'], ['length', 'אורך'], ['color', 'צבע'], ['price', 'מחיר']];
+    var ROLES = [['code', 'מק״ט'], ['qty', 'כמות'], ['length', 'אורך'], ['color', 'צבע'], ['price', 'מחיר'], ['weight', 'משקל']];
     var HINTS = {
         code: /(מק["״']?ט|קוד|code|item|article|part|model|sku|profile|פרופיל)/i,
         qty: /(כמות|qty|quantity|pcs|pieces|יח|מוטות|bars?)/i,
         length: /(אורך|length|len|\bm\b|מטר)/i,
         color: /(צבע|גוון|colou?r|finish|ral)/i,
-        price: /(מחיר|price|unit ?price|usd|\$|₪)/i
+        price: /(מחיר|price|unit ?price|usd|\$|₪)/i,
+        weight: /(משקל|weight|n\.?w|g\.?w|kgs?\b)/i
     };
     // 21.12 (דוגמת וואצ'אנג): קודם מילה חזקה, ורק אחר כך החלשה. "משקל למטר" הוא לא אורך, "סכום" הוא לא מחיר
     var STRONG = {
@@ -25,9 +26,10 @@
         qty: /(כמות|qty|quantity|pcs|pieces)/i,
         length: /(אורך|length)/i,
         color: /(צבע|גוון|colou?r)/i,
-        price: /(מחיר|price)/i
+        price: /(מחיר|price)/i,
+        weight: /(משקל|weight|n\.?w\.?|net)/i
     };
-    var NOT = { length: /(משקל|weight)/i, price: /(סכום|amount|total|סה["״]?כ)/i, code: /(שורה|^#$|line)/i };
+    var NOT = { length: /(משקל|weight)/i, price: /(סכום|amount|total|סה["״]?כ)/i, code: /(שורה|^#$|line)/i, weight: /(למטר|למ["׳']|per ?m\b|\/ ?m\b|kg\/m|מחיר|price)/i };
     var TOTAL_ROW = /^(סה["״]?כ|total|sum)/i;
     var st = null;
 
@@ -160,9 +162,10 @@
             var hit = matchCode(st.ix, code);
             var qty = m.qty != null ? num(r[m.qty]) : NaN, len = m.length != null ? num(r[m.length]) : NaN;
             if (isFinite(len) && len > 100) len = len / 1000; // מ"מ למטר
-            out.push({ row: i, raw: String(code).trim(), itemId: hit ? hit.c.id : '', how: hit ? hit.how : '',
+            var kg = m.weight != null ? num(r[m.weight]) : NaN;
+            out.push({ row: i, raw: String(code).trim(), itemId: hit ? hit.c.id : '', how: hit ? hit.how : '', kg: isFinite(kg) && kg > 0 ? kg : '',
                 qty: isFinite(qty) && qty > 0 ? Math.round(qty) : '', length: isFinite(len) && len > 0 ? len : 6,
-                color: m.color != null ? String(r[m.color] || '').trim() : '', price: m.price != null && isFinite(num(r[m.price])) ? num(r[m.price]) : '', on: !!hit });
+                color: m.color != null ? String(r[m.color] || '').trim() : '', price: m.price != null && isFinite(num(r[m.price])) ? num(r[m.price]) : '', on: !!hit || st.mode === 'recv' });
         });
         return out.slice(0, 500);
     }
@@ -177,6 +180,7 @@
         var el = document.getElementById('klilPoImp');
         if (!st) { if (el) el.remove(); return; }
         if (!el) { el = document.createElement('div'); el.id = 'klilPoImp'; document.body.appendChild(el); }
+        if (st.mode === 'recv') return renderRecv(el);
         var width = st.rows.reduce(function (a, r) { return Math.max(a, r.length); }, 0);
         var colOpt = function (role) {
             var h = '<option value="">—</option>';
@@ -217,6 +221,8 @@
             '#klilPoImp h3{margin:0 0 8px;color:#002060}#klilPoImp .maps{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0;font-size:.85rem}' +
             '#klilPoImp .tbl{overflow:auto;flex:1;border:1px solid #cbd5e1;border-radius:8px;background:#fff;margin-top:6px}#klilPoImp table{width:100%;border-collapse:collapse;font-size:.85rem}' +
             '#klilPoImp th{background:#002060;color:#fff;padding:6px;position:sticky;top:0}#klilPoImp td{border-bottom:1px solid #e2e8f0;padding:4px 6px}' +
+            '#klilPoImp .sum{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0;font-weight:bold;font-size:.88rem}#klilPoImp .sum span{padding:4px 10px;border-radius:999px;background:#e2e8f0}#klilPoImp .sum .ok{background:#dcfce7;color:#166534}#klilPoImp .sum .ov{background:#dbeafe;color:#1e3a8a}#klilPoImp .sum .sh{background:#ffedd5;color:#9a3412}#klilPoImp .sum .bad{background:#fee2e2;color:#991b1b}' +
+            '#klilPoImp tr.okr td{background:#f0fdf4}#klilPoImp tr.ovr td{background:#eff6ff}#klilPoImp tr.shr td{background:#fff7ed}#klilPoImp h4{margin:10px 6px 4px;color:#002060}' +
             '#klilPoImp tr.bad td{background:#fee2e2}#klilPoImp tr.mid td{background:#ffedd5}#klilPoImp select{max-width:330px}' +
             '#klilPoImp .muted{color:#64748b;font-size:.78rem}#klilPoImp .warn{background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:6px 10px;margin:4px 0;font-size:.85rem}' +
             '#klilPoImp .bar{display:flex;gap:8px;margin-top:10px}#klilPoImp button{padding:8px 14px;border-radius:8px;border:1px solid #94a3b8;background:#fff;cursor:pointer;font-weight:bold}' +
@@ -232,11 +238,12 @@
     }
     function savedMaps() { try { return JSON.parse(localStorage.getItem(MAP_KEY) || '{}') || {}; } catch (e) { return {}; } }
 
-    async function start() {
-        var ctx = window.KlilPurchase && window.KlilPurchase.importCtx && window.KlilPurchase.importCtx();
+    async function start(mode) {
+        var recv = mode === 'recv';
+        var ctx = window.KlilPurchase && (recv ? window.KlilPurchase.recvCtx && window.KlilPurchase.recvCtx() : window.KlilPurchase.importCtx && window.KlilPurchase.importCtx());
         if (!ctx) return;
-        if (ctx.locked) { toast('כבר נקלטה סחורה מההזמנה הזו, אי אפשר להוסיף לה שורות.', 'error'); return; }
-        if (!ctx.supplierId) { toast('צריך לבחור ספק לפני הייבוא, כדי להתאים את המק״טים שלו.', 'error'); return; }
+        if (!recv && ctx.locked) { toast('כבר נקלטה סחורה מההזמנה הזו, אי אפשר להוסיף לה שורות.', 'error'); return; }
+        if (!recv && !ctx.supplierId) { toast('צריך לבחור ספק לפני הייבוא, כדי להתאים את המק״טים שלו.', 'error'); return; }
         var inp = document.createElement('input'); inp.type = 'file';
         inp.accept = '.xlsx,.xls,.csv,.pdf,image/*';
         inp.onchange = async function () {
@@ -250,22 +257,99 @@
                 else throw new Error('סוג קובץ לא נתמך. אפשר אקסל, PDF או תמונה.');
                 rows = (rows || []).map(function (r) { return (r || []).map(function (c) { return String(c == null ? '' : c).trim(); }); }).filter(function (r) { return r.some(function (c) { return c; }); });
                 if (!rows.length) throw new Error('לא נמצא טקסט בקובץ.');
-                var ix = buildIndex(ctx.supplierId), maps = savedMaps();
-                st = { fileName: f.name, rows: rows, ocr: ocr, ix: ix, sup: ctx.supplierId, ptype: (maps[ctx.supplierId] && maps[ctx.supplierId].ptype) || 'unit' };
-                st.map = guessMap(rows, ix, maps[ctx.supplierId]);
-                if (!(maps[ctx.supplierId] && maps[ctx.supplierId].ptype) && st.map.ptypeGuess) st.ptype = st.map.ptypeGuess;
-                st.lines = buildLines();
+                begin(rows, f.name, ocr, ctx, recv);
                 busy(null); render();
             } catch (e) { busy(null); toast('הייבוא נכשל: ' + (e && e.message ? e.message : e), 'error'); }
         };
         inp.click();
     }
 
-    function fromRows(rows, fileName, ocr) { // לבדיקות: טבלה מוכנה במקום קובץ
-        var ctx = window.KlilPurchase.importCtx(); if (!ctx || !ctx.supplierId) return false;
-        css(); var ix = buildIndex(ctx.supplierId), maps = savedMaps();
-        st = { fileName: fileName || 'test', rows: rows, ocr: !!ocr, ix: ix, sup: ctx.supplierId, ptype: (maps[ctx.supplierId] && maps[ctx.supplierId].ptype) || 'unit' };
-        st.map = guessMap(rows, ix, maps[ctx.supplierId]); if (!(maps[ctx.supplierId] && maps[ctx.supplierId].ptype) && st.map.ptypeGuess) st.ptype = st.map.ptypeGuess; st.lines = buildLines(); render(); return true;
+    function begin(rows, fileName, ocr, ctx, recv) {
+        var ix = buildIndex(ctx.supplierId), maps = savedMaps(), key = (recv ? 'r' : '') + ctx.supplierId;
+        st = { mode: recv ? 'recv' : 'po', ctx: recv ? ctx : null, mapKey: key, fileName: fileName || 'test', rows: rows, ocr: !!ocr, ix: ix, sup: ctx.supplierId, ptype: (maps[key] && maps[key].ptype) || 'unit' };
+        st.map = guessMap(rows, ix, maps[key]);
+        if (!(maps[key] && maps[key].ptype) && st.map.ptypeGuess) st.ptype = st.map.ptypeGuess;
+        st.lines = buildLines();
+    }
+    function fromRows(rows, fileName, ocr, mode) { // לבדיקות: טבלה מוכנה במקום קובץ
+        var recv = mode === 'recv';
+        var ctx = recv ? window.KlilPurchase.recvCtx() : window.KlilPurchase.importCtx(); if (!ctx || (!recv && !ctx.supplierId)) return false;
+        css(); begin(rows, fileName, ocr, ctx, recv); render(); return true;
+    }
+
+    // ---------- קליטה מקובץ הספק: השוואה לשורות הזמנת הרכש ----------
+    function recvCompare() {
+        var items = st.ctx.items, hasLen = st.map.length != null;
+        var res = items.map(function (it) { return { it: it, qty: 0, kg: 0, kgAll: true, n: 0 }; });
+        var extra = [], unknown = [], ambig = [];
+        st.lines.forEach(function (l, li) {
+            if (!l.on) return;
+            if (!l.itemId) { unknown.push(li); return; }
+            var cands;
+            if (l.target != null && l.target !== '') cands = items.filter(function (it) { return it.i === Number(l.target); });
+            else {
+                cands = items.filter(function (it) { return it.itemId === String(l.itemId) && (!hasLen || Math.abs(it.length - num(l.length)) < 0.05); });
+                if (cands.length > 1 && l.color) { var nc = norm(l.color), c2 = cands.filter(function (it) { return norm(it.color) && nc.indexOf(norm(it.color)) >= 0; }); if (c2.length === 1) cands = c2; }
+            }
+            if (!cands.length) { extra.push(li); return; }
+            if (cands.length > 1) { ambig.push(li); return; }
+            var r = res[cands[0].i], q = l.qty > 0 ? l.qty : 0;
+            r.qty += q; r.n++; if (l.kg > 0) r.kg += l.kg; else if (q > 0) r.kgAll = false;
+        });
+        return { res: res, extra: extra, unknown: unknown, ambig: ambig };
+    }
+    function fmtN(v, d) { return Number(v || 0).toLocaleString('he-IL', { maximumFractionDigits: d == null ? 0 : d }); }
+    function renderRecv(el) {
+        var c = recvCompare(), width = st.rows.reduce(function (a, r) { return Math.max(a, r.length); }, 0);
+        var colOpt = function (role) {
+            var h = '<option value="">—</option>';
+            for (var k = 0; k < width; k++) {
+                var sample = (st.rows[st.map.header >= 0 ? st.map.header : 0] || [])[k] || '';
+                h += '<option value="' + k + '"' + (st.map[role] === k ? ' selected' : '') + '>עמודה ' + (k + 1) + (sample ? ' (' + esc(String(sample).slice(0, 18)) + ')' : '') + '</option>';
+            }
+            return h;
+        };
+        var nOk = 0, nOver = 0, nShort = 0, nDoneOver = 0;
+        c.res.forEach(function (r) {
+            var left = r.it.left;
+            if (r.qty === left) { if (left > 0 || r.qty > 0) nOk++; }
+            else if (r.qty > left) { nOver++; if (!(left > 0)) nDoneOver++; }
+            else nShort++;
+        });
+        var h = '<div class="box"><h3>📄 השוואה לקובץ הספק · ' + esc(st.ctx.poNumber) + ' · ' + esc(st.fileName) + '</h3>';
+        if (st.ocr) h += '<div class="warn">הקובץ סרוק, הטקסט זוהה מתמונה. כדאי לבדוק כל מספר: זיהוי כזה טועה לפעמים.</div>';
+        h += '<div class="maps">' + ROLES.filter(function (r) { return r[0] !== 'price'; }).map(function (r) { return '<label>' + r[1] + ' <select onchange="KlilPoImport.map(\'' + r[0] + '\',this.value)">' + colOpt(r[0]) + '</select></label>'; }).join('') +
+            '<label>שורת כותרת <input type="number" min="0" value="' + (st.map.header + 1) + '" style="width:60px" onchange="KlilPoImport.map(\'header\',this.value)"></label></div>';
+        h += '<div class="sum"><span class="ok">✓ תואם: ' + nOk + '</span><span class="ov">▲ עודף: ' + nOver + '</span><span class="sh">▼ חוסר: ' + nShort + '</span>' +
+            '<span class="ex">לא בהזמנה: ' + c.extra.length + '</span><span class="bad">לא זוהה: ' + c.unknown.length + '</span>' + (c.ambig.length ? '<span class="bad">צריך לבחור שורה: ' + c.ambig.length + '</span>' : '') + '</div>';
+        h += '<div class="tbl"><table><thead><tr><th>פרופיל</th><th>מק״ט ספק</th><th>אורך</th><th>צבע</th><th>הוזמן</th><th>כבר נקלט</th><th>נותר</th><th>בקובץ</th><th>הפרש</th><th>משקל בקובץ</th></tr></thead><tbody>';
+        c.res.forEach(function (r) {
+            var it = r.it, diff = r.qty - it.left, cls = diff === 0 ? 'okr' : diff > 0 ? 'ovr' : 'shr';
+            var txt = diff === 0 ? '✓ תואם' : diff > 0 ? '▲ עודף ' + fmtN(diff) : (r.qty ? '▼ חוסר ' + fmtN(-diff) : '▼ לא בקובץ');
+            if (diff > 0 && !(it.left > 0)) txt += '<div class="muted">השורה כבר נקלטה במלואה, העודף לא ייכנס לקליטה</div>';
+            h += '<tr class="' + cls + '"><td><b>' + esc(it.cat) + '</b><div class="muted">' + esc(it.desc) + '</div></td><td>' + esc(it.supCode || '—') + '</td><td>' + fmtN(it.length, 2) + ' מ׳</td><td>' + esc(it.color || 'גולמי') + '</td>' +
+                '<td>' + fmtN(it.ordered) + '</td><td>' + fmtN(it.got) + '</td><td>' + fmtN(it.left) + '</td><td><b>' + fmtN(r.qty) + '</b></td><td>' + txt + '</td><td>' + (r.kg > 0 ? fmtN(r.kg, 1) + ' ק״ג' : '—') + '</td></tr>';
+        });
+        h += '</tbody></table>';
+        var row = function (li, extraCell) {
+            var l = st.lines[li];
+            return '<tr><td>' + esc(l.raw) + '</td><td>' + extraCell + '</td><td>' + fmtN(l.qty) + '</td><td>' + fmtN(l.length, 2) + ' מ׳</td><td>' + esc(l.color || '') + '</td><td>' + (l.kg > 0 ? fmtN(l.kg, 1) : '—') + '</td>' +
+                '<td><input type="checkbox" checked title="להשאיר בהשוואה" onchange="KlilPoImport.line(' + li + ',\'on\',this.checked)"></td></tr>';
+        };
+        var head2 = '<thead><tr><th>מהקובץ</th><th>פרופיל</th><th>כמות</th><th>אורך</th><th>צבע</th><th>משקל</th><th>בהשוואה</th></tr></thead>';
+        if (c.ambig.length) {
+            h += '<h4>שורות שמתאימות ליותר משורה אחת בהזמנה: צריך לבחור</h4><table>' + head2 + '<tbody>' + c.ambig.map(function (li) {
+                var l = st.lines[li], opts = st.ctx.items.filter(function (it) { return it.itemId === String(l.itemId); });
+                return row(li, '<select onchange="KlilPoImport.line(' + li + ',\'target\',this.value)"><option value="">לבחור שורה…</option>' + opts.map(function (it) { return '<option value="' + it.i + '">' + esc(it.cat + ' · ' + fmtN(it.length, 2) + ' מ׳ · ' + (it.color || 'גולמי')) + '</option>'; }).join('') + '</select>');
+            }).join('') + '</tbody></table>';
+        }
+        if (c.extra.length) h += '<h4>בקובץ ולא בהזמנת הרכש</h4><table>' + head2 + '<tbody>' + c.extra.map(function (li) { var l = st.lines[li], cc = st.ix.byId[String(l.itemId)]; return row(li, esc(cc ? cc.cat + ' · ' + cc.desc : l.itemId)); }).join('') + '</tbody></table>';
+        if (c.unknown.length) h += '<h4>מק״טים שלא זוהו</h4><table>' + head2 + '<tbody>' + c.unknown.map(function (li) { return row(li, '<select onchange="KlilPoImport.line(' + li + ',\'itemId\',this.value)">' + catOptions('') + '</select>'); }).join('') + '</tbody></table>';
+        h += '</div><div class="muted" style="margin-top:6px">"מלא את הקליטה" מכניס לחלון הקליטה את הכמויות מהקובץ, ואת המשקל כשיש. עודף וחוסר נקבעים שם כרגיל, ושום דבר לא נשמר עד שלוחצים "קלוט".</div>' +
+            '<div class="bar"><button class="go" onclick="KlilPoImport.recvFill()">✅ מלא את הקליטה לפי הקובץ</button><button onclick="KlilPoImport.close()">סגור</button></div></div>';
+        var box = el.querySelector('.tbl'), y = box ? box.scrollTop : 0;
+        el.innerHTML = h;
+        var nb = el.querySelector('.tbl'); if (nb) nb.scrollTop = y;
     }
     window.KlilPoImport = {
         start: start, _fromRows: fromRows,
@@ -284,7 +368,18 @@
             else if (k === 'length') { var L = num(v); l.length = L > 0 ? L : 6; }
             else if (k === 'price') { var p = num(v); l.price = isFinite(p) && p >= 0 ? p : ''; }
             else if (k === 'color') l.color = String(v || '');
+            else if (k === 'target') l.target = v === '' ? null : Number(v);
             render();
+        },
+        recvFill: function () {
+            if (!st || st.mode !== 'recv') return;
+            var c = recvCompare(), by = {};
+            c.res.forEach(function (r) { by[r.it.i] = { qty: r.qty, kg: r.kgAll && r.kg > 0 ? r.kg : 0 }; });
+            if (!window.KlilPurchase.recvApply(by)) { toast('חלון הקליטה נסגר. הכמויות לא נכנסו.', 'error'); return; }
+            var maps = savedMaps(); maps[st.mapKey] = Object.assign({}, st.map); try { localStorage.setItem(MAP_KEY, JSON.stringify(maps)); } catch (e) {}
+            var left = c.extra.length + c.unknown.length + c.ambig.length;
+            st = null; render();
+            toast('הכמויות מהקובץ נכנסו לקליטה' + (left ? '. ' + left + ' שורות מהקובץ לא נכנסו (לא בהזמנה, לא זוהו או לא נבחרה שורה)' : '') + '. בודקים ולוחצים "קלוט".', 'success');
         },
         apply: function () {
             if (!st) return;
@@ -292,7 +387,7 @@
                 .map(function (l) { return { itemId: l.itemId, qty: l.qty, length: l.length, color: l.color, price: l.price, ptype: st.ptype }; });
             var res = window.KlilPurchase.importApply(pick);
             if (!res) { toast('חלון הזמנת הרכש נסגר או ננעל. השורות לא נוספו.', 'error'); return; }
-            var maps = savedMaps(); maps[st.sup] = Object.assign({}, st.map, { ptype: st.ptype }); try { localStorage.setItem(MAP_KEY, JSON.stringify(maps)); } catch (e) {}
+            var maps = savedMaps(); maps[st.mapKey || st.sup] = Object.assign({}, st.map, { ptype: st.ptype }); try { localStorage.setItem(MAP_KEY, JSON.stringify(maps)); } catch (e) {}
             var skipped = st.lines.length - pick.length;
             st = null; render();
             toast('נוספו ' + res.added + ' שורות' + (res.merged ? ', ו-' + res.merged + ' שורות קיימות קיבלו כמות' : '') + (skipped ? '. ' + skipped + ' שורות לא נכנסו' : '') + '. בודקים ושומרים את הזמנת הרכש כרגיל.', 'success');
@@ -303,6 +398,15 @@
     // כפתור בחלון הזמנת הרכש
     function addButton() {
         var dlg = document.getElementById('klilPurDlg'); if (!dlg) return;
+        var rctx = window.KlilPurchase && window.KlilPurchase.recvCtx && window.KlilPurchase.recvCtx();
+        if (rctx) {
+            var rh = dlg.querySelector('.box > h3');
+            if (!rh || dlg.querySelector('#klilRecvFileBtn')) return;
+            var rb = document.createElement('button'); rb.id = 'klilRecvFileBtn'; rb.type = 'button'; rb.className = 'u-btn go'; rb.style.background = '#16a34a'; rb.style.color = '#fff'; rb.style.borderColor = '#16a34a'; rb.style.marginInlineStart = '10px';
+            rb.textContent = '📄 קליטה מקובץ הספק (אקסל, PDF, תמונה)';
+            rb.onclick = function () { start('recv'); };
+            rh.appendChild(rb); return;
+        }
         var ctx = window.KlilPurchase && window.KlilPurchase.importCtx && window.KlilPurchase.importCtx();
         var h3 = dlg.querySelector('.box > h3');
         if (!ctx || ctx.locked || !h3 || dlg.querySelector('#klilPoImpBtn')) return;
