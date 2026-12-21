@@ -192,10 +192,12 @@
 
     // ---------- טעינה ----------
     async function refresh() {
-        if (st.loading) return;
+        // 21.12: אם טעינה כבר רצה (למשל רענון אוטומטי), לא לוותר על הטעינה שאחרי שמירה, אלא לטעון שוב כשהיא נגמרת
+        if (st.loading) { st.reloadAgain = true; return; }
         st.loading = true; st.error = ''; renderTab();
         var r = await rpc('klil_purchase_list', { p_token: token() });
         st.loading = false;
+        if (st.reloadAgain) { st.reloadAgain = false; setTimeout(refresh, 0); }
         if (!r || !r.ok) { st.error = reasonText(r); renderTab(); return; }
         st.suppliers = r.suppliers || []; st.pos = r.pos || []; st.loaded = true;
         renderTab(); renderDlg();
