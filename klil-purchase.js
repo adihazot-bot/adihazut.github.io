@@ -202,7 +202,7 @@
         if (!r || !r.ok) { st.error = reasonText(r); renderTab(); return; }
         st.suppliers = r.suppliers || []; st.pos = r.pos || []; st.loaded = true;
         renderTab(); renderDlg();
-        loadAvail(); loadSku();
+        loadAvail(); loadSku(); loadSupColors();
     }
     async function loadAvail() {
         var r = await rpc('klil_stock_available_list', { p_token: token() });
@@ -788,11 +788,76 @@
             return n;
         });
     }
+    // ---------- קודי צבע אצל ספק (22.12, יורם) ----------
+    // הזמנת רכש שמקושרת להזמנה של לקוח שמסומן "ג'מבו" מקבלת את קודי ג'מבו; כל השאר את הקודים הרגילים. חסר קוד = התראה, בלי ניחוש
+    st.scol = { codes: [], customers: {}, loaded: false };
+    async function loadSupColors() {
+        var r = await rpc('klil_supplier_colors_get', { p_token: token() });
+        if (!r || !r.ok) return;
+        st.scol = { codes: r.codes || [], customers: r.customers || {}, loaded: true };
+        renderDlg();
+        try { document.querySelectorAll('[data-kpur-cset]').forEach(function (el) { el.value = st.scol.customers[el.getAttribute('data-kpur-cset')] || 'regular'; el.disabled = false; }); } catch (e) {}
+    }
+    var RAW_COLORS = ['', '00', 'MF', 'מיל פיניש', 'ללא ציפוי', 'גולמי', 'ללא'];
+    function isRawColor(t) { return RAW_COLORS.indexOf(String(t || '').trim().toUpperCase()) >= 0; }
+    // מפתח צבע מתוך הטקסט בשורה: "RAL 9016" -> 9016; "9005 מט" -> "9005 מט"; "40-I-1200" כמו שהוא
+    function colorKey(t) {
+        var u = String(t || '').toUpperCase().replace(/RAL/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!u) return '';
+        if (/40-?I-?1200/.test(u)) return '40-I-1200';
+        var all = u.match(/\d{4}/g) || [];
+        if (all.length !== 1) return '';  // "9006 / 9007 / 1035" - כמה צבעים, לא מנחשים
+        var m = u.match(/(^|[^0-9])(\d{4})(?![0-9])/);
+        if (!m) return '';
+        if (m[2] === '9005' && /מט|MAT/.test(u)) return '9005 מט';
+        return m[2];
+    }
+    function customerOfOrder(o) {
+        if (!o) return null;
+        var list = (typeof customersList !== 'undefined' && customersList) || window.customersList || [];
+        var u = String(o.customerUsername || '').trim().toLowerCase();
+        return list.filter(function (c) { return c && u && String(c.username || '').trim().toLowerCase() === u; })[0] || null;
+    }
+    function poColorSet(po) {
+        if (!po || !po.customer_order_number) return 'regular';
+        var c = customerOfOrder(findOrder(po.customer_order_number));
+        return (c && st.scol.customers[String(c.id)]) || 'regular';
+    }
+    function supHasColors(sid) { return st.scol.codes.some(function (x) { return Number(x.supplier_id) === Number(sid); }); }
+    function supColorFor(po, it) {
+        var manual = String(it.supplier_color || '').trim();
+        if (manual) return manual;
+        var k = colorKey(it.color), set = poColorSet(po);
+        if (!k) return '';
+        var hit = st.scol.codes.filter(function (x) { return Number(x.supplier_id) === Number(po.supplier_id) && x.color_key === k && x.color_set === set; })[0];
+        return hit ? hit.supplier_code : '';
+    }
     function poColorCell(po, it) {
         // לספק בחו"ל הולך קוד הצבע של הספק במקום השם המקומי (יורם 22.12: "עץ יבוא זה הגדרה בארץ")
-        var sc = String(it.supplier_color || '').trim();
-        if (po.po_type === 'abroad' && sc) return '<span dir="ltr">' + esc(sc) + '</span>';
+        if (po.po_type === 'abroad') {
+            var sc = supColorFor(po, it);
+            if (sc) return '<span dir="ltr">' + esc(sc) + '</span>';
+            if (!isRawColor(it.color) && supHasColors(po.supplier_id))
+                return esc(it.color) + '<div style="color:#c0392b;font-size:12px">חסר קוד צבע אצל הספק' + (poColorSet(po) === 'jumbo' ? ' (ג׳מבו)' : '') + '</div>';
+        }
         return esc(it.color || 'ללא ציפוי');
+    }
+    // כרטיס לקוח: "קודי צבע אצל ספק"
+    function colorSetCardHtml(c) {
+        if (!c || c.id == null) return '';
+        if (!st.scol.loaded && !st.scol.asked) { st.scol.asked = true; setTimeout(loadSupColors, 0); }
+        var v = (st.scol.customers || {})[String(c.id)] || 'regular';
+        return '<div style="margin-top:8px;font-size:0.82rem;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;padding:5px 9px;display:inline-flex;gap:8px;align-items:center;margin-inline-start:6px">' +
+            '<span>🎨 <b style="color:#002060">קודי צבע אצל ספק:</b></span>' +
+            '<select data-kpur-cset="' + esc(String(c.id)) + '" onchange="KlilPurchase.setColorSet(\'' + esc(String(c.id)) + '\', this.value)"' + (st.scol.loaded ? '' : ' disabled') + '>' +
+            '<option value="regular"' + (v === 'regular' ? ' selected' : '') + '>רגיל</option><option value="jumbo"' + (v === 'jumbo' ? ' selected' : '') + '>ג׳מבו</option></select></div>';
+    }
+    async function setColorSet(id, v) {
+        var r = await rpc('klil_customer_color_set_put', { p_token: token(), p_customer_id: Number(id), p_set: v });
+        if (!r || !r.ok) { toast('לא נשמר: ' + reasonText(r), 'error'); }
+        else { st.scol.customers[String(id)] = v; if (v === 'regular') delete st.scol.customers[String(id)]; toast('נשמר: קודי צבע ' + (v === 'jumbo' ? 'ג׳מבו' : 'רגילים'), 'success'); }
+        var el = document.querySelector('[data-kpur-cset="' + String(id).replace(/"/g, '') + '"]');
+        if (el) el.value = (st.scol.customers[String(id)] || 'regular');
     }
     function poDocHtml(po, imgFor) {
         imgFor = imgFor || poImg;
@@ -1839,6 +1904,7 @@
         renderDlg();
     }
     window.KlilPurchase = {
+        colorSetCardHtml: colorSetCardHtml, setColorSet: setColorSet, loadSupColors: loadSupColors,
         __init: true,
         refresh: refresh, loadAvail: loadAvail, reservedFor: reservedFor,
         view: function (v) { if (st.view === 'incoming' && v !== 'incoming' && window.KlilColFilter) window.KlilColFilter.reset('incoming'); st.view = v; renderTab(); if (v === 'stock') loadAvail(); if (v === 'sku' || !st.sku.loaded) loadSku(); },
