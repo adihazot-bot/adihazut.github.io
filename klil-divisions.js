@@ -1048,9 +1048,20 @@
         if (miss.length) toast('⚠️ פרופיל ' + profileNo(id) + ' נשמר, אבל חסר לו ' + miss.join(' ו') + '. ' +
             (miss.indexOf('משקל') !== -1 ? 'עד שיהיה לו משקל הוא מוסתר מהלקוחות. ' : '') + 'הרשימה ב"פרופילים עם חוסרים".', 'warning');
     }
-    function openMissing() {
+    // 22.12 (יורם): הרשימה לפי השרת. המסך לא תמיד טוען את כל התמונות, ואז הראה "תמונה" גם כשיש
+    async function missingFromServer() {
+        try {
+            var t = ''; try { t = window.sessionStorage.getItem('klil_auth_admin_token_v1') || window.localStorage.getItem('klil_auth_admin_token_v1') || ''; } catch (e) {}
+            var c = window.supabaseClient; if (!c || !t) return null;
+            var r = await c.rpc('klil_catalog_missing', { p_token: t });
+            if (r.error || !r.data || !r.data.ok) return null;
+            return (r.data.rows || []).map(function (x) { return { id: String(x.id), cat: x.cat || '', desc: x.desc || '', div: x.division === 'pergola' ? P : (x.division || P), miss: (x.miss || []).join(', ') }; });
+        } catch (e) { return null; }
+    }
+    async function openMissing() {
         tagRows();
-        var rows = document.querySelectorAll('.item-row'), list = [];
+        var fromServer = await missingFromServer();
+        var rows = fromServer ? [] : document.querySelectorAll('.item-row'), list = fromServer || [];
         for (var i = 0; i < rows.length; i++) {
             var r = rows[i];
             if (!r.dataset.id || r.dataset.kdivDemo === '1' || r.dataset.inactive === '1') continue;
