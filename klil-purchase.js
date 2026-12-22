@@ -788,25 +788,25 @@
         var rows = (po.items || []).map(function (it) {
             var sk = skuFor(po.supplier_id, it);
             var im = imgFor(it.itemId);
-            return '<tr><td class="im">' + (im ? '<img src="' + esc(im) + '">' : '<div class="noimg">אין תמונה</div>') + '</td><td class="sku">' + (sk ? esc(sk.supplier_code) : '<span style="color:#c0392b">חסר</span>') + '</td>' +
-                '<td><b>' + esc(it.cat || it.itemId || '') + '</b><div>' + esc(it.desc || '') + '</div></td>' +
-                '<td class="col">' + poColorCell(po, it) + '</td><td>' + fmt(it.length || 6, 1) + ' מ׳</td><td><b>' + fmt(it.qty, 0) + '</b></td>' +
-                '<td>' + priceText(it, po.currency) + '</td></tr>';
+            return '<tr><td class="im">' + (im ? '<img src="' + esc(im) + '">' : '<div class="noimg">אין תמונה</div>') + '</td><td class="sku" nowrap>' + (sk ? esc(sk.supplier_code) : '<span style="color:#c0392b">חסר</span>') + '</td>' +
+                '<td class="our"><b class="code" nowrap>' + esc(it.cat || it.itemId || '') + '</b><div class="desc">' + esc(it.desc || '') + '</div></td>' +
+                '<td class="col" nowrap>' + poColorCell(po, it) + '</td><td nowrap>' + fmt(it.length || 6, 1) + ' מ׳</td><td nowrap><b>' + fmt(it.qty, 0) + '</b></td>' +
+                '<td nowrap>' + priceText(it, po.currency) + '</td></tr>';
         }).join('');
         var html = '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"><title>הזמנת רכש ' + esc(po.po_number) + '</title><style>' +
             'body{font-family:Arial,sans-serif;margin:24px;color:#0f172a}h1{color:#002060;margin:0 0 4px;font-size:24px}' +
             '.top{display:flex;justify-content:space-between;border-bottom:3px solid #002060;padding-bottom:10px;margin-bottom:14px}' +
             '.num{font-size:28px;font-weight:bold;color:#002060}.meta{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 24px;font-size:15px;margin-bottom:14px}' +
-            'table{width:100%;border-collapse:collapse;font-size:15px}th{background:#002060;color:#fff;padding:8px;text-align:right}td{padding:7px 8px;border-bottom:1px solid #cbd5e1}' +
+            'table{width:100%;border-collapse:collapse;font-size:15px}th{background:#002060;color:#fff;padding:8px;text-align:right;white-space:nowrap}td{padding:7px 8px;border-bottom:1px solid #cbd5e1}' +
             '.im{width:110px;padding:4px;text-align:center}.im img{width:100%;max-height:70px;object-fit:contain}.noimg{color:#94a3b8;font-size:13px}' +
-            '.sku{font-weight:bold;font-size:17px;white-space:nowrap}.col{font-weight:bold;font-size:17px}.tot{margin-top:12px;font-size:17px;text-align:left}@media print{.noprint{display:none}}</style></head><body>' +
+            '.sku{font-weight:bold;font-size:15px;white-space:nowrap}.col{font-weight:bold;font-size:15px;white-space:nowrap}.code{white-space:nowrap;font-size:15px}.desc{font-size:13px;color:#334155}td{white-space:nowrap}td.our{white-space:normal}.tot{margin-top:12px;font-size:17px;text-align:left}@media print{.noprint{display:none}}</style></head><body>' +
             '<div class="top"><div><h1>קליל גולן</h1><div>הזמנת רכש</div></div><div class="num">' + esc(po.po_number) + '</div></div>' +
             '<div class="meta"><div>ספק: <b>' + esc(po.supplier_name || '') + '</b></div><div>תאריך: <b>' + esc(dShort(po.order_date)) + '</b></div>' +
             '<div>אספקה צפויה: <b>' + esc(dShort(po.expected_date) || '—') + '</b></div><div>מטבע: <b>' + esc(po.currency) + '</b></div>' +
             '<div>ייעוד: <b>' + esc(po.customer_order_number ? 'הזמנת לקוח ' + po.customer_order_number : 'מלאי') + '</b></div><div></div>' +
             '<div style="grid-column:1/-1;font-size:17px">לספק אל: <b>' + esc(deliverText(po)) + '</b></div></div>' +
             (pmiss.length ? '<div style="border:2px solid #c0392b;color:#c0392b;padding:8px;margin-bottom:10px;font-weight:bold">טיוטה: חסר מק״ט ספק ל-' + esc(pmiss.join(', ')) + '. לא לשליחה לספק.</div>' : '') +
-            '<table><thead><tr><th>תמונה</th><th>מק״ט ספק</th><th>מק״ט שלנו</th><th>ציפוי</th><th>אורך</th><th>מוטות</th><th>מחיר</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+            '<table><thead><tr><th nowrap>תמונה</th><th nowrap>מק״ט ספק</th><th nowrap>מק״ט שלנו</th><th nowrap>ציפוי</th><th nowrap>אורך</th><th nowrap>מוטות</th><th nowrap>מחיר</th></tr></thead><tbody>' + rows + '</tbody></table>' +
             '<div class="tot">סה״כ <b>' + fmt(poQty(po), 0) + '</b> מוטות' + (po.total_amount != null ? ' · <b>' + money(po.total_amount, po.currency) + '</b>' : '') + '</div>' +
             (po.notes ? '<div style="margin-top:10px">הערה: <b>' + esc(po.notes) + '</b></div>' : '') +
             '<div class="noprint" style="margin-top:20px"><button onclick="window.print()" style="padding:10px 18px;font-size:16px">🖨️ הדפס / שמור PDF</button></div></body></html>';
