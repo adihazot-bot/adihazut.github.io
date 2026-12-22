@@ -50,8 +50,12 @@
             buf = [];
             d.write = origWrite; d.close = origClose; d.open = origOpenDoc;
             try { html = addLogoToPrint(html); } catch (e) {}
+            var manual = /onclick="window\.print\(\)"/.test(html);
+            try { html = addPrintBar(html); } catch (e) {}
             origWrite.call(d, html);
-            return origClose.call(d);
+            var res = origClose.call(d);
+            try { afterWrite(w, manual); } catch (e) {}
+            return res;
         };
     }
     function addLogoToPrint(html) {
@@ -63,6 +67,38 @@
         if (m) return html.replace(m[0], m[0] + block);
         if (/<\/head>/i.test(html)) return html.replace(/<\/head>/i, '</head><body>' + block) ;
         return block + html;
+    }
+
+    /* ---------- 1ב) פס הדפסה קבוע בראש כל מסמך (יורם 22.12: בטלפון "אין לי כפתורים בכלל") ---------- */
+    function isPhone() {
+        try { return window.matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent); } catch (e) { return false; }
+    }
+    function addPrintBar(html) {
+        if (!html || /klil-printbar/.test(html)) return html;
+        if (/background:\s*#111/i.test(html)) return html; // תמונה מהצ'אט, לא מסמך
+        var head = '<style>.klil-printbar{position:sticky;top:0;z-index:2147483000;background:#002060;padding:10px;display:flex;gap:10px;justify-content:center;direction:rtl;margin:0 0 12px}' +
+            '.klil-printbar button{font-size:22px;padding:12px 20px;border-radius:10px;border:0;font-family:Arial,sans-serif;font-weight:bold}' +
+            '.klil-printbar .p{background:#c9a227;color:#002060}.klil-printbar .c{background:#fff;color:#002060}' +
+            '@media print{.klil-printbar{display:none!important}}</style>';
+        if (isPhone() && !/name="viewport"/i.test(html)) head = '<meta name="viewport" content="width=820">' + head;
+        var bar = '<div class="klil-printbar noprint"><button type="button" class="p" onclick="window.print()">🖨️ הדפס / שמור PDF</button><button type="button" class="c" onclick="(window.__klilClose || window.close).call(window)">✕ סגור</button></div>';
+        if (/<\/head>/i.test(html)) html = html.replace(/<\/head>/i, head + '</head>');
+        else html = head + html;
+        var m = html.match(/<body[^>]*>/i);
+        return m ? html.replace(m[0], m[0] + bar) : bar + html;
+    }
+    function afterWrite(w, manual) {
+        // בטלפון ההדפסה לא מחכה: מסמך שנסגר לבד אחרי print() היה נעלם מתחת לחלון ההדפסה
+        if (isPhone()) { try { var oc = w.close; w.__klilClose = function () { oc.call(w); }; w.close = function () {}; } catch (e) {} }
+        if (!manual) return; // מסמכים שכבר פותחים הדפסה בעצמם
+        var d = w.document, imgs = Array.prototype.slice.call(d.images || []), done = false;
+        function go() { if (done) return; done = true; try { w.focus(); } catch (e) {} try { w.print(); } catch (e) {} }
+        var left = imgs.filter(function (im) { return !im.complete; });
+        if (!left.length) return setTimeout(go, 400);
+        var n = left.length;
+        left.forEach(function (im) { im.addEventListener('load', tick); im.addEventListener('error', tick); });
+        function tick() { if (--n <= 0) setTimeout(go, 300); }
+        setTimeout(go, 6000);
     }
 
     /* ---------- 2) חלונות על המסך ---------- */
