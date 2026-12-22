@@ -775,7 +775,7 @@
     function poImg(id) {
         try { var im = id ? document.querySelector('.item-row[data-id="' + String(id).replace(/"/g, '') + '"] img') : null; return im ? im.getAttribute('src') || '' : ''; } catch (e) { return ''; }
     }
-    // מסמך הזמנת הרכש: מקור אחד להדפסה ולקובץ PDF (יורם 22.12: "הורד PDF" מאותו מסמך של אסקור)
+    // מסמך הזמנת הרכש להדפסה
     function poColorCell(po, it) {
         // לספק בחו"ל הולך קוד הצבע של הספק במקום השם המקומי (יורם 22.12: "עץ יבוא זה הגדרה בארץ")
         var sc = String(it.supplier_color || '').trim();
@@ -818,99 +818,6 @@
         var w = window.open('', '_blank');
         if (!w) { toast('הדפדפן חסם חלון חדש. צריך לאפשר חלונות קופצים לאתר.', 'error'); return; }
         w.document.open(); w.document.write(html); w.document.close();
-    }
-
-    var PDF_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
-    function loadPdfLib() {
-        if (window.html2pdf) return Promise.resolve(window.html2pdf);
-        if (loadPdfLib.p) return loadPdfLib.p;
-        loadPdfLib.p = new Promise(function (ok, bad) {
-            var sc = document.createElement('script'); sc.src = PDF_LIB; sc.async = true;
-            sc.onload = function () { window.html2pdf ? ok(window.html2pdf) : bad(new Error('no lib')); };
-            sc.onerror = function () { loadPdfLib.p = null; bad(new Error('load failed')); };
-            document.head.appendChild(sc);
-        });
-        return loadPdfLib.p;
-    }
-    // אותו מסמך כמו בהדפסה (כולל הלוגו), נשמר ישר כקובץ PDF בלי חלון הדפסה
-    // מעביר את עיצוב המסמך לתוך #klilPdfDoc בלבד, ומנטרל עיצובים של העמוד הראשי
-    function scopePdfCss(css) {
-        css = String(css || '').replace(/@media[^{]*\{([^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
-        var out = '#klilPdfDoc, #klilPdfDoc *{all:revert;box-sizing:border-box}#klilPdfDoc{display:block;direction:rtl;font-family:Arial,sans-serif;color:#0f172a;background:#fff;padding:16px}';
-        css.replace(/([^{}]+)\{([^{}]*)\}/g, function (m, sel, body) {
-            var scoped = sel.split(',').map(function (x) {
-                x = x.trim(); if (!x) return '';
-                if (/^(html|body)$/i.test(x)) return '#klilPdfDoc';
-                return '#klilPdfDoc ' + x.replace(/^body\s+/i, '');
-            }).filter(Boolean).join(',');
-            if (scoped) out += scoped + '{' + body + '}';
-            return '';
-        });
-        return out + '#klilPdfDoc{width:700px;overflow:hidden;text-align:right}#klilPdfDoc b,#klilPdfDoc .num,#klilPdfDoc span[dir=ltr]{display:inline-block}#klilPdfDoc table{width:100%!important;max-width:100%!important}#klilPdfDoc img{max-width:100%!important;height:auto}' +
-            '#klilPdfDoc td.im{width:76px!important}#klilPdfDoc td.im img{width:70px!important;height:40px!important;max-height:40px!important;object-fit:contain}#klilPdfDoc .klil-logo-brand img{height:44px!important;width:auto!important}';
-    }
-    function blobToDataUrl(b) {
-        return new Promise(function (ok, bad) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.onerror = bad; fr.readAsDataURL(b); });
-    }
-    function waitImg(im) {
-        if (im.complete && im.naturalWidth) return Promise.resolve();
-        return new Promise(function (r) { im.onload = im.onerror = function () { r(); }; setTimeout(r, 8000); });
-    }
-    function inlineImg(im) {
-        im.removeAttribute('loading');
-        var src = im.getAttribute('src') || '';
-        if (!/^https?:/i.test(src)) return waitImg(im);
-        return fetch(src, { mode: 'cors', credentials: 'omit' }).then(function (r) {
-            if (!r.ok) throw new Error('img ' + r.status);
-            return r.blob();
-        }).then(blobToDataUrl).then(function (d) { im.src = d; return waitImg(im); })
-            .catch(function () { im.crossOrigin = 'anonymous'; im.src = src + (src.indexOf('?') < 0 ? '?' : '&') + 'pdf=1'; return waitImg(im); });
-    }
-    function docToPdf(html, fileName, opts) {
-        opts = opts || {};
-        if (window.KlilLogoAll && KlilLogoAll.addLogoToPrint) { try { html = KlilLogoAll.addLogoToPrint(html); } catch (e) {} }
-        if (!opts.quiet) toast('מכין קובץ PDF…', 'info');
-        return loadPdfLib().then(function (h2p) {
-            // הספרייה מעתיקה את האלמנט לעמוד הראשי, ולכן העיצוב של המסמך צריך לנסוע בתוך האלמנט עצמו
-            var doc = new DOMParser().parseFromString(html, 'text/html');
-            Array.prototype.forEach.call(doc.querySelectorAll('.noprint, script'), function (el) { el.remove(); });
-            var cssText = Array.prototype.map.call(doc.querySelectorAll('style'), function (x) { return x.textContent; }).join('\n');
-            // הספרייה מעתיקה רק את האלמנט עצמו: ההסתרה מחוץ למסך נמצאת על עטיפה, לא עליו (אחרת יוצא דף ריק)
-            var wrap = document.createElement('div');
-            wrap.setAttribute('aria-hidden', 'true');
-            wrap.style.cssText = 'position:absolute;left:-12000px;top:0;width:700px;overflow:hidden';
-            var box = document.createElement('div');
-            box.id = 'klilPdfDoc';
-            box.setAttribute('dir', 'rtl');
-            box.innerHTML = '<style>' + scopePdfCss(cssText) + '</style>' + doc.body.innerHTML;
-            wrap.appendChild(box);
-            document.body.appendChild(wrap);
-            // התמונות מגיעות מאחסון התמונות של אסקור: הופכים אותן לנתונים בתוך המסמך לפני הצילום, אחרת הן נעלמות ב-PDF
-            var imgs = Array.prototype.slice.call(box.querySelectorAll('img'));
-            return Promise.all(imgs.map(inlineImg)).then(function () {
-                var job = h2p().set({
-                    margin: [8, 8, 8, 8], filename: fileName,
-                    image: { type: 'jpeg', quality: 0.95 },
-                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 700, scrollX: 0, scrollY: 0,
-                        // העמוד הראשי מימין לשמאל: בעותק שמצולם מעבירים את העמוד לשמאל-לימין (המסמך עצמו נשאר מימין לשמאל), אחרת הכול זז הצידה
-                        onclone: function (cd) {
-                            try {
-                                cd.documentElement.setAttribute('dir', 'ltr'); cd.documentElement.style.direction = 'ltr';
-                                if (cd.body) { cd.body.setAttribute('dir', 'ltr'); cd.body.style.direction = 'ltr'; }
-                            } catch (e) {}
-                        } },
-                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                    pagebreak: { mode: ['css'] }
-                }).from(box);
-                return opts.blob ? job.outputPdf('blob') : job.save();
-            }).then(function (out) { wrap.remove(); if (opts.blob) return out; toast('הקובץ ' + fileName + ' נשמר', 'success'); },
-                function (e) { wrap.remove(); throw e; });
-        }).catch(function () { toast('לא הצלחתי להכין PDF. אפשר להדפיס ולבחור "שמור כ-PDF".', 'error'); return null; });
-    }
-    function poPdfName(po) { return po.po_number + '-' + String(po.supplier_name || '').replace(/[^\w\u0590-\u05FF-]+/g, '_') + '.pdf'; }
-    function downloadPoPdf(no) {
-        var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
-        return docToPdf(poDocHtml(po), po.po_number + '-' + String(po.supplier_name || '').replace(/[^\w\u0590-\u05FF-]+/g, '_') + '.pdf');
     }
 
     function exportPo(no) {
@@ -1226,7 +1133,6 @@
                 (open ? '<button class="u-btn sm go" onclick="KlilPurchase.receive(\'' + jsq(po.po_number) + '\')">📥 קליטה</button> ' : '') +
                 (received ? '<button class="u-btn sm' + (po.status === 'התקבל חלקית' ? ' org' : '') + '" onclick="KlilPurchase.gaps(\'' + jsq(po.po_number) + '\')">📋 פערים</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
-                '<button class="u-btn sm" title="הורד PDF" onclick="KlilPurchase.downloadPdf(\'' + jsq(po.po_number) + '\')">⬇️ PDF</button> ' +
                 // 21.12 (יורם): הזמנה שהתקבלה במלואה לא צריכה קובץ לספק
                 (['התקבל', 'נסגר ידנית', 'בוטל'].indexOf(po.status) >= 0 ? '' : '<button class="u-btn sm" title="קובץ לספק (CSV) במק״טי הספק" onclick="KlilPurchase.exportPo(\'' + jsq(po.po_number) + '\')">⬇️</button>') + '</td></tr>';
         });
@@ -1929,7 +1835,7 @@
         supplier: openSupplier, saveSupplier: saveSupplier,
         newPo: function (orderNo) { openPo(null, orderNo || null); }, incomingFor: incomingFor,
         editPo: function (no) { openPo(no); }, savePo: savePo, setStatus: setStatus,
-        receive: openReceive, doReceive: doReceive, print: printPo, downloadPdf: downloadPoPdf, poList: function () { return st.pos.slice(); }, poByNumber: poByNumber, poPdfName: poPdfName, docHtml: poDocHtml, docToPdf: docToPdf, exportPo: exportPo, recvByCodes: recvByCodes,
+        receive: openReceive, doReceive: doReceive, print: printPo, exportPo: exportPo, recvByCodes: recvByCodes,
         recvCodesText: function (v) { if (st.dlg && st.dlg.kind === 'recv') st.dlg.codesText = v; },
         skuReload: loadSku, skuEdit: skuEdit, skuSave: skuSave, skuDelete: skuDelete,
         skuCell: skuCell, skuCellSave: skuCellSave,
