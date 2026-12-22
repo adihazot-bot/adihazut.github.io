@@ -775,15 +775,22 @@
     function poImg(id) {
         try { var im = id ? document.querySelector('.item-row[data-id="' + String(id).replace(/"/g, '') + '"] img') : null; return im ? im.getAttribute('src') || '' : ''; } catch (e) { return ''; }
     }
-    function printPo(no) {
-        var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
+    // מסמך הזמנת הרכש: מקור אחד להדפסה ולקובץ PDF (יורם 22.12: "הורד PDF" מאותו מסמך של אסקור)
+    function poColorCell(po, it) {
+        // לספק בחו"ל הולך קוד הצבע של הספק במקום השם המקומי (יורם 22.12: "עץ יבוא זה הגדרה בארץ")
+        var sc = String(it.supplier_color || '').trim();
+        if (po.po_type === 'abroad' && sc) return '<span dir="ltr">' + esc(sc) + '</span>';
+        return esc(it.color || 'ללא ציפוי');
+    }
+    function poDocHtml(po, imgFor) {
+        imgFor = imgFor || poImg;
         var pmiss = poMissing(po.supplier_id, po.items);
         var rows = (po.items || []).map(function (it) {
             var sk = skuFor(po.supplier_id, it);
-            var im = poImg(it.itemId);
+            var im = imgFor(it.itemId);
             return '<tr><td class="im">' + (im ? '<img src="' + esc(im) + '">' : '<div class="noimg">אין תמונה</div>') + '</td><td class="sku">' + (sk ? esc(sk.supplier_code) : '<span style="color:#c0392b">חסר</span>') + '</td>' +
                 '<td><b>' + esc(it.cat || it.itemId || '') + '</b><div>' + esc(it.desc || '') + '</div></td>' +
-                '<td class="col">' + esc(it.color || 'ללא ציפוי') + '</td><td>' + fmt(it.length || 6, 1) + ' מ׳</td><td><b>' + fmt(it.qty, 0) + '</b></td>' +
+                '<td class="col">' + poColorCell(po, it) + '</td><td>' + fmt(it.length || 6, 1) + ' מ׳</td><td><b>' + fmt(it.qty, 0) + '</b></td>' +
                 '<td>' + priceText(it, po.currency) + '</td></tr>';
         }).join('');
         var html = '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"><title>הזמנת רכש ' + esc(po.po_number) + '</title><style>' +
@@ -803,9 +810,57 @@
             '<div class="tot">סה״כ <b>' + fmt(poQty(po), 0) + '</b> מוטות' + (po.total_amount != null ? ' · <b>' + money(po.total_amount, po.currency) + '</b>' : '') + '</div>' +
             (po.notes ? '<div style="margin-top:10px">הערה: <b>' + esc(po.notes) + '</b></div>' : '') +
             '<div class="noprint" style="margin-top:20px"><button onclick="window.print()" style="padding:10px 18px;font-size:16px">🖨️ הדפס / שמור PDF</button></div></body></html>';
+        return html;
+    }
+    function printPo(no) {
+        var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
+        var html = poDocHtml(po);
         var w = window.open('', '_blank');
         if (!w) { toast('הדפדפן חסם חלון חדש. צריך לאפשר חלונות קופצים לאתר.', 'error'); return; }
         w.document.open(); w.document.write(html); w.document.close();
+    }
+
+    var PDF_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+    function loadPdfLib() {
+        if (window.html2pdf) return Promise.resolve(window.html2pdf);
+        if (loadPdfLib.p) return loadPdfLib.p;
+        loadPdfLib.p = new Promise(function (ok, bad) {
+            var sc = document.createElement('script'); sc.src = PDF_LIB; sc.async = true;
+            sc.onload = function () { window.html2pdf ? ok(window.html2pdf) : bad(new Error('no lib')); };
+            sc.onerror = function () { loadPdfLib.p = null; bad(new Error('load failed')); };
+            document.head.appendChild(sc);
+        });
+        return loadPdfLib.p;
+    }
+    // אותו מסמך כמו בהדפסה (כולל הלוגו), נשמר ישר כקובץ PDF בלי חלון הדפסה
+    function docToPdf(html, fileName) {
+        if (window.KlilLogoAll && KlilLogoAll.addLogoToPrint) { try { html = KlilLogoAll.addLogoToPrint(html); } catch (e) {} }
+        toast('מכין קובץ PDF…', 'info');
+        return loadPdfLib().then(function (h2p) {
+            var fr = document.createElement('iframe');
+            fr.setAttribute('aria-hidden', 'true');
+            fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:1100px;height:1400px;border:0;visibility:hidden';
+            document.body.appendChild(fr);
+            var d = fr.contentDocument; d.open(); d.write(html); d.close();
+            Array.prototype.forEach.call(d.querySelectorAll('.noprint'), function (el) { el.remove(); });
+            var imgs = Array.prototype.slice.call(d.images);
+            return Promise.all(imgs.map(function (im) {
+                return im.complete ? null : new Promise(function (r) { im.onload = im.onerror = r; setTimeout(r, 8000); });
+            })).then(function () {
+                return h2p().set({
+                    margin: [8, 8, 8, 8], filename: fileName,
+                    image: { type: 'jpeg', quality: 0.95 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1100 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' }
+                }).from(d.body).save();
+            }).then(function () { fr.remove(); toast('הקובץ ' + fileName + ' נשמר', 'success'); },
+                function (e) { fr.remove(); throw e; });
+        }).catch(function () { toast('לא הצלחתי להכין PDF. אפשר להדפיס ולבחור "שמור כ-PDF".', 'error'); });
+    }
+    function downloadPoPdf(no) {
+        var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
+        return docToPdf(poDocHtml(po), po.po_number + '-' + String(po.supplier_name || '').replace(/[^\w\u0590-\u05FF-]+/g, '_') + '.pdf');
     }
 
     function exportPo(no) {
@@ -1121,6 +1176,7 @@
                 (open ? '<button class="u-btn sm go" onclick="KlilPurchase.receive(\'' + jsq(po.po_number) + '\')">📥 קליטה</button> ' : '') +
                 (received ? '<button class="u-btn sm' + (po.status === 'התקבל חלקית' ? ' org' : '') + '" onclick="KlilPurchase.gaps(\'' + jsq(po.po_number) + '\')">📋 פערים</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
+                '<button class="u-btn sm" title="הורד PDF" onclick="KlilPurchase.downloadPdf(\'' + jsq(po.po_number) + '\')">⬇️ PDF</button> ' +
                 // 21.12 (יורם): הזמנה שהתקבלה במלואה לא צריכה קובץ לספק
                 (['התקבל', 'נסגר ידנית', 'בוטל'].indexOf(po.status) >= 0 ? '' : '<button class="u-btn sm" title="קובץ לספק (CSV) במק״טי הספק" onclick="KlilPurchase.exportPo(\'' + jsq(po.po_number) + '\')">⬇️</button>') + '</td></tr>';
         });
@@ -1823,7 +1879,7 @@
         supplier: openSupplier, saveSupplier: saveSupplier,
         newPo: function (orderNo) { openPo(null, orderNo || null); }, incomingFor: incomingFor,
         editPo: function (no) { openPo(no); }, savePo: savePo, setStatus: setStatus,
-        receive: openReceive, doReceive: doReceive, print: printPo, exportPo: exportPo, recvByCodes: recvByCodes,
+        receive: openReceive, doReceive: doReceive, print: printPo, downloadPdf: downloadPoPdf, docHtml: poDocHtml, docToPdf: docToPdf, exportPo: exportPo, recvByCodes: recvByCodes,
         recvCodesText: function (v) { if (st.dlg && st.dlg.kind === 'recv') st.dlg.codesText = v; },
         skuReload: loadSku, skuEdit: skuEdit, skuSave: skuSave, skuDelete: skuDelete,
         skuCell: skuCell, skuCellSave: skuCellSave,

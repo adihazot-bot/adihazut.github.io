@@ -65,6 +65,8 @@
         return block + html;
     }
 
+    window.KlilLogoAll = { addLogoToPrint: addLogoToPrint };
+
     /* ---------- 2) חלונות על המסך ---------- */
     var CAND = 'body > *, [id*="verlay"], [id*="odal"], [class*="verlay"], [class*="odal"], [role="dialog"], dialog';
     function isBackdrop(el) {
