@@ -11330,6 +11330,7 @@ function renderAdminCustomersList() {
                         </div>
                     ` : `<div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
                     ${(window.KlilDivisions && KlilDivisions.winCardHtml) ? KlilDivisions.winCardHtml(c) : ''}
+                    ${(window.KlilPurchase && KlilPurchase.colorSetCardHtml) ? KlilPurchase.colorSetCardHtml(c) : ''}
                 </div>
             </div>
             <div class="mgr-item-actions" style="display:flex; gap:10px; align-items:stretch; flex-wrap:wrap; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:8px;">
