@@ -833,31 +833,50 @@
         return loadPdfLib.p;
     }
     // אותו מסמך כמו בהדפסה (כולל הלוגו), נשמר ישר כקובץ PDF בלי חלון הדפסה
+    // מעביר את עיצוב המסמך לתוך #klilPdfDoc בלבד, ומנטרל עיצובים של העמוד הראשי
+    function scopePdfCss(css) {
+        css = String(css || '').replace(/@media[^{]*\{([^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+        var out = '#klilPdfDoc, #klilPdfDoc *{all:revert;box-sizing:border-box}#klilPdfDoc{display:block;direction:rtl;font-family:Arial,sans-serif;color:#0f172a;background:#fff;padding:16px}';
+        css.replace(/([^{}]+)\{([^{}]*)\}/g, function (m, sel, body) {
+            var scoped = sel.split(',').map(function (x) {
+                x = x.trim(); if (!x) return '';
+                if (/^(html|body)$/i.test(x)) return '#klilPdfDoc';
+                return '#klilPdfDoc ' + x.replace(/^body\s+/i, '');
+            }).filter(Boolean).join(',');
+            if (scoped) out += scoped + '{' + body + '}';
+            return '';
+        });
+        return out + '#klilPdfDoc img{max-width:100%}#klilPdfDoc td.im img{width:78px;height:44px;object-fit:contain}';
+    }
     function docToPdf(html, fileName, opts) {
         opts = opts || {};
         if (window.KlilLogoAll && KlilLogoAll.addLogoToPrint) { try { html = KlilLogoAll.addLogoToPrint(html); } catch (e) {} }
         if (!opts.quiet) toast('מכין קובץ PDF…', 'info');
         return loadPdfLib().then(function (h2p) {
-            var fr = document.createElement('iframe');
-            fr.setAttribute('aria-hidden', 'true');
-            fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:1130px;border:0;visibility:hidden';
-            document.body.appendChild(fr);
-            var d = fr.contentDocument; d.open(); d.write(html); d.close();
-            Array.prototype.forEach.call(d.querySelectorAll('.noprint'), function (el) { el.remove(); });
-            var imgs = Array.prototype.slice.call(d.images);
+            // הספרייה מעתיקה את האלמנט לעמוד הראשי, ולכן העיצוב של המסמך צריך לנסוע בתוך האלמנט עצמו
+            var doc = new DOMParser().parseFromString(html, 'text/html');
+            Array.prototype.forEach.call(doc.querySelectorAll('.noprint, script'), function (el) { el.remove(); });
+            var cssText = Array.prototype.map.call(doc.querySelectorAll('style'), function (x) { return x.textContent; }).join('\n');
+            var box = document.createElement('div');
+            box.id = 'klilPdfDoc';
+            box.setAttribute('dir', 'rtl');
+            box.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;background:#fff;z-index:-1';
+            box.innerHTML = '<style>' + scopePdfCss(cssText) + '</style>' + doc.body.innerHTML;
+            document.body.appendChild(box);
+            var imgs = Array.prototype.slice.call(box.querySelectorAll('img'));
             return Promise.all(imgs.map(function (im) {
                 return im.complete ? null : new Promise(function (r) { im.onload = im.onerror = r; setTimeout(r, 8000); });
             })).then(function () {
                 var job = h2p().set({
                     margin: [8, 8, 8, 8], filename: fileName,
                     image: { type: 'jpeg', quality: 0.95 },
-                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 800, width: 800 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 760, width: 760, scrollX: 0, scrollY: 0 },
                     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
                     pagebreak: { mode: ['css'] }
-                }).from(d.body);
+                }).from(box);
                 return opts.blob ? job.outputPdf('blob') : job.save();
-            }).then(function (out) { fr.remove(); if (opts.blob) return out; toast('הקובץ ' + fileName + ' נשמר', 'success'); },
-                function (e) { fr.remove(); throw e; });
+            }).then(function (out) { box.remove(); if (opts.blob) return out; toast('הקובץ ' + fileName + ' נשמר', 'success'); },
+                function (e) { box.remove(); throw e; });
         }).catch(function () { toast('לא הצלחתי להכין PDF. אפשר להדפיס ולבחור "שמור כ-PDF".', 'error'); return null; });
     }
     function poPdfName(po) { return po.po_number + '-' + String(po.supplier_name || '').replace(/[^\w\u0590-\u05FF-]+/g, '_') + '.pdf'; }
