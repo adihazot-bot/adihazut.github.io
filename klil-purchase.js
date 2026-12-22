@@ -846,7 +846,8 @@
             if (scoped) out += scoped + '{' + body + '}';
             return '';
         });
-        return out + '#klilPdfDoc img{max-width:100%}#klilPdfDoc td.im img{width:78px;height:44px;object-fit:contain}';
+        return out + '#klilPdfDoc{width:700px;overflow:hidden}#klilPdfDoc table{width:100%!important;max-width:100%!important}#klilPdfDoc img{max-width:100%!important;height:auto}' +
+            '#klilPdfDoc td.im{width:76px!important}#klilPdfDoc td.im img{width:70px!important;height:40px!important;max-height:40px!important;object-fit:contain}#klilPdfDoc .klil-logo-brand img{height:44px!important;width:auto!important}';
     }
     function docToPdf(html, fileName, opts) {
         opts = opts || {};
@@ -860,7 +861,7 @@
             var box = document.createElement('div');
             box.id = 'klilPdfDoc';
             box.setAttribute('dir', 'rtl');
-            box.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;background:#fff;z-index:-1';
+            box.style.cssText = 'position:fixed;left:-10000px;top:0;width:700px;background:#fff;z-index:-1';
             box.innerHTML = '<style>' + scopePdfCss(cssText) + '</style>' + doc.body.innerHTML;
             document.body.appendChild(box);
             var imgs = Array.prototype.slice.call(box.querySelectorAll('img'));
@@ -870,7 +871,7 @@
                 var job = h2p().set({
                     margin: [8, 8, 8, 8], filename: fileName,
                     image: { type: 'jpeg', quality: 0.95 },
-                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 760, width: 760, scrollX: 0, scrollY: 0 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 700, width: 700, scrollX: 0, scrollY: 0 },
                     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
                     pagebreak: { mode: ['css'] }
                 }).from(box);
