@@ -798,7 +798,7 @@
             '.top{display:flex;justify-content:space-between;border-bottom:3px solid #002060;padding-bottom:10px;margin-bottom:14px}' +
             '.num{font-size:28px;font-weight:bold;color:#002060}.meta{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 24px;font-size:15px;margin-bottom:14px}' +
             'table{width:100%;border-collapse:collapse;font-size:15px}th{background:#002060;color:#fff;padding:8px;text-align:right;white-space:nowrap}td{padding:7px 8px;border-bottom:1px solid #cbd5e1}' +
-            '.im{width:110px;padding:4px;text-align:center}.im img{width:100%;max-height:70px;object-fit:contain}.noimg{color:#94a3b8;font-size:13px}' +
+            '.im{width:84px;padding:3px;text-align:center}.im img{width:78px;height:44px;object-fit:contain}.noimg{color:#94a3b8;font-size:13px}' +
             '.sku{font-weight:bold;font-size:15px;white-space:nowrap}.col{font-weight:bold;font-size:15px;white-space:nowrap}.code{white-space:nowrap;font-size:15px}.desc{font-size:13px;color:#334155}td{white-space:nowrap}td.our{white-space:normal}.tot{margin-top:12px;font-size:17px;text-align:left}@media print{.noprint{display:none}}</style></head><body>' +
             '<div class="top"><div><h1>קליל גולן</h1><div>הזמנת רכש</div></div><div class="num">' + esc(po.po_number) + '</div></div>' +
             '<div class="meta"><div>ספק: <b>' + esc(po.supplier_name || '') + '</b></div><div>תאריך: <b>' + esc(dShort(po.order_date)) + '</b></div>' +
@@ -840,7 +840,7 @@
         return loadPdfLib().then(function (h2p) {
             var fr = document.createElement('iframe');
             fr.setAttribute('aria-hidden', 'true');
-            fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:1100px;height:1400px;border:0;visibility:hidden';
+            fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:1130px;border:0;visibility:hidden';
             document.body.appendChild(fr);
             var d = fr.contentDocument; d.open(); d.write(html); d.close();
             Array.prototype.forEach.call(d.querySelectorAll('.noprint'), function (el) { el.remove(); });
@@ -851,9 +851,9 @@
                 var job = h2p().set({
                     margin: [8, 8, 8, 8], filename: fileName,
                     image: { type: 'jpeg', quality: 0.95 },
-                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1100 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 800, width: 800 },
                     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                    pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' }
+                    pagebreak: { mode: ['css'] }
                 }).from(d.body);
                 return opts.blob ? job.outputPdf('blob') : job.save();
             }).then(function (out) { fr.remove(); if (opts.blob) return out; toast('הקובץ ' + fileName + ' נשמר', 'success'); },
