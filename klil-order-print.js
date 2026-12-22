@@ -219,14 +219,6 @@
             return res;
         };
     }
-    // מסמך ההזמנה ללקוח, לאותו מסך שליחה בטלפון (יורם 22.12)
-    window.KlilOrderDoc = {
-        html: function (ord) { return buildHtml(ord); },
-        list: function () {
-            try { if (typeof loadOrdersRepositoryData === 'function') loadOrdersRepositoryData(); } catch (e) {}
-            return (typeof ordersRepository !== 'undefined' && Array.isArray(ordersRepository)) ? ordersRepository.slice() : [];
-        }
-    };
     window.printOrderClean = function () {
         var ord = findOrder();
         if (!ord) { if (typeof prevPrint === 'function') return prevPrint(); window.print(); return; }
