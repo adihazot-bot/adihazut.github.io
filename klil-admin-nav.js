@@ -36,7 +36,8 @@
             } },
             { key: 'po-open', label: 'הזמנות רכש פתוחות', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('open'); } },
             { key: 'po-all', label: 'כל הזמנות הרכש', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('all'); } },
-            { key: 'suppliers', label: 'ספקים', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('suppliers'); } }
+            { key: 'suppliers', label: 'ספקים', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('suppliers'); } },
+            { key: 'doc-share', label: '📤 שלח PDF (טלפון)', tab: 'purchase', sub: function () { window.KlilDocShare && window.KlilDocShare.open(); }, action: true }
         ] },
         { key: 'stock', icon: '📦', title: 'מלאי', items: [
             { key: 'stock', label: 'מלאי לפי מיקום', tab: 'inventory', sub: function () { window.KlilInventory && window.KlilInventory.setView('stock'); } },

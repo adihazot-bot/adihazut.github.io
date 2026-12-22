@@ -833,9 +833,10 @@
         return loadPdfLib.p;
     }
     // אותו מסמך כמו בהדפסה (כולל הלוגו), נשמר ישר כקובץ PDF בלי חלון הדפסה
-    function docToPdf(html, fileName) {
+    function docToPdf(html, fileName, opts) {
+        opts = opts || {};
         if (window.KlilLogoAll && KlilLogoAll.addLogoToPrint) { try { html = KlilLogoAll.addLogoToPrint(html); } catch (e) {} }
-        toast('מכין קובץ PDF…', 'info');
+        if (!opts.quiet) toast('מכין קובץ PDF…', 'info');
         return loadPdfLib().then(function (h2p) {
             var fr = document.createElement('iframe');
             fr.setAttribute('aria-hidden', 'true');
@@ -847,17 +848,19 @@
             return Promise.all(imgs.map(function (im) {
                 return im.complete ? null : new Promise(function (r) { im.onload = im.onerror = r; setTimeout(r, 8000); });
             })).then(function () {
-                return h2p().set({
+                var job = h2p().set({
                     margin: [8, 8, 8, 8], filename: fileName,
                     image: { type: 'jpeg', quality: 0.95 },
                     html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1100 },
                     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
                     pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' }
-                }).from(d.body).save();
-            }).then(function () { fr.remove(); toast('הקובץ ' + fileName + ' נשמר', 'success'); },
+                }).from(d.body);
+                return opts.blob ? job.outputPdf('blob') : job.save();
+            }).then(function (out) { fr.remove(); if (opts.blob) return out; toast('הקובץ ' + fileName + ' נשמר', 'success'); },
                 function (e) { fr.remove(); throw e; });
-        }).catch(function () { toast('לא הצלחתי להכין PDF. אפשר להדפיס ולבחור "שמור כ-PDF".', 'error'); });
+        }).catch(function () { toast('לא הצלחתי להכין PDF. אפשר להדפיס ולבחור "שמור כ-PDF".', 'error'); return null; });
     }
+    function poPdfName(po) { return po.po_number + '-' + String(po.supplier_name || '').replace(/[^\w\u0590-\u05FF-]+/g, '_') + '.pdf'; }
     function downloadPoPdf(no) {
         var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
         return docToPdf(poDocHtml(po), po.po_number + '-' + String(po.supplier_name || '').replace(/[^\w\u0590-\u05FF-]+/g, '_') + '.pdf');
@@ -1879,7 +1882,7 @@
         supplier: openSupplier, saveSupplier: saveSupplier,
         newPo: function (orderNo) { openPo(null, orderNo || null); }, incomingFor: incomingFor,
         editPo: function (no) { openPo(no); }, savePo: savePo, setStatus: setStatus,
-        receive: openReceive, doReceive: doReceive, print: printPo, downloadPdf: downloadPoPdf, docHtml: poDocHtml, docToPdf: docToPdf, exportPo: exportPo, recvByCodes: recvByCodes,
+        receive: openReceive, doReceive: doReceive, print: printPo, downloadPdf: downloadPoPdf, poList: function () { return st.pos.slice(); }, poByNumber: poByNumber, poPdfName: poPdfName, docHtml: poDocHtml, docToPdf: docToPdf, exportPo: exportPo, recvByCodes: recvByCodes,
         recvCodesText: function (v) { if (st.dlg && st.dlg.kind === 'recv') st.dlg.codesText = v; },
         skuReload: loadSku, skuEdit: skuEdit, skuSave: skuSave, skuDelete: skuDelete,
         skuCell: skuCell, skuCellSave: skuCellSave,
