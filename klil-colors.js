@@ -24,7 +24,10 @@
         { name: '9007 מטאלי', group: 'A50_A70', aliases: ['9007', 'RAL 9007'] },
         { name: '1035 מטאלי', group: 'A50_A70', aliases: ['1035', 'RAL 1035'] },
         { name: 'עץ מקומי', group: 'A60', aliases: ['עץ בארץ', 'A60'] },
-        { name: 'עץ יבוא', group: 'V60', aliases: ['עץ ייבוא', 'V60'] },
+        { name: 'עץ יבוא', group: 'V60', aliases: ['עץ ייבוא', 'V60'], pick: false },
+        // 23.12 (יורם): "עץ יבוא" נשאר רק בשביל המחיר. בוחרים כהה או בהיר, שתיהן במחיר עץ יבוא
+        { name: 'כהה', group: 'V60', aliases: ['עץ כהה', 'עץ יבוא כהה'] },
+        { name: 'בהיר', group: 'V60', aliases: ['עץ בהיר', 'עץ יבוא בהיר'] },
         { name: 'פסיבציה', group: 'A01', aliases: ['פאסיבציה', 'A01'] },
         { name: 'אנודייז שחור', group: 'AN220', aliases: ['אנודייז', 'אנודיז שחור', 'אנודייז שחור'] }
     ];
@@ -132,7 +135,9 @@
 
     window.KlilColors = {
         __init: true,
-        list: function () { return colors.slice(); },
+        // רשימת הבחירה: בלי צבע שסומן "לא לבחירה" (עץ יבוא). find() עדיין מכיר אותו, כדי ששורות קיימות יקבלו מחיר
+        list: function () { return colors.filter(function (c) { return c.pick !== false; }); },
+        all: function () { return colors.slice(); },
         find: find,
         group: function (color) { var c = find(color); return c ? c.group : null; },
         groupLabel: function (g) {

@@ -124,6 +124,8 @@
         var sel = hit ? hit.name : v;
         var o = '<option value=""' + (v ? '' : ' selected') + '>' + esc(emptyLabel) + '</option>';
         if (v && !hit) o += '<option value="' + esc(v) + '" selected>' + esc(v) + ' (לא ברשימה)</option>';
+        // 23.12: צבע קיים שהוסתר מהבחירה (עץ יבוא) נשאר מוצג בשורה שכבר יש בה אותו
+        if (hit && hit.pick === false) o += '<option value="' + esc(hit.name) + '" selected>' + esc(hit.name) + ' · ' + esc(KC.groupLabel(hit.group)) + '</option>';
         o += list.map(function (c) {
             return '<option value="' + esc(c.name) + '"' + (c.name === sel ? ' selected' : '') + '>' + esc(c.name) + ' · ' + esc(KC.groupLabel(c.group)) + '</option>';
         }).join('');
