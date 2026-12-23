@@ -532,6 +532,8 @@
         canPaint: function (no) { var o = findOrder(no); return !!o && canPaint(o); },
         __init: true,
         refresh: refresh,
+        // 23.12 עדכון חי: לא באמצע עריכה. כשחלון פתוח מחכים שייסגר
+        _liveRefresh: function () { if (st.dlg || st.busy || st.loading) return false; refresh(); return true; },
         view: function (v) { st.view = v; renderTab(); },
         search: function (v) {
             st.q = v; renderTab();
