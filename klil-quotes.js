@@ -387,7 +387,9 @@
         var r = await rpc('klil_quotes_save', { p_token: token(), p: body });
         st.busy = false;
         if (!r.ok) { toast('ההצעה לא נשמרה: ' + reasonText(r), 'error'); render(); return null; }
+        if (q._agent && !silent) { try { window.KlilAgent && window.KlilAgent._log('saved_quote', 'נשמרה הצעה ' + r.row.quote_number + ' · ' + (r.row.business_name || '') + ' · ' + (r.row.items || []).length + ' שורות', null); } catch (e) {} }
         st.edit = fromRow(r.row); st.dirty = false; dropLocalDraft();
+        if (q._agent && silent) st.edit._agent = true;
         upsertRow(r.row); updateNavBadge();
         if (!silent) toast('הצעה ' + r.row.quote_number + ' נשמרה', 'success');
         render();
@@ -1081,6 +1083,7 @@
             try { if (typeof window.switchMgrTab === 'function') window.switchMgrTab('quotes'); } catch (e) {}
             newQuote();
             if (!st.edit) return { ok: false, reason: 'לא נפתחה הצעה חדשה' };
+            st.edit._agent = true;
             var rep = { ok: true, customer: '', lines: [], missing: [] };
             var cust = customers().find(function (c) { return String(c.businessName || '').trim() === String(d.customer || '').trim(); });
             if (cust) { setField('business_name', cust.businessName); rep.customer = cust.businessName; } else rep.missing.push('לקוח: ' + (d.customer || ''));

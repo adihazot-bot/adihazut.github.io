@@ -368,6 +368,7 @@
         var r = await rpc('klil_po_save', { p_token: token(), p: body });
         st.busy = false;
         if (!r || !r.ok) { toast('ההזמנה לא נשמרה: ' + reasonText(r), 'error'); renderDlg(); return; }
+        if (p._agent) { try { var sp = supplierById(p.supplier_id); window.KlilAgent && window.KlilAgent._log('saved_po', 'נשמרה הזמנת רכש ' + r.po_number + ' · ' + (sp ? sp.name : '') + ' · ' + (p.items || []).length + ' שורות', null); } catch (e) {} }
         st.dlg = null; renderDlg();
         toast((p.id ? 'עודכנה ' : 'נפתחה ') + r.po_number, 'success');
         await refresh();
@@ -1919,6 +1920,7 @@
             if (withOrder && !findOrder(d.customer_order_number)) { rep.missing.push('הזמנת לקוח: ' + d.customer_order_number); }
             openPo(null, withOrder && findOrder(d.customer_order_number) ? d.customer_order_number : null);
             var dl = st.dlg; if (!dl || dl.kind !== 'po') return { ok: false, reason: 'לא נפתחה הזמנת רכש' };
+            dl.p._agent = true;
             var want = String(d.supplier || '').trim().toLowerCase();
             var sup = st.suppliers.filter(function (x) { return x.active !== false && want && String(x.name || '').toLowerCase().indexOf(want) !== -1; })[0];
             if (sup) { setPath('p.supplier_id', sup.id); rep.supplier = sup.name; } else rep.missing.push('ספק: ' + (d.supplier || ''));
