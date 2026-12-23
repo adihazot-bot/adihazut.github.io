@@ -399,6 +399,8 @@
     var DRAFT_KEY = 'klil_quote_draft_v1', autoT = null;
     function canAutoSave() {
         var q = st.edit;
+        // 23.12 (יורם): טיוטה שהסוכן פתח לא נשמרת לבד. נשמרת רק כשהמנהל לוחץ "שמור הצעה"
+        if (q && q._agent) return false;
         return !!(q && !locked() && q.business_name && (q.items || []).some(function (it) { return it.itemId && num(it.qty) > 0; }));
     }
     function keepLocalDraft() {
@@ -889,6 +891,7 @@
             }
         }
         if (st.busy) a += '<span style="color:#64748b">שומר…</span>';
+        else if (!lock && q._agent && !q.quote_number) a += '<span id="klilQAutoMark" style="color:#b45309;font-size:0.85rem">טיוטה מהסוכן: נשמרת רק כשתלחץ "💾 שמור הצעה"</span>';
         else if (!lock) a += '<span id="klilQAutoMark" style="color:#64748b;font-size:0.8rem">' + (st.dirty ? (canAutoSave() ? 'נשמר אוטומטית בעוד רגע…' : 'שמירה אוטומטית אחרי שבוחרים לקוח ושורה עם כמות') : (q.quote_number ? '✓ שמור' : '')) + '</span>';
         return a + '</div>';
     }
