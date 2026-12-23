@@ -1074,6 +1074,35 @@
 
     window.KlilQuotes = {
         __init: true,
+        // 23.12 (יורם): הסוכן. קריאה בלבד, ופתיחת טיוטה חדשה על המסך. שום דבר לא נשמר עד שהמנהל שומר.
+        _agentRows: function () { return (st.rows || []).slice(); },
+        _agentFill: function (d) {
+            d = d || {};
+            try { if (typeof window.switchMgrTab === 'function') window.switchMgrTab('quotes'); } catch (e) {}
+            newQuote();
+            if (!st.edit) return { ok: false, reason: 'לא נפתחה הצעה חדשה' };
+            var rep = { ok: true, customer: '', lines: [], missing: [] };
+            var cust = customers().find(function (c) { return String(c.businessName || '').trim() === String(d.customer || '').trim(); });
+            if (cust) { setField('business_name', cust.businessName); rep.customer = cust.businessName; } else rep.missing.push('לקוח: ' + (d.customer || ''));
+            if (d.default_color) setField('default_color', String(d.default_color));
+            if (d.notes) setField('notes', String(d.notes));
+            var lines = Array.isArray(d.lines) ? d.lines : [];
+            lines.forEach(function (ln, i) {
+                if (i > 0 || st.edit.items.length === 0) addLine();
+                var idx = st.edit.items.length - 1;
+                setLine(idx, 'profile', String(ln.profile || ''));
+                var it = st.edit.items[idx];
+                if (!it || !it.itemId) { rep.missing.push('פרופיל: ' + (ln.profile || '')); return; }
+                if (ln.length) setLine(idx, 'length', ln.length);
+                if (ln.color) setLine(idx, 'color', String(ln.color));
+                if (ln.qty) setLine(idx, 'qty', ln.qty);
+                rep.lines.push({ profile: it.cat, length: it.length, color: it.color, qty: it.qty });
+            });
+            // שורה ריקה שנשארה בסוף לא נשמרת ממילא; מנקים אותה כדי שהמסך יהיה נקי
+            st.edit.items = st.edit.items.filter(function (it, i, all) { return it.itemId || i < all.length - 1 || all.length === 1; });
+            render();
+            return rep;
+        },
         refresh: refresh,
         new: newQuote,
         open: open,

@@ -1,0 +1,304 @@
+/*
+ * klil-agent.js - סוכן בתוך אסקור, שלב 1 (23.12, יורם). רק למנהל.
+ * ----------------------------------------------------------------------
+ * - הצ'אט פונה לפונקציה klil-agent בשרת. רק היא מדברת עם Claude, והמפתח נשאר שם.
+ * - הכלים רצים כאן, בדפדפן של המנהל, דרך אותם מסכים ופעולות של הדשבורד.
+ *   לכן כל הנעילות והכללים של אסקור חלים גם על הסוכן.
+ * - אין לסוכן מחיקה, ביטול, שליחה, שינוי סטטוס או מחיר.
+ * - הכנת הצעת מחיר או הזמנת רכש: כרטיס "פתח טיוטה" בצ'אט. אחרי הלחיצה נפתחת טיוטה על המסך,
+ *   ושום דבר לא נשמר עד שהמנהל בודק ולוחץ שמור בעצמו.
+ */
+(function (window, document) {
+    'use strict';
+    if (window.KlilAgent && window.KlilAgent.__init) return;
+
+    var FN = 'klil-agent';
+    var MAX_ROUNDS = 8;          // סבבי כלים לכל הודעה
+    var MAX_RESULT = 12000;      // תווים לכל תוצאת כלי
+    var st = { open: false, busy: false, msgs: [], view: [], sticky: '', spent: null, caps: null, pending: null };
+
+    // ---------- עזרים ----------
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function token() { try { return (typeof klilAdminToken === 'function' && klilAdminToken()) || ''; } catch (e) { return ''; } }
+    function client() { return window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null); }
+    function lc(s) { return String(s == null ? '' : s).toLowerCase(); }
+    function adminVisible() {
+        var o = document.getElementById('profileManagerOverlay');
+        if (!o || !token()) return false;
+        var cs = window.getComputedStyle(o);
+        return cs.display !== 'none' && cs.visibility !== 'hidden';
+    }
+    function cut(v) {
+        var s = typeof v === 'string' ? v : JSON.stringify(v);
+        return s.length > MAX_RESULT ? s.slice(0, MAX_RESULT) + ' ...[קוצר]' : s;
+    }
+    function profiles() {
+        var rows = document.querySelectorAll('.item-row'), out = [], seen = {};
+        for (var i = 0; i < rows.length; i++) {
+            var d = rows[i].dataset || {};
+            if (!d.id || seen[d.id]) continue;
+            seen[d.id] = 1;
+            var KD = window.KlilDivisions, div = '', no = '';
+            try { div = KD ? (KD.label(KD.profileDiv(d.id)) || '') : ''; } catch (e) {}
+            try { no = KD && KD.profileNo ? String(KD.profileNo(d.id) || '') : ''; } catch (e) {}
+            out.push({ number: no || d.id, code: d.cat || '', desc: d.desc || '', weight_6m: parseFloat(d.weight) || 0, division: div, inactive: d.inactive === '1' });
+        }
+        return out;
+    }
+    function customers() {
+        try { return (typeof customersList !== 'undefined' && Array.isArray(customersList)) ? customersList.filter(function (c) { return !c.deleted && !c.deletedAt; }) : []; } catch (e) { return []; }
+    }
+    function orders() {
+        try { return (typeof ordersRepository !== 'undefined' && Array.isArray(ordersRepository)) ? ordersRepository.filter(function (o) { return !o.deleted && !o.deletedAt; }) : []; } catch (e) { return []; }
+    }
+    function lineOut(it) {
+        return { code: it.cat || '', desc: it.desc || '', qty: it.qty, length: it.length, color: it.color || it.colorName || '', weight: it.weight || it.actualWeight || '' };
+    }
+
+    // ---------- הכלים (קריאה) ----------
+    var TOOLS = {
+        find_profiles: function (a) {
+            var q = lc(a.query).trim(); if (!q) return { error: 'חסר חיפוש' };
+            var words = q.split(/\s+/);
+            var hits = profiles().filter(function (p) {
+                var hay = lc(p.code + ' ' + p.desc + ' ' + p.number);
+                return words.every(function (w) { return hay.indexOf(w) !== -1; });
+            });
+            return { count: hits.length, profiles: hits.slice(0, 15) };
+        },
+        find_customers: function (a) {
+            var q = lc(a.query).trim();
+            var hits = customers().filter(function (c) { return !q || lc(c.businessName).indexOf(q) !== -1; });
+            return { count: hits.length, customers: hits.slice(0, 15).map(function (c) {
+                return { business_name: c.businessName || '', delivery: c.deliveryLocation || '', approved: c.approved !== false, color_codes: c.colorSet || c.color_set || '' };
+            }) };
+        },
+        list_orders: function (a) {
+            var q = lc(a.query).trim(), s = String(a.status || '').trim(), lim = Math.min(Number(a.limit) || 20, 50);
+            var hits = orders().filter(function (o) {
+                if (s && String(o.status || '') !== s) return false;
+                return !q || lc((o.orderNumber || '') + ' ' + (o.businessName || o.customerName || '')).indexOf(q) !== -1;
+            }).slice().reverse();
+            return { count: hits.length, orders: hits.slice(0, lim).map(function (o) {
+                return { order_number: o.orderNumber || '', business: o.businessName || o.customerName || '', status: o.status || '', date: o.date || o.createdAt || '', lines: (o.items || []).length };
+            }) };
+        },
+        get_order: function (a) {
+            var n = String(a.order_number || '').trim().toUpperCase(); if (/^\d+$/.test(n)) n = 'KG-' + n;
+            var o = orders().filter(function (x) { return String(x.orderNumber || '').toUpperCase() === n; })[0];
+            if (!o) return { error: 'ההזמנה לא נמצאה: ' + n };
+            return { order_number: o.orderNumber, business: o.businessName || o.customerName || '', status: o.status || '', date: o.date || o.createdAt || '',
+                     delivery: o.deliveryLocation || '', notes: o.notes || '', lines: (o.items || []).map(lineOut) };
+        },
+        list_quotes: function (a) {
+            var KQ = window.KlilQuotes; if (!KQ || !KQ._agentRows) return { error: 'מסך ההצעות לא נטען' };
+            var q = lc(a.query).trim(), lim = Math.min(Number(a.limit) || 20, 50);
+            var hits = KQ._agentRows().filter(function (r) { return !q || lc((r.quote_number || '') + ' ' + (r.business_name || '')).indexOf(q) !== -1; }).reverse();
+            return { count: hits.length, quotes: hits.slice(0, lim).map(function (r) {
+                return { quote_number: r.quote_number, business: r.business_name || '', status: r.status || '', valid_until: r.valid_until || '', lines: (r.items || []).map(lineOut) };
+            }) };
+        },
+        list_pos: async function (a) {
+            var KP = window.KlilPurchase; if (!KP || !KP._agentPos) return { error: 'מסך הרכש לא נטען' };
+            await KP._agentLoad();
+            var sups = {}; KP._agentSuppliers().forEach(function (s) { sups[s.id] = s.name; });
+            var q = lc(a.query).trim(), lim = Math.min(Number(a.limit) || 20, 50);
+            var hits = KP._agentPos().filter(function (p) { return !q || lc((p.po_number || '') + ' ' + (sups[p.supplier_id] || '') + ' ' + (p.customer_order_number || '')).indexOf(q) !== -1; }).reverse();
+            return { count: hits.length, suppliers: KP._agentSuppliers(), pos: hits.slice(0, lim).map(function (p) {
+                return { po_number: p.po_number, supplier: sups[p.supplier_id] || '', type: p.po_type, status: p.status, for_order: p.customer_order_number || '', expected: p.expected_date || '', lines: (p.items || []).length };
+            }) };
+        },
+        get_po: async function (a) {
+            var KP = window.KlilPurchase; if (!KP || !KP._agentPos) return { error: 'מסך הרכש לא נטען' };
+            await KP._agentLoad();
+            var n = String(a.po_number || '').trim().toUpperCase(); if (/^\d+$/.test(n)) n = 'PO-' + n;
+            var p = KP._agentPos().filter(function (x) { return String(x.po_number || '').toUpperCase() === n; })[0];
+            if (!p) return { error: 'הזמנת הרכש לא נמצאה: ' + n };
+            var sup = KP._agentSuppliers().filter(function (s) { return Number(s.id) === Number(p.supplier_id); })[0];
+            return { po_number: p.po_number, supplier: sup ? sup.name : '', type: p.po_type, currency: p.currency, status: p.status, for_order: p.customer_order_number || '',
+                     expected: p.expected_date || '', at_sea: (p.sea_items || []).length > 0, received_lines: (p.received_items || []).length,
+                     lines: (p.items || []).map(function (it) { return { code: it.cat || '', desc: it.desc || '', qty: it.qty, length: it.length, color: it.color || '' }; }) };
+        },
+        stock: async function (a) {
+            var KP = window.KlilPurchase; if (!KP || !KP._agentStock) return { error: 'מסך הרכש לא נטען' };
+            var s = KP._agentStock();
+            if (!s.loaded && KP._agentLoadAvail) { await KP._agentLoadAvail(); s = KP._agentStock(); }
+            var q = lc(a.query).trim();
+            var match = function (r) { return !q || lc((r.cat || '') + ' ' + (r.desc || '') + ' ' + (r.item_id || r.itemId || '')).indexOf(q) !== -1; };
+            var rows = s.rows.filter(match);
+            return { count: rows.length, stock: rows.slice(0, 30), reservations: s.reservations.filter(match).slice(0, 30) };
+        }
+    };
+
+    // ---------- הכנות: מחכות ללחיצה של המנהל ----------
+    var PREPARE = { prepare_quote: 'הצעת מחיר', prepare_po: 'הזמנת רכש' };
+    function prepareCard(name, input) {
+        var lines = (input.lines || []).map(function (l) {
+            return '<li>' + esc(l.profile) + ' × ' + esc(l.qty) + (l.length ? ', ' + esc(l.length) + ' מ׳' : '') + (l.color ? ', ' + esc(l.color) : '') + '</li>';
+        }).join('');
+        var head = name === 'prepare_quote' ? 'לקוח: ' + esc(input.customer || '') : 'ספק: ' + esc(input.supplier || '') + (input.customer_order_number ? ' · להזמנה ' + esc(input.customer_order_number) : ' · למלאי');
+        return '<div class="ka-card"><b>הכנת ' + PREPARE[name] + '</b><div>' + head + '</div><ul>' + lines + '</ul>' +
+            '<div class="ka-note">נפתחת טיוטה על המסך. שום דבר לא נשמר עד שתלחץ שמור בעצמך.</div>' +
+            '<button type="button" class="ka-ok" onclick="KlilAgent._decide(true)">פתח טיוטה</button> ' +
+            '<button type="button" class="ka-no" onclick="KlilAgent._decide(false)">בטל</button></div>';
+    }
+    function runPrepare(name, input) {
+        if (name === 'prepare_quote') {
+            var KQ = window.KlilQuotes; if (!KQ || !KQ._agentFill) return { error: 'מסך ההצעות לא נטען' };
+            return KQ._agentFill(input);
+        }
+        var KP = window.KlilPurchase; if (!KP || !KP._agentFill) return { error: 'מסך הרכש לא נטען' };
+        return KP._agentLoad().then(function () { return KP._agentFill(input); });
+    }
+
+    // ---------- שיחה ----------
+    async function callServer() {
+        var c = client(); if (!c || !c.functions) return { ok: false, reason: 'no_client' };
+        try {
+            var r = await c.functions.invoke(FN, { body: { token: token(), messages: st.msgs, sticky: st.sticky } });
+            if (r.error) return { ok: false, reason: 'server', detail: String(r.error.message || r.error) };
+            return r.data || { ok: false, reason: 'empty' };
+        } catch (e) { return { ok: false, reason: 'server', detail: String(e && e.message || e) }; }
+    }
+    function reasonText(r) {
+        var m = { cap: 'הגעתי לתקרת ההוצאה' + (r.caps ? ' (' + r.caps.day + '$ ביום, ' + r.caps.month + '$ בחודש)' : '') + '. נמשיך מחר, או שתעלה את התקרה.',
+                  not_admin: 'הסוכן פתוח רק למנהל מחובר. צריך להתחבר מחדש.', rate_limit: 'יותר מדי בקשות ברגע. נסה שוב בעוד דקה.',
+                  bad_key: 'המפתח בשרת לא תקין.', too_long: 'השיחה ארוכה מדי. לחץ "שיחה חדשה".', no_client: 'אין חיבור לשרת.' };
+        return m[r.reason] || ('תקלה בשרת' + (r.detail ? ': ' + r.detail : ''));
+    }
+    function say(role, html) { st.view.push({ role: role, html: html }); render(); }
+    function textOf(content) {
+        return (content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('\n').trim();
+    }
+
+    async function send(text) {
+        text = String(text || '').trim();
+        if (!text || st.busy) return;
+        if (st.pending) { say('sys', 'קודם צריך להחליט על הטיוטה שמחכה למעלה.'); return; }
+        st.msgs.push({ role: 'user', content: text });
+        say('user', esc(text));
+        await loop(0);
+    }
+    async function loop(round) {
+        st.busy = true; render();
+        var r = await callServer();
+        st.busy = false;
+        if (!r || !r.ok) { say('sys', esc(reasonText(r || {}))); st.msgs.pop(); render(); return; }
+        st.spent = r.spent; st.caps = r.caps; if (r.sticky) st.sticky = r.sticky;
+        st.msgs.push({ role: 'assistant', content: r.content });
+        var t = textOf(r.content);
+        if (t) say('bot', esc(t).replace(/\n/g, '<br>'));
+        if (r.stop_reason === 'refusal') { say('sys', 'הבקשה נדחתה. נסה לנסח אחרת.'); return; }
+        if (r.stop_reason !== 'tool_use') { render(); return; }
+        if (round >= MAX_ROUNDS) { say('sys', 'עצרתי אחרי ' + MAX_ROUNDS + ' צעדים. אפשר להמשיך בהודעה חדשה.'); dropOpenTools(); return; }
+        var uses = (r.content || []).filter(function (b) { return b.type === 'tool_use'; });
+        var results = [];
+        for (var i = 0; i < uses.length; i++) {
+            var u = uses[i];
+            if (PREPARE[u.name]) {
+                var ok = await ask(u.name, u.input || {});
+                var res = ok ? await runPrepare(u.name, u.input || {}) : { declined: true, note: 'המנהל ביטל, לא נפתחה טיוטה' };
+                if (ok) say('sys', 'נפתחה טיוטה על המסך. בדוק ולחץ שמור בעצמך.' + (res && res.missing && res.missing.length ? ' לא נמצאו: ' + esc(res.missing.join(', ')) : ''));
+                results.push({ type: 'tool_result', tool_use_id: u.id, content: cut(res) });
+                continue;
+            }
+            var fn = TOOLS[u.name], out;
+            try { out = fn ? await fn(u.input || {}) : { error: 'כלי לא מוכר' }; } catch (e) { out = { error: String(e && e.message || e) }; }
+            results.push({ type: 'tool_result', tool_use_id: u.id, content: cut(out), is_error: !!(out && out.error) });
+        }
+        st.msgs.push({ role: 'user', content: results });
+        await loop(round + 1);
+    }
+    function dropOpenTools() {
+        var last = st.msgs[st.msgs.length - 1];
+        if (last && last.role === 'assistant' && (last.content || []).some(function (b) { return b.type === 'tool_use'; })) {
+            st.msgs.push({ role: 'user', content: (last.content || []).filter(function (b) { return b.type === 'tool_use'; }).map(function (b) {
+                return { type: 'tool_result', tool_use_id: b.id, content: 'נעצר', is_error: true };
+            }) });
+        }
+    }
+    function ask(name, input) {
+        return new Promise(function (resolve) {
+            st.pending = { resolve: resolve };
+            say('card', prepareCard(name, input));
+        });
+    }
+    function decide(yes) {
+        var p = st.pending; if (!p) return;
+        st.pending = null;
+        st.view = st.view.map(function (v) { return v.role === 'card' && !v.done ? { role: 'card', done: true, html: v.html.replace(/<button[\s\S]*?<\/button>/g, '') + '<div class="ka-note">' + (yes ? 'נפתחה טיוטה' : 'בוטל') + '</div>' } : v; });
+        render();
+        p.resolve(!!yes);
+    }
+    function reset() {
+        if (st.busy) return;
+        if (st.pending) decide(false);
+        st.msgs = []; st.view = []; st.sticky = ''; render();
+    }
+
+    // ---------- תצוגה ----------
+    function ensureDom() {
+        if (document.getElementById('klilAgentBtn')) return;
+        var css = document.createElement('style');
+        css.textContent = '#klilAgentBtn{position:fixed;left:16px;bottom:16px;z-index:100050;background:#002060;color:#fff;border:0;border-radius:24px;padding:10px 16px;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;display:none}' +
+            '#klilAgentBox{position:fixed;left:16px;bottom:64px;z-index:100051;width:min(420px,calc(100vw - 32px));height:min(620px,calc(100vh - 90px));background:#fff;border:1px solid #c8d3e6;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);display:none;flex-direction:column;direction:rtl;font-size:14px}' +
+            '#klilAgentBox .ka-top{background:#002060;color:#fff;padding:8px 12px;border-radius:12px 12px 0 0;display:flex;gap:8px;align-items:center}' +
+            '#klilAgentBox .ka-top b{flex:1}#klilAgentBox .ka-top button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;padding:2px 8px;cursor:pointer}' +
+            '#klilAgentBox .ka-log{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#f6f8fc}' +
+            '#klilAgentBox .ka-m{max-width:88%;padding:8px 10px;border-radius:10px;line-height:1.45;white-space:normal;word-break:break-word}' +
+            '#klilAgentBox .ka-user{align-self:flex-start;background:#002060;color:#fff}#klilAgentBox .ka-bot{align-self:flex-end;background:#fff;border:1px solid #dde4f0}' +
+            '#klilAgentBox .ka-sys{align-self:center;color:#555;font-size:12.5px;background:transparent}' +
+            '#klilAgentBox .ka-card{align-self:stretch;background:#fff8e6;border:1px solid #e6c766;border-radius:10px;padding:8px 10px}#klilAgentBox .ka-card ul{margin:6px 0;padding-right:18px}' +
+            '#klilAgentBox .ka-note{font-size:12.5px;color:#555;margin:4px 0}#klilAgentBox .ka-ok{background:#002060;color:#fff;border:0;border-radius:6px;padding:5px 12px;cursor:pointer}' +
+            '#klilAgentBox .ka-no{background:#fff;border:1px solid #999;border-radius:6px;padding:5px 12px;cursor:pointer}' +
+            '#klilAgentBox .ka-in{display:flex;gap:6px;padding:8px;border-top:1px solid #dde4f0}#klilAgentBox textarea{flex:1;resize:none;height:44px;border:1px solid #c8d3e6;border-radius:8px;padding:6px;font:inherit}' +
+            '#klilAgentBox .ka-send{background:#002060;color:#fff;border:0;border-radius:8px;padding:0 14px;cursor:pointer}' +
+            '#klilAgentBox .ka-cost{font-size:12px;opacity:.85}@media print{#klilAgentBtn,#klilAgentBox{display:none!important}}';
+        document.head.appendChild(css);
+        var b = document.createElement('button');
+        b.id = 'klilAgentBtn'; b.type = 'button'; b.textContent = '🤖 סוכן';
+        b.onclick = function () { st.open = !st.open; render(); };
+        document.body.appendChild(b);
+        var box = document.createElement('div');
+        box.id = 'klilAgentBox';
+        box.innerHTML = '<div class="ka-top"><b>🤖 סוכן אסקור</b><span class="ka-cost" id="klilAgentCost"></span>' +
+            '<button type="button" onclick="KlilAgent.reset()">שיחה חדשה</button><button type="button" onclick="KlilAgent.toggle(false)">✕</button></div>' +
+            '<div class="ka-log" id="klilAgentLog"></div>' +
+            '<div class="ka-in"><textarea id="klilAgentIn" placeholder="מה לעשות? למשל: תכין הצעה לדוקה בע״מ, 20 מוטות KGP1044 לבן"></textarea>' +
+            '<button type="button" class="ka-send" id="klilAgentSend">שלח</button></div>';
+        document.body.appendChild(box);
+        var inp = document.getElementById('klilAgentIn');
+        document.getElementById('klilAgentSend').onclick = function () { var v = inp.value; inp.value = ''; send(v); };
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); var v = inp.value; inp.value = ''; send(v); } });
+    }
+    function render() {
+        ensureDom();
+        var vis = adminVisible();
+        var b = document.getElementById('klilAgentBtn'), box = document.getElementById('klilAgentBox');
+        b.style.display = vis ? 'block' : 'none';
+        box.style.display = vis && st.open ? 'flex' : 'none';
+        if (!vis || !st.open) return;
+        var log = document.getElementById('klilAgentLog');
+        var h = st.view.length ? '' : '<div class="ka-m ka-sys">אני רואה את הקטלוג, הלקוחות, ההזמנות, הצעות המחיר, הרכש והמלאי. אני מכין טיוטות, ושום דבר לא נשמר בלי שתלחץ שמור.</div>';
+        st.view.forEach(function (v) { h += v.role === 'card' ? v.html : '<div class="ka-m ka-' + v.role + '">' + v.html + '</div>'; });
+        if (st.busy) h += '<div class="ka-m ka-sys">חושב...</div>';
+        log.innerHTML = h;
+        log.scrollTop = log.scrollHeight;
+        var c = document.getElementById('klilAgentCost');
+        c.textContent = st.spent ? 'היום ' + st.spent.day.toFixed(2) + '$ · החודש ' + st.spent.month.toFixed(2) + '$' : '';
+        document.getElementById('klilAgentSend').disabled = st.busy;
+    }
+    // הכפתור מופיע ונעלם עם מסך הניהול
+    setInterval(function () { try { var b = document.getElementById('klilAgentBtn'); var vis = adminVisible(); if (!b || (b.style.display === 'block') !== vis) render(); } catch (e) {} }, 1500);
+
+    window.KlilAgent = {
+        __init: true,
+        toggle: function (v) { st.open = v == null ? !st.open : !!v; render(); },
+        reset: reset,
+        send: send,
+        _decide: decide,
+        _tools: TOOLS,
+        _state: function () { return st; }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+})(window, document);
