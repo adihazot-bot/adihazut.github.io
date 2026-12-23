@@ -55,6 +55,17 @@
         return { code: it.cat || '', desc: it.desc || '', qty: it.qty, length: it.length, color: it.color || it.colorName || '', weight: it.weight || it.actualWeight || '' };
     }
 
+    // ---------- יומן פעולות (23.12, יורם): נשמר בשרת, רק למנהל, לא נשלח ל-Claude ----------
+    function logAct(kind, text, detail) {
+        try {
+            var c = client(); if (!c || !token()) return;
+            c.rpc('klil_agent_log_add', { p_token: token(), p_kind: kind, p_text: String(text || ''), p_detail: detail || null }).then(function () {}, function () {});
+        } catch (e) {}
+    }
+    function linesText(lines) {
+        return (lines || []).map(function (l) { return (l.profile || '') + ' × ' + (l.qty || '') + (l.length ? ', ' + l.length + ' מ׳' : '') + (l.color ? ', ' + l.color : ''); }).join(' | ');
+    }
+
     // ---------- הכלים (קריאה) ----------
     var TOOLS = {
         find_profiles: function (a) {
@@ -180,6 +191,7 @@
         if (st.pending) { say('sys', 'קודם צריך להחליט על הטיוטה שמחכה למעלה.'); return; }
         st.msgs.push({ role: 'user', content: text });
         say('user', esc(text));
+        logAct('ask', text, null);
         await loop(0);
     }
     async function loop(round) {
@@ -200,7 +212,11 @@
             var u = uses[i];
             if (PREPARE[u.name]) {
                 var ok = await ask(u.name, u.input || {});
-                var res = ok ? await runPrepare(u.name, u.input || {}) : { declined: true, note: 'המנהל ביטל, לא נפתחה טיוטה' };
+                var inp = u.input || {}, who = u.name === 'prepare_quote' ? 'לקוח: ' + (inp.customer || '') : 'ספק: ' + (inp.supplier || '') + (inp.customer_order_number ? ', להזמנה ' + inp.customer_order_number : '');
+                var res = ok ? await runPrepare(u.name, inp) : { declined: true, note: 'המנהל ביטל, לא נפתחה טיוטה' };
+                logAct(ok ? (u.name === 'prepare_quote' ? 'draft_quote' : 'draft_po') : 'declined',
+                    (ok ? 'נפתחה טיוטת ' : 'בוטלה טיוטת ') + PREPARE[u.name] + ' · ' + who + ' · ' + linesText(inp.lines),
+                    ok && res && res.missing && res.missing.length ? { missing: res.missing } : null);
                 if (ok) say('sys', 'נפתחה טיוטה על המסך. בדוק ולחץ שמור בעצמך.' + (res && res.missing && res.missing.length ? ' לא נמצאו: ' + esc(res.missing.join(', ')) : ''));
                 results.push({ type: 'tool_result', tool_use_id: u.id, content: cut(res) });
                 continue;
@@ -256,6 +272,7 @@
             '#klilAgentBox .ka-no{background:#fff;border:1px solid #999;border-radius:6px;padding:5px 12px;cursor:pointer}' +
             '#klilAgentBox .ka-in{display:flex;gap:6px;padding:8px;border-top:1px solid #dde4f0}#klilAgentBox textarea{flex:1;resize:none;height:44px;border:1px solid #c8d3e6;border-radius:8px;padding:6px;font:inherit}' +
             '#klilAgentBox .ka-send{background:#002060;color:#fff;border:0;border-radius:8px;padding:0 14px;cursor:pointer}' +
+            '#klilAgentBox .ka-j{background:#fff;border:1px solid #dde4f0;border-radius:8px;padding:6px 8px;font-size:13px}#klilAgentBox .ka-jt{color:#555;font-size:12px}' +
             '#klilAgentBox .ka-cost{font-size:12px;opacity:.85}@media print{#klilAgentBtn,#klilAgentBox{display:none!important}}';
         document.head.appendChild(css);
         var b = document.createElement('button');
@@ -265,7 +282,7 @@
         var box = document.createElement('div');
         box.id = 'klilAgentBox';
         box.innerHTML = '<div class="ka-top"><b>🤖 סוכן אסקור</b><span class="ka-cost" id="klilAgentCost"></span>' +
-            '<button type="button" onclick="KlilAgent.reset()">שיחה חדשה</button><button type="button" onclick="KlilAgent.toggle(false)">✕</button></div>' +
+            '<button type="button" onclick="KlilAgent.journal()">יומן</button><button type="button" onclick="KlilAgent.reset()">שיחה חדשה</button><button type="button" onclick="KlilAgent.toggle(false)">✕</button></div>' +
             '<div class="ka-log" id="klilAgentLog"></div>' +
             '<div class="ka-in"><textarea id="klilAgentIn" placeholder="מה לעשות? למשל: תכין הצעה לדוקה בע״מ, 20 מוטות KGP1044 לבן"></textarea>' +
             '<button type="button" class="ka-send" id="klilAgentSend">שלח</button></div>';
@@ -273,6 +290,26 @@
         var inp = document.getElementById('klilAgentIn');
         document.getElementById('klilAgentSend').onclick = function () { var v = inp.value; inp.value = ''; send(v); };
         inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); var v = inp.value; inp.value = ''; send(v); } });
+    }
+    var KIND = { ask: 'בקשה', draft_quote: 'נפתחה טיוטת הצעה', draft_po: 'נפתחה טיוטת רכש', declined: 'בוטל', saved_quote: 'נשמרה הצעה', saved_po: 'נשמרה הזמנת רכש' };
+    async function journal() {
+        if (st.journal) { st.journal = null; render(); return; }
+        st.journal = { loading: true, rows: [] }; render();
+        var c = client(), r = null;
+        try { r = c ? (await c.rpc('klil_agent_log_list', { p_token: token(), p_limit: 200 })).data : null; } catch (e) {}
+        st.journal = r && r.ok ? { rows: r.rows || [] } : { error: 'לא הצלחתי לטעון את היומן' };
+        render();
+    }
+    function journalHtml() {
+        var j = st.journal;
+        if (j.loading) return '<div class="ka-m ka-sys">טוען יומן...</div>';
+        if (j.error) return '<div class="ka-m ka-sys">' + esc(j.error) + '</div>';
+        if (!j.rows.length) return '<div class="ka-m ka-sys">היומן ריק עדיין.</div>';
+        return '<div class="ka-m ka-sys">יומן פעולות הסוכן. לחץ "יומן" שוב כדי לחזור לשיחה.</div>' + j.rows.map(function (x) {
+            var d = new Date(x.at), t = isNaN(d) ? '' : d.toLocaleString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            var miss = x.detail && x.detail.missing ? ' · לא נמצאו: ' + x.detail.missing.join(', ') : '';
+            return '<div class="ka-j"><span class="ka-jt">' + esc(t) + ' · ' + esc(x.admin || '') + ' · ' + esc(KIND[x.kind] || x.kind) + '</span><div>' + esc(x.text || '') + esc(miss) + '</div></div>';
+        }).join('');
     }
     function render() {
         ensureDom();
@@ -282,6 +319,7 @@
         box.style.display = vis && st.open ? 'flex' : 'none';
         if (!vis || !st.open) return;
         var log = document.getElementById('klilAgentLog');
+        if (st.journal) { log.innerHTML = journalHtml(); log.scrollTop = 0; document.getElementById('klilAgentSend').disabled = true; return; }
         var h = st.view.length ? '' : '<div class="ka-m ka-sys">אני רואה את הקטלוג, הלקוחות, ההזמנות, הצעות המחיר, הרכש והמלאי. אני מכין טיוטות, ושום דבר לא נשמר בלי שתלחץ שמור.</div>';
         st.view.forEach(function (v) { h += v.role === 'card' ? v.html : '<div class="ka-m ka-' + v.role + '">' + v.html + '</div>'; });
         if (st.busy) h += '<div class="ka-m ka-sys">חושב...</div>';
@@ -297,6 +335,8 @@
     window.KlilAgent = {
         __init: true,
         toggle: function (v) { st.open = v == null ? !st.open : !!v; render(); },
+        journal: journal,
+        _log: logAct,
         reset: reset,
         send: send,
         _decide: decide,
