@@ -144,6 +144,41 @@
         }
     };
 
+    // ---------- הדפסה: מסך ההדפסה של אסקור עצמו (23.12, יורם) ----------
+    var KINDN = { quote: 'הצעה', order: 'הזמנה', po: 'הזמנת רכש' };
+    function normNo(kind, n) {
+        n = String(n || '').trim().toUpperCase();
+        var pre = { quote: 'QT-', order: 'KG-', po: 'PO-' }[kind];
+        return /^\d+$/.test(n) && pre ? pre + n : n;
+    }
+    function findDoc(kind, no) {
+        if (kind === 'order') return orders().filter(function (o) { return String(o.orderNumber || '').toUpperCase() === no; })[0] || null;
+        if (kind === 'quote') return window.KlilQuotes && window.KlilQuotes._agentRows ? window.KlilQuotes._agentRows().filter(function (q) { return String(q.quote_number || '').toUpperCase() === no; })[0] || null : null;
+        if (kind === 'po') return window.KlilPurchase && window.KlilPurchase._agentPos ? window.KlilPurchase._agentPos().filter(function (p) { return String(p.po_number || '').toUpperCase() === no; })[0] || null : null;
+        return null;
+    }
+    TOOLS.open_print = async function (a) {
+        var kind = String(a.kind || ''), no = normNo(kind, a.number);
+        if (!KINDN[kind]) return { error: 'סוג לא מוכר' };
+        if (kind === 'po' && window.KlilPurchase && window.KlilPurchase._agentLoad) await window.KlilPurchase._agentLoad();
+        if (!findDoc(kind, no)) return { error: KINDN[kind] + ' לא נמצאה: ' + no };
+        say('card', '<div class="ka-card"><b>' + esc(KINDN[kind]) + ' ' + esc(no) + '</b><div class="ka-note">נפתח במסך ההדפסה של אסקור, עם "הדפס / שמור PDF".</div>' +
+            '<button type="button" class="ka-ok" onclick="KlilAgent._print(\'' + esc(kind) + '\',\'' + esc(no) + '\')">פתח להדפסה</button></div>');
+        return { ok: true, note: 'כפתור "פתח להדפסה" הוצג למנהל. הוא לוחץ עליו בעצמו.' };
+    };
+    function printDoc(kind, no) {
+        var d = findDoc(kind, no);
+        if (!d) { say('sys', 'לא נמצא: ' + esc(no)); return; }
+        try {
+            if (kind === 'po') { window.KlilPurchase.print(no); return; }
+            if (kind === 'quote') { if (!window.KlilQuotes._agentPrint(no)) say('sys', 'לא נפתח. אולי הדפדפן חסם חלון חדש.'); return; }
+            if (typeof window.klilBuildOrderPrintHtml !== 'function') { say('sys', 'מסך ההדפסה של ההזמנות לא נטען.'); return; }
+            var w = window.open('', '_blank');
+            if (!w) { say('sys', 'הדפדפן חסם חלון חדש. אפשר חלונות קופצים לאתר.'); return; }
+            w.document.open(); w.document.write(window.klilBuildOrderPrintHtml(d)); w.document.close();
+        } catch (e) { say('sys', 'לא הצלחתי לפתוח: ' + esc(e && e.message || e)); }
+    }
+
     // ---------- הכנות: מחכות ללחיצה של המנהל ----------
     var PREPARE = { prepare_quote: 'הצעת מחיר', prepare_po: 'הזמנת רכש' };
     function prepareCard(name, input) {
@@ -262,10 +297,10 @@
 
     // ---------- תצוגה ----------
     function ensureDom() {
-        if (document.getElementById('klilAgentBtn')) return;
+        if (document.getElementById('klilAgentBox')) return;
         var css = document.createElement('style');
-        css.textContent = '#klilAgentBtn{position:fixed;left:16px;bottom:16px;z-index:100050;background:#002060;color:#fff;border:0;border-radius:24px;padding:10px 16px;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;display:none}' +
-            '#klilAgentBox{position:fixed;left:16px;bottom:64px;z-index:100051;width:min(420px,calc(100vw - 32px));height:min(620px,calc(100vh - 90px));background:#fff;border:1px solid #c8d3e6;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);display:none;flex-direction:column;direction:rtl;font-size:14px}' +
+        css.textContent = '#klilAgentBtn{cursor:pointer}' +
+            '#klilAgentBox{position:fixed;left:16px;top:70px;z-index:100051;width:min(420px,calc(100vw - 32px));height:min(620px,calc(100vh - 90px));background:#fff;border:1px solid #c8d3e6;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);display:none;flex-direction:column;direction:rtl;font-size:14px}' +
             '#klilAgentBox .ka-top{background:#002060;color:#fff;padding:8px 12px;border-radius:12px 12px 0 0;display:flex;gap:8px;align-items:center}' +
             '#klilAgentBox .ka-top b{flex:1}#klilAgentBox .ka-top button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;padding:2px 8px;cursor:pointer}' +
             '#klilAgentBox .ka-log{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#f6f8fc}' +
@@ -280,10 +315,11 @@
             '#klilAgentBox .ka-j{background:#fff;border:1px solid #dde4f0;border-radius:8px;padding:6px 8px;font-size:13px}#klilAgentBox .ka-jt{color:#555;font-size:12px}' +
             '#klilAgentBox .ka-cost{font-size:12px;opacity:.85}@media print{#klilAgentBtn,#klilAgentBox{display:none!important}}';
         document.head.appendChild(css);
+        // 23.12 (יורם): הכפתור יושב בשורה העליונה של מסך הניהול, ליד שאר הכפתורים, ולא מכסה כלום
         var b = document.createElement('button');
-        b.id = 'klilAgentBtn'; b.type = 'button'; b.textContent = '🤖 סוכן';
+        b.id = 'klilAgentBtn'; b.type = 'button'; b.textContent = '🤖 סוכן'; b.className = 'mgr-header-quick-btn';
         b.onclick = function () { st.open = !st.open; render(); };
-        document.body.appendChild(b);
+        btnEl = b; placeBtn(b);
         var box = document.createElement('div');
         box.id = 'klilAgentBox';
         box.innerHTML = '<div class="ka-top"><b>🤖 סוכן אסקור</b><span class="ka-cost" id="klilAgentCost"></span>' +
@@ -316,11 +352,18 @@
             return '<div class="ka-j"><span class="ka-jt">' + esc(t) + ' · ' + esc(x.admin || '') + ' · ' + esc(KIND[x.kind] || x.kind) + '</span><div>' + esc(x.text || '') + esc(miss) + '</div></div>';
         }).join('');
     }
+    var btnEl = null;
+    function placeBtn(b) {
+        b = b || btnEl; if (!b) return;
+        var anchor = document.getElementById('headerQuickBtnAdmins') || document.getElementById('headerQuickBtnPrices');
+        if (anchor && anchor.parentNode && b.parentNode !== anchor.parentNode) anchor.parentNode.insertBefore(b, anchor);
+        else if (!anchor && !b.parentNode) { b.style.display = 'none'; document.body.appendChild(b); }
+    }
     function render() {
-        ensureDom();
+        ensureDom(); placeBtn();
         var vis = adminVisible();
-        var b = document.getElementById('klilAgentBtn'), box = document.getElementById('klilAgentBox');
-        b.style.display = vis ? 'block' : 'none';
+        var b = btnEl, box = document.getElementById('klilAgentBox');
+        b.style.display = vis && b.parentNode !== document.body ? '' : 'none';
         box.style.display = vis && st.open ? 'flex' : 'none';
         if (!vis || !st.open) return;
         var log = document.getElementById('klilAgentLog');
@@ -335,7 +378,7 @@
         document.getElementById('klilAgentSend').disabled = st.busy;
     }
     // הכפתור מופיע ונעלם עם מסך הניהול
-    setInterval(function () { try { var b = document.getElementById('klilAgentBtn'); var vis = adminVisible(); if (!b || (b.style.display === 'block') !== vis) render(); } catch (e) {} }, 1500);
+    setInterval(function () { try { var b = btnEl; if (!b || !document.body.contains(b) || !document.getElementById('headerQuickBtnAdmins') || b.parentNode === document.body || (b.style.display !== 'none') !== adminVisible()) render(); } catch (e) {} }, 1500);
 
     window.KlilAgent = {
         __init: true,
@@ -345,6 +388,7 @@
         reset: reset,
         send: send,
         _decide: decide,
+        _print: printDoc,
         _tools: TOOLS,
         _state: function () { return st; }
     };

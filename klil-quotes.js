@@ -1081,6 +1081,15 @@
         __init: true,
         // 23.12 (יורם): הסוכן. קריאה בלבד, ופתיחת טיוטה חדשה על המסך. שום דבר לא נשמר עד שהמנהל שומר.
         _agentRows: function () { return (st.rows || []).slice(); },
+        // 23.12 (יורם): הסוכן פותח הצעה קיימת במסך ההדפסה של אסקור, בלי לגעת במה שפתוח לעריכה
+        _agentPrint: function (qn) {
+            var row = (st.rows || []).find(function (x) { return String(x.quote_number || '').toUpperCase() === String(qn || '').toUpperCase(); });
+            if (!row) return false;
+            var w = window.open('', '_blank');
+            if (!w) { toast('הדפדפן חסם חלון חדש. אפשר חלונות קופצים לאתר', 'warning'); return false; }
+            w.document.open(); w.document.write(quoteHtml(recalc(fromRow(row)))); w.document.close();
+            return true;
+        },
         _agentFill: function (d) {
             d = d || {};
             try { if (typeof window.switchMgrTab === 'function') window.switchMgrTab('quotes'); } catch (e) {}
