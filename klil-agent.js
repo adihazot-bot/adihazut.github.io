@@ -74,12 +74,15 @@
             }) };
         },
         list_orders: function (a) {
-            var q = lc(a.query).trim(), s = String(a.status || '').trim(), lim = Math.min(Number(a.limit) || 20, 50);
+            var q = lc(a.query).trim(), s = String(a.status || '').trim(), lim = Math.min(Number(a.limit) || 30, 60);
+            var CLOSED = ['סופק', 'בוטל', 'בוטלה'];
             var hits = orders().filter(function (o) {
+                if (a.open && CLOSED.indexOf(String(o.status || '')) !== -1) return false;
                 if (s && String(o.status || '') !== s) return false;
                 return !q || lc((o.orderNumber || '') + ' ' + (o.businessName || o.customerName || '')).indexOf(q) !== -1;
             }).slice().reverse();
-            return { count: hits.length, orders: hits.slice(0, lim).map(function (o) {
+            var byStatus = {}; hits.forEach(function (o) { var k = String(o.status || ''); byStatus[k] = (byStatus[k] || 0) + 1; });
+            return { count: hits.length, shown: Math.min(hits.length, lim), by_status: byStatus, orders: hits.slice(0, lim).map(function (o) {
                 return { order_number: o.orderNumber || '', business: o.businessName || o.customerName || '', status: o.status || '', date: o.date || o.createdAt || '', lines: (o.items || []).length };
             }) };
         },
