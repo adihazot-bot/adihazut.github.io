@@ -991,14 +991,17 @@
             '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + (k.onlyNoCat ? ' checked' : '') + ' onchange="KlilPurchase.skuFilter(\'onlyNoCat\', this.checked)"> רק מק״טים שלא בקטלוג</label>' +
             (k.sup ? '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + (k.showAll ? ' checked' : '') + ' onchange="KlilPurchase.skuFilter(\'showAll\', this.checked)"> הצג גם פרופילים בלי קוד</label>' : '') +
             '<button class="u-btn" onclick="KlilPurchase.skuReload()">🔄</button></div>';
-        h += '<div class="wrap"><table class="sku-mx"><thead><tr><th>תמונה</th><th>מק״ט שלנו</th><th>תיאור</th>' +
-            sups.map(function (s) { return '<th>' + esc(s.name) + '</th>'; }).join('') + '</tr></thead><tbody>';
+        var one = !!k.sup;
+        h += '<div class="wrap"><table class="sku-mx"><thead><tr><th>תמונה</th><th>מק״ט שלנו</th>' + (one ? '' : '<th>תיאור</th>') +
+            sups.map(function (s) { return '<th>' + esc(s.name) + '</th>'; }).join('') + (one ? '<th>תיאור</th>' : '') + '</tr></thead><tbody>';
         if (!list.length) h += '<tr><td colspan="' + (3 + sups.length) + '" class="empty">אין פרופילים שמתאימים</td></tr>';
         var cell = k.cell;
         list.slice(0, 400).forEach(function (r) {
             var c = normCode(r.code);
             var pim = r.pid ? poImg(r.pid) : '';
-            h += '<tr><td>' + (pim ? '<img src="' + esc(pim) + '" alt="" style="width:28px;height:28px;object-fit:contain;border:1px solid #eee;border-radius:4px;background:#fff">' : '') + '</td><td><b>' + esc(r.code) + '</b></td><td>' + esc(r.desc) + (r.inactive ? ' <span class="muted">(לא פעיל)</span>' : '') + (!r.inCat ? ' <span class="neg">לא בקטלוג</span>' : '') + '</td>';
+            h += '<tr><td>' + (pim ? '<img src="' + esc(pim) + '" alt="" style="width:28px;height:28px;object-fit:contain;border:1px solid #eee;border-radius:4px;background:#fff">' : '') + '</td><td><b>' + esc(r.code) + '</b></td>';
+            var descTd = '<td>' + esc(r.desc) + (r.inactive ? ' <span class="muted">(לא פעיל)</span>' : '') + (!r.inCat ? ' <span class="neg">לא בקטלוג</span>' : '') + '</td>';
+            if (!one) h += descTd;
             sups.forEach(function (s) {
                 var m = byKey[c + '|' + Number(s.id)];
                 var editing = cell && normCode(cell.our) === c && Number(cell.sup) === Number(s.id);
@@ -1012,6 +1015,7 @@
                         (m ? '<b>' + esc(m.supplier_code) + '</b>' : '<span class="muted">+</span>') + '</td>';
                 }
             });
+            if (one) h += descTd;
             h += '</tr>';
         });
         h += '</tbody></table></div>';
@@ -1134,6 +1138,7 @@
         var P = '.klil-pur';
         s.textContent = [
             P + '{direction:rtl}',
+            '#mgrTabPurchase{flex:1 1 0%;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box}',
             P + ' .u-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}',
             P + ' .u-btn{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 12px;font-size:0.88rem;cursor:pointer;color:#0f172a;font-family:inherit}',
             P + ' .u-btn.on{background:#002060;color:#fff;border-color:#002060;font-weight:bold}',
