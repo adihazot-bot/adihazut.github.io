@@ -817,8 +817,8 @@
         var u = String(t || '').toUpperCase().replace(/RAL/g, ' ').replace(/\s+/g, ' ').trim();
         if (!u) return '';
         // 23.12 (יורם): עץ כהה / עץ בהיר מקבלים את קוד העץ של הספק
-        if (/כהה/.test(u)) return 'כהה';
-        if (/בהיר/.test(u)) return 'בהיר';
+        if (/כהה/.test(u)) return 'עץ כהה';
+        if (/בהיר/.test(u)) return 'עץ בהיר';
         if (/40-?I-?1200/.test(u)) return '40-I-1200';
         var all = u.match(/\d{4}/g) || [];
         if (all.length !== 1) return '';  // "9006 / 9007 / 1035" - כמה צבעים, לא מנחשים
@@ -856,6 +856,16 @@
                 return esc(it.color) + '<div style="color:#c0392b;font-size:12px">חסר קוד צבע אצל הספק' + (poColorSet(po) === 'jumbo' ? ' (ג׳מבו)' : '') + '</div>';
         }
         return esc(it.color || 'ללא ציפוי');
+    }
+    // 23.12 (יורם): בחירת צבע מרשימת הצבעים של אסקור, בלי הקלדה. "" = ללא ציפוי
+    function colorChoices() { var KC = window.KlilColors; return KC && KC.list ? KC.list().filter(function (c) { return c.group !== 'A00'; }) : []; }
+    function poColorSelect(value, onchange, dis, emptyLabel) {
+        var v = String(value || '').trim(), KC = window.KlilColors, hit = KC && v ? KC.find(v) : null, sel = hit ? hit.name : v;
+        var list = colorChoices(), inList = !v || list.some(function (c) { return c.name === sel; });
+        var o = '<option value=""' + (v ? '' : ' selected') + '>' + esc(emptyLabel || 'ללא ציפוי') + '</option>';
+        if (!inList) o += '<option value="' + esc(v) + '" selected>' + esc(v) + (hit ? '' : ' (לא ברשימה)') + '</option>';
+        o += list.map(function (c) { return '<option value="' + esc(c.name) + '"' + (c.name === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+        return '<select style="max-width:170px" onchange="' + onchange + '"' + dis + '>' + o + '</select>';
     }
     function supColorEdit(p, it, i, dis) {
         if (!p || p.po_type !== 'abroad' || !(it.coat === 'c' || it.color) || isRawColor(it.color)) return '';
@@ -1640,7 +1650,7 @@
             var L = num(b.len[id]) || 6, q = Math.floor(num(b.qty[id]));
             var ex = d.p.items.filter(function (it) { return String(it.itemId) === String(id) && num(it.length || 6) === L && !it.color; })[0];
             if (ex) { ex.qty = num(ex.qty) + q; merged++; }
-            else { d.p.items.push({ itemId: c.id, cat: c.cat, desc: c.desc, qty: q, length: L, color: '', price: '', ptype: 'unit' }); added++; }
+            else { d.p.items.push({ itemId: c.id, cat: c.cat, desc: c.desc, qty: q, length: L, color: (st.dlg && st.dlg.allColor) || '', price: '', ptype: 'unit' }); added++; }
         });
         st.bld = null; renderBuilder(); renderDlg();
         toast('נוספו ' + added + ' שורות להזמנת הרכש' + (merged ? ', ו-' + merged + ' שורות קיימות קיבלו כמות נוספת' : '') + '.', 'success');
@@ -1734,6 +1744,9 @@
         var pMiss = poMissing(p.supplier_id, p.items);
         if (pMiss.length) h += '<div class="warn">' + pMiss.length + ' שורות בלי מק״ט של הספק הזה (' + esc(pMiss.join(', ')) + '). אפשר לשמור טיוטה, אבל ההזמנה לא תצא לספק עד שמשלימים במסך מקטי ספקים.</div>';
         if (p.customer_order_number) h += '<div class="muted" style="margin-bottom:6px">מה שייקלט מההזמנה הזו יישמר אוטומטית להזמנה ' + esc(p.customer_order_number) + '.</div>';
+        // 23.12 (יורם): צבע אחד לכל השורות, כמו בהזמנות. אפשר לשנות שורה בודדת מאותה רשימה
+        if (!locked && !d.sea) h += '<div class="u-bar" style="margin:6px 0"><b>צבע לכל השורות:</b> ' + poColorSelect(d.allColor || '', 'KlilPurchase.allColor(this.value)', '', 'ללא ציפוי') +
+            ' <span class="muted">חל על כל השורות ועל שורות שיתווספו</span></div>';
         // פריטים
         h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>כמות</th><th>אורך</th><th>ציפוי</th><th>מחיר (' + esc(p.currency) + ') <span class="req-star">* חובה</span></th><th>ק״ג (תיאורטי)</th><th></th></tr></thead><tbody>';
         if (!p.items.length) h += '<tr><td colspan="7" class="empty">עוד אין פריטים. מוסיפים מהקטלוג למטה.</td></tr>';
@@ -1745,8 +1758,8 @@
             h += '<tr><td>' + (im ? '<img src="' + esc(im) + '" alt="" style="float:left;width:56px;height:56px;object-fit:contain;margin-inline-start:6px;border:1px solid #eee;border-radius:4px;background:#fff">' : '') + '<b>' + esc(it.cat || it.itemId) + '</b><div class="muted">' + esc(it.itemId) + ' · ' + esc(it.desc || '') + '</div>' + skTxt + '</td>' +
                 '<td><input type="number" min="0" step="1" style="width:80px" value="' + esc(it.qty) + '" onchange="KlilPurchase.item(' + i + ',\'qty\',this.value)"' + disL + '></td>' +
                 '<td><input type="number" min="1" step="0.5" style="width:70px" value="' + esc(it.length || 6) + '" onchange="KlilPurchase.item(' + i + ',\'length\',this.value)"' + disL + '></td>' +
-                '<td style="white-space:nowrap"><select onchange="KlilPurchase.coat(' + i + ',this.value)"' + disL + '><option value=""' + (it.coat !== 'c' && !it.color ? ' selected' : '') + '>ללא ציפוי</option><option value="c"' + (it.coat === 'c' || it.color ? ' selected' : '') + '>בצבע</option></select>' +
-                    ((it.coat === 'c' || it.color) ? ' <input type="text" style="width:90px" placeholder="' + esc(it.ocolor || 'קוד צבע') + '" value="' + esc(it.color || '') + '" onchange="KlilPurchase.item(' + i + ',\'color\',this.value)"' + disL + '>' : '') + supColorEdit(p, it, i, disL) + '</td>' +
+                '<td style="white-space:nowrap">' + poColorSelect(it.color, 'KlilPurchase.item(' + i + ',\'color\',this.value)', disL) +
+                    (it.ocolor && !it.color ? '<div class="muted" style="font-size:12px">בהזמנת הלקוח: ' + esc(it.ocolor) + '</div>' : '') + supColorEdit(p, it, i, disL) + '</td>' +
                 '<td style="white-space:nowrap"><input type="number" min="0" step="0.001" style="width:80px" value="' + esc(it.price == null ? '' : it.price) + '" onchange="KlilPurchase.item(' + i + ',\'price\',this.value)"' + dis + '>' +
                 ' <select onchange="KlilPurchase.item(' + i + ',\'ptype\',this.value)"' + dis + '><option value="unit"' + (it.ptype !== 'kg' ? ' selected' : '') + '>למוט</option><option value="kg"' + (it.ptype === 'kg' ? ' selected' : '') + '>לק״ג</option></select></td>' +
                 '<td>' + fmt(lineKg(it), 1) + '</td>' +
@@ -2002,14 +2015,14 @@
             if (d.sea && k !== 'price' && k !== 'ptype') return;
             var it = d.p.items[i]; if (!it) return;
             it[k] = (k === 'color' || k === 'ptype' || k === 'supplier_color') ? v : (v === '' ? '' : num(v));
-            if (k === 'color') delete it.supplier_color;   // צבע חדש: הקוד אצל הספק נקבע מחדש מהטבלה
+            if (k === 'color') { delete it.supplier_color; it.coat = v ? 'c' : ''; }   // צבע חדש: הקוד אצל הספק נקבע מחדש מהטבלה
             renderDlg();
         },
         addItem: function (text) {
             var d = st.dlg; if (!d || d.kind !== 'po' || d.locked || d.sea) return;
             var c = findCat(text);
             if (!c) { toast('הפרופיל לא נמצא בקטלוג', 'error'); return; }
-            d.p.items.push({ itemId: c.id, cat: c.cat, desc: c.desc, qty: '', length: 6, color: '', price: '', ptype: 'unit' });
+            d.p.items.push({ itemId: c.id, cat: c.cat, desc: c.desc, qty: '', length: 6, color: d.allColor || '', price: '', ptype: 'unit' });
             renderDlg();
             var a = document.getElementById('klilPurAdd'); if (a) { a.value = ''; a.focus(); }
         },
@@ -2019,6 +2032,12 @@
             if (!(num(v) > 0)) { toast('צריך מחיר לק״ג', 'error'); return; }
             d.kgAll = num(v);
             d.p.items.forEach(function (it) { it.price = num(v); it.ptype = 'kg'; });
+            renderDlg();
+        },
+        allColor: function (v) {
+            var d = st.dlg; if (!d || d.kind !== 'po' || d.locked || d.sea) return;
+            d.allColor = v || '';
+            d.p.items.forEach(function (it) { it.color = d.allColor; it.coat = d.allColor ? 'c' : ''; delete it.supplier_color; });
             renderDlg();
         },
         coat: function (i, v) {
