@@ -384,6 +384,15 @@
             var miss = poMissing(po0.supplier_id, po0.items);
             var gaps0 = poOpenGaps(po0);
             if (gaps0.length) { toast(no + ' לא יוצאת לספק. חסר: ' + gaps0.join('; '), 'error'); renderTab(); return; }
+            // 23.12 (יורם: חסימה עם הערה קופצת): הזמנה לחו"ל לא יוצאת לספק כשלשורה צבועה אין קוד צבע של הספק
+            if (po0.po_type === 'abroad') {
+                var noCode = [];
+                (po0.items || []).forEach(function (it, k) { if (it.color && !isRawColor(it.color) && !supColorFor(po0, it)) noCode.push('שורה ' + (k + 1) + ': ' + (it.cat || it.itemId) + ' ' + it.color); });
+                if (noCode.length) {
+                    window.alert(no + ' לא יוצאת לספק עד שמשלימים קוד צבע של הספק:\n\n' + noCode.join('\n') + (poColorSet(po0) === 'jumbo' ? '\n\n(הזמנה לג׳מבו: צריך את קודי הצבע של ג׳מבו)' : ''));
+                    renderTab(); return;
+                }
+            }
             if (miss.length) { toast(no + ' לא יוצאת לספק: חסר מק״ט של ' + (po0.supplier_name || 'הספק') + ' ל-' + miss.join(', ') + '. משלימים במסך מקטי ספקים.', 'error'); renderTab(); return; }
         }
         st.busy = true;
@@ -807,6 +816,9 @@
     function colorKey(t) {
         var u = String(t || '').toUpperCase().replace(/RAL/g, ' ').replace(/\s+/g, ' ').trim();
         if (!u) return '';
+        // 23.12 (יורם): עץ כהה / עץ בהיר מקבלים את קוד העץ של הספק
+        if (/כהה/.test(u)) return 'כהה';
+        if (/בהיר/.test(u)) return 'בהיר';
         if (/40-?I-?1200/.test(u)) return '40-I-1200';
         var all = u.match(/\d{4}/g) || [];
         if (all.length !== 1) return '';  // "9006 / 9007 / 1035" - כמה צבעים, לא מנחשים
