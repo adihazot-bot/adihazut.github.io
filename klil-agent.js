@@ -217,7 +217,12 @@
                 logAct(ok ? (u.name === 'prepare_quote' ? 'draft_quote' : 'draft_po') : 'declined',
                     (ok ? 'נפתחה טיוטת ' : 'בוטלה טיוטת ') + PREPARE[u.name] + ' · ' + who + ' · ' + linesText(inp.lines),
                     ok && res && res.missing && res.missing.length ? { missing: res.missing } : null);
-                if (ok) say('sys', 'נפתחה טיוטה על המסך. בדוק ולחץ שמור בעצמך.' + (res && res.missing && res.missing.length ? ' לא נמצאו: ' + esc(res.missing.join(', ')) : ''));
+                if (ok && res && res.ok) {
+                    var btn = u.name === 'prepare_quote' ? '"💾 שמור הצעה" (ולהזמנה: "✅ אשר והפוך להזמנה")' : '"✅ פתח הזמנת רכש"';
+                    say('sys', 'הטיוטה פתוחה במסך הרגיל. סגרתי את חלון הסוכן כדי שתראה אותה. לשמירה: ' + btn + '.' + (res.missing && res.missing.length ? ' לא נמצאו: ' + esc(res.missing.join(', ')) : ''));
+                    st.open = false; render();
+                    try { window.scrollTo(0, 0); } catch (e) {}
+                } else if (ok) say('sys', 'הטיוטה לא נפתחה: ' + esc((res && (res.reason || res.error)) || 'סיבה לא ידועה'));
                 results.push({ type: 'tool_result', tool_use_id: u.id, content: cut(res) });
                 continue;
             }
