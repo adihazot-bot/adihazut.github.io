@@ -357,6 +357,8 @@
             delivery_to: p.delivery_to || 'business', delivery_note: p.delivery_to === 'other' ? (p.delivery_note || '') : '',
             items: d.locked && poByNumber(p.po_number) ? poByNumber(p.po_number).items : d.sea && poByNumber(p.po_number) ? seaItems(poByNumber(p.po_number).items, p.items) : p.items.map(function (x) {
                 var o = { itemId: String(x.itemId), cat: x.cat || '', desc: x.desc || '', qty: num(x.qty), length: num(x.length) || 6, color: normColor(x.color), weight: lineKg(x) };
+                // 23.12 (יורם): קוד הצבע של הספק נשמר עם השורה, ולא נמחק בשמירה
+                if (String(x.supplier_color || '').trim()) o.supplier_color = String(x.supplier_color).trim();
                 if (x.price !== '' && x.price != null && isFinite(Number(x.price))) { if (x.ptype === 'kg') o.price_per_kg = num(x.price); else o.unit_price = num(x.price); }
                 return o;
             }),
@@ -843,6 +845,21 @@
         }
         return esc(it.color || 'ללא ציפוי');
     }
+    function supColorEdit(p, it, i, dis) {
+        if (!p || p.po_type !== 'abroad' || !(it.coat === 'c' || it.color) || isRawColor(it.color)) return '';
+        var sc = supColorFor(p, it);
+        return '<div style="margin-top:4px;font-size:12px">קוד צבע אצל הספק: <input type="text" dir="ltr" style="width:110px" value="' + esc(sc) + '"' +
+            (sc ? '' : ' placeholder="חסר"') + ' onchange="KlilPurchase.item(' + i + ',\'supplier_color\',this.value)"' + dis + '>' +
+            (sc ? '' : ' <span style="color:#c0392b">חסר קוד</span>') + '</div>';
+    }
+    // 23.12 (יורם: "שזה יהיה אוטומטי"): בכל מסך של הזמנת רכש לחו"ל, ליד הצבע שלנו מופיע קוד הצבע של הספק
+    function colorWithSup(po, it, dflt) {
+        var base = esc(it.color || dflt || 'ללא ציפוי');
+        if (!po || po.po_type !== 'abroad' || isRawColor(it.color)) return base;
+        var sc = supColorFor(po, it);
+        if (sc) return base + ' · <span dir="ltr"><b>' + esc(sc) + '</b></span>';
+        return supHasColors(po.supplier_id) ? base + '<div style="color:#c0392b;font-size:12px">חסר קוד צבע אצל הספק</div>' : base;
+    }
     // כרטיס לקוח: "קודי צבע אצל ספק"
     function colorSetCardHtml(c) {
         if (!c || c.id == null) return '';
@@ -907,7 +924,8 @@
         var lines = [['Supplier code', 'Our code', 'Description', 'Color', 'Length (m)', 'Qty (bars)', 'Price', 'Price per'].join(',')];
         (po.items || []).forEach(function (it) {
             var sk = skuFor(po.supplier_id, it), pr = linePrice(it);
-            lines.push([sk.supplier_code, it.cat || it.itemId, it.desc || '', it.color || '', num(it.length) || 6, num(it.qty), pr ? pr.v : '', pr ? (pr.kg ? 'kg' : 'bar') : ''].map(q).join(','));
+            var colTxt = po.po_type === 'abroad' && !isRawColor(it.color) && supColorFor(po, it) ? supColorFor(po, it) : (it.color || '');
+            lines.push([sk.supplier_code, it.cat || it.itemId, it.desc || '', colTxt, num(it.length) || 6, num(it.qty), pr ? pr.v : '', pr ? (pr.kg ? 'kg' : 'bar') : ''].map(q).join(','));
         });
         var csv = '\ufeff' + 'PO,' + q(po.po_number) + '\nSupplier,' + q(po.supplier_name || '') + '\nCurrency,' + q(po.currency || '') + '\n\n' + lines.join('\n') + '\n';
         var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -1297,7 +1315,7 @@
         if (!rows.length) h += '<tr><td colspan="11" class="empty">' + (all.length ? 'אין שורות בדרך שמתאימות לחיפוש או לסינון' : 'אין כרגע סחורה בדרך') + '</td></tr>';
         rows.forEach(function (r) {
             var po = r.po, it = r.it, late = isLate(po);
-            h += '<tr><td><b>' + esc(it.cat || it.itemId) + '</b><div class="muted">' + esc(it.desc || '') + '</div></td><td>' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td>' + esc(it.color || 'גולמי') + '</td>' +
+            h += '<tr><td><b>' + esc(it.cat || it.itemId) + '</b><div class="muted">' + esc(it.desc || '') + '</div></td><td>' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td>' + colorWithSup(po, it, 'גולמי') + '</td>' +
                 '<td><b>' + fmt(r.left, 0) + '</b>' + (num(it.qty) > r.left ? '<div class="muted">מתוך ' + fmt(it.qty, 0) + '</div>' : '') + '</td><td>' + (r.kg > 0 ? fmt(r.kg, 1) : '—') + '</td>' +
                 '<td><a href="#" onclick="KlilPurchase.editPo(\'' + jsq(po.po_number) + '\');return false">' + esc(po.po_number) + '</a></td><td>' + badge(po.status) + '</td><td>' + esc(po.supplier_name || '') + '</td>' +
                 '<td class="' + (late ? 'late' : '') + '">' + esc(dShort(po.expected_date) || '—') + (late ? '<div class="late">באיחור</div>' : '') + '</td>' +
@@ -1374,7 +1392,7 @@
                     h += '<tr class="' + p.cls + '">' + (k === 0 ? '<td rowspan="' + parts.length + '"><a href="#" onclick="KlilPurchase.profileStatusClose();KlilPurchase.editPo(\'' + jsq(po.po_number) + '\');return false">' + esc(po.po_number) + '</a></td>' +
                         '<td rowspan="' + parts.length + '">' + badge(po.status) + '</td><td rowspan="' + parts.length + '">' + esc(po.supplier_name || '') + '</td>' +
                         '<td rowspan="' + parts.length + '">' + (po.customer_order_number ? 'ללקוח · ' + esc(po.customer_order_number) : 'למלאי') + '</td>' +
-                        '<td rowspan="' + parts.length + '">' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td rowspan="' + parts.length + '">' + esc(it.color || 'גולמי') + '</td>' : '') +
+                        '<td rowspan="' + parts.length + '">' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td rowspan="' + parts.length + '">' + colorWithSup(po, it, 'גולמי') + '</td>' : '') +
                         '<td>' + p.where + '</td><td><b>' + fmt(p.q, 0) + '</b></td><td>' + (kgBar > 0 ? fmt(kgBar * p.q, 1) : '—') + '</td><td>' + esc(p.eta) + '</td></tr>';
                 });
             });
@@ -1716,7 +1734,7 @@
                 '<td><input type="number" min="0" step="1" style="width:80px" value="' + esc(it.qty) + '" onchange="KlilPurchase.item(' + i + ',\'qty\',this.value)"' + disL + '></td>' +
                 '<td><input type="number" min="1" step="0.5" style="width:70px" value="' + esc(it.length || 6) + '" onchange="KlilPurchase.item(' + i + ',\'length\',this.value)"' + disL + '></td>' +
                 '<td style="white-space:nowrap"><select onchange="KlilPurchase.coat(' + i + ',this.value)"' + disL + '><option value=""' + (it.coat !== 'c' && !it.color ? ' selected' : '') + '>ללא ציפוי</option><option value="c"' + (it.coat === 'c' || it.color ? ' selected' : '') + '>בצבע</option></select>' +
-                    ((it.coat === 'c' || it.color) ? ' <input type="text" style="width:90px" placeholder="' + esc(it.ocolor || 'קוד צבע') + '" value="' + esc(it.color || '') + '" onchange="KlilPurchase.item(' + i + ',\'color\',this.value)"' + disL + '>' : '') + '</td>' +
+                    ((it.coat === 'c' || it.color) ? ' <input type="text" style="width:90px" placeholder="' + esc(it.ocolor || 'קוד צבע') + '" value="' + esc(it.color || '') + '" onchange="KlilPurchase.item(' + i + ',\'color\',this.value)"' + disL + '>' : '') + supColorEdit(p, it, i, disL) + '</td>' +
                 '<td style="white-space:nowrap"><input type="number" min="0" step="0.001" style="width:80px" value="' + esc(it.price == null ? '' : it.price) + '" onchange="KlilPurchase.item(' + i + ',\'price\',this.value)"' + dis + '>' +
                 ' <select onchange="KlilPurchase.item(' + i + ',\'ptype\',this.value)"' + dis + '><option value="unit"' + (it.ptype !== 'kg' ? ' selected' : '') + '>למוט</option><option value="kg"' + (it.ptype === 'kg' ? ' selected' : '') + '>לק״ג</option></select></td>' +
                 '<td>' + fmt(lineKg(it), 1) + '</td>' +
@@ -1771,7 +1789,7 @@
             var skr = skuFor(po.supplier_id, it);
             h += '<tr><td><b>' + esc(it.cat || it.itemId || '') + '</b><div class="muted">' + esc(it.desc || '') + ' · ' + fmt(it.length || 6, 1) + ' מ׳</div></td>' +
                 '<td>' + (skr ? '<b>' + esc(skr.supplier_code) + '</b>' : '<span class="muted">—</span>') + '</td>' +
-                '<td><b>' + esc(it.color || 'גולמי') + '</b></td><td>' + fmt(it.qty, 0) + '</td><td>' + fmt(got[i] || 0, 0) + '</td>' +
+                '<td><b>' + colorWithSup(po, it, 'גולמי') + '</b></td><td>' + fmt(it.qty, 0) + '</td><td>' + fmt(got[i] || 0, 0) + '</td>' +
                 '<td>' + (left > 0 ? '<input type="number" min="0" step="1" style="width:80px" value="' + esc(d.qty[i]) + '" onchange="KlilPurchase.dlgQty(' + i + ',this.value)">' + (num(d.qty[i]) > left ? '<div class="warn" style="margin:2px 0 0">עודף ' + fmt(num(d.qty[i]) - left, 0) + '</div>' +
                     (po.customer_order_number ? '<select style="margin-top:2px" onchange="KlilPurchase.dlgOverTo(' + i + ',this.value)">' +
                         '<option value=""' + (!(d.overTo || {})[i] ? ' selected' : '') + '>העודף: לבחור</option>' +
@@ -1971,7 +1989,8 @@
             var d = st.dlg; if (!d || d.kind !== 'po' || d.locked) return;
             if (d.sea && k !== 'price' && k !== 'ptype') return;
             var it = d.p.items[i]; if (!it) return;
-            it[k] = (k === 'color' || k === 'ptype') ? v : (v === '' ? '' : num(v));
+            it[k] = (k === 'color' || k === 'ptype' || k === 'supplier_color') ? v : (v === '' ? '' : num(v));
+            if (k === 'color') delete it.supplier_color;   // צבע חדש: הקוד אצל הספק נקבע מחדש מהטבלה
             renderDlg();
         },
         addItem: function (text) {
