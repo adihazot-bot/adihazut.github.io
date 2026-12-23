@@ -1905,6 +1905,36 @@
     }
     window.KlilPurchase = {
         colorSetCardHtml: colorSetCardHtml, setColorSet: setColorSet, loadSupColors: loadSupColors,
+        // 23.12 (יורם): הסוכן. קריאה בלבד, ופתיחת טיוטה חדשה של הזמנת רכש. שום דבר לא נשמר עד שהמנהל שומר.
+        _agentPos: function () { return (st.pos || []).slice(); },
+        _agentSuppliers: function () { return (st.suppliers || []).map(function (x) { return { id: x.id, name: x.name, origin: x.origin, currency: x.currency, active: x.active !== false }; }); },
+        _agentStock: function () { return { rows: (st.avail || []).slice(), reservations: (st.reservations || []).slice(), loaded: !!st.availLoaded }; },
+        _agentLoad: function () { return st.loaded ? Promise.resolve(true) : refresh(); },
+        _agentLoadAvail: function () { return loadAvail(); },
+        _agentFill: function (d) {
+            d = d || {};
+            try { if (typeof window.switchMgrTab === 'function') window.switchMgrTab('purchase'); } catch (e) {}
+            var rep = { ok: true, supplier: '', lines: [], missing: [] };
+            var withOrder = d.purpose === 'order' && d.customer_order_number;
+            if (withOrder && !findOrder(d.customer_order_number)) { rep.missing.push('הזמנת לקוח: ' + d.customer_order_number); }
+            openPo(null, withOrder && findOrder(d.customer_order_number) ? d.customer_order_number : null);
+            var dl = st.dlg; if (!dl || dl.kind !== 'po') return { ok: false, reason: 'לא נפתחה הזמנת רכש' };
+            var want = String(d.supplier || '').trim().toLowerCase();
+            var sup = st.suppliers.filter(function (x) { return x.active !== false && want && String(x.name || '').toLowerCase().indexOf(want) !== -1; })[0];
+            if (sup) { setPath('p.supplier_id', sup.id); rep.supplier = sup.name; } else rep.missing.push('ספק: ' + (d.supplier || ''));
+            if (!withOrder) setPath('p.purpose', d.purpose === 'order' ? 'order' : 'stock');
+            var lines = Array.isArray(d.lines) ? d.lines : [];
+            if (!(withOrder && findOrder(d.customer_order_number))) {
+                lines.forEach(function (ln) {
+                    var c = findCat(String(ln.profile || ''));
+                    if (!c) { rep.missing.push('פרופיל: ' + (ln.profile || '')); return; }
+                    dl.p.items.push({ itemId: c.id, cat: c.cat, desc: c.desc, qty: num(ln.qty) || '', length: num(ln.length) || 6, color: String(ln.color || ''), price: '', ptype: 'unit' });
+                    rep.lines.push({ profile: c.cat, qty: num(ln.qty), length: num(ln.length) || 6, color: String(ln.color || '') });
+                });
+            } else rep.lines = (dl.p.items || []).map(function (x) { return { profile: x.cat, qty: x.qty, length: x.length }; });
+            renderDlg();
+            return rep;
+        },
         __init: true,
         refresh: refresh, loadAvail: loadAvail, reservedFor: reservedFor,
         view: function (v) { if (st.view === 'incoming' && v !== 'incoming' && window.KlilColFilter) window.KlilColFilter.reset('incoming'); st.view = v; renderTab(); if (v === 'stock') loadAvail(); if (v === 'sku' || !st.sku.loaded) loadSku(); },
