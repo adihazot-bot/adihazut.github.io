@@ -1907,6 +1907,8 @@
     window.KlilPurchase = {
         colorSetCardHtml: colorSetCardHtml, setColorSet: setColorSet, loadSupColors: loadSupColors,
         // 23.12 (יורם): הסוכן. קריאה בלבד, ופתיחת טיוטה חדשה של הזמנת רכש. שום דבר לא נשמר עד שהמנהל שומר.
+        // 23.12 עדכון חי: לא באמצע עריכה. כשחלון פתוח מחכים שייסגר
+        _liveRefresh: function () { if (st.dlg || st.busy || st.loading) return false; refresh(); return true; },
         _agentPos: function () { return (st.pos || []).slice(); },
         _agentSuppliers: function () { return (st.suppliers || []).map(function (x) { return { id: x.id, name: x.name, origin: x.origin, currency: x.currency, active: x.active !== false }; }); },
         _agentStock: function () { return { rows: (st.avail || []).slice(), reservations: (st.reservations || []).slice(), loaded: !!st.availLoaded }; },

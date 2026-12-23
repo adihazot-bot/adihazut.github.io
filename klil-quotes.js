@@ -1080,6 +1080,8 @@
     window.KlilQuotes = {
         __init: true,
         // 23.12 (יורם): הסוכן. קריאה בלבד, ופתיחת טיוטה חדשה על המסך. שום דבר לא נשמר עד שהמנהל שומר.
+        // 23.12 עדכון חי: טוען את הרשימה מחדש; הצעה פתוחה שנערכת לא נדרסת (bgRefresh מכבד את זה)
+        _liveRefresh: function () { if (st.loading || st.busy || document.hidden) return false; bgRefresh(false); return true; },
         _agentRows: function () { return (st.rows || []).slice(); },
         // 23.12 (יורם): הסוכן פותח הצעה קיימת במסך ההדפסה של אסקור, בלי לגעת במה שפתוח לעריכה
         _agentPrint: function (qn) {
