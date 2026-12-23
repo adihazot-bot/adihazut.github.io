@@ -23,7 +23,7 @@
         loaded: false, loading: false, availLoaded: false, error: '',
         view: 'open', q: '', busy: false, dlg: null,
         ord: { no: '', res: [], pos: [], ships: [], loaded: false, error: '' },
-        sku: { rows: [], reserved: [], loaded: false, loading: false, error: '', sup: '', q: '', onlyNoCat: false, form: null }
+        sku: { rows: [], reserved: [], loaded: false, loading: false, error: '', sup: '', q: '', onlyNoCat: false, showAll: false, form: null }
     };
     var DELIVER_TO = { business: 'בית העסק', barkan: 'מצבעת ברקן', glossy: 'מצבעת גלוסי', other: 'אחר' };
     function deliverText(p) { var k = p && p.delivery_to || 'business'; return k === 'other' ? (p.delivery_note || '') : DELIVER_TO[k] || DELIVER_TO.business; }
@@ -979,6 +979,7 @@
         var q = normCode(k.q);
         var list = Object.keys(rowsByCode).sort().map(function (c) { return rowsByCode[c]; }).filter(function (r) {
             if (k.onlyNoCat && r.inCat) return false;
+            if (k.sup && !k.showAll && !byKey[normCode(r.code) + '|' + Number(k.sup)]) return false;
             if (!q) return true;
             var codes = allSups.map(function (s) { var m = byKey[normCode(r.code) + '|' + Number(s.id)]; return m ? m.supplier_code : ''; }).join(' ');
             return normCode([r.code, r.desc, codes].join(' ')).indexOf(q) >= 0;
@@ -988,6 +989,7 @@
             allSups.map(function (s) { return '<option value="' + Number(s.id) + '"' + (String(s.id) === String(k.sup) ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>' +
             '<input id="klilSkuQ" type="text" placeholder="חיפוש מק״ט, תיאור או מק״ט ספק" value="' + esc(k.q) + '" oninput="KlilPurchase.skuFilter(\'q\', this.value)" style="min-width:220px">' +
             '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + (k.onlyNoCat ? ' checked' : '') + ' onchange="KlilPurchase.skuFilter(\'onlyNoCat\', this.checked)"> רק מק״טים שלא בקטלוג</label>' +
+            (k.sup ? '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + (k.showAll ? ' checked' : '') + ' onchange="KlilPurchase.skuFilter(\'showAll\', this.checked)"> הצג גם פרופילים בלי קוד</label>' : '') +
             '<button class="u-btn" onclick="KlilPurchase.skuReload()">🔄</button></div>';
         h += '<div class="wrap"><table class="sku-mx"><thead><tr><th>תמונה</th><th>מק״ט שלנו</th><th>תיאור</th>' +
             sups.map(function (s) { return '<th>' + esc(s.name) + '</th>'; }).join('') + '</tr></thead><tbody>';
