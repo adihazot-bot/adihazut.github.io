@@ -865,14 +865,13 @@
         var o = '<option value=""' + (v ? '' : ' selected') + '>' + esc(emptyLabel || 'ללא ציפוי') + '</option>';
         if (!inList) o += '<option value="' + esc(v) + '" selected>' + esc(v) + (hit ? '' : ' (לא ברשימה)') + '</option>';
         o += list.map(function (c) { return '<option value="' + esc(c.name) + '"' + (c.name === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
-        return '<select style="max-width:170px" onchange="' + onchange + '"' + dis + '>' + o + '</select>';
+        return '<select style="width:100%;max-width:180px" onchange="' + onchange + '"' + dis + '>' + o + '</select>';
     }
     function supColorEdit(p, it, i, dis) {
         if (!p || p.po_type !== 'abroad' || !(it.coat === 'c' || it.color) || isRawColor(it.color)) return '';
         var sc = supColorFor(p, it);
-        return '<div style="margin-top:4px;font-size:12px">קוד צבע אצל הספק: <input type="text" dir="ltr" style="width:110px" value="' + esc(sc) + '"' +
-            (sc ? '' : ' placeholder="חסר"') + ' onchange="KlilPurchase.item(' + i + ',\'supplier_color\',this.value)"' + dis + '>' +
-            (sc ? '' : ' <span style="color:#c0392b">חסר קוד</span>') + '</div>';
+        return '<div style="margin-top:4px;font-size:12px">קוד צבע אצל הספק:</div><input type="text" dir="ltr" style="width:100%;max-width:180px;box-sizing:border-box' + (sc ? '' : ';border:1px solid #c0392b') + '" value="' + esc(sc) + '"' +
+            (sc ? '' : ' placeholder="חסר קוד"') + ' onchange="KlilPurchase.item(' + i + ',\'supplier_color\',this.value)"' + dis + '>';
     }
     // 23.12 (יורם: "שזה יהיה אוטומטי"): בכל מסך של הזמנת רכש לחו"ל, ליד הצבע שלנו מופיע קוד הצבע של הספק
     function colorWithSup(po, it, dflt) {
@@ -1748,7 +1747,7 @@
         if (!locked && !d.sea) h += '<div class="u-bar" style="margin:6px 0"><b>צבע לכל השורות:</b> ' + poColorSelect(d.allColor || '', 'KlilPurchase.allColor(this.value)', '', 'ללא ציפוי') +
             ' <span class="muted">חל על כל השורות ועל שורות שיתווספו</span></div>';
         // פריטים
-        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>כמות</th><th>אורך</th><th>ציפוי</th><th>מחיר (' + esc(p.currency) + ') <span class="req-star">* חובה</span></th><th>ק״ג (תיאורטי)</th><th></th></tr></thead><tbody>';
+        h += '<div class="wrap"><table class="klil-po-lines" style="table-layout:fixed;width:100%"><colgroup><col><col style="width:96px"><col style="width:86px"><col style="width:190px"><col style="width:190px"><col style="width:100px"><col style="width:44px"></colgroup><thead><tr><th>פרופיל</th><th>כמות</th><th>אורך</th><th>ציפוי</th><th>מחיר (' + esc(p.currency) + ') <span class="req-star">* חובה</span></th><th>ק״ג (תיאורטי)</th><th></th></tr></thead><tbody>';
         if (!p.items.length) h += '<tr><td colspan="7" class="empty">עוד אין פריטים. מוסיפים מהקטלוג למטה.</td></tr>';
         p.items.forEach(function (it, i) {
             var dis = locked ? ' disabled' : '', disL = locked || d.sea ? ' disabled' : '';
@@ -1756,13 +1755,13 @@
             var skTxt = !p.supplier_id || !st.sku.loaded ? '' : (sk ? '<div>מק״ט ספק: <b>' + esc(sk.supplier_code) + '</b></div>' : '<div class="neg">חסר מק״ט ספק</div>');
             var im = poImg(it.itemId);
             h += '<tr><td>' + (im ? '<img src="' + esc(im) + '" alt="" style="float:left;width:56px;height:56px;object-fit:contain;margin-inline-start:6px;border:1px solid #eee;border-radius:4px;background:#fff">' : '') + '<b>' + esc(it.cat || it.itemId) + '</b><div class="muted">' + esc(it.itemId) + ' · ' + esc(it.desc || '') + '</div>' + skTxt + '</td>' +
-                '<td><input type="number" min="0" step="1" style="width:80px" value="' + esc(it.qty) + '" onchange="KlilPurchase.item(' + i + ',\'qty\',this.value)"' + disL + '></td>' +
-                '<td><input type="number" min="1" step="0.5" style="width:70px" value="' + esc(it.length || 6) + '" onchange="KlilPurchase.item(' + i + ',\'length\',this.value)"' + disL + '></td>' +
-                '<td style="white-space:nowrap">' + poColorSelect(it.color, 'KlilPurchase.item(' + i + ',\'color\',this.value)', disL) +
+                '<td style="vertical-align:top"><input type="number" min="0" step="1" style="width:80px" value="' + esc(it.qty) + '" onchange="KlilPurchase.item(' + i + ',\'qty\',this.value)"' + disL + '></td>' +
+                '<td style="vertical-align:top"><input type="number" min="1" step="0.5" style="width:70px" value="' + esc(it.length || 6) + '" onchange="KlilPurchase.item(' + i + ',\'length\',this.value)"' + disL + '></td>' +
+                '<td style="vertical-align:top">' + poColorSelect(it.color, 'KlilPurchase.item(' + i + ',\'color\',this.value)', disL) +
                     (it.ocolor && !it.color ? '<div class="muted" style="font-size:12px">בהזמנת הלקוח: ' + esc(it.ocolor) + '</div>' : '') + supColorEdit(p, it, i, disL) + '</td>' +
-                '<td style="white-space:nowrap"><input type="number" min="0" step="0.001" style="width:80px" value="' + esc(it.price == null ? '' : it.price) + '" onchange="KlilPurchase.item(' + i + ',\'price\',this.value)"' + dis + '>' +
+                '<td style="vertical-align:top;white-space:nowrap"><input type="number" min="0" step="0.001" style="width:80px" value="' + esc(it.price == null ? '' : it.price) + '" onchange="KlilPurchase.item(' + i + ',\'price\',this.value)"' + dis + '>' +
                 ' <select onchange="KlilPurchase.item(' + i + ',\'ptype\',this.value)"' + dis + '><option value="unit"' + (it.ptype !== 'kg' ? ' selected' : '') + '>למוט</option><option value="kg"' + (it.ptype === 'kg' ? ' selected' : '') + '>לק״ג</option></select></td>' +
-                '<td>' + fmt(lineKg(it), 1) + '</td>' +
+                '<td style="vertical-align:top">' + fmt(lineKg(it), 1) + '</td>' +
                 '<td>' + (locked || d.sea ? '' : '<button class="u-btn sm del" onclick="KlilPurchase.removeItem(' + i + ')">✕</button>') + '</td></tr>';
         });
         h += '</tbody></table></div>';
