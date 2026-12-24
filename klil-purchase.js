@@ -132,6 +132,8 @@
     function isAlug(supId) { return Number(supId) === ALUG_ID; }
     function supKgM(supId, it) { if (!isAlug(supId)) return 0; var sk = skuFor(supId, it); return sk ? num(sk.supplier_weight_kg_m) : 0; }
     function supLineKg(supId, it) { return r3(supKgM(supId, it) * num(it.length || 6) * num(it.qty)); }
+    // 24.12 (יורם "לפי אלום גולד"): מחיר לק״ג בהזמנה לאלום גולד מחושב לפי המשקל שלהם. לשאר הספקים לפי המשקל שלנו, כמו היום
+    function billKg(supId, it) { return isAlug(supId) ? supLineKg(supId, it) : lineKg(it); }
     function hasPrice(x) {
         return [x.price, x.unit_price, x.price_per_kg].some(function (v) { return v !== '' && v != null && isFinite(Number(v)); });
     }
@@ -310,7 +312,7 @@
     }
     function poCalc(p) {
         var priced = p.items.length > 0 && p.items.every(function (x) { return x.price !== '' && x.price != null && isFinite(Number(x.price)); });
-        var total = priced ? r2(p.items.reduce(function (t, x) { return t + (x.ptype === 'kg' ? lineKg(x) : num(x.qty)) * num(x.price); }, 0)) : num(p.total_amount);
+        var total = priced ? r2(p.items.reduce(function (t, x) { return t + (x.ptype === 'kg' ? billKg(p.supplier_id, x) : num(x.qty)) * num(x.price); }, 0)) : num(p.total_amount);
         var rate = p.currency === 'ILS' ? 1 : num(p.exchange_rate);
         var kg = r3(p.items.reduce(function (t, x) { return t + lineKg(x); }, 0));
         // הובלה ימית והובלה יבשתית במטבע ההזמנה, מומרות בשער ההזמנה כמו הסחורה
@@ -323,11 +325,11 @@
     function splitPlan(p) {
         var items = p.items || [], free = items.filter(function (x) { return !(x.price !== '' && x.price != null && isFinite(Number(x.price))); });
         if (!free.length || !(num(p.total_amount) > 0)) return { n: 0 };
-        var priced = items.filter(function (x) { return free.indexOf(x) < 0; }).reduce(function (t, x) { return t + (x.ptype === 'kg' ? lineKg(x) : num(x.qty)) * num(x.price); }, 0);
-        var rest = num(p.total_amount) - priced, noKg = free.filter(function (x) { return !(lineKg(x) > 0); });
-        if (noKg.length) return { err: 'אי אפשר לחלק את הסכום לפי משקל: אין משקל ל-' + noKg.map(function (x) { return x.cat || x.itemId; }).join(', ') + '. רושמים להן מחיר בשורה.' };
+        var priced = items.filter(function (x) { return free.indexOf(x) < 0; }).reduce(function (t, x) { return t + (x.ptype === 'kg' ? billKg(p.supplier_id, x) : num(x.qty)) * num(x.price); }, 0);
+        var rest = num(p.total_amount) - priced, noKg = free.filter(function (x) { return !(billKg(p.supplier_id, x) > 0); });
+        if (noKg.length) return { err: 'אי אפשר לחלק את הסכום לפי משקל: אין ' + (isAlug(p.supplier_id) ? 'משקל אלום גולד' : 'משקל') + ' ל-' + noKg.map(function (x) { return x.cat || x.itemId; }).join(', ') + '. ' + (isAlug(p.supplier_id) ? 'משלימים במקטי ספקים, או רושמים להן מחיר למוט.' : 'רושמים להן מחיר בשורה.') };
         if (!(rest > 0)) return { err: 'סכום ההזמנה קטן או שווה למחיר של השורות שכבר יש להן מחיר.' };
-        var kg = free.reduce(function (t, x) { return t + lineKg(x); }, 0);
+        var kg = free.reduce(function (t, x) { return t + billKg(p.supplier_id, x); }, 0);
         return { n: free.length, free: free, perKg: Math.round(rest / kg * 10000) / 10000 };
     }
     function poDivs(items) {
@@ -355,6 +357,8 @@
         var noColor = d.locked ? [] : p.items.filter(function (x) { return x.coat === 'c' && !String(x.color || '').trim(); });
         if (noColor.length) { toast('נבחר "בצבע" בלי קוד צבע: ' + noColor.map(function (x) { return x.cat || x.itemId; }).join(', '), 'error'); return; }
         if (!d.locked && p.items.some(function (x) { return x.ptype === 'kg' && x.price !== '' && !(lineKg(x) > 0); })) { toast('מחיר לק״ג צריך פרופיל עם משקל בקטלוג', 'error'); return; }
+        var noAlugKg = d.locked || !isAlug(p.supplier_id) ? [] : p.items.filter(function (x) { return x.ptype === 'kg' && x.price !== '' && x.price != null && !(supKgM(p.supplier_id, x) > 0); });
+        if (noAlugKg.length) { toast('מחיר לק״ג לאלום גולד מחושב לפי המשקל שלהם, וחסר משקל אלום גולד ל-' + noAlugKg.map(function (x) { return x.cat || x.itemId; }).join(', ') + '. משלימים במקטי ספקים, או רושמים מחיר למוט.', 'error'); return; }
         var body = {
             id: p.id || null, supplier_id: p.supplier_id, po_type: p.po_type, currency: p.currency,
             exchange_rate: p.currency === 'ILS' ? 1 : num(p.exchange_rate), expected_date: p.expected_date || '',
@@ -363,6 +367,7 @@
             delivery_to: p.delivery_to || 'business', delivery_note: p.delivery_to === 'other' ? (p.delivery_note || '') : '',
             items: d.locked && poByNumber(p.po_number) ? poByNumber(p.po_number).items : d.sea && poByNumber(p.po_number) ? seaItems(poByNumber(p.po_number).items, p.items) : p.items.map(function (x) {
                 var o = { itemId: String(x.itemId), cat: x.cat || '', desc: x.desc || '', qty: num(x.qty), length: num(x.length) || 6, color: normColor(x.color), weight: lineKg(x) };
+                if (isAlug(p.supplier_id) && supKgM(p.supplier_id, x) > 0) o.bill_weight = supLineKg(p.supplier_id, x);
                 // 23.12 (יורם): קוד הצבע של הספק נשמר עם השורה, ולא נמחק בשמירה
                 if (String(x.supplier_color || '').trim()) o.supplier_color = String(x.supplier_color).trim();
                 if (x.price !== '' && x.price != null && isFinite(Number(x.price))) { if (x.ptype === 'kg') o.price_per_kg = num(x.price); else o.unit_price = num(x.price); }
@@ -1782,7 +1787,7 @@
                     (it.ocolor && !it.color ? '<div class="muted" style="font-size:12px">בהזמנת הלקוח: ' + esc(it.ocolor) + '</div>' : '') + supColorEdit(p, it, i, disL) + '</td>' +
                 '<td style="vertical-align:top;white-space:nowrap"><input type="number" min="0" step="0.001" style="width:80px" value="' + esc(it.price == null ? '' : it.price) + '" onchange="KlilPurchase.item(' + i + ',\'price\',this.value)"' + dis + '>' +
                 ' <select onchange="KlilPurchase.item(' + i + ',\'ptype\',this.value)"' + dis + '><option value="unit"' + (it.ptype !== 'kg' ? ' selected' : '') + '>למוט</option><option value="kg"' + (it.ptype === 'kg' ? ' selected' : '') + '>לק״ג</option></select></td>' +
-                '<td style="vertical-align:top">' + fmt(lineKg(it), 1) + '</td>' +
+                '<td style="vertical-align:top">' + fmt(lineKg(it), 1) + (isAlug(p.supplier_id) ? '<div class="muted" style="font-size:12px">' + (supKgM(p.supplier_id, it) > 0 ? 'לחיוב: ' + fmt(supLineKg(p.supplier_id, it), 1) : '<span class="neg">חסר משקל אלום גולד</span>') + '</div>' : '') + '</td>' +
                 '<td>' + (locked || d.sea ? '' : '<button class="u-btn sm del" onclick="KlilPurchase.removeItem(' + i + ')">✕</button>') + '</td></tr>';
         });
         h += '</tbody></table></div>';
