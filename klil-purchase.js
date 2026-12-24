@@ -310,7 +310,7 @@
         rpc('klil_boi_rate', { p_token: token() }).then(function (r) {
             if (!r || r.ok === false) throw new Error((r && r.reason) || 'error');
             var rates = {};
-            ['USD', 'EUR'].forEach(function (k) { var x = r.rates && r.rates[k]; if (x && Number(x.v) > 0 && x.date) rates[k] = { v: Number(x.v), date: String(x.date).slice(0, 10) }; });
+            ['USD', 'EUR'].forEach(function (k) { var x = r.rates && r.rates[k]; if (x && Number(x.v) >= 2 && Number(x.v) <= 6 && x.date) rates[k] = { v: Number(x.v), date: String(x.date).slice(0, 10) }; });
             if (!rates.USD && !rates.EUR) {
                 if (r.pending && tries < 6) { setTimeout(function () { loadBoi(tries + 1); }, 2000); return 'wait'; } // השרת שאל את בנק ישראל, התשובה בדרך
                 throw new Error(r.error || 'אין שער');
@@ -334,11 +334,11 @@
     function rateHint(p, d) {
         if (p.currency !== 'USD' && p.currency !== 'EUR') return '';
         if (d.rateAuto && d.rateAuto.cur === p.currency && num(p.exchange_rate) === d.rateAuto.v) {
-            var dt = d.rateAuto.date.split('-'); return '<div class="muted" style="font-size:12px">שער יציג בנק ישראל ' + esc(dt[2] + '.' + dt[1] + '.' + dt[0]) + '</div>';
+            var dt = d.rateAuto.date.split('-'); return '<div class="muted" style="font-size:12px">הבנק המרכזי האירופי ' + esc(dt[2] + '.' + dt[1] + '.' + dt[0]) + ' (אפשר לתקן ביד)</div>';
         }
         if (d.p.id || d.locked || d.rateTouched) return '';
-        if (st.boi && st.boi.loading) return '<div class="muted" style="font-size:12px">מושך שער יציג מבנק ישראל…</div>';
-        if (st.boi && st.boi.err) return '<div class="warn" style="font-size:12px;padding:2px 6px">לא נמשך שער יציג מבנק ישראל. יש להקליד את השער.</div>';
+        if (st.boi && st.boi.loading) return '<div class="muted" style="font-size:12px">מושך שער…</div>';
+        if (st.boi && st.boi.err) return '<div class="warn" style="font-size:12px;padding:2px 6px">לא נמשך שער. יש להקליד את השער.</div>';
         return '';
     }
     function blankPo() {
