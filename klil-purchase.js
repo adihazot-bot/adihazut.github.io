@@ -330,6 +330,36 @@
         var names = d.queue.map(function (q) { var s = supplierById(q.sup); return s ? s.name : ''; }).filter(Boolean).join(', ');
         return window.confirm('לסגור בלי לשמור? גם הטיוטות הבאות לא ייפתחו: ' + names + '. אפשר לפתוח אותן שוב מהכפתור "הזמנות רכש לחוסרים".');
     }
+    function poRequired(p, d) { // מה חסר לשמירה. sel = קטע מתוך onchange של השדה, כדי למצוא אותו בחלון
+        var out = [], add = function (sel, label) { out.push({ sel: sel, label: label }); };
+        if (!p.supplier_id) add("'p.supplier_id'", 'ספק');
+        if (p.currency !== 'ILS' && !(num(p.exchange_rate) > 0)) add("'p.exchange_rate'", 'שער ' + (p.currency || ''));
+        if (!p.expected_date) add("'p.expected_date'", 'תאריך אספקה צפוי');
+        if (p.purpose !== 'stock' && p.purpose !== 'order') add("'p.purpose'", 'ייעוד');
+        if (p.purpose === 'order' && !String(p.customer_order_number || '').trim()) add("'p.customer_order_number'", 'הזמנת לקוח');
+        if (p.delivery_to === 'other' && !String(p.delivery_note || '').trim()) add("'p.delivery_note'", 'מקום אספקה');
+        if (d.sea) return out;
+        (p.items || []).forEach(function (x, i) {
+            var nm = x.cat || ('שורה ' + (i + 1));
+            if (!(num(x.qty) > 0)) add('KlilPurchase.item(' + i + ",'qty'", 'כמות ב-' + nm);
+            if (!p.id && !hasPrice(x)) add('KlilPurchase.item(' + i + ",'price'", 'מחיר ב-' + nm);
+            if (x.coat === 'c' && !String(x.color || '').trim()) add('KlilPurchase.item(' + i + ",'color'", 'צבע ב-' + nm);
+        });
+        return out;
+    }
+    function markMissing(list) {
+        var box = document.querySelector('#klilPurDlg .box'); if (!box) return;
+        box.querySelectorAll('.req-bad').forEach(function (e) { e.classList.remove('req-bad'); });
+        var els = Array.prototype.slice.call(box.querySelectorAll('[onchange]')), first = null;
+        list.forEach(function (x) {
+            var e = els.filter(function (el) { return String(el.getAttribute('onchange')).indexOf(x.sel) >= 0; })[0];
+            if (e) { e.classList.add('req-bad'); if (!first) first = e; }
+        });
+        if (first) {
+            try { first.scrollIntoView({ block: 'center' }); } catch (e) {}
+            try { first.focus({ preventScroll: true }); } catch (e) {}
+        }
+    }
     function shortSups(it) {
         var code = itemOurCode(it), idx = skuIndex(); // קוד אחד לשורה, בלי לבנות את הקטלוג מחדש לכל ספק
         return (st.suppliers || []).filter(function (s) { return s.active !== false && idx[codeSrc(s.id) + '|' + code]; });
@@ -469,6 +499,13 @@
             var spl = splitPlan(p);
             if (spl.err) { toast(spl.err, 'error'); return; }
             if (spl.n) spl.free.forEach(function (x) { x.price = spl.perKg; x.ptype = 'kg'; });
+        }
+        // 24.12 (יורם "למה הוא לא מעביר למקום?"): כל מה שחסר בהודעה אחת, והחלון קופץ לשדה החסר הראשון ומסמן את כולם באדום
+        if (!d.locked) {
+            var rq = poRequired(p, d);
+            if (rq.length) { toast('חסר: ' + rq.map(function (x) { return x.label; }).join('; '), 'error'); markMissing(rq); return; }
+            var rt = num(p.exchange_rate);
+            if (p.currency !== 'ILS' && (rt < 2 || rt > 6) && !window.confirm('שער ' + p.currency + ' הוא ' + rt + ' ₪. זה נראה לא סביר (בדרך כלל בין 2 ל-6). לשמור בכל זאת?')) { markMissing([{ sel: "'p.exchange_rate'", label: '' }]); return; }
         }
         if (!p.supplier_id) { toast('צריך לבחור ספק', 'error'); return; }
         if (p.delivery_to === 'other' && !String(p.delivery_note || '').trim()) { toast('בחרת "אחר" באספקה: צריך לרשום את מקום האספקה', 'error'); return; }
@@ -1370,7 +1407,7 @@
             P + ' .grid{align-items:start}' + P + ' .grid label > .lbl{display:block;min-height:1.2em;line-height:1.2}' + P + ' .grid label > input,' + P + ' .grid label > select,' + P + ' .grid .cur-wrap > input{width:100%;box-sizing:border-box;min-width:0}' + P + ' .grid .cur-wrap > input{flex:1}',
             P + ' .free{color:#166534;font-weight:bold}' + P + ' .resv{color:#9a3412;font-weight:bold}' + P + ' .neg{color:#b91c1c;font-weight:bold}',
             P + ' h4{margin:10px 0 6px;color:#002060}',
-            '#klilPurDlg .box{position:relative}#klilPurDlg .po-save-bar{position:sticky;bottom:-16px;background:#f8fafc;border-top:1px solid #cbd5e1;margin:10px -16px -16px;padding:4px 16px 10px;z-index:2}#klilPurDlg .dlg-x{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:18px;line-height:1;cursor:pointer;z-index:2}#klilPurDlg .dlg-x:hover{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}#klilPurDlg .box > h3{padding-left:44px}',
+            '#klilPurDlg .box{position:relative}#klilPurDlg .req-bad{outline:3px solid #dc2626;outline-offset:1px;background:#fef2f2}#klilPurDlg .po-save-bar{position:sticky;bottom:-16px;background:#f8fafc;border-top:1px solid #cbd5e1;margin:10px -16px -16px;padding:4px 16px 10px;z-index:2}#klilPurDlg .dlg-x{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:18px;line-height:1;cursor:pointer;z-index:2}#klilPurDlg .dlg-x:hover{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}#klilPurDlg .box > h3{padding-left:44px}',
             '#klilPurDlg .po-tots{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:8px 0}',
             '#klilPurDlg .po-tots .tot-box{display:flex;justify-content:space-between;gap:12px;width:250px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px;background:#fff}',
             '#klilPurDlg .po-tots .tot-box.grand{background:#002060;color:#fff;border-color:#002060}',
@@ -1967,7 +2004,7 @@
                 sups.map(function (s) { return '<option value="' + Number(s.id) + '"' + (Number(s.id) === Number(p.supplier_id) ? ' selected' : '') + '>' + esc(s.name) + ' (' + originLabel(s.origin) + ')</option>'; }).join('') + '</select>') +
             field('סוג', '<select onchange="KlilPurchase.set(\'p.po_type\', this.value)"' + (locked || d.sea ? ' disabled' : '') + '><option value="local"' + (p.po_type === 'local' ? ' selected' : '') + '>מקומי</option><option value="abroad"' + (p.po_type === 'abroad' ? ' selected' : '') + '>חו"ל</option></select>') +
             field('מטבע', '<input readonly value="' + esc(p.currency || 'ILS') + '" title="נקבע לפי הספק: מקומי בשקלים, חו&quot;ל בדולרים">') +
-            (p.currency !== 'ILS' ? field(req('שער ל-₪', !(Number(p.exchange_rate) > 0)), inp('p.exchange_rate', p.exchange_rate, 'number', ' step="0.0001" min="0"')) : '') +
+            (p.currency !== 'ILS' ? field(req('שער ' + (p.currency === 'EUR' ? 'יורו' : 'דולר') + ': כמה ₪ ל-1 ' + esc(p.currency || ''), !(Number(p.exchange_rate) > 0)), inp('p.exchange_rate', p.exchange_rate, 'number', ' step="0.01" min="0" placeholder="למשל 3.65"')) : '') +
             field(req('תאריך אספקה צפוי', !p.expected_date), inp('p.expected_date', p.expected_date || '', 'date', full ? ' disabled' : '')) +
             field('אספקה אל', '<select onchange="KlilPurchase.set(\'p.delivery_to\', this.value)"' + (locked ? ' disabled' : '') + '>' + Object.keys(DELIVER_TO).map(function (k) { return '<option value="' + k + '"' + ((p.delivery_to || 'business') === k ? ' selected' : '') + '>' + DELIVER_TO[k] + '</option>'; }).join('') + '</select>') +
             (p.delivery_to === 'other' ? field(req('מקום אספקה', !String(p.delivery_note || '').trim()), inp('p.delivery_note', p.delivery_note || '', 'text', locked ? ' disabled' : '')) : '') +
