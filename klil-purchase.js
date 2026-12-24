@@ -2284,7 +2284,9 @@
             field('סוג', '<select onchange="KlilPurchase.set(\'p.po_type\', this.value)"' + (locked || d.sea ? ' disabled' : '') + '><option value="local"' + (p.po_type === 'local' ? ' selected' : '') + '>מקומי</option><option value="abroad"' + (p.po_type === 'abroad' ? ' selected' : '') + '>חו"ל</option></select>') +
             field('מטבע', '<input readonly value="' + esc(p.currency || 'ILS') + '" title="נקבע לפי הספק: מקומי בשקלים, חו&quot;ל בדולרים">') +
             (p.currency !== 'ILS' ? field(req('שער ' + (p.currency === 'EUR' ? 'יורו' : 'דולר') + ': כמה ₪ ל-1 ' + esc(p.currency || ''), !(Number(p.exchange_rate) > 0)), inp('p.exchange_rate', p.exchange_rate, 'number', ' step="0.01" min="0" placeholder="להקליד שער"') + rateHint(p, d)) : '') +
-            field(req('תאריך אספקה צפוי', !p.expected_date), inp('p.expected_date', p.expected_date || '', 'date', full ? ' disabled' : '')) +
+            field(req('תאריך אספקה צפוי', !p.expected_date), inp('p.expected_date', p.expected_date || '', 'date', full ? ' disabled' : '') +
+                (d.expAuto ? '<div class="muted" style="font-size:12px">לפי ' + ABROAD_MONTHS + ' חודשים, אפשר לשנות</div>' :
+                 p.po_type === 'abroad' && !p.id && p.expected_date && p.expected_date < addMonthsIso(null, ABROAD_MONTHS - 1) ? '<div style="font-size:12px;color:#b45309">קצר מ-' + ABROAD_MONTHS + ' חודשים, זמן האספקה הרגיל מחו"ל</div>' : '')) +
             field('אספקה אל', '<select onchange="KlilPurchase.set(\'p.delivery_to\', this.value)"' + (locked ? ' disabled' : '') + '>' + Object.keys(DELIVER_TO).map(function (k) { return '<option value="' + k + '"' + ((p.delivery_to || 'business') === k ? ' selected' : '') + '>' + DELIVER_TO[k] + '</option>'; }).join('') + '</select>') +
             (p.delivery_to === 'other' ? field(req('מקום אספקה', !String(p.delivery_note || '').trim()), inp('p.delivery_note', p.delivery_note || '', 'text', locked ? ' disabled' : '')) : '') +
             field(req('ייעוד', !p.purpose), '<select onchange="KlilPurchase.set(\'p.purpose\', this.value)"' + (locked ? ' disabled' : '') + '><option value=""' + (!p.purpose ? ' selected' : '') + '>בחר</option>' +
@@ -2489,6 +2491,7 @@
         if (d.kind === 'po' && parts[1] === 'exchange_rate') d.rateTouched = true; // הקליד ביד: לא ממלאים יותר אוטומטית
         // תאריך: בלוח השנה כל שינוי של יום/חודש/שנה שולח שינוי. ציור מחדש סגר את לוח השנה ועצר את ההקלדה באמצע, לכן רק מעדכנים את הסימון
         if (d.kind === 'po' && parts[1] === 'expected_date') {
+            d.expAuto = false;
             try { document.querySelectorAll('#klilPurDlg input[type="date"]').forEach(function (i) { var l = i.closest('label'), r = l && l.querySelector('.req-star'); if (l) l.classList.toggle('req-miss-lbl', !v); if (r) r.classList.toggle('req-miss', !v); }); } catch (e) {}
             return;
         }
@@ -2496,6 +2499,10 @@
             if (d.sea) { obj[parts[1]] = (poByNumber(d.p.po_number) || {}).supplier_id; renderDlg(); return; }
             var s = supplierById(v);
             if (s && !d.locked) { d.p.po_type = s.origin; d.p.currency = s.origin === 'local' ? 'ILS' : 'USD'; }
+            if (s && !d.p.id && !d.locked) {
+                if (s.origin === 'abroad' && (!d.p.expected_date || d.expAuto)) { d.p.expected_date = addMonthsIso(d.p.order_date, ABROAD_MONTHS); d.expAuto = true; }
+                else if (s.origin !== 'abroad' && d.expAuto) { d.p.expected_date = ''; d.expAuto = false; }
+            }
         }
         if (d.kind === 'po' && parts[1] === 'po_type') {
             if (d.locked) return;
@@ -2518,6 +2525,9 @@
     }
     // ---------- 24.12 (יורם: "כשהוא שולח לי את ה-PI לאישור, אני צריך לדעת לקלוט את זה במערכת כדי שהיא תעשה את ההשוואה מול ההזמנה... ורק אז אנחנו מאשרים") ----------
     // קריאת PI של ספק (אקסל), השוואה שורה מול שורה להזמנת הרכש, ותאריך אספקה מהספק. האישור נשמר בשרת (klil_po_pi_approve)
+    // 24.12 (יורם: "אנחנו יודעים שזמן האספקה בינינו הוא 3 חודשים"): זמן אספקה מספק בחו"ל
+    var ABROAD_MONTHS = 3;
+    function addMonthsIso(base, n) { var d = base ? new Date(String(base).slice(0, 10) + 'T12:00:00') : new Date(); if (isNaN(d)) d = new Date(); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); }
     var PI_SUP = { 1: 'wacang', 2: 'reine' }; // וואצ'אנג, ריינה. ויקי (11) כשתגיע דוגמה
     var PI_TERMS = { wacang: { lead: 35, leadText: '4 עד 5 שבועות אחרי מקדמה של 30% ואישור ה-PI', qtyTol: 10 }, reine: { lead: 20, leadText: '20 יום אחרי מקדמה ואישור דוגמאות (ועוד 15 יום בתבנית חדשה)', qtyTol: 5 } };
     var PI_NORM = function (s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); };
@@ -2532,7 +2542,10 @@
         var P = PI_PARSERS[key]; if (!P) return { ok: false, reason: 'עדיין אין קורא ל-PI של הספק הזה' };
         var hi = -1; for (var x = 0; x < rows.length; x++) if (P.find(rows[x] || [])) { hi = x; break; }
         if (hi < 0) return { ok: false, reason: 'לא נמצאה בקובץ שורת הכותרות של הספק' };
-        var head = rows[hi].map(PI_NORM), idx = {};
+        var head = rows[hi].map(PI_NORM), idx = {}, piNo = '', piDate = '';
+        rows.slice(0, hi).forEach(function (r) { var t = (r || []).join(' ');
+            var m1 = t.match(/PI\s*NO\.?\s*[:：]?\s*([A-Z0-9][A-Z0-9\/\-]{3,})/i) || t.match(/INVOICE\s*NO\.?\s*[:：]?\s*([A-Z0-9][A-Z0-9 .\/\-]{1,20}\d)/i); if (m1 && !piNo) piNo = m1[1].trim();
+            var m2 = t.match(/DATE\s*[:：]?\s*(\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2})/i); if (m2 && !piDate) piDate = m2[1]; });
         Object.keys(P.cols).forEach(function (k) { idx[k] = head.findIndex(function (h) { return P.cols[k].test(h); }); });
         var miss = Object.keys(idx).filter(function (k) { return idx[k] < 0; });
         if (miss.length) return { ok: false, reason: 'חסרות בקובץ עמודות: ' + miss.join(', ') };
@@ -2547,7 +2560,7 @@
                 qty: PI_NUM(r[idx.qty]), kgm: PI_NUM(r[idx.kgm]), kg: PI_NUM(r[idx.kg]), price: PI_NUM(r[idx.price]), amount: PI_NUM(r[idx.amount]),
                 item: item, loose: !!item && normCode(item) !== normCode(code) });
         }
-        return { ok: true, lines: lines, total: total };
+        return { ok: true, lines: lines, total: total, piNo: piNo, piDate: piDate };
     }
     function loadXlsxLib() {
         if (window.XLSX) return Promise.resolve(window.XLSX);
@@ -2592,6 +2605,27 @@
         poLines.forEach(function (p) { if (!used[p.j]) rows.push({ l: null, it: p.it, code: p.code || itemOurCode(p.it), issues: ['חסר ב-PI'], warn: [] }); });
         return rows;
     }
+    // 24.12 (יורם: "במקרה כזה אנחנו מודיעים שהם טעו"): מייל באנגלית לספק עם ההבדלים, לבקשת PI מתוקן
+    function piDiffLines(po, rows) {
+        var cur = po.currency || 'USD', out = [];
+        rows.forEach(function (r) {
+            var l = r.l || {}, it = r.it, code = l.code || r.code || '', len = fmt(l.length != null ? l.length : (it && it.length) || 6, 1) + ' m', parts = [];
+            if (r.issues.indexOf('חסר ב-PI') >= 0) parts.push('ordered ' + fmt(it.qty, 0) + ' bars, missing in your PI');
+            if (r.issues.indexOf('לא בהזמנה') >= 0) parts.push('in your PI (' + fmt(l.qty, 0) + ' bars) but not in our order');
+            if (r.issues.indexOf('כמות') >= 0) parts.push('quantity: ordered ' + fmt(it.qty, 0) + ', your PI ' + fmt(l.qty, 0));
+            if (r.issues.indexOf('מחיר') >= 0 && r.pr) parts.push('price: ordered ' + cur + ' ' + fmt(r.pr.v, 3) + '/kg, your PI ' + fmt(l.price, 3));
+            if (r.issues.indexOf('גימור') >= 0 || r.issues.indexOf('קוד צבע') >= 0) parts.push('finish: ordered ' + colorEn(po, it) + ', your PI ' + (l.finish || '-'));
+            if (l.loose && l.item) parts.push('item no. written as ' + l.item + ', we read it as ' + code);
+            if (parts.length) out.push(code + ' ' + len + ': ' + parts.join('; '));
+        });
+        return out;
+    }
+    function piReturnMail(po, pi, diffs) {
+        return { subject: 'Corrections to your PI' + (pi.piNo ? ' ' + pi.piNo : '') + ' - our PO ' + po.po_number,
+            body: 'Hello,\n\nThank you for your PI' + (pi.piNo ? ' ' + pi.piNo : '') + (pi.piDate ? ' dated ' + pi.piDate : '') + ' for our purchase order ' + po.po_number + '.\n' +
+                'We found the following differences from our order:\n\n' + diffs.map(function (x) { return '- ' + x; }).join('\n') +
+                '\n\nPlease send a corrected PI according to our order, including the delivery date.\n\nThank you,\n' + KLIL_EN.name };
+    }
     function piHtml() {
         var d = st.dlg, po = poByNumber(d.no), b = st.busy ? ' disabled' : '';
         var h = '<h3>PI מהספק · ' + esc(d.no) + (po ? ' · ' + esc(po.supplier_name || '') : '') + '</h3>';
@@ -2619,19 +2653,28 @@
                 (terms.qtyTol ? ' · הספק מתיר סטייה של ' + terms.qtyTol + '% בכמות' : '') + '</div>';
             h += bad ? '<div class="warn" style="margin-top:6px">' + bad + ' שורות לא תואמות (באדום).</div>' : '<div style="margin-top:6px;color:#15803d;font-weight:bold">כל השורות תואמות.</div>';
             // תאריך אספקה מהספק: חובה לאישור, נשמר בנפרד מהתאריך שביקשנו
-            h += '<div class="u-bar" style="margin-top:10px;flex-wrap:wrap"><label><b>תאריך אספקה מהספק</b> <span class="req-star">* חובה</span> <input type="date" value="' + esc(d.supDate || '') + '" onchange="KlilPurchase.piSet(\'supDate\', this.value)"></label>' +
+            h += '<div class="u-bar" style="margin-top:10px;flex-wrap:wrap"><label><b>תאריך אספקה מהספק</b> <span class="req-star">* חובה</span> <input type="date" value="' + esc(d.supDate || '') + '" onchange="KlilPurchase.piSet(\'supDate\', this.value); KlilPurchase.piSet(\'supSrc\', \'supplier\')"></label>' +
+                (d.supSrc === 'ours' ? '<span style="font-size:12px;color:#b45309">לפי ' + ABROAD_MONTHS + ' חודשים, לא מהספק</span>' : '<span class="muted" style="font-size:12px">מהספק</span>') +
                 '<label>תאריך מקדמה <input type="date" value="' + esc(d.depDate || '') + '" onchange="KlilPurchase.piSet(\'depDate\', this.value)"></label>' +
                 '<label>ימי אספקה אחרי מקדמה <input type="number" min="0" step="1" style="width:70px" value="' + esc(d.lead) + '" onchange="KlilPurchase.piSet(\'lead\', this.value)"></label>' +
                 '<button class="u-btn" onclick="KlilPurchase.piCalc()"' + (d.depDate ? '' : ' disabled') + '>חשב מהמקדמה</button>' +
                 '<span class="muted">' + esc(terms.leadText || '') + (po.expected_date ? ' · ביקשנו: ' + esc(dShort(po.expected_date)) : '') + '</span></div>';
             if (bad) h += '<label style="display:block;margin-top:6px"><input type="checkbox"' + (d.okDiff ? ' checked' : '') + ' onchange="KlilPurchase.piSet(\'okDiff\', this.checked)"> אני מאשר את ה-PI למרות השורות שלא תואמות</label>';
             var can = !!d.supDate && (!bad || d.okDiff);
-            h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.piApprove()"' + b + (can ? '' : ' disabled') + '>✅ אשר PI: ההזמנה עוברת ל"אושר ע״י ספק"</button>' +
+            if (bad) {
+                var sup = supplierById(po.supplier_id) || {}, to = String(sup.email || '').trim(), diffs = piDiffLines(po, rows), mm = piReturnMail(po, d.pi, diffs);
+                h += '<div style="margin-top:10px;border:2px solid #b91c1c;border-radius:8px;padding:8px"><b>ה-PI לא תואם להזמנה.</b> ' +
+                    (to ? '<a class="u-btn go" href="' + esc(gmailUrl(to, mm)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.piSet(\'retOpened\', true)">↩️ החזר לתיקון (מייל ב-Gmail)</a> ' +
+                        '<button class="u-btn" onclick="KlilPurchase.piReturned()"' + b + (d.retOpened ? '' : ' disabled') + '>✅ המייל נשלח</button>' +
+                        '<div class="muted" style="margin-top:4px">המייל באנגלית אל ' + esc(to) + ', עם ' + diffs.length + ' הבדלים. ההזמנה נשארת "נשלח לספק".</div>'
+                      : '<span class="warn">לספק אין מייל בכרטיס.</span>') + '</div>';
+            }
+            h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn' + (bad ? '' : ' go') + '" onclick="KlilPurchase.piApprove()"' + b + (can ? '' : ' disabled') + '>✅ אשר PI: ההזמנה עוברת ל"אושר ע״י ספק"</button>' +
                 '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור</button>' + (can ? '' : '<span class="muted">' + (!d.supDate ? 'צריך תאריך אספקה מהספק' : 'צריך לסמן אישור למרות ההבדלים') + '</span>') + '</div>';
         } else h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
         return h;
     }
-    function openPi(no) { var po = poByNumber(no); var key = po && PI_SUP[po.supplier_id]; st.dlg = { kind: 'pi', no: no, pi: null, file: '', supDate: '', depDate: '', lead: key && PI_TERMS[key] ? PI_TERMS[key].lead : '' }; renderDlg(); }
+    function openPi(no) { var po = poByNumber(no); var key = po && PI_SUP[po.supplier_id]; st.dlg = { kind: 'pi', no: no, pi: null, file: '', supDate: addMonthsIso(null, ABROAD_MONTHS), supSrc: 'ours', depDate: '', lead: key && PI_TERMS[key] ? PI_TERMS[key].lead : '' }; renderDlg(); }
     function piFile(inp) {
         var d = st.dlg, f = inp && inp.files && inp.files[0]; if (!d || d.kind !== 'pi' || !f) return;
         var po = poByNumber(d.no); d.file = f.name; d.loading = true; d.err = ''; d.pi = null; renderDlg();
@@ -2640,11 +2683,12 @@
     }
     async function piApprove() {
         var d = st.dlg; if (!d || d.kind !== 'pi' || !d.pi || !d.supDate || st.busy) return;
+        if (d.supSrc === 'ours') d.supDate = addMonthsIso(null, ABROAD_MONTHS); // 24.12 (יורם): 3 חודשים מיום אישור ה-PI
         var po = poByNumber(d.no), rows = piCompare(po, d.pi), bad = rows.filter(function (r) { return r.issues.length; }).length;
         if (bad && !d.okDiff) return;
         // פרטי בנק מה-PI לא נשמרים: רק השורות שנקראו, הסכומים, התאריכים ושם הקובץ
         var pi = { file: d.file, lines: d.pi.lines.map(function (l) { return { code: l.code, length: l.length, finish: l.finish, qty: l.qty, kgm: l.kgm, kg: l.kg, price: l.price, amount: l.amount, item: l.item || undefined }; }),
-                   total: d.pi.total, diffs: bad, accepted_with_diffs: !!(bad && d.okDiff), deposit_date: d.depDate || null, lead_days: num(d.lead) || null };
+                   total: d.pi.total, diffs: bad, accepted_with_diffs: !!(bad && d.okDiff), deposit_date: d.depDate || null, lead_days: num(d.lead) || null, supplier_date_source: d.supSrc === 'ours' ? 'default_' + ABROAD_MONTHS + '_months' : 'supplier' };
         st.busy = true; renderDlg();
         var r = await rpc('klil_po_pi_approve', { p_token: token(), p_po: d.no, p_pi: pi, p_supplier_date: d.supDate });
         st.busy = false;
@@ -2701,9 +2745,18 @@
         send: openSend, sendDone: sendDone,
         sendOpened: function () { var d = st.dlg; if (d && d.kind === 'send' && !d.opened) { d.opened = true; setTimeout(renderDlg, 50); } },
         sendPrint: function () { var d = st.dlg; if (d && d.kind === 'send') printPo(d.no, true); },
+        piReturned: async function () {
+            var d = st.dlg; if (!d || d.kind !== 'pi' || !d.pi || st.busy) return;
+            var po = poByNumber(d.no), sup = supplierById(po.supplier_id) || {}, diffs = piDiffLines(po, piCompare(po, d.pi));
+            st.busy = true; renderDlg();
+            var r = await rpc('klil_po_pi_return', { p_token: token(), p_po: d.no, p_to: String(sup.email || '').trim(), p_pi_no: d.pi.piNo || null, p_diffs: diffs });
+            st.busy = false;
+            if (!r || !r.ok) { d.err = 'לא נרשם: ' + reasonText(r); renderDlg(); return; }
+            toast(d.no + ': נרשם שה-PI הוחזר לתיקון.', 'success'); st.dlg = null; renderDlg(); refresh();
+        },
         pi: openPi, piFile: piFile, piApprove: piApprove, _piParse: piParse, _piCompare: piCompare,
         piSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'pi') { d[k] = v; renderDlg(); } },
-        piCalc: function () { var d = st.dlg; if (!d || d.kind !== 'pi' || !d.depDate) return; var t = new Date(d.depDate + 'T12:00:00'); t.setDate(t.getDate() + (num(d.lead) || 0)); d.supDate = t.toISOString().slice(0, 10); renderDlg(); },
+        piCalc: function () { var d = st.dlg; if (!d || d.kind !== 'pi' || !d.depDate) return; var t = new Date(d.depDate + 'T12:00:00'); t.setDate(t.getDate() + (num(d.lead) || 0)); d.supDate = t.toISOString().slice(0, 10); d.supSrc = 'supplier'; renderDlg(); },
         shortSet: function (n, v) { var d = st.dlg, l = d && d.kind === 'short' && d.lines[n]; if (l) { if (v === 'stock' && !l.stock) return; l.sup = String(v || ''); if (l.stock && l.sup !== 'stock' && !(l.buy > 0)) l.buy = l.need; d.touched = true; renderDlg(); } },
         shortQty: function (n, v) { var d = st.dlg; if (d && d.kind === 'short' && d.lines[n]) { d.lines[n].buy = Math.max(0, num(v)); renderDlg(); } },
         shortAll: function (v) { var d = st.dlg; if (!d || d.kind !== 'short' || !v) return; d.lines.forEach(function (l) { if (l.sup !== 'stock' && l.need > 0 && l.buy > 0 && l.sups.some(function (s) { return String(s.id) === String(v); })) l.sup = String(v); }); d.touched = true; renderDlg(); },
