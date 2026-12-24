@@ -312,6 +312,88 @@
         if (!st.loaded) refresh();
         renderDlg();
     }
+    // 24.12 (יורם "אני רוצה לקבוע ממי להזמין את החומר"): הזמנות רכש לחוסרים מתוך הזמנת לקוח.
+    // רק הכמות החסרה, אחרי מלאי פנוי ומה שכבר בהזמנות רכש פתוחות להזמנה הזו. הספק נבחר בכל שורה מתוך הספקים שיש להם קוד לפרופיל;
+    // כשיש ספק אחד הוא מסומן מראש. כלום לא נפתח לפני אישור, ואז נפתחת טיוטה לכל ספק, אחת אחרי השנייה, בחלון הרגיל של הזמנת רכש
+    function shortSups(it) {
+        return (st.suppliers || []).filter(function (s) { return s.active !== false && skuFor(s.id, it); });
+    }
+    function onPoForLine(it) { // כמה כבר בהזמנות רכש פתוחות להזמנה הזו ועוד לא התקבל
+        var t = 0;
+        (st.ord.pos || []).forEach(function (po) {
+            if (['בוטל', 'בוטלה'].indexOf(String(po.status || '')) >= 0) return;
+            var got = receivedPerLine(po);
+            (po.items || []).forEach(function (x, j) {
+                if (String(x.itemId) === String(it.itemId) && num(x.length || 6) === num(it.length || 6)) t += Math.max(0, num(x.qty) - num(got[j] || 0));
+            });
+        });
+        return r2(t);
+    }
+    async function openShort(no) {
+        if (st.busy) return;
+        var o = findOrder(no);
+        if (!o) { toast('ההזמנה לא נמצאה', 'error'); return; }
+        if (!st.loaded) await refresh();
+        if (!st.sku.loaded) await loadSku();
+        if (st.ord.no !== o.orderNumber || !st.ord.loaded) { st.ord = { no: o.orderNumber, res: [], pos: [], ships: [], loaded: false, error: '' }; await loadOrder(o.orderNumber); }
+        if (st.ord.error) { toast('לא נטענו נתוני ההזמנה: ' + st.ord.error, 'error'); return; }
+        var lines = orderLines(o).map(function (it, i) {
+            var sv = (st.ord.lines || []).filter(function (l) { return Number(l.i) === i; })[0] || {};
+            var short = sv.short != null ? num(sv.short) : num(it.qty);
+            var free = Math.max(0, num(sv.freePainted)) + Math.max(0, num(sv.freeRaw));
+            var onPo = onPoForLine(it);
+            var buy = Math.max(0, r2(short - free - onPo));
+            var sups = shortSups(it);
+            return { i: i, it: it, short: short, free: free, onPo: onPo, buy: buy, sups: sups, sup: sups.length === 1 ? String(sups[0].id) : '' };
+        });
+        st.dlg = { kind: 'short', orderNo: o.orderNumber, lines: lines, all: '' };
+        renderDlg();
+    }
+    function shortHtml() {
+        var d = st.dlg, b = st.busy ? ' disabled' : '';
+        var need = d.lines.filter(function (l) { return l.buy > 0; });
+        var h = '<h3>הזמנות רכש לחוסרים · ' + esc(d.orderNo) + '</h3>';
+        if (!need.length) return h + '<div class="empty">אין מה להזמין: כל השורות מכוסות במלאי או בהזמנות רכש פתוחות להזמנה הזו.</div>' +
+            '<div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
+        var all = {};
+        need.forEach(function (l) { l.sups.forEach(function (s) { all[s.id] = s; }); });
+        var allIds = Object.keys(all);
+        h += '<div class="muted" style="margin-bottom:6px">בוחרים ספק בכל שורה. אחרי "פתח טיוטות" תיפתח טיוטה לכל ספק בחלון הזמנת הרכש הרגיל, ושם משלימים מחיר ותאריך ושומרים.</div>';
+        if (allIds.length > 1) h += '<div class="u-bar" style="margin-bottom:6px"><span>ספק לכל השורות שאפשר:</span><select id="klilShortAll" onchange="KlilPurchase.shortAll(this.value)"><option value="">בחר ספק</option>' +
+            allIds.map(function (id) { return '<option value="' + esc(id) + '">' + esc(all[id].name) + '</option>'; }).join('') + '</select></div>';
+        h += '<div class="wrap"><table><thead><tr><th>#</th><th>מק״ט</th><th>תיאור</th><th>אורך</th><th>צבע</th><th>חסר</th><th>מלאי פנוי</th><th>כבר בהזמנות רכש</th><th>להזמין</th><th>ספק</th></tr></thead><tbody>' +
+            d.lines.map(function (l, n) {
+                var it = l.it, dim = l.buy > 0 ? '' : ' style="opacity:.55"';
+                var sel = !l.sups.length ? '<span class="warn">אין לאף ספק קוד לפרופיל</span>' : l.buy <= 0 ? '—' :
+                    '<select onchange="KlilPurchase.shortSet(' + n + ', this.value)"' + b + '><option value="">בחר ספק</option>' + l.sups.map(function (s) {
+                        return '<option value="' + esc(s.id) + '"' + (String(s.id) === l.sup ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+                    }).join('') + '</select>';
+                var q = l.buy > 0 ? '<input type="number" min="0" step="1" style="width:64px" value="' + esc(l.buy) + '" onchange="KlilPurchase.shortQty(' + n + ', this.value)"' + b + '>' : '0';
+                return '<tr' + dim + '><td class="num">' + (n + 1) + '</td><td>' + esc(it.cat) + '</td><td>' + esc(it.desc) + '</td><td class="num">' + fmt(it.length, 1) + '</td><td>' + esc(it.ocolor || '') + '</td>' +
+                    '<td class="num">' + fmt(l.short, 0) + '</td><td class="num">' + fmt(l.free, 0) + '</td><td class="num">' + fmt(l.onPo, 0) + '</td><td class="num">' + q + '</td><td>' + sel + '</td></tr>';
+            }).join('') + '</tbody></table></div>';
+        var groups = shortGroups(d);
+        h += '<div class="muted" style="margin-top:6px">' + (groups.miss ? groups.miss + ' שורות עוד בלי ספק. ' : '') +
+            (groups.list.length ? 'ייפתחו ' + groups.list.length + ' טיוטות: ' + groups.list.map(function (g) { var s = supplierById(g.sup); return esc(s ? s.name : g.sup) + ' (' + g.items.length + ')'; }).join(', ') : '') + '</div>';
+        return h + '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.shortGo()"' + b + (groups.miss || !groups.list.length ? ' disabled' : '') + '>פתח טיוטות</button>' +
+            '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>ביטול</button></div>';
+    }
+    function shortGroups(d) {
+        var by = {}, order = [], miss = 0;
+        d.lines.forEach(function (l) {
+            if (!(l.buy > 0) || !l.sups.length) return;
+            if (!l.sup) { miss++; return; }
+            if (!by[l.sup]) { by[l.sup] = []; order.push(l.sup); }
+            by[l.sup].push(Object.assign({}, l.it, { qty: l.buy }));
+        });
+        return { miss: miss, list: order.map(function (k) { return { sup: k, items: by[k] }; }) };
+    }
+    function openQueued(q, orderNo, n, of) {
+        var s = supplierById(q.sup) || {}, p = blankPo();
+        p.supplier_id = s.id; p.po_type = s.origin || 'local'; p.currency = s.origin === 'local' ? 'ILS' : (s.currency || 'USD');
+        p.customer_order_number = orderNo; p.purpose = 'order'; p.items = q.items.map(function (x) { return Object.assign({}, x); });
+        return { kind: 'po', p: p, locked: false, add: '', queueInfo: { order: orderNo, n: n, of: of } };
+    }
     function poCalc(p) {
         var priced = p.items.length > 0 && p.items.every(function (x) { return x.price !== '' && x.price != null && isFinite(Number(x.price)); });
         var total = priced ? r2(p.items.reduce(function (t, x) { return t + (x.ptype === 'kg' ? billKg(p.supplier_id, x) : num(x.qty)) * num(x.price); }, 0)) : num(p.total_amount);
@@ -384,10 +466,12 @@
         st.busy = false;
         if (!r || !r.ok) { toast('ההזמנה לא נשמרה: ' + reasonText(r), 'error'); renderDlg(); return; }
         if (p._agent) { try { var sp = supplierById(p.supplier_id); window.KlilAgent && window.KlilAgent._log('saved_po', 'נשמרה הזמנת רכש ' + r.po_number + ' · ' + (sp ? sp.name : '') + ' · ' + (p.items || []).length + ' שורות', null); } catch (e) {} }
+        var nextQ = (d.queue || []).slice(), qi = d.queueInfo;
         st.dlg = null; renderDlg();
         toast((p.id ? 'עודכנה ' : 'נפתחה ') + r.po_number, 'success');
         await refresh();
-        if (st.ord.no) loadOrder(st.ord.no);
+        if (st.ord.no) await loadOrder(st.ord.no);
+        if (nextQ.length && qi && !st.dlg) { var nd = openQueued(nextQ[0], qi.order, qi.n + 1, qi.of); nd.queue = nextQ.slice(1); st.dlg = nd; renderDlg(); }
     }
     async function setStatus(no, status) {
         if (st.busy) return;
@@ -1609,6 +1693,7 @@
         var o = st.ord;
         var h = '<div class="card klil-pur" id="klilOrderPurchase" data-order="' + esc(no) + '">' +
             '<div class="u-bar" style="justify-content:space-between;margin-bottom:6px"><b style="color:#002060">📦 מלאי, רכש ויציאה להזמנה הזו</b><span>' +
+            '<button class="u-btn sm go" onclick="KlilPurchase.shortPo(\'' + jsq(no) + '\')">🛒 הזמנות רכש לחוסרים</button> ' +
             '<button class="u-btn sm" onclick="KlilPurchase.newPo(\'' + jsq(no) + '\')">🛒 הזמנת רכש מקומית</button> ' +
             '<button class="u-btn sm" onclick="KlilPurchase.reserve(\'' + jsq(no) + '\')">📌 שמירת מלאי</button> ' +
             '<button class="u-btn sm" onclick="KlilPurchase.weights(\'' + jsq(no) + '\')">⚖️ משקל כולל בפועל</button> ' +
@@ -1778,7 +1863,7 @@
             document.body.appendChild(el);
         }
         var k = st.dlg.kind;
-        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : shipHtml();
+        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : k === 'short' ? shortHtml() : shipHtml();
         // 21.12 (יורם: "החלון קופץ"): לא לצייר מחדש כשאין שינוי, ולשמור את מקום הגלילה בחלון
         // 21.12 (יורם): X לסגירה בראש כל חלון של רכש
         var html = '<div class="box klil-pur"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.close()">✕</button>' + inner + '</div>';
@@ -1817,6 +1902,7 @@
         var full = locked && ['התקבל', 'נסגר ידנית'].indexOf(p.status) >= 0;
         var sups = st.suppliers.filter(function (s) { return s.active !== false || Number(s.id) === Number(p.supplier_id); });
         var h = '<h3>' + (p.id ? 'הזמנת רכש ' + esc(p.po_number) : 'הזמנת רכש חדשה') + '</h3>';
+        if (d.queueInfo) h += '<div class="muted" style="margin-bottom:6px">טיוטה ' + d.queueInfo.n + ' מתוך ' + d.queueInfo.of + ' מהחוסרים של ' + esc(d.queueInfo.order) + (d.queueInfo.n < d.queueInfo.of ? '. אחרי השמירה תיפתח הבאה.' : '.') + '</div>';
         if (p.parent_po_number) h += '<div class="muted" style="margin-bottom:6px">המשך של ' + esc(p.parent_po_number) + ' (שורות שחסרו שם)</div>';
         if (full) h += '<div class="warn">ההזמנה נקלטה: אפשר לעדכן רק שער, עלויות (הובלה, מכס) והערות.</div>';
         else if (locked) h += '<div class="warn">כבר נקלטה סחורה מההזמנה הזו: אפשר לעדכן תאריך, שער ועלויות, אבל לא ספק ופריטים.</div>';
@@ -2098,6 +2184,17 @@
         },
         supplier: openSupplier, saveSupplier: saveSupplier,
         newPo: function (orderNo) { openPo(null, orderNo || null); }, incomingFor: incomingFor,
+        shortPo: function (no) { openShort(no); },
+        shortSet: function (n, v) { var d = st.dlg; if (d && d.kind === 'short' && d.lines[n]) { d.lines[n].sup = String(v || ''); renderDlg(); } },
+        shortQty: function (n, v) { var d = st.dlg; if (d && d.kind === 'short' && d.lines[n]) { d.lines[n].buy = Math.max(0, num(v)); renderDlg(); } },
+        shortAll: function (v) { var d = st.dlg; if (!d || d.kind !== 'short' || !v) return; d.lines.forEach(function (l) { if (l.buy > 0 && l.sups.some(function (s) { return String(s.id) === String(v); })) l.sup = String(v); }); renderDlg(); },
+        shortGo: function () {
+            var d = st.dlg; if (!d || d.kind !== 'short' || st.busy) return;
+            var g = shortGroups(d);
+            if (g.miss) { toast('צריך לבחור ספק בכל שורה שיש בה מה להזמין', 'error'); return; }
+            if (!g.list.length) return;
+            var nd = openQueued(g.list[0], d.orderNo, 1, g.list.length); nd.queue = g.list.slice(1); st.dlg = nd; renderDlg();
+        },
         editPo: function (no) { openPo(no); }, savePo: savePo, setStatus: setStatus,
         receive: openReceive, doReceive: doReceive, print: printPo, exportPo: exportPo, recvByCodes: recvByCodes,
         recvCodesText: function (v) { if (st.dlg && st.dlg.kind === 'recv') st.dlg.codesText = v; },
