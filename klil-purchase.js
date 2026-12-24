@@ -325,6 +325,11 @@
     // 24.12 (יורם "אני רוצה לקבוע ממי להזמין את החומר"): הזמנות רכש לחוסרים מתוך הזמנת לקוח.
     // רק הכמות החסרה, אחרי מלאי פנוי ומה שכבר בהזמנות רכש פתוחות להזמנה הזו. הספק נבחר בכל שורה מתוך הספקים שיש להם קוד לפרופיל;
     // כשיש ספק אחד הוא מסומן מראש. כלום לא נפתח לפני אישור, ואז נפתחת טיוטה לכל ספק, אחת אחרי השנייה, בחלון הרגיל של הזמנת רכש
+    function queueCloseOk() { // 24.12: סגירת טיוטה מהחוסרים בלי שמירה לא מוותרת בשקט על הטיוטות הבאות
+        var d = st.dlg; if (!d || d.kind !== 'po' || !d.queue || !d.queue.length) return true;
+        var names = d.queue.map(function (q) { var s = supplierById(q.sup); return s ? s.name : ''; }).filter(Boolean).join(', ');
+        return window.confirm('לסגור בלי לשמור? גם הטיוטות הבאות לא ייפתחו: ' + names + '. אפשר לפתוח אותן שוב מהכפתור "הזמנות רכש לחוסרים".');
+    }
     function shortSups(it) {
         var code = itemOurCode(it), idx = skuIndex(); // קוד אחד לשורה, בלי לבנות את הקטלוג מחדש לכל ספק
         return (st.suppliers || []).filter(function (s) { return s.active !== false && idx[codeSrc(s.id) + '|' + code]; });
@@ -397,9 +402,9 @@
             allIds.map(function (id) { return '<option value="' + esc(id) + '">' + esc(all[id].name) + '</option>'; }).join('') + '</select></div>';
         h += '<div class="wrap"><table><thead><tr><th>#</th><th>מק״ט</th><th>תיאור</th><th>אורך</th><th>צבע</th><th>חסר</th><th>מלאי פנוי</th><th>כבר בהזמנות רכש</th><th>להזמין</th><th>ספק</th></tr></thead><tbody>' +
             d.lines.map(function (l, n) {
-                var it = l.it, dim = l.buy > 0 ? '' : ' style="opacity:.55"';
+                var it = l.it, miss = l.buy > 0 && l.sups.length && !l.sup, dim = l.buy > 0 ? (miss ? ' style="background:#fef2f2"' : '') : ' style="opacity:.55"';
                 var sel = !l.sups.length ? '<span class="warn">אין לאף ספק קוד לפרופיל</span>' : l.buy <= 0 ? '—' :
-                    '<select onchange="KlilPurchase.shortSet(' + n + ', this.value)"' + b + '><option value="">בחר ספק</option>' + l.sups.map(function (s) {
+                    '<select onchange="KlilPurchase.shortSet(' + n + ', this.value)"' + b + (miss ? ' style="border:2px solid #dc2626"' : '') + '><option value="">בחר ספק</option>' + l.sups.map(function (s) {
                         return '<option value="' + esc(s.id) + '"' + (String(s.id) === l.sup ? ' selected' : '') + '>' + esc(s.name) + '</option>';
                     }).join('') + '</select>';
                 var q = l.buy > 0 ? '<input type="number" min="0" step="1" style="width:64px" value="' + esc(l.buy) + '" onchange="KlilPurchase.shortQty(' + n + ', this.value)"' + b + '>' : '0';
@@ -407,10 +412,11 @@
                     '<td class="num">' + fmt(l.short, 0) + '</td><td class="num">' + fmt(l.free, 0) + '</td><td class="num">' + fmt(l.onPo, 0) + '</td><td class="num">' + q + '</td><td>' + sel + '</td></tr>';
             }).join('') + '</tbody></table></div>';
         var groups = shortGroups(d);
-        h += '<div class="muted" style="margin-top:6px">' + (groups.miss ? groups.miss + ' שורות עוד בלי ספק. ' : '') +
+        h += '<div class="muted" style="margin-top:6px">' +
             (groups.list.length ? 'ייפתחו ' + groups.list.length + ' טיוטות: ' + groups.list.map(function (g) { var s = supplierById(g.sup); return esc(s ? s.name : g.sup) + ' (' + g.items.length + ')'; }).join(', ') : '') + '</div>';
         return h + '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.shortGo()"' + b + (groups.miss || !groups.list.length ? ' disabled' : '') + '>פתח טיוטות</button>' +
-            '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>ביטול</button></div>';
+            '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>ביטול</button>' +
+            (groups.miss ? '<span style="color:#b91c1c;font-weight:bold">חסר ספק ב-' + groups.miss + ' שורות (מסומנות באדום)</span>' : '') + '</div>';
     }
     function shortGroups(d) {
         var by = {}, order = [], miss = 0;
@@ -426,7 +432,7 @@
         var s = supplierById(q.sup) || {}, p = blankPo();
         p.supplier_id = s.id; p.po_type = s.origin || 'local'; p.currency = s.origin === 'local' ? 'ILS' : (s.currency || 'USD');
         p.customer_order_number = orderNo; p.purpose = 'order'; p.items = q.items.map(function (x) { return Object.assign({}, x); });
-        return { kind: 'po', p: p, locked: false, add: '', queueInfo: { order: orderNo, n: n, of: of } };
+        return { kind: 'po', p: p, locked: false, add: '', queueInfo: { order: orderNo, n: n, of: of, name: s.name || '' } };
     }
     function poCalc(p) {
         var priced = p.items.length > 0 && p.items.every(function (x) { return x.price !== '' && x.price != null && isFinite(Number(x.price)); });
@@ -1052,7 +1058,8 @@
             '<div class="top"><div><img class="logo" src="' + esc(new URL('klil-logo-full.png', document.baseURI).href) + '" alt="קליל"><h1>קליל גולן</h1><div>הזמנת רכש</div></div><div class="num">' + esc(po.po_number) + '</div></div>' +
             '<div class="meta"><div>ספק: <b>' + esc(po.supplier_name || '') + '</b></div><div>תאריך: <b>' + esc(dShort(po.order_date)) + '</b></div>' +
             '<div>אספקה צפויה: <b>' + esc(dShort(po.expected_date) || '—') + '</b></div><div>מטבע: <b>' + esc(po.currency) + '</b></div>' +
-            '<div>ייעוד: <b>' + esc(po.customer_order_number ? 'הזמנת לקוח ' + po.customer_order_number : 'מלאי') + '</b></div><div></div>' +
+            // 24.12 (יורם "אני לא רוצה שהספק שלי ידע לאיזה לקוח זה משוייך"): הייעוד לא מודפס לספק, גם לא "מלאי"
+
             '<div style="grid-column:1/-1;font-size:17px">לספק אל: <b>' + esc(deliverText(po)) + '</b></div></div>' +
             (pmiss.length ? '<div style="border:2px solid #c0392b;color:#c0392b;padding:8px;margin-bottom:10px;font-weight:bold">טיוטה: חסר מק״ט ספק ל-' + esc(pmiss.join(', ')) + '. לא לשליחה לספק.</div>' : '') +
             '<table><thead><tr><th nowrap>תמונה</th><th nowrap>מק״ט ספק</th><th nowrap>מק״ט שלנו</th><th nowrap>ציפוי</th><th nowrap>אורך</th><th nowrap>מוטות</th>' + (alug ? '<th nowrap>משקל (ק״ג)</th>' : '') + '<th nowrap>מחיר</th></tr></thead><tbody>' + rows + '</tbody></table>' +
@@ -1363,7 +1370,7 @@
             P + ' .grid{align-items:start}' + P + ' .grid label > .lbl{display:block;min-height:1.2em;line-height:1.2}' + P + ' .grid label > input,' + P + ' .grid label > select,' + P + ' .grid .cur-wrap > input{width:100%;box-sizing:border-box;min-width:0}' + P + ' .grid .cur-wrap > input{flex:1}',
             P + ' .free{color:#166534;font-weight:bold}' + P + ' .resv{color:#9a3412;font-weight:bold}' + P + ' .neg{color:#b91c1c;font-weight:bold}',
             P + ' h4{margin:10px 0 6px;color:#002060}',
-            '#klilPurDlg .box{position:relative}#klilPurDlg .dlg-x{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:18px;line-height:1;cursor:pointer;z-index:2}#klilPurDlg .dlg-x:hover{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}#klilPurDlg .box > h3{padding-left:44px}',
+            '#klilPurDlg .box{position:relative}#klilPurDlg .po-save-bar{position:sticky;bottom:-16px;background:#f8fafc;border-top:1px solid #cbd5e1;margin:10px -16px -16px;padding:4px 16px 10px;z-index:2}#klilPurDlg .dlg-x{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:18px;line-height:1;cursor:pointer;z-index:2}#klilPurDlg .dlg-x:hover{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}#klilPurDlg .box > h3{padding-left:44px}',
             '#klilPurDlg .po-tots{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:8px 0}',
             '#klilPurDlg .po-tots .tot-box{display:flex;justify-content:space-between;gap:12px;width:250px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px;background:#fff}',
             '#klilPurDlg .po-tots .tot-box.grand{background:#002060;color:#fff;border-color:#002060}',
@@ -1886,6 +1893,9 @@
         var up = function () { st.ptrDown = false; if (st.pendingRender) { st.pendingRender = false; setTimeout(renderDlg, 0); } };
         document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
     }
+    // 24.12 (יורם "כשאני נותן מחיר החלון קופץ"): ציור אחרי שינוי שדה מחכה רגע, כדי ש-Tab או לחיצה כבר יעבירו את הסמן לשדה הבא,
+    // ואחרי הציור הסמן חוזר לאותו שדה ולאותו מקום, והחלון נשאר באותה גלילה
+    function renderSoon() { if (st._rs) return; st._rs = setTimeout(function () { st._rs = null; renderDlg(); }, 0); }
     function renderDlg() {
         var el = document.getElementById('klilPurDlg');
         if (!st.dlg) { st.pendingRender = false; if (el) el.remove(); return; }
@@ -1893,7 +1903,7 @@
         injectCss();
         if (!el) {
             el = document.createElement('div'); el.id = 'klilPurDlg';
-            el.onclick = function (e) { if (e.target === el && !st.busy) { st.dlg = null; renderDlg(); } };
+            el.onclick = function (e) { if (e.target === el && !st.busy && queueCloseOk()) { st.dlg = null; renderDlg(); } };
             document.body.appendChild(el);
         }
         var k = st.dlg.kind;
@@ -1903,10 +1913,15 @@
         var html = '<div class="box klil-pur"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.close()">✕</button>' + inner + '</div>';
         if (el.__html === html) return;
         var oldBox = el.querySelector('.box'), y = oldBox ? oldBox.scrollTop : 0, sameDlg = el.__dlg === st.dlg;
-        var focusId = document.activeElement && document.activeElement.id;
+        var ae = document.activeElement, focusId = ae && ae.id, FQ = 'input,select,textarea,button', fi = -1, selS = null, selE = null, wy = window.scrollY;
+        if (oldBox && ae && oldBox.contains(ae)) { fi = Array.prototype.indexOf.call(oldBox.querySelectorAll(FQ), ae); try { selS = ae.selectionStart; selE = ae.selectionEnd; } catch (e) {} }
         el.innerHTML = html; el.__html = html; el.__dlg = st.dlg;
         var nb = el.querySelector('.box'); if (nb && sameDlg) nb.scrollTop = y;
-        if (focusId) { var f = document.getElementById(focusId); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }
+        var f = focusId ? document.getElementById(focusId) : null;
+        if (!f && sameDlg && fi >= 0 && nb) f = nb.querySelectorAll(FQ)[fi] || null;
+        if (f) { try { f.focus({ preventScroll: true }); if (selS != null && f.setSelectionRange) f.setSelectionRange(selS, selE); } catch (e) {} }
+        if (nb && sameDlg) nb.scrollTop = y;
+        if (sameDlg && window.scrollY !== wy) try { window.scrollTo(window.scrollX, wy); } catch (e) {}
     }
     function busyBtns(saveLabel, saveFn, cls) {
         var b = st.busy ? ' disabled' : '';
@@ -1936,7 +1951,13 @@
         var full = locked && ['התקבל', 'נסגר ידנית'].indexOf(p.status) >= 0;
         var sups = st.suppliers.filter(function (s) { return s.active !== false || Number(s.id) === Number(p.supplier_id); });
         var h = '<h3>' + (p.id ? 'הזמנת רכש ' + esc(p.po_number) : 'הזמנת רכש חדשה') + '</h3>';
-        if (d.queueInfo) h += '<div class="muted" style="margin-bottom:6px">טיוטה ' + d.queueInfo.n + ' מתוך ' + d.queueInfo.of + ' מהחוסרים של ' + esc(d.queueInfo.order) + (d.queueInfo.n < d.queueInfo.of ? '. אחרי השמירה תיפתח הבאה.' : '.') + '</div>';
+        if (d.queueInfo) {
+            var nextNames = (d.queue || []).map(function (q) { var s2 = supplierById(q.sup); return s2 ? s2.name : ''; }).filter(Boolean);
+            h += '<div style="background:#fef9c3;border:2px solid #eab308;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-weight:bold;color:#713f12">' +
+                'טיוטה ' + d.queueInfo.n + ' מתוך ' + d.queueInfo.of + ': ' + esc(d.queueInfo.name) + ' · מהחוסרים של ' + esc(d.queueInfo.order) +
+                (nextNames.length ? '<div style="font-weight:normal;margin-top:3px">הבאה: ' + esc(nextNames.join(', ')) + '. היא תיפתח אחרי השמירה. ' +
+                    '<button type="button" class="u-btn sm" onclick="KlilPurchase.skipQueued()">דלג לבאה בלי לשמור</button></div>' : '') + '</div>';
+        }
         if (p.parent_po_number) h += '<div class="muted" style="margin-bottom:6px">המשך של ' + esc(p.parent_po_number) + ' (שורות שחסרו שם)</div>';
         if (full) h += '<div class="warn">ההזמנה נקלטה: אפשר לעדכן רק שער, עלויות (הובלה, מכס) והערות.</div>';
         else if (locked) h += '<div class="warn">כבר נקלטה סחורה מההזמנה הזו: אפשר לעדכן תאריך, שער ועלויות, אבל לא ספק ופריטים.</div>';
@@ -2018,7 +2039,9 @@
             (c.landed ? ' · עלות נחתת משוערת <b>₪' + fmt(c.landed, 0) + '</b>' + (c.perKg ? ' · <b>₪' + fmt(c.perKg, 2) + ' לק״ג</b> (לפי משקל תיאורטי)' : '') : '') +
             '</div>';
         h += field('הערות', '<textarea rows="2" style="width:100%;box-sizing:border-box" onchange="KlilPurchase.set(\'p.notes\', this.value)">' + esc(p.notes || '') + '</textarea>');
-        return h + busyBtns(p.id ? '✅ שמור שינויים' : '✅ פתח הזמנת רכש', 'savePo');
+        // 24.12 (יורם "אין לי אפשרות שמירה"): הכפתור נשאר גלוי בתחתית החלון בגלילה, והשם אומר שזו שמירה של טיוטה ושום דבר לא נשלח
+        return h + '<div class="po-save-bar">' + busyBtns(p.id ? '💾 שמור שינויים' : '💾 שמור טיוטה', 'savePo') +
+            (p.id ? '' : '<span class="muted" style="font-size:12px">שמירה בלבד. שום דבר לא נשלח לספק.</span>') + '</div>';
     }
     function recvHtml() {
         var d = st.dlg, po = poByNumber(d.no);
@@ -2171,7 +2194,7 @@
                 if (isDraft && !d.locked && (!old.length || window.confirm('השורות האלה יימחקו מהזמנת הרכש: ' + old.map(function (x) { return x.cat || x.itemId; }).join(', ') + '.\nבמקומן ייכנסו השורות של הזמנה ' + o.orderNumber + '. להמשיך?'))) d.p.items = orderLines(o);
             }
         }
-        renderDlg();
+        renderSoon();
     }
     window.KlilPurchase = {
         colorSetCardHtml: colorSetCardHtml, setColorSet: setColorSet, loadSupColors: loadSupColors,
@@ -2245,7 +2268,12 @@
         dlgReduceQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = v === '' ? '' : Math.max(0, Math.floor(num(v))); renderDlg(); } },
         dlgReduceReason: function (v) { if (st.dlg) st.dlg.reason = v; },
         ship: openShip, doShip: doShip,
-        close: function () { if (!st.busy) { st.dlg = null; renderDlg(); } },
+        close: function () { if (!st.busy && queueCloseOk()) { st.dlg = null; renderDlg(); } },
+        skipQueued: function () {
+            var d = st.dlg; if (!d || st.busy || !d.queue || !d.queue.length || !d.queueInfo) return;
+            if (!window.confirm('לדלג על הטיוטה של ' + (d.queueInfo.name || 'הספק הזה') + ' בלי לשמור אותה?')) return;
+            var nd = openQueued(d.queue[0], d.queueInfo.order, d.queueInfo.n + 1, d.queueInfo.of); nd.queue = d.queue.slice(1); st.dlg = nd; renderDlg();
+        },
         set: setPath,
         item: function (i, k, v) {
             var d = st.dlg; if (!d || d.kind !== 'po' || d.locked) return;
@@ -2253,7 +2281,7 @@
             var it = d.p.items[i]; if (!it) return;
             it[k] = (k === 'color' || k === 'ptype' || k === 'supplier_color') ? v : (v === '' ? '' : num(v));
             if (k === 'color') { delete it.supplier_color; it.coat = v ? 'c' : ''; }   // צבע חדש: הקוד אצל הספק נקבע מחדש מהטבלה
-            renderDlg();
+            renderSoon();
         },
         addItem: function (text) {
             var d = st.dlg; if (!d || d.kind !== 'po' || d.locked || d.sea) return;
