@@ -2153,9 +2153,12 @@
     // כדי שלחיצה על "שמור" אחרי עריכת שדה לא תלך לאיבוד. מציירים מיד כשהעכבר משתחרר.
     if (!window.__klilPurPtr) {
         window.__klilPurPtr = true;
-        document.addEventListener('pointerdown', function () { st.ptrDown = true; }, true);
+        document.addEventListener('pointerdown', function () { st.ptrDown = true; st.ptrAt = Date.now(); }, true);
         var up = function () { st.ptrDown = false; if (st.pendingRender) { st.pendingRender = false; setTimeout(renderDlg, 0); } };
         document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
+        // 24.12: כשהשחרור קורה בלשונית אחרת (קישור למייל) או בחלון בחירת קובץ, הוא לא מגיע לכאן. משחררים ביציאה מהדף ובחזרה אליו
+        window.addEventListener('blur', up); window.addEventListener('focus', up);
+        document.addEventListener('visibilitychange', up); document.addEventListener('change', up, true);
     }
     // 24.12 (יורם "כשאני נותן מחיר החלון קופץ"): ציור אחרי שינוי שדה מחכה רגע, כדי ש-Tab או לחיצה כבר יעבירו את הסמן לשדה הבא,
     // ואחרי הציור הסמן חוזר לאותו שדה ולאותו מקום, והחלון נשאר באותה גלילה
@@ -2183,7 +2186,7 @@
     function renderDlg() {
         var el = document.getElementById('klilPurDlg');
         if (!st.dlg) { st.pendingRender = false; if (el) el.remove(); return; }
-        if (st.ptrDown && el && el.__dlg === st.dlg) { st.pendingRender = true; return; }
+        if (st.ptrDown && Date.now() - (st.ptrAt || 0) < 2000 && el && el.__dlg === st.dlg) { st.pendingRender = true; return; }
         injectCss();
         if (!el) {
             el = document.createElement('div'); el.id = 'klilPurDlg';
@@ -2636,7 +2639,7 @@
         if (!po) return h + '<div class="warn">ההזמנה לא נמצאה.</div>';
         var key = PI_SUP[po.supplier_id], terms = PI_TERMS[key] || {};
         if (!key) return h + '<div class="warn">עדיין אין קורא ל-PI של הספק הזה.</div><div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
-        h += '<div class="u-bar" style="margin-bottom:6px"><label>קובץ ה-PI (אקסל): <input type="file" accept=".xlsx,.xls,.csv,.txt" onchange="KlilPurchase.piFile(this)"' + b + '></label>' + (d.file ? ' <span class="muted">' + esc(d.file) + '</span>' : '') + '</div>';
+        h += '<div class="u-bar" style="margin-bottom:6px"><label>קובץ ה-PI (אקסל): <input type="file" accept=".xlsx,.xls,.csv,.txt" onclick="this.value=\'\'" onchange="KlilPurchase.piFile(this)"' + b + '></label>' + (d.file ? ' <span class="muted">' + esc(d.file) + '</span>' : '') + '</div>';
         if (d.loading) return h + '<div class="muted">קורא את הקובץ…</div>';
         if (d.err) h += '<div class="warn">' + esc(d.err) + '</div>';
         if (d.pi) {
