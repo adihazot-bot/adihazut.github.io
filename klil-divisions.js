@@ -705,9 +705,11 @@
         return list.length ? itemDiv(list[0]) : P;
     }
     function docLabel(items) { return LABEL[docDiv(items)]; }
-    function badgeHtml(items) {
+    // 24.12 (יורם): התחום ליד מספר ההזמנה בכל רשימה, מהשורות של ההזמנה עצמה. הזמנה בלי שורות נשארת בלי תחום
+    function badgeHtml(items, small) {
+        if (!(items || []).some(function (it) { return it && it.itemId; })) return '';
         var d = docDiv(items), w = serDiv(d);
-        return '<span class="kdiv-badge" style="display:inline-block;font-size:0.78rem;font-weight:bold;padding:2px 9px;border-radius:999px;' +
+        return '<span class="kdiv-badge" style="display:inline-block;font-size:' + (small ? '0.72rem' : '0.78rem') + ';font-weight:bold;padding:' + (small ? '1px 7px' : '2px 9px') + ';border-radius:999px;white-space:nowrap;' +
             (w ? 'background:#e0f2fe;color:#075985;border:1px solid #7dd3fc' : 'background:#f1f5f9;color:#334155;border:1px solid #cbd5e1') + '">' +
             divIcon(d) + LABEL[d] + '</span>';
     }
@@ -722,6 +724,21 @@
                 var end = at === -1 ? -1 : String(html).indexOf('</span>', at);
                 return end === -1 ? b + html : html.slice(0, end + 7) + ' ' + b + html.slice(end + 7);
             } catch (e) { return html; }
+        };
+        w.__kdiv = true; window[name] = w;
+    }
+    // 24.12: כרטיס ההזמנה ברשימת ההזמנות של המנהל (בונה אלמנט ולא HTML): התחום אחרי מספר ההזמנה
+    function wrapCardEl(name) {
+        var f = window[name];
+        if (typeof f !== 'function' || f.__kdiv) return;
+        var w = function (o) {
+            var el = f.apply(this, arguments);
+            try {
+                var b = badgeHtml(o && o.items);
+                var num = b && el && el.querySelector('span');
+                if (num) num.insertAdjacentHTML('afterend', b);
+            } catch (e) {}
+            return el;
         };
         w.__kdiv = true; window[name] = w;
     }
@@ -833,6 +850,7 @@
         }
         wrapCard('buildCustomerModalOrderCardHtml');
         wrapCard('buildCompactSidebarOrderCardHtml');
+        wrapCardEl('buildSupplierDetailedOrderCardElement');
         // מנהל שמוסיף פרופיל להזמנה קיימת: אותו תחום בלבד
         if (typeof window.addProfileToSupplierEditedOrder === 'function' && !window.addProfileToSupplierEditedOrder.__kdiv) {
             var oa = window.addProfileToSupplierEditedOrder;
