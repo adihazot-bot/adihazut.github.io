@@ -650,6 +650,53 @@
                   (t.qty || t.kg || t.amount ? 'סה"כ: ' + [t.qty ? fmt(t.qty, 0) + ' מוטות' : '', t.kg ? fmt(t.kg, 2) + ' ק"ג' : '', t.amount ? fmt(t.amount, 2) + ' ' + cur : ''].filter(Boolean).join(', ') + '.\n' : '') +
                   'נא לאשר את תאריך האספקה.\n\nתודה,\nקליל גולן' };
     }
+    function sameMail(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
+    function validMail(a) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(a || '').trim()); }
+    // PDF מעיצוב ההדפסה של אסקור, בלי חלון הדפסה: נבנה בתוך מסגרת נסתרת (כדי שהעיצוב לא יזלוג לאתר), חינם (html2pdf מ-jsDelivr)
+    function poPdfBlob(po) {
+        var html = po.po_type === 'abroad' ? poDocHtmlEn(po) : poDocHtml(po), land = po.po_type === 'abroad';
+        return new Promise(function (res, rej) {
+            var fr = document.createElement('iframe'), done = false;
+            fr.setAttribute('aria-hidden', 'true');
+            fr.style.cssText = 'position:fixed;left:-10000px;top:0;border:0;height:10px;width:' + (land ? 1123 : 794) + 'px';
+            var fin = function (err, blob) { if (done) return; done = true; setTimeout(function () { fr.remove(); }, 0); err ? rej(err) : res(blob); };
+            setTimeout(function () { fin(new Error('הכנת ה-PDF לקחה יותר מדי זמן.')); }, 45000);
+            fr.onload = function () {
+                var w = fr.contentWindow, dd = fr.contentDocument;
+                dd.querySelectorAll('script').forEach(function (x) { x.remove(); }); // בלי window.print של ההדפסה
+                var sc = dd.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js';
+                sc.onerror = function () { fin(new Error('ספריית ה-PDF לא נטענה.')); };
+                sc.onload = function () {
+                    if (!w.html2pdf) { fin(new Error('ספריית ה-PDF לא נטענה.')); return; }
+                    var imgs = Array.prototype.slice.call(dd.images).map(function (im) { return im.complete ? null : new Promise(function (r) { im.onload = im.onerror = r; }); }).filter(Boolean);
+                    Promise.all(imgs).then(function () {
+                        return w.html2pdf().set({ margin: 6, filename: po.po_number + '.pdf', image: { type: 'jpeg', quality: 0.98 },
+                            html2canvas: { scale: 3, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: land ? 'landscape' : 'portrait' },
+                            pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'img'] } }).from(dd.body).outputPdf('blob');
+                    }).then(function (blob) { fin(null, blob); }, function (e) { fin(e || new Error('ה-PDF לא נוצר.')); });
+                };
+                dd.head.appendChild(sc);
+            };
+            fr.srcdoc = html.replace(/window\.print\(\)/g, '');
+            document.body.appendChild(fr);
+        });
+    }
+    function downloadBlob(blob, name) {
+        var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 4000);
+    }
+    function sendOne() {
+        var d = st.dlg; if (!d || d.kind !== 'send' || d.signed || d.making) return;
+        if (!validMail(d.to)) { window.alert('הכתובת לא תקינה.'); return; }
+        var po = poByNumber(d.no), m = mailParts(po);
+        // המייל נפתח מיד, בתוך הלחיצה, כי דפדפן חוסם לשונית חדשה שנפתחת אחרי המתנה. ה-PDF מוכן ויורד אחר כך באותו לשונית של אסקור
+        var tab = window.open(gmailUrl(d.to, m), '_blank', 'noopener');
+        d.opened = true; d.making = true; d.pdfErr = ''; d.pdfOk = false; renderDlg();
+        if (!tab) d.pdfErr = 'הדפדפן חסם את פתיחת המייל. אפשר "רק לפתוח מייל ב-Gmail" למטה.';
+        poPdfBlob(po).then(function (blob) { downloadBlob(blob, d.no + '.pdf'); if (!d.pdfErr) d.pdfOk = true; },
+            function (e) { d.pdfErr = 'ה-PDF לא ירד: ' + String(e && e.message || e); })
+            .then(function () { d.making = false; if (st.dlg === d) renderDlg(); });
+    }
     function gmailUrl(to, m) { return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body); }
     function openSend(no) {
         var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
@@ -678,17 +725,21 @@
                 (SIGNED_LOG ? '<button class="u-btn go" onclick="KlilPurchase.signedDone()"' + b + '>✅ המייל נשלח</button>' : '') +
                 '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור</button></div>';
         }
-        var m = mailParts(po);
+        // 24.12 (יורם: "איזה בלאגן... למה את נותנת לי לעבוד קשה?"): כפתור אחד שמוריד PDF ופותח את המייל. ההדפסה נשארת כגיבוי
+        var m = mailParts(po), sup = supplierById(po.supplier_id) || {}, supMail = String(sup.email || '').trim(), test = !sameMail(d.to, supMail);
         var h = '<h3>שליחה לספק · ' + esc(d.no) + '</h3>' +
-            '<div style="line-height:1.7">אל: <b dir="ltr">' + esc(d.to) + '</b><br>נושא: <b dir="auto">' + esc(m.subject) + '</b></div>' +
-            '<ol style="line-height:1.8;margin:8px 0">' +
-            '<li><button class="u-btn" onclick="KlilPurchase.sendPrint()"' + b + '>🖨️ פתח הדפסה</button> ושמור כ-PDF בשם <b dir="ltr">' + esc(d.no) + '.pdf</b></li>' +
-            '<li><a class="u-btn go" href="' + esc(gmailUrl(d.to, m)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">📧 פתח מייל ב-Gmail</a> ' +
-            '<a href="' + esc('mailto:' + d.to + '?subject=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body)) + '" onclick="KlilPurchase.sendOpened()" style="font-size:12px">(תוכנת מייל אחרת)</a></li>' +
-            '<li>גרור את ה-PDF למייל ולחץ שלח.</li></ol>' +
-            '<div class="muted">אסקור לא שולח לבד ולא יודע אם המייל יצא. רק אחרי שלחצת שלח במייל, לחץ "נשלח".</div>' +
-            '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.sendDone()"' + b + (d.opened ? '' : ' disabled') + '>✅ נשלח</button>' +
-            '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>לא נשלח</button></div>';
+            '<div style="line-height:1.9"><label>לאן לשלוח: <input type="email" dir="ltr" value="' + esc(d.to) + '" oninput="KlilPurchase.sendTo(this.value)" style="min-width:260px"></label>' +
+            (test ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק: ייחשב כבדיקה, ההזמנה לא תסומן כנשלחה לספק.</span>' : '') +
+            '<br>נושא: <b dir="auto">' + esc(m.subject) + '</b></div>' +
+            '<div class="u-bar" style="margin:10px 0"><button class="u-btn go" onclick="KlilPurchase.sendOne()"' + b + (d.making ? ' disabled' : '') + '>' + (d.making ? '⏳ מכין PDF…' : '📧 הורד PDF ופתח מייל') + '</button></div>' +
+            (d.pdfErr ? '<div class="warn">' + esc(d.pdfErr) + ' אפשר להשתמש ב"🖨️ הדפסה" למטה ולשמור כ-PDF.</div>' : '') +
+            (d.pdfOk ? '<div style="color:#15803d;font-weight:bold">הקובץ ' + esc(d.no) + '.pdf ירד, והמייל נפתח בלשונית חדשה. גרור את הקובץ למייל ולחץ שלח.</div>' : '') +
+            '<div class="muted" style="margin-top:6px">אסקור לא שולח לבד ולא יודע אם המייל יצא. רק אחרי שלחצת שלח במייל, לחץ "המייל נשלח".</div>' +
+            '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.sendDone()"' + b + (d.opened ? '' : ' disabled') + '>✅ המייל נשלח</button>' +
+            '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>לא נשלח</button></div>' +
+            '<div class="muted" style="margin-top:8px;font-size:12px">גיבוי: <a href="#" onclick="KlilPurchase.sendPrint();return false">🖨️ הדפסה</a> · ' +
+            '<a href="' + esc(gmailUrl(d.to, m)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">רק לפתוח מייל ב-Gmail</a> · ' +
+            '<a href="' + esc('mailto:' + d.to + '?subject=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body)) + '" onclick="KlilPurchase.sendOpened()">תוכנת מייל אחרת</a></div>';
         return h;
     }
     async function signedDone() {
@@ -703,11 +754,13 @@
     async function sendDone() {
         var d = st.dlg; if (!d || d.kind !== 'send' || st.busy) return;
         var po = poByNumber(d.no); st.busy = true; renderDlg();
-        var r = await rpc('klil_po_mark_sent', { p_token: token(), p_po: d.no, p_to: d.to, p_lang: po.po_type === 'abroad' ? 'en' : 'he',
+        var supMail = String((supplierById(po.supplier_id) || {}).email || '').trim(), isTest = !sameMail(d.to, supMail);
+        if (isTest && !window.confirm(d.no + ': נשלח אל ' + d.to + ', לא לכתובת של הספק. לרשום כבדיקה? ההזמנה לא תסומן כנשלחה לספק.')) return;
+        var r = await rpc('klil_po_mark_sent', { p_token: token(), p_po: d.no, p_to: String(d.to).trim(), p_lang: po.po_type === 'abroad' ? 'en' : 'he',
             p_snapshot: { items: po.items, total_amount: po.total_amount, currency: po.currency, expected_date: po.expected_date } });
         st.busy = false;
         if (!r || !r.ok) { toast('לא נרשם: ' + reasonText(r), 'error'); renderDlg(); return; }
-        st.dlg = null; renderDlg(); toast(d.no + ': נרשם שנשלח ל-' + d.to, 'success'); refresh();
+        st.dlg = null; renderDlg(); toast(d.no + (isTest ? ': נרשם כשליחת בדיקה אל ' : ': נרשם שנשלח ל-') + d.to, 'success'); refresh();
     }
     async function setStatus(no, status) {
         if (st.busy) return;
@@ -2878,6 +2931,7 @@
         shortPo: function (no) { openShort(no); },
         bankSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'supplier' && d.bank && !d.bank.err) d.bank[k] = v; },
         send: openSend, sendDone: sendDone, signedDone: signedDone,
+        sendOne: sendOne, sendTo: function (v) { var d = st.dlg; if (d && d.kind === 'send') { var was = sameMail(d.to, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); d.to = v; var now = sameMail(v, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); if (was !== now) renderDlg(); } },
         sendOpened: function () { var d = st.dlg; if (d && d.kind === 'send' && !d.opened) { d.opened = true; setTimeout(renderDlg, 50); } },
         sendPrint: function () { var d = st.dlg; if (d && d.kind === 'send') printPo(d.no, true); },
         piReturned: async function () {
