@@ -641,18 +641,19 @@
         var signed = (po.pi_log || []).filter(function (e) { return e && e.action === 'signed_sent' && String(e.at) > String(prev.at); }).pop() || null;
         return { at: prev.at, changed: changed, signed: signed ? { at: signed.at, pi_no: (po.pi || {}).pi_no || '' } : null };
     }
+    var REV_SIGNED_LINE = false; // שורת "ה-PI שחתמנו היה לגרסה הקודמת, לא לייצר לפיה": מוכנה, מחכה לאישור יורם בנפרד
     function revAuto(po) { var r = revisedInfo(po); return r && r.changed !== false ? r : null; } // שינוי, או שאי אפשר להשוות
     function mailParts(po, rev) {
         var en = po.po_type === 'abroad';
         if (en && rev) return { subject: 'REVISED Purchase Order ' + po.po_number + ' - replaces previous version - ' + KLIL_EN.name,
             body: 'Hello,\n\nPlease find attached our REVISED purchase order ' + po.po_number + '. It replaces the version we sent on ' + dEn(rev.at) + '. Please disregard the previous version.\n' +
-                  (rev.signed ? 'Your PI' + (rev.signed.pi_no ? ' ' + rev.signed.pi_no : '') + ', which we signed on ' + dEn(rev.signed.at) + ', was for the previous version. Please do not produce according to the previous version.\n' : '') +
+                  (rev.signed && REV_SIGNED_LINE ? 'Your PI' + (rev.signed.pi_no ? ' ' + rev.signed.pi_no : '') + ', which we signed on ' + dEn(rev.signed.at) + ', was for the previous version. Please do not produce according to the previous version.\n' : '') +
                   'Please return a new PI with prices, quantities and protective film as stated in this order, and a delivery date.\n\nThank you,\n' + KLIL_EN.name };
         if (en) return { subject: 'Purchase Order ' + po.po_number + ' - ' + KLIL_EN.name,
             body: 'Hello,\n\nPlease find attached our purchase order ' + po.po_number + '.\nPlease return your PI with prices, quantities and protective film as stated in the order, and a delivery date.\n\nThank you,\n' + KLIL_EN.name };
         if (rev) return { subject: 'הזמנת רכש מתוקנת ' + po.po_number + ' - מחליפה את הקודמת - קליל גולן',
             body: 'שלום,\n\nמצורפת הזמנת רכש מתוקנת ' + po.po_number + '. היא מחליפה את ההזמנה ששלחנו ב-' + dShort(rev.at) + '. נא לא לעבוד לפי ההזמנה הקודמת.\n' +
-                  (rev.signed ? 'ה-PI' + (rev.signed.pi_no ? ' ' + rev.signed.pi_no : '') + ' שחתמנו עליו ב-' + dShort(rev.signed.at) + ' היה להזמנה הקודמת.\n' : '') +
+                  (rev.signed && REV_SIGNED_LINE ? 'ה-PI' + (rev.signed.pi_no ? ' ' + rev.signed.pi_no : '') + ' שחתמנו עליו ב-' + dShort(rev.signed.at) + ' היה להזמנה הקודמת.\n' : '') +
                   'נא לאשר מחירים, כמויות ותאריך אספקה.\n\nתודה,\nקליל גולן' };
         return { subject: 'הזמנת רכש ' + po.po_number + ' - קליל גולן',
             body: 'שלום,\n\nמצורפת הזמנת רכש ' + po.po_number + '.\nנא לאשר מחירים, כמויות ותאריך אספקה.\n\nתודה,\nקליל גולן' };
@@ -759,7 +760,7 @@
         var h = '<h3>📧 שלח הזמנה לספק · ' + esc(d.no) + '</h3>' +
             (ri ? '<div style="border:2px solid #b45309;border-radius:8px;padding:6px 10px;margin-bottom:8px"><label><input type="checkbox"' + (d.revised ? ' checked' : '') + ' onchange="KlilPurchase.sendRevised(this.checked)"> <b>הזמנה מתוקנת:</b> המייל וה-PDF יגידו לספק שהיא מחליפה את ההזמנה ששלחת לו ב-' + esc(dShort(ri.at)) + '</label>' +
                 '<div class="muted" style="font-size:12px">' + (ri.changed === true ? 'יש שינוי מאז מה שנשלח לספק.' : ri.changed === false ? 'זהה למה שנשלח לספק, אז לא מסומן.' : 'אי אפשר להשוות לשליחה הקודמת, אז מסומן.') +
-                (ri.signed ? ' הספק כבר קיבל PI חתום להזמנה הקודמת (' + esc(dShort(ri.signed.at)) + '), והמייל יבקש לא לייצר לפיה.' : '') + '</div></div>' : '') +
+                (ri.signed ? ' הספק כבר קיבל PI חתום להזמנה הקודמת (' + esc(dShort(ri.signed.at)) + ')' + (REV_SIGNED_LINE ? ', והמייל יבקש לא לייצר לפיה.' : '.') : '') + '</div></div>' : '') +
             '<div style="line-height:1.9"><label>לאן לשלוח: <input type="email" dir="ltr" value="' + esc(d.to) + '" oninput="KlilPurchase.sendTo(this.value)" style="min-width:260px"></label>' +
             (test ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק. גם כך, "המייל נשלח" יעביר את ההזמנה ל"נשלח לספק".</span>' : '') +
             '<br>נושא: <b dir="auto">' + esc(m.subject) + '</b></div>' +
