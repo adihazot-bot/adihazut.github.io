@@ -605,6 +605,8 @@
             var miss = poMissing(po0.supplier_id, po0.items);
             var gaps0 = poOpenGaps(po0);
             if (gaps0.length) { toast(no + ' לא יוצאת לספק. חסר: ' + gaps0.join('; '), 'error'); renderTab(); return; }
+            var noFilm = filmLines(po0).filter(function (it) { return it.film !== 'with' && it.film !== 'without'; });
+            if (noFilm.length) { window.alert(no + ' לא יוצאת לספק: בהזמנה לחו"ל צריך לסמן מדבקת הגנה (עם או בלי) בכל שורה צבועה. חסר ב: ' + noFilm.map(function (it) { return it.cat || it.itemId; }).join(', ') + '. פותחים את ההזמנה לעריכה ובוחרים "מדבקת הגנה לכל השורות הצבועות".'); renderTab(); return; }
             // 23.12 (יורם: חסימה עם הערה קופצת): הזמנה לחו"ל לא יוצאת לספק כשלשורה צבועה אין קוד צבע של הספק
             if (po0.po_type === 'abroad') {
                 var noCode = [];
@@ -1033,6 +1035,16 @@
     }
     var RAW_COLORS = ['', '00', 'MF', 'מיל פיניש', 'ללא ציפוי', 'גולמי', 'ללא'];
     function isRawColor(t) { return RAW_COLORS.indexOf(String(t || '').trim().toUpperCase()) >= 0; }
+    // 24.12 (יורם: "פרוטקטיב פילם... עם או בלי מדבקת הגנה. שזה משהו שחייב לציין בהזמנה"): רק בשורות צבועות
+    // 24.12 (יורם: "הזמנות חו"ל חייבות לציין את הפרוטקטיב פילם... זה דרישה שלנו"): רק בהזמנה לחו"ל
+    function filmLines(po) { return po && po.po_type === 'abroad' ? (po.items || []).filter(function (it) { return !isRawColor(it.color); }) : []; }
+    function filmText(it, en) { if (isRawColor(it.color)) return ''; return it.film === 'with' ? (en ? 'Yes' : 'עם') : it.film === 'without' ? (en ? 'No' : 'בלי') : ''; }
+    function filmSelect(p, it, i, dis) {
+        if (p.po_type !== 'abroad' || isRawColor(it.color)) return '';
+        var miss = !it.film;
+        return '<div style="margin-top:3px;font-size:12px">מדבקת הגנה: <select onchange="KlilPurchase.item(' + i + ',\'film\',this.value)"' + dis + (miss ? ' style="border:1px solid #dc2626"' : '') + '>' +
+            '<option value=""' + (miss ? ' selected' : '') + '>בחר</option><option value="with"' + (it.film === 'with' ? ' selected' : '') + '>עם</option><option value="without"' + (it.film === 'without' ? ' selected' : '') + '>בלי</option></select></div>';
+    }
     // מפתח צבע מתוך הטקסט בשורה: "RAL 9016" -> 9016; "9005 מט" -> "9005 מט"; "40-I-1200" כמו שהוא
     function colorKey(t) {
         var u = String(t || '').toUpperCase().replace(/RAL/g, ' ').replace(/\s+/g, ' ').trim();
@@ -1122,13 +1134,15 @@
     function poDocHtml(po, imgFor) {
         imgFor = imgFor || poImg;
         var pmiss = poMissing(po.supplier_id, po.items), alug = isAlug(po.supplier_id);
+        var anyFilm = filmLines(po).length > 0;
         var alugKg = alug ? r3((po.items || []).reduce(function (t, it) { return t + supLineKg(po.supplier_id, it); }, 0)) : 0;
         var rows = (po.items || []).map(function (it) {
             var sk = skuFor(po.supplier_id, it);
             var im = imgFor(it.itemId);
+            var fl = filmText(it, false) ? filmText(it, false) + ' / ' + filmText(it, true) : '';
             return '<tr><td class="im">' + (im ? '<img src="' + esc(im) + '">' : '<div class="noimg">אין תמונה</div>') + '</td><td class="sku" nowrap>' + (sk ? esc(sk.supplier_code) : '<span style="color:#c0392b">חסר</span>') + '</td>' +
                 '<td class="our"><b class="code" nowrap>' + esc(it.cat || it.itemId || '') + '</b><div class="desc">' + esc(it.desc || '') + '</div></td>' +
-                '<td class="col" nowrap>' + poColorCell(po, it) + '</td><td nowrap>' + fmt(it.length || 6, 1) + ' מ׳</td><td nowrap><b>' + fmt(it.qty, 0) + '</b></td>' +
+                '<td class="col" nowrap>' + poColorCell(po, it) + '</td>' + (anyFilm ? '<td nowrap>' + (fl || '—') + '</td>' : '') + '<td nowrap>' + fmt(it.length || 6, 1) + ' מ׳</td><td nowrap><b>' + fmt(it.qty, 0) + '</b></td>' +
                 (alug ? '<td nowrap>' + (supKgM(po.supplier_id, it) > 0 ? fmt(supLineKg(po.supplier_id, it), 1) : '<span style="color:#c0392b">חסר</span>') + '</td>' : '') +
                 '<td nowrap>' + priceText(it, po.currency) + '</td></tr>';
         }).join('');
@@ -1146,7 +1160,7 @@
 
             '<div style="grid-column:1/-1;font-size:17px">לספק אל: <b>' + esc(deliverText(po)) + '</b></div></div>' +
             (pmiss.length ? '<div style="border:2px solid #c0392b;color:#c0392b;padding:8px;margin-bottom:10px;font-weight:bold">טיוטה: חסר מק״ט ספק ל-' + esc(pmiss.join(', ')) + '. לא לשליחה לספק.</div>' : '') +
-            '<table><thead><tr><th nowrap>תמונה</th><th nowrap>מק״ט ספק</th><th nowrap>מק״ט שלנו</th><th nowrap>ציפוי</th><th nowrap>אורך</th><th nowrap>מוטות</th>' + (alug ? '<th nowrap>משקל (ק״ג)</th>' : '') + '<th nowrap>מחיר</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+            '<table><thead><tr><th nowrap>תמונה</th><th nowrap>מק״ט ספק</th><th nowrap>מק״ט שלנו</th><th nowrap>ציפוי</th>' + (anyFilm ? '<th nowrap>מדבקת הגנה<br>Protective film</th>' : '') + '<th nowrap>אורך</th><th nowrap>מוטות</th>' + (alug ? '<th nowrap>משקל (ק״ג)</th>' : '') + '<th nowrap>מחיר</th></tr></thead><tbody>' + rows + '</tbody></table>' +
             '<div class="tot">סה״כ <b>' + fmt(poQty(po), 0) + '</b> מוטות' + (alug && alugKg > 0 ? ' · <b>' + fmt(alugKg, 1) + '</b> ק״ג' : '') + (po.total_amount != null ? ' · <b>' + money(po.total_amount, po.currency) + '</b>' : '') + '</div>' +
             (po.notes ? '<div style="margin-top:10px">הערה: <b>' + esc(po.notes) + '</b></div>' : '') +
             '<div class="noprint" style="margin-top:20px"><button onclick="window.print()" style="padding:10px 18px;font-size:16px">🖨️ הדפס / שמור PDF</button></div></body></html>';
@@ -1167,11 +1181,12 @@
         if (miss.length) { toast('אי אפשר להוציא קובץ לספק: חסר מק״ט ספק ל-' + miss.join(', ') + '.', 'error'); return; }
         var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
         var alug = isAlug(po.supplier_id);
-        var lines = [['Supplier code', 'Our code', 'Description', 'Color', 'Length (m)', 'Qty (bars)'].concat(alug ? ['Weight (kg)'] : []).concat(['Price', 'Price per']).join(',')];
+        var anyFilm = filmLines(po).length > 0;
+        var lines = [['Supplier code', 'Our code', 'Description', 'Color'].concat(anyFilm ? ['Protective film'] : []).concat(['Length (m)', 'Qty (bars)']).concat(alug ? ['Weight (kg)'] : []).concat(['Price', 'Price per']).join(',')];
         (po.items || []).forEach(function (it) {
             var sk = skuFor(po.supplier_id, it), pr = linePrice(it);
             var colTxt = po.po_type === 'abroad' && !isRawColor(it.color) && supColorFor(po, it) ? supColorFor(po, it) : (it.color || '');
-            lines.push([sk.supplier_code, it.cat || it.itemId, it.desc || '', colTxt, num(it.length) || 6, num(it.qty)].concat(alug ? [supKgM(po.supplier_id, it) > 0 ? supLineKg(po.supplier_id, it) : ''] : []).concat([pr ? pr.v : '', pr ? (pr.kg ? 'kg' : 'bar') : '']).map(q).join(','));
+            lines.push([sk.supplier_code, it.cat || it.itemId, it.desc || '', colTxt].concat(anyFilm ? [filmText(it, true)] : []).concat([num(it.length) || 6, num(it.qty)]).concat(alug ? [supKgM(po.supplier_id, it) > 0 ? supLineKg(po.supplier_id, it) : ''] : []).concat([pr ? pr.v : '', pr ? (pr.kg ? 'kg' : 'bar') : '']).map(q).join(','));
         });
         var csv = '\ufeff' + 'PO,' + q(po.po_number) + '\nSupplier,' + q(po.supplier_name || '') + '\nCurrency,' + q(po.currency || '') + '\n\n' + lines.join('\n') + '\n';
         var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -2102,6 +2117,8 @@
         // 23.12 (יורם): צבע אחד לכל השורות, כמו בהזמנות. אפשר לשנות שורה בודדת מאותה רשימה
         if (!locked && !d.sea) h += '<div class="u-bar" style="margin:6px 0"><b>צבע לכל השורות:</b> ' + poColorSelect(d.allColor || '', 'KlilPurchase.allColor(this.value)', '', 'ללא ציפוי') +
             ' <span class="muted">חל על כל השורות ועל שורות שיתווספו</span></div>';
+        if (!locked && !d.sea && filmLines(p).length) h += '<div class="u-bar" style="margin:6px 0"><b>מדבקת הגנה לכל השורות הצבועות (חובה בחו"ל לפני שליחה):</b> <select onchange="KlilPurchase.allFilm(this.value)">' +
+            '<option value="">בחר</option><option value="with"' + (d.allFilm === 'with' ? ' selected' : '') + '>עם</option><option value="without"' + (d.allFilm === 'without' ? ' selected' : '') + '>בלי</option></select></div>';
         if (!locked && p.items.length) h += '<div class="u-bar" style="margin:6px 0"><b>מחיר לק״ג לכל השורות</b> (' + esc(curSign(p.currency)) + '): <input id="klilPoKgAll" type="number" min="0" step="0.001" style="width:90px" value="' + esc(d.kgAll == null ? '' : d.kgAll) + '"> <button class="u-btn" onclick="KlilPurchase.priceAll()">החל על כל השורות</button></div>';
         if (!locked && !d.sea && p.items.length > 1) h += '<div class="muted" style="margin:0 0 6px">מחיר ויחידה שנכתבים בשורה הראשונה עוברים לשאר השורות, חוץ משורה שבה שינית מחיר ביד.</div>';
         // פריטים
@@ -2117,7 +2134,7 @@
                 '<td style="vertical-align:top"><input type="number" min="0" step="1" style="width:80px" value="' + esc(it.qty) + '" onchange="KlilPurchase.item(' + i + ',\'qty\',this.value)"' + disL + '></td>' +
                 '<td style="vertical-align:top"><input type="number" min="1" step="0.5" style="width:70px" value="' + esc(it.length || 6) + '" onchange="KlilPurchase.item(' + i + ',\'length\',this.value)"' + disL + '></td>' +
                 '<td style="vertical-align:top">' + poColorSelect(it.color, 'KlilPurchase.item(' + i + ',\'color\',this.value)', disL) +
-                    (it.ocolor && !it.color ? '<div class="muted" style="font-size:12px">בהזמנת הלקוח: ' + esc(it.ocolor) + '</div>' : '') + supColorEdit(p, it, i, disL) + '</td>' +
+                    (it.ocolor && !it.color ? '<div class="muted" style="font-size:12px">בהזמנת הלקוח: ' + esc(it.ocolor) + '</div>' : '') + supColorEdit(p, it, i, disL) + filmSelect(p, it, i, disL) + '</td>' +
                 '<td style="vertical-align:top;white-space:nowrap"><input type="number" min="0" step="0.001" style="width:80px" value="' + esc(it.price == null ? '' : it.price) + '" onchange="KlilPurchase.item(' + i + ',\'price\',this.value)"' + dis + '>' +
                 ' <select onchange="KlilPurchase.item(' + i + ',\'ptype\',this.value)"' + dis + '><option value="unit"' + (it.ptype !== 'kg' ? ' selected' : '') + '>למוט</option><option value="kg"' + (it.ptype === 'kg' ? ' selected' : '') + '>לק״ג</option></select></td>' +
                 '<td style="vertical-align:top">' + fmt(lineKg(it), 1) + (isAlug(p.supplier_id) ? '<div class="muted" style="font-size:12px">' + (supKgM(p.supplier_id, it) > 0 ? 'לחיוב: ' + fmt(supLineKg(p.supplier_id, it), 1) : '<span class="neg">חסר משקל אלום גולד</span>') + '</div>' : '') + '</td>' +
@@ -2396,7 +2413,8 @@
             var d = st.dlg; if (!d || d.kind !== 'po' || d.locked) return;
             if (d.sea && k !== 'price' && k !== 'ptype') return;
             var it = d.p.items[i]; if (!it) return;
-            it[k] = (k === 'color' || k === 'ptype' || k === 'supplier_color') ? v : (v === '' ? '' : num(v));
+            it[k] = (k === 'color' || k === 'ptype' || k === 'supplier_color' || k === 'film') ? v : (v === '' ? '' : num(v));
+            if (k === 'color') { if (isRawColor(v)) delete it.film; else if (!it.film && d.allFilm) it.film = d.allFilm; }
             // 24.12 (יורם: "אם אני מכניס בשורה למעלה... זה צריך לרשום בכולם"): מחיר ויחידה מהשורה הראשונה עוברים לשורות שלא שונו ביד
             if ((k === 'price' || k === 'ptype') && !d.sea) {
                 var mark = function (x, f) { try { Object.defineProperty(x, f, { value: true, enumerable: false, configurable: true, writable: true }); } catch (e) {} };
@@ -2425,6 +2443,12 @@
             d.kgAll = num(v);
             d.p.items.forEach(function (it) { it.price = num(v); it.ptype = 'kg'; });
             renderDlg();
+        },
+        allFilm: function (v) {
+            var d = st.dlg; if (!d || d.kind !== 'po' || d.locked || d.sea) return;
+            d.allFilm = v || '';
+            if (v) d.p.items.forEach(function (it) { if (!isRawColor(it.color)) it.film = v; });
+            renderSoon();
         },
         allColor: function (v) {
             var d = st.dlg; if (!d || d.kind !== 'po' || d.locked || d.sea) return;
