@@ -21,7 +21,7 @@
     var st = {
         suppliers: [], pos: [], avail: [], reservations: [],
         loaded: false, loading: false, availLoaded: false, error: '',
-        view: 'open', q: '', busy: false, dlg: null,
+        view: 'open', q: '', busy: false, dlg: null, poSort: { k: '', dir: 1 },
         ord: { no: '', res: [], pos: [], ships: [], loaded: false, error: '' },
         sku: { rows: [], reserved: [], loaded: false, loading: false, error: '', sup: '', q: '', onlyNoCat: false, showAll: false, form: null }
     };
@@ -1775,9 +1775,44 @@
         wrapped.__klilPurchase = true;
         window.switchMgrTab = wrapped;
     }
+    var STATUS_ORDER = ['טיוטה', 'נשלח לספק', 'נשלח לתיקון', 'אושר ע"י ספק', 'אושר לעבודה', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
+    function poSorter() {
+        var k = st.poSort.k, dir = st.poSort.dir;
+        var no = function (x) { return parseInt(String(x.po_number || '').replace(/\D/g, ''), 10) || 0; };
+        if (!k) return function (a, b) { return no(b) - no(a); }; // ברירת מחדל: החדשה ראשונה (יורם 15.12)
+        var val = function (p) {
+            switch (k) {
+                case 'no': return no(p);
+                case 'sup': return p.supplier_name || '';
+                case 'type': return originLabel(p.po_type);
+                case 'status': var i = STATUS_ORDER.indexOf(poShown(p)); return i < 0 ? 99 : i;
+                case 'ord': return p.order_date || null;
+                case 'exp': return p.expected_date || null;
+                case 'rec': return poGot(p) > 0 ? (p.received_at || null) : null;
+                case 'cust': return p.customer_order_number || (p.for_stock ? 'מלאי' : '');
+                case 'bars': return poQty(p);
+                case 'amt': if (p.total_amount == null) return null; var r = p.currency === 'ILS' ? 1 : num(p.exchange_rate); return r > 0 ? num(p.total_amount) * r : null; // לפי ערך בשקלים
+                case 'kg': return p.cost_per_kg_ils != null ? num(p.cost_per_kg_ils) : null;
+            }
+            return null;
+        };
+        return function (a, b) {
+            var x = val(a), y = val(b);
+            if (x == null || x === '') return (y == null || y === '') ? no(b) - no(a) : 1; // ריק תמיד בסוף
+            if (y == null || y === '') return -1;
+            var c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'he', { numeric: true });
+            return c ? c * dir : no(b) - no(a);
+        };
+    }
     function poTable(list) {
         if (!list.length) return '<div class="empty">אין הזמנות רכש</div>';
-        var h = '<div class="wrap"><table><thead><tr><th>הזמנה</th><th>ספק</th><th>סוג</th><th>סטטוס</th><th>הוזמן</th><th>צפוי</th><th>התקבל</th><th>ללקוח</th><th>מוטות</th><th>סכום</th><th>עלות לק״ג</th><th></th></tr></thead><tbody>';
+        var CF = window.KlilColFilter, sth = function (k, label, cf) {
+            var on = st.poSort.k === k;
+            return '<th style="white-space:nowrap"><span style="cursor:pointer" title="מיין" onclick="KlilPurchase.sortBy(\'' + k + '\')">' + label + (on ? (st.poSort.dir < 0 ? ' ▼' : ' ▲') : ' <span style="opacity:.35">⇅</span>') + '</span>' +
+                (cf && CF ? CF.head('pos', cf, '').replace(/^/, '') : '') + '</th>';
+        };
+        var h = '<div class="wrap"><table><thead><tr>' + sth('no', 'הזמנה') + sth('sup', 'ספק', 'supplier') + sth('type', 'סוג') + sth('status', 'סטטוס', 'status') + sth('ord', 'הוזמן') + sth('exp', 'צפוי') + sth('rec', 'התקבל') +
+            sth('cust', 'ללקוח') + sth('bars', 'מוטות') + sth('amt', 'סכום') + sth('kg', 'עלות לק״ג') + '<th></th></tr></thead><tbody>';
         list.forEach(function (po) {
             var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0;
             var statusCell = (open && !received)
@@ -2046,9 +2081,15 @@
             var q = st.q.trim().toLowerCase();
             var list = st.pos.filter(function (p) {
                 if (st.view === 'open' && OPEN.indexOf(p.status) < 0) return false;
-                return !q || [p.po_number, p.supplier_name, p.customer_order_number, p.status].join(' ').toLowerCase().indexOf(q) >= 0;
+                return !q || [p.po_number, p.supplier_name, p.customer_order_number, p.status, poShown(p)].join(' ').toLowerCase().indexOf(q) >= 0;
             });
-            list.sort(function (a, b) { var n = function (x) { return parseInt(String(x.po_number || '').replace(/\D/g, ''), 10) || 0; }; return n(b) - n(a); }); // החדשה ראשונה (יורם 15.12)
+            // 24.12 (יורם: "מיון של הסטטוס, מיון של צפי, הוזמן, התקבל... שיהיה מיון לספק"): סינון לפי סטטוס וספק בכותרת, ומיון בלחיצה על כל כותרת
+            var CFx = window.KlilColFilter, before = list.length;
+            if (CFx) list = CFx.apply('pos', list, { status: function (p) { return poShown(p); }, supplier: function (p) { return p.supplier_name || ''; } }, renderTab);
+            list.sort(poSorter());
+            var cfOn = CFx ? CFx.active('pos') : 0;
+            if (cfOn) h += '<div class="u-bar" style="margin:6px 0;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:5px 9px"><b>סינון פעיל:</b> מוצגות ' + list.length + ' מתוך ' + before +
+                ' <button class="u-btn sm" onclick="KlilColFilter.clearAll(\'pos\')">✖ נקה סינון</button></div>';
             if (st.view === 'open' || st.view === 'all') h += '<div class="u-bar" style="margin:6px 0"><button class="u-btn go" onclick="KlilPoImport.startContainer()" style="background:#16a34a;color:#fff;border-color:#16a34a">📦 קליטת קונטיינר (כמה הזמנות רכש בקובץ אחד)</button></div>';
             h += poTable(list);
         }
@@ -2826,6 +2867,7 @@
         __init: true,
         refresh: refresh, loadAvail: loadAvail, reservedFor: reservedFor,
         view: function (v) { if (st.view === 'incoming' && v !== 'incoming' && window.KlilColFilter) window.KlilColFilter.reset('incoming'); st.view = v; renderTab(); if (v === 'stock') loadAvail(); if (v === 'sku' || !st.sku.loaded) loadSku(); },
+        sortBy: function (k) { if (st.poSort.k === k) { if (st.poSort.dir > 0) st.poSort.dir = -1; else st.poSort = { k: '', dir: 1 }; } else st.poSort = { k: k, dir: 1 }; renderTab(); },
         search: function (v) {
             st.q = v; renderTab();
             var i = document.querySelector('#mgrTabPurchase .u-bar input[type=text]');
