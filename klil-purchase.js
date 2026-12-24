@@ -2530,7 +2530,7 @@
     // קריאת PI של ספק (אקסל), השוואה שורה מול שורה להזמנת הרכש, ותאריך אספקה מהספק. האישור נשמר בשרת (klil_po_pi_approve)
     // 24.12 (יורם: "אנחנו יודעים שזמן האספקה בינינו הוא 3 חודשים"): זמן אספקה מספק בחו"ל
     var ABROAD_MONTHS = 3;
-    var PI_RETURN_LOG = false; // רישום "הוחזר לתיקון" בהזמנה דורש פעולה בשרת שעוד לא אושרה; עד אז רק המייל נפתח
+    var PI_RETURN_LOG = true; // 24.12 (יורם "כן"): רישום "הוחזר לתיקון" בהזמנה, אחרי שהוא מאשר שהמייל נשלח
     function addMonthsIso(base, n) { var d = base ? new Date(String(base).slice(0, 10) + 'T12:00:00') : new Date(); if (isNaN(d)) d = new Date(); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); }
     var PI_SUP = { 1: 'wacang', 2: 'reine' }; // וואצ'אנג, ריינה. ויקי (11) כשתגיע דוגמה
     var PI_TERMS = { wacang: { lead: 35, leadText: '4 עד 5 שבועות אחרי מקדמה של 30% ואישור ה-PI', qtyTol: 10 }, reine: { lead: 20, leadText: '20 יום אחרי מקדמה ואישור דוגמאות (ועוד 15 יום בתבנית חדשה)', qtyTol: 5 } };
