@@ -293,30 +293,22 @@
     // ---------- הזמנת רכש ----------
     // 24.12 (יורם: "זה נתון שהוא צריך לבוא אוטומטית"): שער יציג של בנק ישראל להזמנת רכש חדשה בדולר או ביורו.
     // רק לטיוטה חדשה ורק כשהשדה ריק; שער שנשמר בהזמנה לא משתנה. אם לא נמשך, כתוב ליד השדה ומקלידים ידנית
-    var BOI_URL = 'https://edge.boi.org.il/FusionEdgeServer/sdmx/v2/data/dataflow/BOI.STATISTICS/EXR/1.0/RER_USD_ILS,RER_EUR_ILS?lastNObservations=1&format=csv';
-    function boiParse(csv) {
-        var rows = String(csv || '').trim().split(/\r?\n/).map(function (l) { return l.split(',').map(function (c) { return c.replace(/^"|"$/g, '').trim(); }); });
-        var head = (rows.shift() || []).map(function (h) { return h.toUpperCase(); }), out = {};
-        var iT = head.indexOf('TIME_PERIOD'), iV = head.indexOf('OBS_VALUE');
-        rows.forEach(function (r) {
-            var key = r.join(' ').match(/RER_(USD|EUR)_ILS/); if (!key) return;
-            var date = iT >= 0 ? r[iT] : (r.filter(function (c) { return /^\d{4}-\d{2}-\d{2}$/.test(c); })[0] || '');
-            var v = Number(iV >= 0 ? r[iV] : NaN);
-            if (isFinite(v) && v > 0 && /^\d{4}-\d{2}-\d{2}/.test(date)) out[key[1]] = { v: v, date: date.slice(0, 10) };
-        });
-        return out;
-    }
-    function loadBoi() {
-        if (st.boi && (st.boi.loading || (st.boi.rates && Date.now() - st.boi.at < 30 * 60000))) return;
-        if (typeof fetch !== 'function') { st.boi = { loading: false, rates: null, at: Date.now(), err: 'no fetch' }; return; }
+    function loadBoi(tries) { // 24.12: השער נמשך דרך השרת של אסקור (בנק ישראל לא עונה לדפדפן ישירות)
+        tries = tries || 0;
+        if (!tries && st.boi && (st.boi.loading || (st.boi.rates && Date.now() - st.boi.at < 30 * 60000))) return;
         st.boi = { loading: true, rates: st.boi && st.boi.rates, at: 0, err: '' };
-        fetch(BOI_URL, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) {
-            var rates = boiParse(t);
-            if (!rates.USD && !rates.EUR) throw new Error('אין שער בתשובה');
+        rpc('klil_boi_rate', { p_token: token() }).then(function (r) {
+            if (!r || r.ok === false) throw new Error((r && r.reason) || 'error');
+            var rates = {};
+            ['USD', 'EUR'].forEach(function (k) { var x = r.rates && r.rates[k]; if (x && Number(x.v) > 0 && x.date) rates[k] = { v: Number(x.v), date: String(x.date).slice(0, 10) }; });
+            if (!rates.USD && !rates.EUR) {
+                if (r.pending && tries < 6) { setTimeout(function () { loadBoi(tries + 1); }, 2000); return 'wait'; } // השרת שאל את בנק ישראל, התשובה בדרך
+                throw new Error(r.error || 'אין שער');
+            }
             st.boi = { loading: false, rates: rates, at: Date.now(), err: '' };
         }).catch(function (e) {
             st.boi = { loading: false, rates: null, at: Date.now(), err: String(e && e.message || e) };
-        }).then(function () { if (st.dlg && st.dlg.kind === 'po' && autoRate()) renderDlg(); else if (st.dlg && st.dlg.kind === 'po') renderDlg(); });
+        }).then(function (w) { if (w === 'wait') return; if (st.dlg && st.dlg.kind === 'po') { autoRate(); renderDlg(); } });
     }
     function autoRate() { // ממלא שער יציג בטיוטה חדשה כשהשדה ריק או מולא קודם אוטומטית; מחזיר true אם שינה
         var d = st.dlg; if (!d || d.kind !== 'po' || d.locked || d.p.id || d.rateTouched) return false;
