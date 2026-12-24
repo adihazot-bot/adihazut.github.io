@@ -279,6 +279,10 @@
         var s = id ? supplierById(id) : null;
         st.dlg = { kind: 'supplier', s: s ? JSON.parse(JSON.stringify(s)) : { name: '', origin: 'local', country: 'ישראל', currency: 'ILS', active: true } };
         renderDlg();
+        if (s) { var d0 = st.dlg; rpc('klil_supplier_bank_get', { p_token: token(), p_supplier: s.id }).then(function (r) {
+            if (st.dlg !== d0) return;
+            d0.bank = r && r.ok ? { bank_name: r.bank_name, swift: r.swift, account: r.account, updated_at: r.updated_at, updated_by: r.updated_by } : { err: reasonText(r) };
+            d0.bank0 = d0.bank.err ? null : { bank_name: d0.bank.bank_name || '', swift: d0.bank.swift || '' }; renderDlg(); }); }
     }
     async function saveSupplier() {
         var d = st.dlg; if (!d || st.busy) return;
@@ -287,6 +291,12 @@
         var r = await rpc('klil_supplier_save', { p_token: token(), p: d.s });
         st.busy = false;
         if (!r || !r.ok) { toast('הספק לא נשמר: ' + reasonText(r), 'error'); renderDlg(); return; }
+        var b = d.bank;
+        if (b && !b.err && d.bank0 && (String(b.bank_name || '') !== d.bank0.bank_name || String(b.swift || '') !== d.bank0.swift || String(b.newAccount || '').trim())) {
+            var acct = String(b.newAccount || '').trim() || String(b.account || '');
+            var rb = await rpc('klil_supplier_bank_set', { p_token: token(), p_supplier: r.id, p_bank: String(b.bank_name || '').trim() || null, p_swift: String(b.swift || '').trim() || null, p_account: acct || null });
+            if (!rb || !rb.ok) { toast('הספק נשמר, אבל פרטי הבנק לא: ' + reasonText(rb), 'error'); renderDlg(); return; }
+        }
         st.dlg = null; renderDlg(); toast('הספק נשמר', 'success'); refresh();
     }
 
@@ -2073,8 +2083,32 @@
             field('מטבע', '<select onchange="KlilPurchase.set(\'s.currency\', this.value)">' + ['ILS', 'USD', 'EUR'].map(function (c) { return '<option' + (s.currency === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>') +
             field('איש קשר', inp('s.contact_name', s.contact_name)) + field('טלפון', inp('s.phone', s.phone)) + field('מייל', inp('s.email', s.email)) +
             field('פעיל', '<select onchange="KlilPurchase.set(\'s.active\', this.value === \'1\')"><option value="1"' + (s.active !== false ? ' selected' : '') + '>כן</option><option value="0"' + (s.active === false ? ' selected' : '') + '>לא</option></select>') +
-            '</div>' + field('הערות', '<textarea rows="2" style="width:100%;box-sizing:border-box" onchange="KlilPurchase.set(\'s.notes\', this.value)">' + esc(s.notes || '') + '</textarea>') +
+            '</div>' +
+            // 24.12 (יורם): פרטי הספק מה-PI. נשמרים בכרטיס, רק מנהל רואה
+            '<h4 style="margin:10px 0 4px">פרטי חברה</h4><div class="grid">' +
+            field('שם חוקי', inp('s.legal_name', s.legal_name)) + field('אתר', inp('s.website', s.website)) +
+            field('נייד', inp('s.mobile', s.mobile)) + field('פקס', inp('s.fax', s.fax)) + '</div>' +
+            field('כתובת', inp('s.address', s.address)) + field('כתובת נוספת', inp('s.address2', s.address2)) +
+            '<h4 style="margin:10px 0 4px">תנאים</h4><div class="grid">' +
+            field('תנאי מסירה', inp('s.incoterm', s.incoterm)) + field('מקדמה', inp('s.deposit_terms', s.deposit_terms)) +
+            field('יתרה', inp('s.balance_terms', s.balance_terms)) + field('ימי אספקה', inp('s.lead_days', s.lead_days, 'number')) +
+            field('אספקה, פירוט', inp('s.lead_text', s.lead_text)) + field('סטייה בכמות %', inp('s.qty_tolerance_pct', s.qty_tolerance_pct, 'number')) +
+            field('אריזה', inp('s.packing', s.packing)) + '</div>' +
+            (s.id ? bankBox() : '') +
+            field('הערות', '<textarea rows="2" style="width:100%;box-sizing:border-box" onchange="KlilPurchase.set(\'s.notes\', this.value)">' + esc(s.notes || '') + '</textarea>') +
             busyBtns('✅ שמור ספק', 'saveSupplier');
+    }
+    // פרטי בנק: טבלה נפרדת, רק מנהל. מספר החשבון לא מוצג במלואו; מקלידים חדש רק כדי להחליף
+    function bankBox() {
+        var b = st.dlg.bank;
+        if (!b) return '<div class="muted" style="margin-top:8px">פרטי בנק נטענים…</div>';
+        if (b.err) return '<div class="warn" style="margin-top:8px">פרטי הבנק לא נטענו: ' + esc(b.err) + '</div>';
+        var acc = String(b.account || '');
+        return '<h4 style="margin:10px 0 4px">פרטי בנק <span class="muted" style="font-weight:normal">(רק מנהל רואה)</span></h4><div class="grid">' +
+            field('שם הבנק', '<input value="' + esc(b.bank_name || '') + '" onchange="KlilPurchase.bankSet(\'bank_name\', this.value)">') +
+            field('SWIFT', '<input value="' + esc(b.swift || '') + '" onchange="KlilPurchase.bankSet(\'swift\', this.value)">') +
+            field('מספר חשבון' + (acc ? ' (נוכחי מסתיים ב-' + esc(acc.slice(-4)) + ')' : ''), '<input autocomplete="off" placeholder="' + (acc ? 'להחלפה בלבד' : 'להקליד') + '" onchange="KlilPurchase.bankSet(\'newAccount\', this.value)">') +
+            '</div>' + (b.updated_at ? '<div class="muted">עודכן ' + esc(dShort(b.updated_at)) + (b.updated_by ? ' ע״י ' + esc(b.updated_by) : '') + '</div>' : '');
     }
     function poHtml() {
         var d = st.dlg, p = d.p, c = poCalc(p), locked = d.locked;
@@ -2512,6 +2546,7 @@
         supplier: openSupplier, saveSupplier: saveSupplier,
         newPo: function (orderNo) { openPo(null, orderNo || null); }, incomingFor: incomingFor,
         shortPo: function (no) { openShort(no); },
+        bankSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'supplier' && d.bank && !d.bank.err) d.bank[k] = v; },
         pi: openPi, piFile: piFile, piApprove: piApprove, _piParse: piParse, _piCompare: piCompare,
         piSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'pi') { d[k] = v; renderDlg(); } },
         piCalc: function () { var d = st.dlg; if (!d || d.kind !== 'pi' || !d.depDate) return; var t = new Date(d.depDate + 'T12:00:00'); t.setDate(t.getDate() + (num(d.lead) || 0)); d.supDate = t.toISOString().slice(0, 10); renderDlg(); },
