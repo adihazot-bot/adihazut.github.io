@@ -102,8 +102,18 @@
 
     // ---------- קטלוג והזמנות מהאתר ----------
     var _cat = null;
+    // 24.12 (יורם "המערכת נתקעה"): הקטלוג נבנה מכ-2,000 שורות בדף. הוא נבנה מחדש פעם אחת בכל צעד של הדף, ולא בכל קריאה,
+    // כדי שחלון עם הרבה שורות וספקים לא יקפיא את הדף. סימון "לא פעיל" עדיין נכנס מיד, בצעד הבא
+    var _catTick = null, _catIdx = null;
     function catalog() {
-        // נבנה מחדש בכל קריאה, כדי שסימון "לא פעיל" ייכנס מיד
+        if (_catTick) return _catTick;
+        var out = catalogRead(), idx = {};
+        out.forEach(function (c) { idx[c.id] = c; });
+        _catTick = out; _catIdx = idx;
+        setTimeout(function () { _catTick = null; _catIdx = null; }, 0);
+        return out;
+    }
+    function catalogRead() {
         var out = [], seen = {};
         document.querySelectorAll('.item-row[data-id]').forEach(function (el) {
             var id = el.getAttribute('data-id');
@@ -114,7 +124,7 @@
         _cat = out;
         return out;
     }
-    function catById(id) { var c = catalog(); for (var i = 0; i < c.length; i++) if (c[i].id === String(id)) return c[i]; return null; }
+    function catById(id) { catalog(); return (_catIdx && _catIdx[String(id)]) || null; }
     function catLabel(c) { return c.id + ' · ' + (c.cat || '') + ' · ' + (c.desc || ''); }
     // ---------- מקטי ספקים ----------
     function normCode(v) { return String(v == null ? '' : v).replace(/\s+/g, '').toUpperCase(); }
@@ -125,7 +135,7 @@
         st.sku.rows.forEach(function (r) { _skuIdx[Number(r.supplier_id) + '|' + normCode(r.our_code)] = r; });
         return _skuIdx;
     }
-    function itemOurCode(it) { var c = catById(it.itemId); return normCode(it.cat || (c && c.cat) || ''); }
+    function itemOurCode(it) { if (it.cat) return normCode(it.cat); var c = catById(it.itemId); return normCode((c && c.cat) || ''); }
     // 24.12 (יורם): ספק שמקבל מק״טים של ספק אחר (ויקי/גואנגיה מקבלת את של אלום גולד). סט אחד של קודים ומשקלים לשניהם
     function codeSrc(supId) { var s = (st.suppliers || []).filter(function (x) { return Number(x.id) === Number(supId); })[0]; return s && s.item_codes_from ? Number(s.item_codes_from) : Number(supId); }
     function skuFor(supId, it) { if (!supId) return null; return skuIndex()[codeSrc(supId) + '|' + itemOurCode(it)] || null; }
@@ -219,20 +229,20 @@
         if (!r || !r.ok) return false;
         st.avail = r.rows || []; st.reservations = r.reservations || []; st.availLoaded = true;
         renderTab(); renderDlg();
-        try { if (window.KlilInventory && typeof window.KlilInventory.render === 'function') window.KlilInventory.render(); } catch (e) {}
+        // 24.12: מסך המלאי מצייר את כל הפרופילים. מציירים אותו רק כשהוא פתוח, אחרת זה מקפיא חלונות אחרים
+        try { var inv = document.getElementById('mgrTabInventory'); if (inv && inv.offsetParent !== null && inv.style.display !== 'none' && window.KlilInventory && typeof window.KlilInventory.render === 'function') window.KlilInventory.render(); } catch (e) {}
         return true;
     }
     async function loadOrder(no) {
         if (!no) return;
-        var a = await rpc('klil_order_purchase', { p_token: token(), p_order: no });
-        var b = await rpc('klil_order_shipments', { p_token: token(), p_order: no });
+        // 24.12: שלוש הקריאות יחד ולא אחת אחרי השנייה
+        var all = await Promise.all([rpc('klil_order_purchase', { p_token: token(), p_order: no }), rpc('klil_order_shipments', { p_token: token(), p_order: no }), rpc('klil_order_line_short', { p_token: token(), p_order: no })]);
+        var a = all[0], b = all[1], c = all[2];
         if (st.ord.no !== no) return;
         if (!a || !a.ok) { st.ord.error = reasonText(a); st.ord.loaded = true; injectOrderPanel(true); return; }
         st.ord.error = '';
         st.ord.res = a.reservations || []; st.ord.pos = a.pos || [];
         st.ord.ships = (b && b.ok) ? (b.rows || []) : [];
-        var c = await rpc('klil_order_line_short', { p_token: token(), p_order: no });
-        if (st.ord.no !== no) return;
         st.ord.lines = (c && c.ok) ? (c.lines || []) : [];
         st.ord.manualKg = (c && c.ok && c.actualKg != null) ? num(c.actualKg) : null;
         st.ord.loaded = true;
@@ -316,7 +326,14 @@
     // רק הכמות החסרה, אחרי מלאי פנוי ומה שכבר בהזמנות רכש פתוחות להזמנה הזו. הספק נבחר בכל שורה מתוך הספקים שיש להם קוד לפרופיל;
     // כשיש ספק אחד הוא מסומן מראש. כלום לא נפתח לפני אישור, ואז נפתחת טיוטה לכל ספק, אחת אחרי השנייה, בחלון הרגיל של הזמנת רכש
     function shortSups(it) {
-        return (st.suppliers || []).filter(function (s) { return s.active !== false && skuFor(s.id, it); });
+        var code = itemOurCode(it), idx = skuIndex(); // קוד אחד לשורה, בלי לבנות את הקטלוג מחדש לכל ספק
+        return (st.suppliers || []).filter(function (s) { return s.active !== false && idx[codeSrc(s.id) + '|' + code]; });
+    }
+    function waitFor(test, ms) { // מחכה לטעינה שכבר רצה (רענון אוטומטי או טעינת מקטי ספקים)
+        return new Promise(function (res) {
+            var t0 = Date.now();
+            (function tick() { if (test() || Date.now() - t0 > ms) return res(test()); setTimeout(tick, 150); })();
+        });
     }
     function onPoForLine(it) { // כמה כבר בהזמנות רכש פתוחות להזמנה הזו ועוד לא התקבל
         var t = 0;
@@ -330,13 +347,27 @@
         return r2(t);
     }
     async function openShort(no) {
-        if (st.busy) return;
+        if (st.dlg && st.dlg.kind === 'short' && st.dlg.loading) return;
         var o = findOrder(no);
-        if (!o) { toast('ההזמנה לא נמצאה', 'error'); return; }
-        if (!st.loaded) await refresh();
-        if (!st.sku.loaded) await loadSku();
-        if (st.ord.no !== o.orderNumber || !st.ord.loaded) { st.ord = { no: o.orderNumber, res: [], pos: [], ships: [], loaded: false, error: '' }; await loadOrder(o.orderNumber); }
-        if (st.ord.error) { toast('לא נטענו נתוני ההזמנה: ' + st.ord.error, 'error'); return; }
+        if (!o) { toast('ההזמנה ' + no + ' לא נמצאה ברשימת ההזמנות. רענן את הדף ונסה שוב.', 'error'); return; }
+        // 24.12 (יורם "הכפתור לא נפתח"): החלון נפתח מיד עם "טוען", וכל תקלה נכתבת בו. אף פעם לא שקט
+        st.dlg = { kind: 'short', orderNo: o.orderNumber, loading: true, lines: [] }; renderDlg();
+        try {
+            if (!st.loaded) { await refresh(); await waitFor(function () { return st.loaded; }, 15000); }
+            if (!st.loaded) throw new Error('הספקים לא נטענו' + (st.error ? ': ' + st.error : ''));
+            if (!st.sku.loaded) { loadSku(); await waitFor(function () { return st.sku.loaded || !!st.sku.error; }, 20000); }
+            if (!st.sku.loaded) throw new Error('מקטי הספקים לא נטענו' + (st.sku.error ? ': ' + st.sku.error : ''));
+            st.ord = { no: o.orderNumber, res: [], pos: [], ships: [], loaded: false, error: '' };
+            await loadOrder(o.orderNumber);
+            if (st.ord.error) throw new Error('נתוני ההזמנה לא נטענו: ' + st.ord.error);
+            if (!st.dlg || st.dlg.kind !== 'short' || st.dlg.orderNo !== o.orderNumber) return; // נסגר בינתיים
+            buildShort(o);
+        } catch (e) {
+            if (st.dlg && st.dlg.kind === 'short') { st.dlg.loading = false; st.dlg.err = String(e && e.message || e); renderDlg(); }
+            else toast('הזמנות רכש לחוסרים: ' + String(e && e.message || e), 'error');
+        }
+    }
+    function buildShort(o) {
         var lines = orderLines(o).map(function (it, i) {
             var sv = (st.ord.lines || []).filter(function (l) { return Number(l.i) === i; })[0] || {};
             var short = sv.short != null ? num(sv.short) : num(it.qty);
@@ -351,8 +382,10 @@
     }
     function shortHtml() {
         var d = st.dlg, b = st.busy ? ' disabled' : '';
-        var need = d.lines.filter(function (l) { return l.buy > 0; });
         var h = '<h3>הזמנות רכש לחוסרים · ' + esc(d.orderNo) + '</h3>';
+        if (d.loading) return h + '<div class="muted">טוען את החוסרים, המלאי ומקטי הספקים…</div>';
+        if (d.err) return h + '<div class="warn">החלון לא נטען: ' + esc(d.err) + '</div><div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.shortPo(\'' + jsq(d.orderNo) + '\')">נסה שוב</button><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
+        var need = d.lines.filter(function (l) { return l.buy > 0; });
         if (!need.length) return h + '<div class="empty">אין מה להזמין: כל השורות מכוסות במלאי או בהזמנות רכש פתוחות להזמנה הזו.</div>' +
             '<div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
         var all = {};
