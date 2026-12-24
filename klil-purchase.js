@@ -1017,8 +1017,12 @@
             (k.sup ? '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + (k.showAll ? ' checked' : '') + ' onchange="KlilPurchase.skuFilter(\'showAll\', this.checked)"> הצג גם פרופילים בלי קוד</label>' : '') +
             '<button class="u-btn" onclick="KlilPurchase.skuReload()">🔄</button></div><div class="sku-count">' + countTxt + '</div></div>';
         var one = !!k.sup;
-        h += '<div class="wrap"><table class="sku-mx"><thead><tr><th>#</th><th>תמונה</th><th>מק״ט שלנו</th>' + (one ? '' : '<th>תיאור</th>') +
-            sups.map(function (s) { var a = alsoFor(s); return '<th class="sku-h">' + esc(s.name) + (a.length ? '<div class="muted" style="font-size:11px;font-weight:normal">גם ' + esc(a.join(', ')) + '</div>' : '') + '</th>'; }).join('') + (one ? '<th>תיאור</th>' : '') + '</tr></thead><tbody>';
+        // 24.12 (יורם): סימטריה. רוחב קבוע לכל טור, כך ששורות שמצטיירות בגלילה לא מזיזות טורים
+        var colW = function (w) { return '<col style="width:' + w + 'px">'; };
+        var cols = colW(48) + colW(104) + colW(112) + (one ? '' : '<col>') + sups.map(function () { return colW(one ? 170 : 140); }).join('') + (one ? '<col>' : '');
+        var minW = 48 + 104 + 112 + 240 + sups.length * (one ? 170 : 140);
+        h += '<div class="wrap"><table class="sku-mx" style="min-width:' + minW + 'px"><colgroup>' + cols + '</colgroup><thead><tr><th>#</th><th>תמונה</th><th>מק״ט שלנו</th>' + (one ? '' : '<th class="sku-d">תיאור</th>') +
+            sups.map(function (s) { var a = alsoFor(s); return '<th class="sku-h">' + esc(s.name) + (a.length ? '<div class="muted" style="font-size:11px;font-weight:normal">גם ' + esc(a.join(', ')) + '</div>' : '') + '</th>'; }).join('') + (one ? '<th class="sku-d">תיאור</th>' : '') + '</tr></thead><tbody>';
         if (!list.length) h += '<tr><td colspan="' + (4 + sups.length) + '" class="empty">אין פרופילים שמתאימים</td></tr>';
         var cell = k.cell;
         // 24.12: מהירות. תמונות ממפה אחת (לא חיפוש בדף לכל שורה), טעינה עצלה, ושורות שמצוירות בגלילה
@@ -1031,7 +1035,7 @@
             var c = normCode(r.code);
             var pim = r.pid ? (imgMap[r.pid] || '') : '';
             h += '<tr><td class="muted" style="text-align:center">' + (ix + 1) + '</td><td>' + (pim ? '<img loading="lazy" decoding="async" src="' + esc(pim) + '" alt="" style="width:28px;height:28px;object-fit:contain;border:1px solid #eee;border-radius:4px;background:#fff">' : '') + '</td><td><b>' + esc(r.code) + '</b></td>';
-            var descTd = '<td>' + esc(r.desc) + (r.inactive ? ' <span class="muted">(לא פעיל)</span>' : '') + (!r.inCat ? ' <span class="neg">לא בקטלוג</span>' : '') + '</td>';
+            var descTd = '<td class="sku-d">' + esc(r.desc) + (r.inactive ? ' <span class="muted">(לא פעיל)</span>' : '') + (!r.inCat ? ' <span class="neg">לא בקטלוג</span>' : '') + '</td>';
             if (!one) h += descTd;
             sups.forEach(function (s) {
                 var m = byKey[c + '|' + Number(s.id)];
@@ -1213,6 +1217,11 @@
             P + ' table{width:100%;border-collapse:collapse;font-size:0.86rem;background:#fff}',
             P + ' th{background:#002060;color:#fff;padding:7px 6px;text-align:right;white-space:nowrap}',
             P + ' td{padding:6px;border-bottom:1px solid #eef2f7;vertical-align:middle}',
+            // 24.12 (יורם): מקטי ספקים, שורות צפופות ותמונה גדולה יותר. לחיצה על התמונה פותחת אותה בגדול
+            P + ' .sku-mx{table-layout:fixed}' + P + ' .sku-mx th,' + P + ' .sku-mx td{text-align:center}' + P + ' .sku-mx th.sku-d,' + P + ' .sku-mx td.sku-d{text-align:right;white-space:normal}' +
+            P + ' .sku-top .u-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}' + P + ' .sku-top .u-bar select,' + P + ' .sku-top .u-bar input[type=text],' + P + ' .sku-top .u-bar .u-btn{height:36px;box-sizing:border-box}' + P + ' .sku-top .u-bar label{height:36px}' + P + ' .sku-count{margin:2px 0 6px}' +
+            P + ' .sku-mx td{padding:2px 6px;line-height:1.2}' + P + ' .sku-mx td img{margin:0 auto}' + P + ' .sku-mx td img{width:84px!important;height:48px!important;object-fit:contain;cursor:zoom-in;display:block}' + P + ' .sku-mx td .muted{line-height:1.1}',
+            '#klilImgZoom{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.82);display:flex;align-items:center;justify-content:center;cursor:zoom-out}#klilImgZoom img{max-width:92vw;max-height:88vh;background:#fff;border-radius:8px;padding:10px;object-fit:contain}',
             P + ' .badge{border-radius:10px;padding:2px 9px;font-size:0.78rem;white-space:nowrap;background:#f1f5f9;color:#334155}',
             P + ' .b-draft{background:#f1f5f9}' + P + ' .b-sent{background:#fef3c7;color:#92400e}' + P + ' .b-way{background:#e0e7ff;color:#1e3a8a}',
             P + ' .b-part{background:#ede9fe;color:#5b21b6}' + P + ' .b-ok{background:#dcfce7;color:#166534}' + P + ' .b-closed{background:#fef3c7;color:#92400e}' + P + ' .b-no-strong{background:#fee2e2;color:#b91c1c;font-weight:bold}' + P + ' .b-no{color:#64748b;text-decoration:line-through}',
@@ -1235,6 +1244,18 @@
             '#klilOrderPurchase{margin-top:12px}'
         ].join('\n');
         document.head.appendChild(s);
+        document.addEventListener('click', function (e) {
+            var im = e.target && e.target.closest ? e.target.closest('#mgrTabPurchase .sku-mx td img') : null;
+            if (!im) return;
+            e.preventDefault(); e.stopPropagation();
+            var z = document.createElement('div'); z.id = 'klilImgZoom';
+            var big = document.createElement('img'); big.src = im.getAttribute('src') || ''; big.alt = '';
+            z.appendChild(big);
+            var close = function () { z.remove(); document.removeEventListener('keydown', esc); };
+            var esc = function (ev) { if (ev.key === 'Escape') close(); };
+            z.addEventListener('click', close); document.addEventListener('keydown', esc);
+            document.body.appendChild(z);
+        }, true);
     }
     function badge(s) {
         var cls = { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
