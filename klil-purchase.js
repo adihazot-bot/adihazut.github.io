@@ -409,10 +409,13 @@
             var short = sv.short != null ? num(sv.short) : num(it.qty);
             var free = Math.max(0, num(sv.freePainted)) + Math.max(0, num(sv.freeRaw));
             var onPo = onPoForLine(it);
-            var buy = Math.max(0, r2(short - free - onPo));
+            var need = Math.max(0, r2(short - onPo)); // מה שעוד לא מכוסה בהזמנות רכש להזמנה הזו
+            var buy = Math.max(0, r2(need - free));
             var sups = shortSups(it);
             // 24.12 (יורם "שלא יבחר... כי זה עלול להטעות"): אף ספק לא נבחר מראש, גם כשיש רק אחד
-            return { i: i, it: it, short: short, free: free, onPo: onPo, buy: buy, sups: sups, sup: '' };
+            // 24.12 (יורם "רובריקה פתוחה... קיים במלאי... ובכל זאת להזמין"): שורה שהמלאי מכסה כולה מתחילה ב"קיים במלאי", ואפשר לבחור ספק במקומו
+            var inStock = need > 0 && free >= need;
+            return { i: i, it: it, short: short, free: free, onPo: onPo, need: need, buy: inStock ? need : buy, sups: sups, sup: inStock ? 'stock' : '', stock: inStock };
         });
         st.dlg = { kind: 'short', orderNo: o.orderNumber, lines: lines, all: '' };
         renderDlg();
@@ -422,23 +425,26 @@
         var h = '<h3>הזמנות רכש לחוסרים · ' + esc(d.orderNo) + '</h3>';
         if (d.loading) return h + '<div class="muted">טוען את החוסרים, המלאי ומקטי הספקים…</div>';
         if (d.err) return h + '<div class="warn">החלון לא נטען: ' + esc(d.err) + '</div><div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.shortPo(\'' + jsq(d.orderNo) + '\')">נסה שוב</button><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
-        var need = d.lines.filter(function (l) { return l.buy > 0; });
-        if (!need.length) return h + '<div class="empty">אין מה להזמין: כל השורות מכוסות במלאי או בהזמנות רכש פתוחות להזמנה הזו.</div>' +
+        var need = d.lines.filter(function (l) { return l.need > 0; });
+        if (!need.length) return h + '<div class="empty">אין מה להזמין: כל השורות מכוסות בהזמנות רכש פתוחות להזמנה הזו.</div>' +
             '<div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
         var all = {};
         need.forEach(function (l) { l.sups.forEach(function (s) { all[s.id] = s; }); });
         var allIds = Object.keys(all);
-        h += '<div class="muted" style="margin-bottom:6px">בוחרים ספק בכל שורה. אחרי "פתח טיוטות" תיפתח טיוטה לכל ספק בחלון הזמנת הרכש הרגיל, ושם משלימים מחיר ותאריך ושומרים.</div>';
+        h += '<div class="muted" style="margin-bottom:6px">בוחרים ספק בכל שורה. שורה שהמלאי מכסה מסומנת "קיים במלאי" ולא תוזמן, אלא אם בוחרים לה ספק. אחרי "פתח טיוטות" תיפתח טיוטה לכל ספק בחלון הזמנת הרכש הרגיל, ושם משלימים מחיר ותאריך ושומרים.</div>';
         if (allIds.length > 1) h += '<div class="u-bar" style="margin-bottom:6px"><span>ספק לכל השורות שאפשר:</span><select id="klilShortAll" onchange="KlilPurchase.shortAll(this.value)"><option value="">בחר ספק</option>' +
             allIds.map(function (id) { return '<option value="' + esc(id) + '">' + esc(all[id].name) + '</option>'; }).join('') + '</select></div>';
         h += '<div class="wrap"><table><thead><tr><th>#</th><th>מק״ט</th><th>תיאור</th><th>אורך</th><th>צבע</th><th>חסר</th><th>מלאי פנוי</th><th>כבר בהזמנות רכש</th><th>להזמין</th><th>ספק</th></tr></thead><tbody>' +
             d.lines.map(function (l, n) {
-                var it = l.it, miss = !!d.touched && l.buy > 0 && l.sups.length && !l.sup, dim = l.buy > 0 ? (miss ? ' style="background:#fef2f2"' : '') : ' style="opacity:.55"';
-                var sel = !l.sups.length ? '<span class="warn">אין לאף ספק קוד לפרופיל</span>' : l.buy <= 0 ? '—' :
-                    '<select onchange="KlilPurchase.shortSet(' + n + ', this.value)"' + b + (miss ? ' style="border:2px solid #dc2626"' : '') + '><option value="">בחר ספק</option>' + l.sups.map(function (s) {
+                var it = l.it, fromStock = l.sup === 'stock', open = l.need > 0 && !fromStock;
+                var miss = !!d.touched && open && l.buy > 0 && l.sups.length && !l.sup, dim = l.need > 0 ? (miss ? ' style="background:#fef2f2"' : '') : ' style="opacity:.55"';
+                var sel = l.need <= 0 ? '—' : !l.sups.length ? (l.stock ? '<b style="color:#15803d">קיים במלאי</b> <span class="muted">(אין לאף ספק קוד לפרופיל)</span>' : '<span class="warn">אין לאף ספק קוד לפרופיל</span>') :
+                    '<select onchange="KlilPurchase.shortSet(' + n + ', this.value)"' + b + (miss ? ' style="border:2px solid #dc2626"' : fromStock ? ' style="border:2px solid #15803d;color:#15803d;font-weight:bold"' : '') + '>' +
+                    (l.stock ? '<option value="stock"' + (fromStock ? ' selected' : '') + '>קיים במלאי</option>' : '<option value="">בחר ספק</option>') + l.sups.map(function (s) {
                         return '<option value="' + esc(s.id) + '"' + (String(s.id) === l.sup ? ' selected' : '') + '>' + esc(s.name) + '</option>';
                     }).join('') + '</select>';
-                var q = l.buy > 0 ? '<input type="number" min="0" step="1" style="width:64px" value="' + esc(l.buy) + '" onchange="KlilPurchase.shortQty(' + n + ', this.value)"' + b + '>' : '0';
+                var full = !l.stock && l.free > 0 && open && l.buy < l.need ? ' <button type="button" class="u-btn" style="padding:1px 6px;font-size:11px" title="להזמין מהספק גם את מה שיש במלאי" onclick="KlilPurchase.shortQty(' + n + ',' + l.need + ')"' + b + '>הכול: ' + fmt(l.need, 0) + '</button>' : '';
+                var q = fromStock ? '<span class="muted">מהמלאי</span>' : open ? '<input type="number" min="0" step="1" style="width:64px" value="' + esc(l.buy) + '" onchange="KlilPurchase.shortQty(' + n + ', this.value)"' + b + '>' + full : '0';
                 return '<tr' + dim + '><td class="num">' + (n + 1) + '</td><td>' + esc(it.cat) + '</td><td>' + esc(it.desc) + '</td><td class="num">' + fmt(it.length, 1) + '</td><td>' + esc(it.ocolor || '') + '</td>' +
                     '<td class="num">' + fmt(l.short, 0) + '</td><td class="num">' + fmt(l.free, 0) + '</td><td class="num">' + fmt(l.onPo, 0) + '</td><td class="num">' + q + '</td><td>' + sel + '</td></tr>';
             }).join('') + '</tbody></table></div>';
@@ -452,7 +458,7 @@
     function shortGroups(d) {
         var by = {}, order = [], miss = 0;
         d.lines.forEach(function (l) {
-            if (!(l.buy > 0) || !l.sups.length) return;
+            if (l.sup === 'stock' || !(l.need > 0) || !(l.buy > 0) || !l.sups.length) return;
             if (!l.sup) { miss++; return; }
             if (!by[l.sup]) { by[l.sup] = []; order.push(l.sup); }
             by[l.sup].push(Object.assign({}, l.it, { qty: l.buy }));
@@ -2305,14 +2311,14 @@
         supplier: openSupplier, saveSupplier: saveSupplier,
         newPo: function (orderNo) { openPo(null, orderNo || null); }, incomingFor: incomingFor,
         shortPo: function (no) { openShort(no); },
-        shortSet: function (n, v) { var d = st.dlg; if (d && d.kind === 'short' && d.lines[n]) { d.lines[n].sup = String(v || ''); d.touched = true; renderDlg(); } },
+        shortSet: function (n, v) { var d = st.dlg, l = d && d.kind === 'short' && d.lines[n]; if (l) { if (v === 'stock' && !l.stock) return; l.sup = String(v || ''); if (l.stock && l.sup !== 'stock' && !(l.buy > 0)) l.buy = l.need; d.touched = true; renderDlg(); } },
         shortQty: function (n, v) { var d = st.dlg; if (d && d.kind === 'short' && d.lines[n]) { d.lines[n].buy = Math.max(0, num(v)); renderDlg(); } },
-        shortAll: function (v) { var d = st.dlg; if (!d || d.kind !== 'short' || !v) return; d.lines.forEach(function (l) { if (l.buy > 0 && l.sups.some(function (s) { return String(s.id) === String(v); })) l.sup = String(v); }); d.touched = true; renderDlg(); },
+        shortAll: function (v) { var d = st.dlg; if (!d || d.kind !== 'short' || !v) return; d.lines.forEach(function (l) { if (l.sup !== 'stock' && l.need > 0 && l.buy > 0 && l.sups.some(function (s) { return String(s.id) === String(v); })) l.sup = String(v); }); d.touched = true; renderDlg(); },
         shortGo: function () {
             var d = st.dlg; if (!d || d.kind !== 'short' || st.busy) return;
             var g = shortGroups(d);
             if (g.miss) { d.touched = true; renderDlg(); toast('חסר ספק ב-' + g.miss + ' שורות. הן מסומנות באדום.', 'error'); return; }
-            if (!g.list.length) return;
+            if (!g.list.length) { toast('אין מה להזמין: כל השורות על "קיים במלאי". לשורה שרוצים להזמין בכל זאת, בוחרים ספק.', 'info'); return; }
             var nd = openQueued(g.list[0], d.orderNo, 1, g.list.length); nd.queue = g.list.slice(1); st.dlg = nd; renderDlg();
         },
         editPo: function (no) { openPo(no); }, savePo: savePo, setStatus: setStatus,
