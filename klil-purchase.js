@@ -1834,7 +1834,7 @@
         injectCss();
         if (!el) { el = document.createElement('div'); el.id = 'klilPurBld'; document.body.appendChild(el); }
         var b = st.bld, d = st.dlg, sup = supplierById(d.p.supplier_id) || {};
-        var h = '<div class="box klil-pur"><h3>📋 חלון הזמנות רכש · ' + esc(sup.name || '') + '</h3>' +
+        var h = '<div class="box klil-pur"><h3>📋 הוסף פרופילים להזמנת הרכש · ' + esc(sup.name || '') + '</h3>' +
             '<div class="muted" style="margin-bottom:8px">מסמנים כמות ליד כל פרופיל, ולוחצים "העלה לרכש". השורות נכנסות להזמנת הרכש, ושם רושמים את סכום ההזמנה, ההובלות והמכס.</div>';
         var DL = { p: '🏡 פרגולות, גדרות ושערים', w: '🪟 סיסטמות', c: '🏢 קיר מסך' };
         h += '<div class="u-bar">' + (b.fixed ? '<b>' + (DL[b.div] || DL.p) + '</b><span class="muted">(לפי השורות שכבר בהזמנה. לא מערבבים בהזמנה אחת)</span>' :
@@ -2008,7 +2008,7 @@
         });
         h += '</tbody></table></div>';
         if (!locked && !d.sea) {
-            h += '<div class="u-bar" style="margin-top:8px"><button class="u-btn go" onclick="KlilPurchase.openBuilder()">📋 חלון הזמנות רכש</button>' +
+            h += '<div class="u-bar" style="margin-top:8px"><button class="u-btn go" onclick="KlilPurchase.openBuilder()">📋 הוסף פרופילים להזמנת הרכש</button>' +
                 '<input id="klilPurAdd" list="klilPurCat" placeholder="או הוסף פרופיל אחד: מספר, מק״ט או שם" style="min-width:300px" onchange="KlilPurchase.addItem(this.value)">' +
                 '<datalist id="klilPurCat">' + catalog().filter(function (x) { return !x.inactive; }).map(function (x) { return '<option value="' + esc(catLabel(x)) + '"></option>'; }).join('') + '</datalist>' +
                 (catalog().length ? '' : '<span class="muted">הקטלוג עוד לא נטען בדף</span>') + '</div>';
