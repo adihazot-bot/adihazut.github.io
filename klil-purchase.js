@@ -2133,7 +2133,14 @@
             '<button class="u-btn' + (st.view === 'incoming' ? ' on' : '') + '" onclick="KlilPurchase.view(\'incoming\')">🚚 בדרך</button>' +
             '<input type="text" placeholder="חיפוש" value="' + esc(st.q) + '" oninput="KlilPurchase.search(this.value)" style="min-width:170px">' +
             '<button class="u-btn" onclick="KlilPurchase.refresh()">🔄</button></div>';
-        if (lateCount && st.view === 'open') h += '<div class="warn">' + lateCount + ' הזמנות רכש עברו את תאריך האספקה הצפוי.</div>';
+        // 24.12 (יורם: "אם אנחנו מאחרים בזמן... צריכה להיות התראה שאנחנו באיחור"): אילו הזמנות, ספק, כמה ימים, ולחיצה פותחת
+        if (lateCount && (st.view === 'open' || st.view === 'all')) {
+            var lateList = st.pos.filter(isLate).map(function (po) { return { po: po, d: Math.round((Date.parse(todayIso()) - Date.parse(po.expected_date)) / 86400000) }; })
+                .sort(function (x, y) { return y.d - x.d; });
+            h += '<div class="warn"><b>' + lateCount + ' הזמנות רכש באיחור</b> (עברו את תאריך ההגעה הצפוי):<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">' +
+                lateList.slice(0, 12).map(function (x) { return '<a href="#" class="u-btn sm" onclick="KlilPurchase.editPo(\'' + jsq(x.po.po_number) + '\');return false">' + esc(x.po.po_number) + ' · ' + esc(x.po.supplier_name || '') + ' · ' + x.d + (x.d === 1 ? ' יום' : ' ימים') + '</a>'; }).join('') +
+                (lateList.length > 12 ? '<span class="muted">ועוד ' + (lateList.length - 12) + '</span>' : '') + '</div></div>';
+        }
         if (st.error) h += '<div class="warn">' + esc(st.error) + '</div>';
         if (st.loading && !st.loaded) h += '<div class="empty">טוען…</div>';
         else if (st.view === 'suppliers') h += suppliersHtml();
