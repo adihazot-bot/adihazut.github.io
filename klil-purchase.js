@@ -624,10 +624,36 @@
         if (po.po_type === 'abroad') (po.items || []).forEach(function (it) { if (it.color && !isRawColor(it.color) && !supColorFor(po, it)) g.push('חסר קוד צבע של הספק ל-' + (it.cat || it.itemId) + ' ' + it.color); });
         return g;
     }
-    function mailParts(po) {
+    // 24.12 (יורם "כן" להכנה: "הזמנה מתוקנת, מחליפה את הקודמת"): הזמנה שכבר נשלחה לספק, שונתה ונשלחת שוב, באותו מספר.
+    // "נשלחה לספק" = שליחה שנרשמה לכתובת שבכרטיס הספק (שליחת ניסיון או לכתובת אחרת לא נספרת: הספק לא קיבל אותה).
+    // משווים לצילום של השליחה האחרונה כזו; שליחה חוזרת בלי שינוי לא מסומנת. ההחלטה הסופית בתיבה בחלון השליחה
+    function stableJson(v) {
+        if (Array.isArray(v)) return '[' + v.map(stableJson).join(',') + ']';
+        if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + stableJson(v[k]); }).join(',') + '}';
+        return JSON.stringify(v === undefined ? null : v);
+    }
+    function poSnap(x) { x = x || {}; return { items: x.items || [], total_amount: x.total_amount == null || x.total_amount === '' ? null : num(x.total_amount), currency: x.currency || '', expected_date: x.expected_date || null }; }
+    function revisedInfo(po) {
+        var sup = supplierById(po.supplier_id) || {};
+        var real = (po.sent_log || []).filter(function (e) { return e && e.test !== true && (e.to_supplier === true || (e.to_supplier == null && sameMail(e.to, sup.email))); });
+        var prev = real[real.length - 1]; if (!prev) return null;
+        var changed = prev.snapshot ? stableJson(poSnap(po)) !== stableJson(poSnap(prev.snapshot)) : null;
+        var signed = (po.pi_log || []).filter(function (e) { return e && e.action === 'signed_sent' && String(e.at) > String(prev.at); }).pop() || null;
+        return { at: prev.at, changed: changed, signed: signed ? { at: signed.at, pi_no: (po.pi || {}).pi_no || '' } : null };
+    }
+    function revAuto(po) { var r = revisedInfo(po); return r && r.changed !== false ? r : null; } // שינוי, או שאי אפשר להשוות
+    function mailParts(po, rev) {
         var en = po.po_type === 'abroad';
+        if (en && rev) return { subject: 'REVISED Purchase Order ' + po.po_number + ' - replaces previous version - ' + KLIL_EN.name,
+            body: 'Hello,\n\nPlease find attached our REVISED purchase order ' + po.po_number + '. It replaces the version we sent on ' + dEn(rev.at) + '. Please disregard the previous version.\n' +
+                  (rev.signed ? 'Your PI' + (rev.signed.pi_no ? ' ' + rev.signed.pi_no : '') + ', which we signed on ' + dEn(rev.signed.at) + ', was for the previous version. Please do not produce according to the previous version.\n' : '') +
+                  'Please return a new PI with prices, quantities and protective film as stated in this order, and a delivery date.\n\nThank you,\n' + KLIL_EN.name };
         if (en) return { subject: 'Purchase Order ' + po.po_number + ' - ' + KLIL_EN.name,
             body: 'Hello,\n\nPlease find attached our purchase order ' + po.po_number + '.\nPlease return your PI with prices, quantities and protective film as stated in the order, and a delivery date.\n\nThank you,\n' + KLIL_EN.name };
+        if (rev) return { subject: 'הזמנת רכש מתוקנת ' + po.po_number + ' - מחליפה את הקודמת - קליל גולן',
+            body: 'שלום,\n\nמצורפת הזמנת רכש מתוקנת ' + po.po_number + '. היא מחליפה את ההזמנה ששלחנו ב-' + dShort(rev.at) + '. נא לא לעבוד לפי ההזמנה הקודמת.\n' +
+                  (rev.signed ? 'ה-PI' + (rev.signed.pi_no ? ' ' + rev.signed.pi_no : '') + ' שחתמנו עליו ב-' + dShort(rev.signed.at) + ' היה להזמנה הקודמת.\n' : '') +
+                  'נא לאשר מחירים, כמויות ותאריך אספקה.\n\nתודה,\nקליל גולן' };
         return { subject: 'הזמנת רכש ' + po.po_number + ' - קליל גולן',
             body: 'שלום,\n\nמצורפת הזמנת רכש ' + po.po_number + '.\nנא לאשר מחירים, כמויות ותאריך אספקה.\n\nתודה,\nקליל גולן' };
     }
@@ -654,8 +680,8 @@
     function sameMail(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
     function validMail(a) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(a || '').trim()); }
     // PDF מעיצוב ההדפסה של אסקור, בלי חלון הדפסה: נבנה בתוך מסגרת נסתרת (כדי שהעיצוב לא יזלוג לאתר), חינם (html2pdf מ-jsDelivr)
-    function poPdfBlob(po) {
-        var html = po.po_type === 'abroad' ? poDocHtmlEn(po) : poDocHtml(po), land = po.po_type === 'abroad';
+    function poPdfBlob(po, rev) {
+        var html = po.po_type === 'abroad' ? poDocHtmlEn(po, null, rev) : poDocHtml(po, null, rev), land = po.po_type === 'abroad';
         return new Promise(function (res, rej) {
             var fr = document.createElement('iframe'), done = false;
             fr.setAttribute('aria-hidden', 'true');
@@ -689,12 +715,12 @@
     function sendOne() {
         var d = st.dlg; if (!d || d.kind !== 'send' || d.signed || d.making) return;
         if (!validMail(d.to)) { window.alert('הכתובת לא תקינה.'); return; }
-        var po = poByNumber(d.no), m = mailParts(po);
+        var po = poByNumber(d.no), rev = d.revised ? revisedInfo(po) : null, m = mailParts(po, rev);
         // המייל נפתח מיד, בתוך הלחיצה, כי דפדפן חוסם לשונית חדשה שנפתחת אחרי המתנה. ה-PDF מוכן ויורד אחר כך באותו לשונית של אסקור
         var tab = window.open(gmailUrl(d.to, m), '_blank', 'noopener');
         d.opened = true; d.making = true; d.pdfErr = ''; d.pdfOk = false; renderDlg();
         if (!tab) d.pdfErr = 'הדפדפן חסם את פתיחת המייל. אפשר "רק לפתוח מייל ב-Gmail" למטה.';
-        poPdfBlob(po).then(function (blob) { downloadBlob(blob, d.no + '.pdf'); if (!d.pdfErr) d.pdfOk = true; },
+        poPdfBlob(po, rev).then(function (blob) { downloadBlob(blob, d.no + '.pdf'); if (!d.pdfErr) d.pdfOk = true; },
             function (e) { d.pdfErr = 'ה-PDF לא ירד: ' + String(e && e.message || e); })
             .then(function () { d.making = false; if (st.dlg === d) renderDlg(); });
     }
@@ -707,7 +733,8 @@
         var pr = sendProblems(po);
         if (pr.length) { window.alert(no + ' לא יוצאת לספק:\n\n' + pr.join('\n')); return; }
         if (po.po_type === 'abroad') { var hl = poHebLeft(po); if (hl.length && !window.confirm(no + ': ההזמנה לספק בחו"ל באנגלית. בעברית ולכן לא יודפס: ' + hl.join(', ') + '.\nלהמשיך?')) return; }
-        st.dlg = { kind: 'send', no: no, to: to, opened: false }; renderDlg();
+        var ri0 = revisedInfo(po);
+        st.dlg = { kind: 'send', no: no, to: to, opened: false, revised: !!(ri0 && ri0.changed !== false) }; renderDlg();
     }
     function sendHtml() {
         var d = st.dlg, po = poByNumber(d.no), b = st.busy ? ' disabled' : '';
@@ -727,8 +754,12 @@
                 '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור</button></div>';
         }
         // 24.12 (יורם: "איזה בלאגן... למה את נותנת לי לעבוד קשה?"): כפתור אחד שמוריד PDF ופותח את המייל. ההדפסה נשארת כגיבוי
-        var m = mailParts(po), sup = supplierById(po.supplier_id) || {}, supMail = String(sup.email || '').trim(), test = !sameMail(d.to, supMail);
+        var ri = revisedInfo(po), rev = d.revised && ri ? ri : null;
+        var m = mailParts(po, rev), sup = supplierById(po.supplier_id) || {}, supMail = String(sup.email || '').trim(), test = !sameMail(d.to, supMail);
         var h = '<h3>📧 שלח הזמנה לספק · ' + esc(d.no) + '</h3>' +
+            (ri ? '<div style="border:2px solid #b45309;border-radius:8px;padding:6px 10px;margin-bottom:8px"><label><input type="checkbox"' + (d.revised ? ' checked' : '') + ' onchange="KlilPurchase.sendRevised(this.checked)"> <b>הזמנה מתוקנת:</b> המייל וה-PDF יגידו לספק שהיא מחליפה את ההזמנה ששלחת לו ב-' + esc(dShort(ri.at)) + '</label>' +
+                '<div class="muted" style="font-size:12px">' + (ri.changed === true ? 'יש שינוי מאז מה שנשלח לספק.' : ri.changed === false ? 'זהה למה שנשלח לספק, אז לא מסומן.' : 'אי אפשר להשוות לשליחה הקודמת, אז מסומן.') +
+                (ri.signed ? ' הספק כבר קיבל PI חתום להזמנה הקודמת (' + esc(dShort(ri.signed.at)) + '), והמייל יבקש לא לייצר לפיה.' : '') + '</div></div>' : '') +
             '<div style="line-height:1.9"><label>לאן לשלוח: <input type="email" dir="ltr" value="' + esc(d.to) + '" oninput="KlilPurchase.sendTo(this.value)" style="min-width:260px"></label>' +
             (test ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק. גם כך, "המייל נשלח" יעביר את ההזמנה ל"נשלח לספק".</span>' : '') +
             '<br>נושא: <b dir="auto">' + esc(m.subject) + '</b></div>' +
@@ -759,7 +790,7 @@
         // 24.12 (יורם: "גם אם שלחתי לעצמי, אני מצפה שזה ישנה את הסטטוס"): כל כתובת מעבירה ל"נשלח לספק"; ההיסטוריה שומרת לאן נשלח
         if (isTest && !window.confirm(d.no + ': נשלח אל ' + d.to + ', לא לכתובת שבכרטיס הספק. ההזמנה תעבור ל"נשלח לספק". להמשיך?')) return;
         var r = await rpc('klil_po_mark_sent', { p_token: token(), p_po: d.no, p_to: String(d.to).trim(), p_lang: po.po_type === 'abroad' ? 'en' : 'he',
-            p_snapshot: { items: po.items, total_amount: po.total_amount, currency: po.currency, expected_date: po.expected_date } });
+            p_snapshot: { items: po.items, total_amount: po.total_amount, currency: po.currency, expected_date: po.expected_date, revised: !!(d.revised && revisedInfo(po)) } });
         st.busy = false;
         if (!r || !r.ok) { toast('לא נרשם: ' + reasonText(r), 'error'); renderDlg(); return; }
         st.dlg = null; renderDlg(); toast(d.no + ': נרשם שנשלח ל-' + d.to + ', ההזמנה ב"נשלח לספק"', 'success'); refresh();
@@ -1335,7 +1366,7 @@
         var el = document.querySelector('[data-kpur-cset="' + String(id).replace(/"/g, '') + '"]');
         if (el) el.value = (st.scol.customers[String(id)] || 'regular');
     }
-    function poDocHtml(po, imgFor) {
+    function poDocHtml(po, imgFor, rev) {
         imgFor = imgFor || poImg;
         var pmiss = poMissing(po.supplier_id, po.items), alug = isAlug(po.supplier_id);
         var anyFilm = filmLines(po).length > 0;
@@ -1357,7 +1388,8 @@
             'table{width:100%;border-collapse:collapse;font-size:15px}th{background:#002060;color:#fff;padding:8px;text-align:right;white-space:nowrap}td{padding:7px 8px;border-bottom:1px solid #cbd5e1}' +
             '.im{width:84px;padding:3px;text-align:center}.im img{width:78px;height:44px;object-fit:contain}.noimg{color:#94a3b8;font-size:13px}' +
             '.sku{font-weight:bold;font-size:15px;white-space:nowrap}.col{font-weight:bold;font-size:15px;white-space:nowrap}.code{white-space:nowrap;font-size:15px}.desc{font-size:13px;color:#334155}td{white-space:nowrap}td.our{white-space:normal}.tot{margin-top:12px;font-size:17px;text-align:left}@media print{.noprint{display:none}}</style></head><body>' +
-            '<div class="top"><div><img class="logo" src="' + esc(new URL('klil-logo-full.png', document.baseURI).href) + '" alt="קליל"><h1>קליל גולן</h1><div>הזמנת רכש</div></div><div class="num">' + esc(po.po_number) + '</div></div>' +
+            '<div class="top"><div><img class="logo" src="' + esc(new URL('klil-logo-full.png', document.baseURI).href) + '" alt="קליל"><h1>קליל גולן</h1><div>' + (rev ? 'הזמנת רכש מתוקנת' : 'הזמנת רכש') + '</div></div><div class="num">' + esc(po.po_number) + '</div></div>' +
+            (rev ? '<div style="border:3px solid #000;padding:6px 10px;margin:6px 0 10px;font-weight:bold;font-size:16px;text-align:center">הזמנה מתוקנת · מחליפה את ההזמנה מ-' + esc(dShort(rev.at)) + '</div>' : '') +
             '<div class="meta"><div>ספק: <b>' + esc(po.supplier_name || '') + '</b></div><div>תאריך: <b>' + esc(dShort(po.order_date)) + '</b></div>' +
             '<div>אספקה צפויה: <b>' + esc(dShort(po.expected_date) || '—') + '</b></div><div>מטבע: <b>' + esc(po.currency) + '</b></div>' +
             // 24.12 (יורם "אני לא רוצה שהספק שלי ידע לאיזה לקוח זה משוייך"): הייעוד לא מודפס לספק, גם לא "מלאי"
@@ -1399,7 +1431,7 @@
         if (!supplierEn(po)) w.push('שם הספק באנגלית (שם חוקי בכרטיס הספק)');
         return w;
     }
-    function poDocHtmlEn(po, imgFor) {
+    function poDocHtmlEn(po, imgFor, rev) {
         imgFor = imgFor || poImg;
         var pmiss = poMissing(po.supplier_id, po.items), anyFilm = filmLines(po).length > 0, s = supplierById(po.supplier_id) || {};
         var tq = 0, tk = 0;
@@ -1422,7 +1454,8 @@
             '.n{text-align:right}.im{width:70px;padding:2px;text-align:center}.im img{width:64px;height:38px;object-fit:contain}.sku{font-weight:bold}' +
             '.tot{margin-top:10px;font-size:15px;text-align:right}.ask{margin-top:14px;border:2px solid #002060;padding:8px;font-weight:bold}@media print{.noprint{display:none}}</style></head><body>' +
             '<div class="top"><div><img class="logo" src="' + esc(new URL('klil-logo-full.png', document.baseURI).href) + '" alt="Klil"><h1>' + KLIL_EN.name + '</h1><div style="font-size:13px">' + esc(KLIL_EN.address) + ' &middot; Tax No. ' + KLIL_EN.tax + '</div></div>' +
-            '<div class="num">PURCHASE ORDER<br>' + esc(po.po_number) + '</div></div>' +
+            '<div class="num">' + (rev ? 'REVISED PURCHASE ORDER' : 'PURCHASE ORDER') + '<br>' + esc(po.po_number) + '</div></div>' +
+            (rev ? '<div style="border:3px solid #000;padding:6px 10px;margin:6px 0 10px;font-weight:bold;font-size:16px;text-align:center">REVISED ORDER &middot; replaces the version sent on ' + esc(dEn(rev.at)) + '</div>' : '') +
             '<div class="meta"><div>Supplier: <b>' + esc(supplierEn(po) || '-') + '</b></div><div>Date: <b>' + esc(dEn(po.order_date || po.created_at)) + '</b></div>' +
             '<div>Requested delivery: <b>' + esc(dEn(po.expected_date) || '-') + '</b></div><div>Currency: <b>' + esc(po.currency) + '</b></div>' +
             (inc ? '<div>Trade terms: <b>' + esc(inc) + '</b></div>' : '') + '<div>Deliver to: <b>' + esc(deliverEn(po) || '-') + '</b></div></div>' +
@@ -1434,10 +1467,11 @@
             '<div class="ask">Please confirm this order with your PI, and state the delivery time in the PI (production lead time and shipping date).</div>' +
             '<div class="noprint" style="margin-top:20px"><button onclick="window.print()" style="padding:10px 18px;font-size:16px">Print / Save PDF</button></div></body></html>';
     }
-    function printPo(no, asked) {
+    function printPo(no, asked, revSel) {
         var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
         if (po.po_type === 'abroad' && !asked) { var hl = poHebLeft(po); if (hl.length && !window.confirm(no + ': ההזמנה לספק בחו"ל מודפסת באנגלית. בעברית ולכן לא יודפס: ' + hl.join(', ') + '.\nלהדפיס בלי זה?')) return; }
-        var html = po.po_type === 'abroad' ? poDocHtmlEn(po) : poDocHtml(po);
+        var rev = revSel === undefined ? revAuto(po) : revSel;
+        var html = po.po_type === 'abroad' ? poDocHtmlEn(po, null, rev) : poDocHtml(po, null, rev);
         var w = window.open('', '_blank');
         if (!w) { toast('הדפדפן חסם חלון חדש. צריך לאפשר חלונות קופצים לאתר.', 'error'); return; }
         w.document.open(); w.document.write(html); w.document.close();
@@ -2990,7 +3024,8 @@
         send: openSend, sendDone: sendDone, signedDone: signedDone, reopen: reopenPo,
         sendOne: sendOne, sendTo: function (v) { var d = st.dlg; if (d && d.kind === 'send') { var was = sameMail(d.to, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); d.to = v; var now = sameMail(v, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); if (was !== now) renderDlg(); } },
         sendOpened: function () { var d = st.dlg; if (d && d.kind === 'send' && !d.opened) { d.opened = true; setTimeout(renderDlg, 50); } },
-        sendPrint: function () { var d = st.dlg; if (d && d.kind === 'send') printPo(d.no, true); },
+        sendPrint: function () { var d = st.dlg; if (d && d.kind === 'send') printPo(d.no, true, d.revised ? revisedInfo(poByNumber(d.no)) : null); },
+        sendRevised: function (v) { var d = st.dlg; if (d && d.kind === 'send') { d.revised = !!v; renderDlg(); } }, _revInfo: function (no) { return revisedInfo(poByNumber(no)); }, _mail: function (no, r) { return mailParts(poByNumber(no), r); },
         piReturned: async function () {
             var d = st.dlg; if (!d || d.kind !== 'pi' || !d.pi || st.busy) return;
             // 24.12: אחרי סגירה ופתיחה של החלון הכפתור לא נעול; כשלא נפתח מייל מהחלון הזה שואלים לפני הרישום
