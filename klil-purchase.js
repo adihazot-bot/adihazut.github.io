@@ -1932,6 +1932,26 @@
     }
     // 24.12 (יורם "כשאני נותן מחיר החלון קופץ"): ציור אחרי שינוי שדה מחכה רגע, כדי ש-Tab או לחיצה כבר יעבירו את הסמן לשדה הבא,
     // ואחרי הציור הסמן חוזר לאותו שדה ולאותו מקום, והחלון נשאר באותה גלילה
+    // 24.12 (יורם "קופץ"): במקום להחליף את כל החלון, מעדכנים במקום רק מה שהשתנה. שדות, תמונות ושורות נשארים אותם אלמנטים,
+    // כך שהסמן, הגלילה והתמונות לא זזים. רק כשמבנה החלון משתנה נוספים או יורדים אלמנטים במקום שבו השתנה
+    function morphNode(a, b) {
+        if (a.nodeType !== b.nodeType || (a.nodeType === 1 && a.tagName !== b.tagName)) { a.parentNode.replaceChild(b, a); return; }
+        if (a.nodeType === 3 || a.nodeType === 8) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+        if (a.nodeType !== 1) return;
+        var i, at, focused = a === document.activeElement;
+        for (i = a.attributes.length - 1; i >= 0; i--) { at = a.attributes[i].name; if (!b.hasAttribute(at)) a.removeAttribute(at); }
+        for (i = 0; i < b.attributes.length; i++) { at = b.attributes[i]; if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value); }
+        var tag = a.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') {
+            if (a.type === 'checkbox' || a.type === 'radio') { if (a.checked !== b.hasAttribute('checked')) a.checked = b.hasAttribute('checked'); }
+            else if (!focused) { var nv = tag === 'TEXTAREA' ? b.value : (b.getAttribute('value') || ''); if (a.value !== nv) a.value = nv; }
+            if (tag === 'INPUT') return;
+        }
+        var ac = a.childNodes, bc = Array.prototype.slice.call(b.childNodes);
+        for (i = 0; i < bc.length; i++) { if (i < ac.length) morphNode(ac[i], bc[i]); else a.appendChild(bc[i]); }
+        while (ac.length > bc.length) a.removeChild(ac[ac.length - 1]);
+        if (tag === 'SELECT' && !focused) { var so = b.querySelector('option[selected]'); var want = so ? so.value : (a.options[0] ? a.options[0].value : ''); if (a.value !== want) a.value = want; }
+    }
     function renderSoon() { if (st._rs) return; st._rs = setTimeout(function () { st._rs = null; renderDlg(); }, 0); }
     function renderDlg() {
         var el = document.getElementById('klilPurDlg');
@@ -1949,6 +1969,11 @@
         // 21.12 (יורם): X לסגירה בראש כל חלון של רכש
         var html = '<div class="box klil-pur"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.close()">✕</button>' + inner + '</div>';
         if (el.__html === html) return;
+        var ob = el.querySelector('.box');
+        if (ob && el.__dlg === st.dlg) { // אותו חלון: עדכון במקום
+            var tmp = document.createElement('div'); tmp.innerHTML = html;
+            if (tmp.firstChild) { morphNode(ob, tmp.firstChild); el.__html = html; return; }
+        }
         var oldBox = el.querySelector('.box'), y = oldBox ? oldBox.scrollTop : 0, sameDlg = el.__dlg === st.dlg;
         var ae = document.activeElement, focusId = ae && ae.id, FQ = 'input,select,textarea,button', fi = -1, selS = null, selE = null, wy = window.scrollY;
         if (oldBox && ae && oldBox.contains(ae)) { fi = Array.prototype.indexOf.call(oldBox.querySelectorAll(FQ), ae); try { selS = ae.selectionStart; selE = ae.selectionEnd; } catch (e) {} }
