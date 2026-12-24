@@ -126,10 +126,12 @@
         return _skuIdx;
     }
     function itemOurCode(it) { var c = catById(it.itemId); return normCode(it.cat || (c && c.cat) || ''); }
-    function skuFor(supId, it) { if (!supId) return null; return skuIndex()[Number(supId) + '|' + itemOurCode(it)] || null; }
+    // 24.12 (יורם): ספק שמקבל מק״טים של ספק אחר (ויקי/גואנגיה מקבלת את של אלום גולד). סט אחד של קודים ומשקלים לשניהם
+    function codeSrc(supId) { var s = (st.suppliers || []).filter(function (x) { return Number(x.id) === Number(supId); })[0]; return s && s.item_codes_from ? Number(s.item_codes_from) : Number(supId); }
+    function skuFor(supId, it) { if (!supId) return null; return skuIndex()[codeSrc(supId) + '|' + itemOurCode(it)] || null; }
     // 24.12 (יורם): משקל אלום גולד, בק״ג למטר, מופיע רק בהזמנת רכש לאלום גולד. משקל הכרטיס של קליל לא משתנה, וגם הסכומים והקליטה נשארים עליו
     var ALUG_ID = 12;
-    function isAlug(supId) { return Number(supId) === ALUG_ID; }
+    function isAlug(supId) { return !!supId && codeSrc(supId) === ALUG_ID; }
     function supKgM(supId, it) { if (!isAlug(supId)) return 0; var sk = skuFor(supId, it); return sk ? num(sk.supplier_weight_kg_m) : 0; }
     function supLineKg(supId, it) { return r3(supKgM(supId, it) * num(it.length || 6) * num(it.qty)); }
     // 24.12 (יורם "לפי אלום גולד"): מחיר לק״ג בהזמנה לאלום גולד מחושב לפי המשקל שלהם. לשאר הספקים לפי המשקל שלנו, כמו היום
@@ -976,7 +978,8 @@
         var h = '';
         if (k.error) h += '<div class="warn">' + esc(k.error) + '</div>';
         if (!k.loaded) return h + '<div class="empty">טוען מקטי ספקים…</div>';
-        var allSups = st.suppliers.filter(function (s) { return s.active !== false || k.rows.some(function (r) { return Number(r.supplier_id) === Number(s.id); }); });
+        var allSups = st.suppliers.filter(function (s) { return !s.item_codes_from && (s.active !== false || k.rows.some(function (r) { return Number(r.supplier_id) === Number(s.id); })); });
+        var alsoFor = function (s) { return st.suppliers.filter(function (x) { return Number(x.item_codes_from) === Number(s.id); }).map(function (x) { return x.name; }); };
         var sups = k.sup ? allSups.filter(function (s) { return String(s.id) === String(k.sup); }) : allSups;
         var byKey = {}, rowsByCode = {};
         k.rows.forEach(function (r) {
@@ -1007,7 +1010,7 @@
             '<button class="u-btn" onclick="KlilPurchase.skuReload()">🔄</button></div>';
         var one = !!k.sup;
         h += '<div class="wrap"><table class="sku-mx"><thead><tr><th>תמונה</th><th>מק״ט שלנו</th>' + (one ? '' : '<th>תיאור</th>') +
-            sups.map(function (s) { return '<th>' + esc(s.name) + '</th>'; }).join('') + (one ? '<th>תיאור</th>' : '') + '</tr></thead><tbody>';
+            sups.map(function (s) { var a = alsoFor(s); return '<th>' + esc(s.name) + (a.length ? '<div class="muted" style="font-size:11px;font-weight:normal">גם ' + esc(a.join(', ')) + '</div>' : '') + '</th>'; }).join('') + (one ? '<th>תיאור</th>' : '') + '</tr></thead><tbody>';
         if (!list.length) h += '<tr><td colspan="' + (3 + sups.length) + '" class="empty">אין פרופילים שמתאימים</td></tr>';
         var cell = k.cell;
         list.slice(0, 400).forEach(function (r) {
