@@ -1573,6 +1573,7 @@
                 (po.status !== 'בוטל' ? '<button class="u-btn sm" title="עריכה" onclick="KlilPurchase.editPo(\'' + jsq(po.po_number) + '\')">✏️</button> ' : '') +
                 (open ? '<button class="u-btn sm go" onclick="KlilPurchase.receive(\'' + jsq(po.po_number) + '\')">📥 קליטה</button> ' : '') +
                 (received ? '<button class="u-btn sm' + (po.status === 'התקבל חלקית' ? ' org' : '') + '" onclick="KlilPurchase.gaps(\'' + jsq(po.po_number) + '\')">📋 פערים</button> ' : '') +
+                ((po.status === 'נשלח לספק' || po.status === 'אושר ע"י ספק') && PI_SUP[po.supplier_id] ? '<button class="u-btn sm" title="קליטת PI מהספק והשוואה להזמנה" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾 PI</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
                 // 21.12 (יורם): הזמנה שהתקבלה במלואה לא צריכה קובץ לספק
                 (['התקבל', 'נסגר ידנית', 'בוטל'].indexOf(po.status) >= 0 ? '' : '<button class="u-btn sm" title="קובץ לספק (CSV) במק״טי הספק" onclick="KlilPurchase.exportPo(\'' + jsq(po.po_number) + '\')">⬇️</button>') + '</td></tr>';
@@ -2027,7 +2028,7 @@
         }
         var k = st.dlg.kind;
         if (k === 'po') autoRate();
-        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : k === 'short' ? shortHtml() : shipHtml();
+        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : k === 'short' ? shortHtml() : k === 'pi' ? piHtml() : shipHtml();
         // 21.12 (יורם: "החלון קופץ"): לא לצייר מחדש כשאין שינוי, ולשמור את מקום הגלילה בחלון
         // 21.12 (יורם): X לסגירה בראש כל חלון של רכש
         var html = '<div class="box klil-pur"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.close()">✕</button>' + inner + '</div>';
@@ -2330,6 +2331,141 @@
         }
         renderSoon();
     }
+    // ---------- 24.12 (יורם: "כשהוא שולח לי את ה-PI לאישור, אני צריך לדעת לקלוט את זה במערכת כדי שהיא תעשה את ההשוואה מול ההזמנה... ורק אז אנחנו מאשרים") ----------
+    // קריאת PI של ספק (אקסל), השוואה שורה מול שורה להזמנת הרכש, ותאריך אספקה מהספק. האישור נשמר בשרת (klil_po_pi_approve)
+    var PI_SUP = { 1: 'wacang', 2: 'reine' }; // וואצ'אנג, ריינה. ויקי (11) כשתגיע דוגמה
+    var PI_TERMS = { wacang: { lead: 35, leadText: '4 עד 5 שבועות אחרי מקדמה של 30% ואישור ה-PI', qtyTol: 10 }, reine: { lead: 20, leadText: '20 יום אחרי מקדמה ואישור דוגמאות (ועוד 15 יום בתבנית חדשה)', qtyTol: 5 } };
+    var PI_NORM = function (s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); };
+    var PI_NUM = function (s) { var v = Number(String(s == null ? '' : s).replace(/[, ]/g, '')); return isFinite(v) && String(s).trim() !== '' ? v : null; };
+    var PI_PARSERS = {
+        wacang: { find: function (h) { return h.some(function (c) { return /custome'?s no/.test(PI_NORM(c)); }); },
+            cols: { code: /custome'?s no/, kgm: /weight.*kg ?\/ ?m/, len: /^length/, finish: /surface/, qty: /quantity/, kg: /^weight +\(kg\)|^weight \(kg\)$/, price: /unit price/, amount: /^amount/ }, lenDiv: 1000 },
+        reine: { find: function (h) { return h.some(function (c) { return /factory code/.test(PI_NORM(c)); }) && h.some(function (c) { return /^item no/.test(PI_NORM(c)); }); },
+            cols: { item: /^item no/, code: /factory code/, finish: /^color/, kgm: /^kg ?\/ ?m/, len: /^length/, qty: /order pcs/, kg: /ord+er \(kgs?\)/, price: /usd ?\/ ?kg/, amount: /total amount/ }, lenDiv: 1 }
+    };
+    function piParse(rows, key) {
+        var P = PI_PARSERS[key]; if (!P) return { ok: false, reason: 'עדיין אין קורא ל-PI של הספק הזה' };
+        var hi = -1; for (var x = 0; x < rows.length; x++) if (P.find(rows[x] || [])) { hi = x; break; }
+        if (hi < 0) return { ok: false, reason: 'לא נמצאה בקובץ שורת הכותרות של הספק' };
+        var head = rows[hi].map(PI_NORM), idx = {};
+        Object.keys(P.cols).forEach(function (k) { idx[k] = head.findIndex(function (h) { return P.cols[k].test(h); }); });
+        var miss = Object.keys(idx).filter(function (k) { return idx[k] < 0; });
+        if (miss.length) return { ok: false, reason: 'חסרות בקובץ עמודות: ' + miss.join(', ') };
+        var lines = [], total = null;
+        for (var i = hi + 1; i < rows.length; i++) {
+            var r = rows[i] || [];
+            if (/total/.test(PI_NORM(r.join(' ')).slice(0, 25))) { total = { qty: PI_NUM(r[idx.qty]), kg: PI_NUM(r[idx.kg]), amount: PI_NUM(r[idx.amount]) }; break; }
+            var code = String(r[idx.code] == null ? '' : r[idx.code]).trim(); if (!code) continue;
+            var item = idx.item != null && idx.item >= 0 ? String(r[idx.item] == null ? '' : r[idx.item]).trim() : '';
+            var len = PI_NUM(r[idx.len]);
+            lines.push({ code: normCode(code), length: len != null ? r3(len / P.lenDiv) : null, finish: String(r[idx.finish] == null ? '' : r[idx.finish]).trim(),
+                qty: PI_NUM(r[idx.qty]), kgm: PI_NUM(r[idx.kgm]), kg: PI_NUM(r[idx.kg]), price: PI_NUM(r[idx.price]), amount: PI_NUM(r[idx.amount]),
+                item: item, loose: !!item && normCode(item) !== normCode(code) });
+        }
+        return { ok: true, lines: lines, total: total };
+    }
+    function loadXlsxLib() {
+        if (window.XLSX) return Promise.resolve(window.XLSX);
+        return new Promise(function (res, rej) {
+            var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+            sc.onload = function () { window.XLSX ? res(window.XLSX) : rej(new Error('ספריית אקסל לא נטענה')); };
+            sc.onerror = function () { rej(new Error('ספריית אקסל לא נטענה')); }; document.head.appendChild(sc);
+        });
+    }
+    function piRowsFromFile(file) {
+        var name = String(file.name || '').toLowerCase();
+        if (/\.(xlsx|xls)$/.test(name)) return loadXlsxLib().then(function (X) { return file.arrayBuffer().then(function (buf) {
+            var wb = X.read(buf, { type: 'array' }), out = [];
+            wb.SheetNames.forEach(function (n) { out = out.concat(X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' })); });
+            return out; }); });
+        if (/\.(csv|txt|tsv)$/.test(name)) return file.text().then(function (t) { return t.split(/\r?\n/).map(function (l) { return l.split(/\t/).length > 1 ? l.split('\t') : l.split(','); }); });
+        if (/\.pdf$/.test(name)) return Promise.reject(new Error('קובץ PDF עוד לא נקרא אוטומטית. אפשר לבקש מהספק את ה-PI באקסל.'));
+        return Promise.reject(new Error('סוג קובץ לא מוכר. צריך אקסל (xlsx או xls).'));
+    }
+    function piCompare(po, pi) {
+        var rows = [], used = {};
+        var poLines = (po.items || []).map(function (it, j) { var sk = skuFor(po.supplier_id, it); return { j: j, it: it, code: sk ? normCode(sk.supplier_code) : '', len: num(it.length) || 6 }; });
+        pi.lines.forEach(function (l) {
+            var m = poLines.filter(function (p) { return !used[p.j] && p.code && p.code === l.code && Math.abs(p.len - (l.length || 0)) < 0.001; })[0];
+            if (m) used[m.j] = true;
+            var it = m ? m.it : null, issues = [], warn = [];
+            if (!m) issues.push('לא בהזמנה');
+            if (l.loose) warn.push('בקובץ כתוב ' + l.item);
+            var pr = it ? linePrice(it) : null;
+            if (it && num(it.qty) !== num(l.qty)) issues.push('כמות');
+            if (it && pr && pr.kg && l.price != null && Math.abs(pr.v - l.price) > 0.0005) issues.push('מחיר');
+            if (it && pr && !pr.kg) warn.push('מחיר בהזמנה למוט, ב-PI לק״ג');
+            var c = it ? catById(it.itemId) : null, ourKgm = c && c.weight ? r3(c.weight / 6) : null;
+            if (ourKgm && l.kgm && Math.abs(ourKgm - l.kgm) / ourKgm > 0.01) warn.push('משקל למטר');
+            var piRaw = /^(mf|mill ?finish)$/i.test(l.finish), ourRaw = it ? isRawColor(it.color) : null;
+            if (it && ourRaw !== null) {
+                if (ourRaw !== piRaw && !/passivation/i.test(l.finish)) issues.push('גימור');
+                else if (!ourRaw) { var sc = supColorFor(po, it); if (sc && PI_NORM(l.finish).indexOf(PI_NORM(sc)) < 0) issues.push('קוד צבע'); else if (!sc) warn.push('אין קוד צבע של הספק באסקור'); }
+            }
+            rows.push({ l: l, it: it, ourKgm: ourKgm, pr: pr, issues: issues, warn: warn });
+        });
+        poLines.forEach(function (p) { if (!used[p.j]) rows.push({ l: null, it: p.it, code: p.code || itemOurCode(p.it), issues: ['חסר ב-PI'], warn: [] }); });
+        return rows;
+    }
+    function piHtml() {
+        var d = st.dlg, po = poByNumber(d.no), b = st.busy ? ' disabled' : '';
+        var h = '<h3>PI מהספק · ' + esc(d.no) + (po ? ' · ' + esc(po.supplier_name || '') : '') + '</h3>';
+        if (!po) return h + '<div class="warn">ההזמנה לא נמצאה.</div>';
+        var key = PI_SUP[po.supplier_id], terms = PI_TERMS[key] || {};
+        if (!key) return h + '<div class="warn">עדיין אין קורא ל-PI של הספק הזה.</div><div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
+        h += '<div class="u-bar" style="margin-bottom:6px"><label>קובץ ה-PI (אקסל): <input type="file" accept=".xlsx,.xls,.csv,.txt" onchange="KlilPurchase.piFile(this)"' + b + '></label>' + (d.file ? ' <span class="muted">' + esc(d.file) + '</span>' : '') + '</div>';
+        if (d.loading) return h + '<div class="muted">קורא את הקובץ…</div>';
+        if (d.err) h += '<div class="warn">' + esc(d.err) + '</div>';
+        if (d.pi) {
+            var rows = piCompare(po, d.pi), bad = rows.filter(function (r) { return r.issues.length; }).length;
+            h += '<div class="wrap"><table><thead><tr><th>מק״ט ספק</th><th>אורך</th><th>כמות: הזמנה / PI</th><th>מחיר לק״ג: הזמנה / PI</th><th>ק״ג למטר: אסקור / PI</th><th>גימור: הזמנה / PI</th><th>בדיקה</th></tr></thead><tbody>' +
+                rows.map(function (r) {
+                    var l = r.l || {}, it = r.it, red = r.issues.length, st2 = red ? ' style="background:#fef2f2"' : r.warn.length ? ' style="background:#fffbeb"' : '';
+                    var mark = function (k) { return r.issues.indexOf(k) >= 0 ? ' style="color:#b91c1c;font-weight:bold"' : ''; };
+                    return '<tr' + st2 + '><td>' + esc(l.code || r.code || '') + '</td><td class="num">' + fmt(l.length != null ? l.length : (it && it.length) || 6, 1) + '</td>' +
+                        '<td class="num"' + mark('כמות') + '>' + (it ? fmt(it.qty, 0) : '—') + ' / ' + (r.l ? fmt(l.qty, 0) : '—') + '</td>' +
+                        '<td class="num"' + mark('מחיר') + '>' + (r.pr ? fmt(r.pr.v, 3) + (r.pr.kg ? '' : ' למוט') : '—') + ' / ' + (l.price != null ? fmt(l.price, 3) : '—') + '</td>' +
+                        '<td class="num">' + (r.ourKgm ? fmt(r.ourKgm, 3) : '—') + ' / ' + (l.kgm != null ? fmt(l.kgm, 3) : '—') + '</td>' +
+                        '<td' + mark('גימור') + mark('קוד צבע') + '>' + (it ? esc(it.color || 'ללא ציפוי') + (supColorFor(po, it) ? ' (' + esc(supColorFor(po, it)) + ')' : '') : '—') + ' / ' + esc(l.finish || '—') + '</td>' +
+                        '<td>' + (red ? '<b style="color:#b91c1c">' + esc(r.issues.join(', ')) + '</b>' : '✓') + (r.warn.length ? '<div class="muted" style="font-size:12px">' + esc(r.warn.join(' · ')) + '</div>' : '') + '</td></tr>';
+                }).join('') + '</tbody></table></div>';
+            var t = d.pi.total || {};
+            h += '<div class="muted" style="margin-top:6px">סה״כ ב-PI: ' + fmt(t.qty, 0) + ' מוטות · ' + fmt(t.kg, 1) + ' ק״ג · ' + money(t.amount, po.currency) + (po.total_amount != null ? ' · בהזמנה: ' + money(po.total_amount, po.currency) : '') +
+                (terms.qtyTol ? ' · הספק מתיר סטייה של ' + terms.qtyTol + '% בכמות' : '') + '</div>';
+            h += bad ? '<div class="warn" style="margin-top:6px">' + bad + ' שורות לא תואמות (באדום).</div>' : '<div style="margin-top:6px;color:#15803d;font-weight:bold">כל השורות תואמות.</div>';
+            // תאריך אספקה מהספק: חובה לאישור, נשמר בנפרד מהתאריך שביקשנו
+            h += '<div class="u-bar" style="margin-top:10px;flex-wrap:wrap"><label><b>תאריך אספקה מהספק</b> <span class="req-star">* חובה</span> <input type="date" value="' + esc(d.supDate || '') + '" onchange="KlilPurchase.piSet(\'supDate\', this.value)"></label>' +
+                '<label>תאריך מקדמה <input type="date" value="' + esc(d.depDate || '') + '" onchange="KlilPurchase.piSet(\'depDate\', this.value)"></label>' +
+                '<label>ימי אספקה אחרי מקדמה <input type="number" min="0" step="1" style="width:70px" value="' + esc(d.lead) + '" onchange="KlilPurchase.piSet(\'lead\', this.value)"></label>' +
+                '<button class="u-btn" onclick="KlilPurchase.piCalc()"' + (d.depDate ? '' : ' disabled') + '>חשב מהמקדמה</button>' +
+                '<span class="muted">' + esc(terms.leadText || '') + (po.expected_date ? ' · ביקשנו: ' + esc(dShort(po.expected_date)) : '') + '</span></div>';
+            if (bad) h += '<label style="display:block;margin-top:6px"><input type="checkbox"' + (d.okDiff ? ' checked' : '') + ' onchange="KlilPurchase.piSet(\'okDiff\', this.checked)"> אני מאשר את ה-PI למרות השורות שלא תואמות</label>';
+            var can = !!d.supDate && (!bad || d.okDiff);
+            h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.piApprove()"' + b + (can ? '' : ' disabled') + '>✅ אשר PI: ההזמנה עוברת ל"אושר ע״י ספק"</button>' +
+                '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור</button>' + (can ? '' : '<span class="muted">' + (!d.supDate ? 'צריך תאריך אספקה מהספק' : 'צריך לסמן אישור למרות ההבדלים') + '</span>') + '</div>';
+        } else h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
+        return h;
+    }
+    function openPi(no) { var po = poByNumber(no); var key = po && PI_SUP[po.supplier_id]; st.dlg = { kind: 'pi', no: no, pi: null, file: '', supDate: '', depDate: '', lead: key && PI_TERMS[key] ? PI_TERMS[key].lead : '' }; renderDlg(); }
+    function piFile(inp) {
+        var d = st.dlg, f = inp && inp.files && inp.files[0]; if (!d || d.kind !== 'pi' || !f) return;
+        var po = poByNumber(d.no); d.file = f.name; d.loading = true; d.err = ''; d.pi = null; renderDlg();
+        piRowsFromFile(f).then(function (rows) { var r = piParse(rows, PI_SUP[po.supplier_id]); if (!r.ok) throw new Error(r.reason); if (!r.lines.length) throw new Error('אין בקובץ שורות פרופילים (אולי זה PI על תבניות או הובלה). צריך את ה-PI של הפרופילים.'); d.pi = r; })
+            .catch(function (e) { d.err = String(e && e.message || e); }).then(function () { d.loading = false; if (st.dlg === d) renderDlg(); });
+    }
+    async function piApprove() {
+        var d = st.dlg; if (!d || d.kind !== 'pi' || !d.pi || !d.supDate || st.busy) return;
+        var po = poByNumber(d.no), rows = piCompare(po, d.pi), bad = rows.filter(function (r) { return r.issues.length; }).length;
+        if (bad && !d.okDiff) return;
+        // פרטי בנק מה-PI לא נשמרים: רק השורות שנקראו, הסכומים, התאריכים ושם הקובץ
+        var pi = { file: d.file, lines: d.pi.lines.map(function (l) { return { code: l.code, length: l.length, finish: l.finish, qty: l.qty, kgm: l.kgm, kg: l.kg, price: l.price, amount: l.amount, item: l.item || undefined }; }),
+                   total: d.pi.total, diffs: bad, accepted_with_diffs: !!(bad && d.okDiff), deposit_date: d.depDate || null, lead_days: num(d.lead) || null };
+        st.busy = true; renderDlg();
+        var r = await rpc('klil_po_pi_approve', { p_token: token(), p_po: d.no, p_pi: pi, p_supplier_date: d.supDate });
+        st.busy = false;
+        if (!r || !r.ok) { d.err = 'האישור לא נשמר: ' + ((r && (r.detail || r.reason)) || 'שגיאה'); renderDlg(); return; }
+        toast(d.no + ': ה-PI אושר, ההזמנה ב"אושר ע״י ספק".', 'success'); st.dlg = null; renderDlg(); refresh();
+    }
     window.KlilPurchase = {
         colorSetCardHtml: colorSetCardHtml, setColorSet: setColorSet, loadSupColors: loadSupColors,
         // 23.12 (יורם): הסוכן. קריאה בלבד, ופתיחת טיוטה חדשה של הזמנת רכש. שום דבר לא נשמר עד שהמנהל שומר.
@@ -2376,6 +2512,9 @@
         supplier: openSupplier, saveSupplier: saveSupplier,
         newPo: function (orderNo) { openPo(null, orderNo || null); }, incomingFor: incomingFor,
         shortPo: function (no) { openShort(no); },
+        pi: openPi, piFile: piFile, piApprove: piApprove, _piParse: piParse, _piCompare: piCompare,
+        piSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'pi') { d[k] = v; renderDlg(); } },
+        piCalc: function () { var d = st.dlg; if (!d || d.kind !== 'pi' || !d.depDate) return; var t = new Date(d.depDate + 'T12:00:00'); t.setDate(t.getDate() + (num(d.lead) || 0)); d.supDate = t.toISOString().slice(0, 10); renderDlg(); },
         shortSet: function (n, v) { var d = st.dlg, l = d && d.kind === 'short' && d.lines[n]; if (l) { if (v === 'stock' && !l.stock) return; l.sup = String(v || ''); if (l.stock && l.sup !== 'stock' && !(l.buy > 0)) l.buy = l.need; d.touched = true; renderDlg(); } },
         shortQty: function (n, v) { var d = st.dlg; if (d && d.kind === 'short' && d.lines[n]) { d.lines[n].buy = Math.max(0, num(v)); renderDlg(); } },
         shortAll: function (v) { var d = st.dlg; if (!d || d.kind !== 'short' || !v) return; d.lines.forEach(function (l) { if (l.sup !== 'stock' && l.need > 0 && l.buy > 0 && l.sups.some(function (s) { return String(s.id) === String(v); })) l.sup = String(v); }); d.touched = true; renderDlg(); },
