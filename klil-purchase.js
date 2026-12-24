@@ -1977,14 +1977,19 @@
         var html = '<div class="box klil-pur"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.close()">✕</button>' + inner + '</div>';
         if (el.__html === html) return;
         var ob = el.querySelector('.box');
+        // 24.12 (יורם: "עולה כמה מילימטרים וחוזר"): klil-logo-all.js מוסיף את לוגו קליל בראש החלון. כל ציור מחדש מחק אותו,
+        // החלון עלה בגובה הלוגו, ואחרי 120ms הלוגו חזר והחלון ירד. עכשיו הלוגו נשאר במקום באותו רגע, בלי פריים בלעדיו
+        var badge = ob ? ob.querySelector(':scope > .klil-logo-badge') : null;
+        if (badge) badge.remove();
+        var keepBadge = function () { var nb2 = el.querySelector('.box'); if (badge && nb2 && !nb2.querySelector(':scope > .klil-logo-badge')) nb2.insertBefore(badge, nb2.firstChild); };
         if (ob && el.__dlg === st.dlg) { // אותו חלון: עדכון במקום
             var tmp = document.createElement('div'); tmp.innerHTML = html;
-            if (tmp.firstChild) { morphNode(ob, tmp.firstChild); el.__html = html; return; }
+            if (tmp.firstChild) { morphNode(ob, tmp.firstChild); el.__html = html; keepBadge(); return; }
         }
         var oldBox = el.querySelector('.box'), y = oldBox ? oldBox.scrollTop : 0, sameDlg = el.__dlg === st.dlg;
         var ae = document.activeElement, focusId = ae && ae.id, FQ = 'input,select,textarea,button', fi = -1, selS = null, selE = null, wy = window.scrollY;
         if (oldBox && ae && oldBox.contains(ae)) { fi = Array.prototype.indexOf.call(oldBox.querySelectorAll(FQ), ae); try { selS = ae.selectionStart; selE = ae.selectionEnd; } catch (e) {} }
-        el.innerHTML = html; el.__html = html; el.__dlg = st.dlg;
+        el.innerHTML = html; el.__html = html; el.__dlg = st.dlg; keepBadge();
         var nb = el.querySelector('.box'); if (nb && sameDlg) nb.scrollTop = y;
         var f = focusId ? document.getElementById(focusId) : null;
         if (!f && sameDlg && fi >= 0 && nb) f = nb.querySelectorAll(FQ)[fi] || null;
@@ -2056,6 +2061,8 @@
         // 23.12 (יורם): צבע אחד לכל השורות, כמו בהזמנות. אפשר לשנות שורה בודדת מאותה רשימה
         if (!locked && !d.sea) h += '<div class="u-bar" style="margin:6px 0"><b>צבע לכל השורות:</b> ' + poColorSelect(d.allColor || '', 'KlilPurchase.allColor(this.value)', '', 'ללא ציפוי') +
             ' <span class="muted">חל על כל השורות ועל שורות שיתווספו</span></div>';
+        if (!locked && p.items.length) h += '<div class="u-bar" style="margin:6px 0"><b>מחיר לק״ג לכל השורות</b> (' + esc(curSign(p.currency)) + '): <input id="klilPoKgAll" type="number" min="0" step="0.001" style="width:90px" value="' + esc(d.kgAll == null ? '' : d.kgAll) + '"> <button class="u-btn" onclick="KlilPurchase.priceAll()">החל על כל השורות</button></div>';
+        if (!locked && !d.sea && p.items.length > 1) h += '<div class="muted" style="margin:0 0 6px">מחיר ויחידה שנכתבים בשורה הראשונה עוברים לשאר השורות, חוץ משורה שבה שינית מחיר ביד.</div>';
         // פריטים
         h += '<div class="wrap"><table class="klil-po-lines" style="table-layout:fixed;width:100%"><colgroup><col><col style="width:96px"><col style="width:86px"><col style="width:190px"><col style="width:190px"><col style="width:100px"><col style="width:44px"></colgroup><thead><tr><th>פרופיל</th><th>כמות</th><th>אורך</th><th>ציפוי</th><th>מחיר (' + esc(p.currency) + ') <span class="req-star">* חובה</span></th><th>ק״ג (תיאורטי)</th><th></th></tr></thead><tbody>';
         if (!p.items.length) h += '<tr><td colspan="7" class="empty">עוד אין פריטים. מוסיפים מהקטלוג למטה.</td></tr>';
@@ -2095,7 +2102,6 @@
         var sp = splitPlan(p);
         if (!locked && !c.priced && p.items.length && num(p.total_amount) > 0) h += sp.err ? '<div class="warn">' + esc(sp.err) + '</div>' :
             '<div class="muted" style="margin:6px 0">סכום ההזמנה יתחלק בין השורות לפי משקל: ' + esc(money(sp.perKg, p.currency)) + ' לק״ג, לכל שורה שאין לה מחיר. החלוקה נרשמת כשפותחים או שומרים.</div>';
-        if (!locked && p.items.length) h += '<div class="u-bar" style="margin:8px 0">מחיר לק״ג לכל השורות (' + esc(curSign(p.currency)) + '): <input id="klilPoKgAll" type="number" min="0" step="0.001" style="width:90px" value="' + esc(d.kgAll == null ? '' : d.kgAll) + '"> <button class="u-btn" onclick="KlilPurchase.priceAll()">החל על כל השורות</button></div>';
         if (p.po_type === 'local' && c.priced) {
             var vat = r2(c.total * 0.18);
             h += '<div class="po-tots">' +
@@ -2349,6 +2355,16 @@
             if (d.sea && k !== 'price' && k !== 'ptype') return;
             var it = d.p.items[i]; if (!it) return;
             it[k] = (k === 'color' || k === 'ptype' || k === 'supplier_color') ? v : (v === '' ? '' : num(v));
+            // 24.12 (יורם: "אם אני מכניס בשורה למעלה... זה צריך לרשום בכולם"): מחיר ויחידה מהשורה הראשונה עוברים לשורות שלא שונו ביד
+            if ((k === 'price' || k === 'ptype') && !d.sea) {
+                var mark = function (x, f) { try { Object.defineProperty(x, f, { value: true, enumerable: false, configurable: true, writable: true }); } catch (e) {} };
+                if (i === 0) d.p.items.forEach(function (x, j) {
+                    if (j === 0 || x.__hand) return;
+                    if (!x.__follow && x.price !== '' && x.price != null) return; // מחיר שכבר היה (טיוטה שמורה) לא נדרס
+                    x.price = it.price; x.ptype = it.ptype; mark(x, '__follow');
+                });
+                else { mark(it, '__hand'); if (it.__follow) it.__follow = false; }
+            }
             if (k === 'color') { delete it.supplier_color; it.coat = v ? 'c' : ''; }   // צבע חדש: הקוד אצל הספק נקבע מחדש מהטבלה
             renderSoon();
         },
