@@ -1803,7 +1803,7 @@
                 (open ? '<button class="u-btn sm go" onclick="KlilPurchase.receive(\'' + jsq(po.po_number) + '\')">📥 קליטה</button> ' : '') +
                 (received ? '<button class="u-btn sm' + (po.status === 'התקבל חלקית' ? ' org' : '') + '" onclick="KlilPurchase.gaps(\'' + jsq(po.po_number) + '\')">📋 פערים</button> ' : '') +
                 ((po.status === 'טיוטה' || po.status === 'נשלח לספק' || po.status === 'אושר ע"י ספק') ? '<button class="u-btn sm go" title="' + (po.status === 'אושר ע"י ספק' ? 'שליחת ה-PI החתום לספק במייל' : 'שליחה לספק במייל') + '" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧 שלח לספק</button> ' : '') +
-                ((po.status === 'נשלח לספק' || po.status === 'אושר ע"י ספק') && PI_SUP[po.supplier_id] ? '<button class="u-btn sm" title="קליטת PI מהספק והשוואה להזמנה" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾 PI</button> ' : '') +
+                ((po.status === 'טיוטה' || po.status === 'נשלח לספק' || po.status === 'אושר ע"י ספק') && PI_SUP[po.supplier_id] ? '<button class="u-btn sm" title="קליטת PI מהספק והשוואה להזמנה" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾 PI</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
                 // 21.12 (יורם): הזמנה שהתקבלה במלואה לא צריכה קובץ לספק
                 (PO_CSV_BTN && ['התקבל', 'נסגר ידנית', 'בוטל'].indexOf(po.status) < 0 ? '<button class="u-btn sm" title="קובץ לספק (CSV) במק״טי הספק" onclick="KlilPurchase.exportPo(\'' + jsq(po.po_number) + '\')">⬇️</button>' : '') + '</td></tr>';
@@ -2709,6 +2709,8 @@
         if (!po) return h + '<div class="warn">ההזמנה לא נמצאה.</div>';
         var key = PI_SUP[po.supplier_id], terms = PI_TERMS[key] || {};
         if (!key) return h + '<div class="warn">עדיין אין קורא ל-PI של הספק הזה.</div><div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
+        if (po.status === 'טיוטה') h += '<div class="muted" style="margin-bottom:6px">ההזמנה בטיוטה. כשתטען PI שמתאים לה, היא תעבור לבד ל"נשלח לספק".</div>';
+        if (d.moved) h += '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">ההזמנה עברה ל"נשלח לספק" לפי ה-PI.</div>';
         h += '<div class="u-bar" style="margin-bottom:6px"><label>קובץ ה-PI (אקסל): <input type="file" accept=".xlsx,.xls,.csv,.txt" onclick="this.value=\'\'" onchange="KlilPurchase.piFile(this)"' + b + '></label>' + (d.file ? ' <span class="muted">' + esc(d.file) + '</span>' : '') + '</div>';
         if (d.loading) return h + '<div class="muted">קורא את הקובץ…</div>';
         if (d.err) h += '<div class="warn">' + esc(d.err) + '</div>';
@@ -2756,8 +2758,21 @@
     function piFile(inp) {
         var d = st.dlg, f = inp && inp.files && inp.files[0]; if (!d || d.kind !== 'pi' || !f) return;
         var po = poByNumber(d.no); d.file = f.name; d.loading = true; d.err = ''; d.pi = null; renderDlg();
-        piRowsFromFile(f).then(function (rows) { var r = piParse(rows, PI_SUP[po.supplier_id]); if (!r.ok) throw new Error(r.reason); if (!r.lines.length) throw new Error('אין בקובץ שורות פרופילים (אולי זה PI על תבניות או הובלה). צריך את ה-PI של הפרופילים.'); d.pi = r; })
+        piRowsFromFile(f).then(function (rows) { var r = piParse(rows, PI_SUP[po.supplier_id]); if (!r.ok) throw new Error(r.reason); if (!r.lines.length) throw new Error('אין בקובץ שורות פרופילים (אולי זה PI על תבניות או הובלה). צריך את ה-PI של הפרופילים.');
+                if (poByNumber(d.no).status === 'טיוטה') return piFromDraft(d, r); d.pi = r; })
             .catch(function (e) { d.err = String(e && e.message || e); }).then(function () { d.loading = false; if (st.dlg === d) renderDlg(); });
+    }
+    // 24.12 (יורם: "ה-PI צריך לשנות לי את זה לנשלח לספק ברגע שאני משתמש ב-PI"): PI שנטען להזמנה בטיוטה מעביר אותה ל"נשלח לספק" לבד.
+    // רק PI שיש בו לפחות שורה אחת של ההזמנה הזו, ורק אחרי אותן בדיקות של שליחה לספק. פתיחת החלון לבד לא משנה כלום
+    async function piFromDraft(d, r) {
+        var po = poByNumber(d.no);
+        var hit = piCompare(po, r).filter(function (x) { return x.l && x.it; }).length; // שורה ב-PI שנמצאה בהזמנה
+        if (!hit) throw new Error('אף שורה ב-PI לא מתאימה ל-' + d.no + '. ההזמנה נשארת בטיוטה.');
+        var pr = sendProblems(po);
+        if (pr.length) throw new Error(d.no + ' נשארת בטיוטה. לפני שה-PI נקלט צריך להשלים: ' + pr.join('; '));
+        var res = await rpc('klil_po_set_status_note', { p_token: token(), p_po: d.no, p_status: 'נשלח לספק', p_note: 'לפי PI מהספק' + (r.piNo ? ' ' + r.piNo : '') + (d.file ? ' (' + d.file + ')' : '') });
+        if (!res || !res.ok) throw new Error('ההזמנה לא עברה ל"נשלח לספק": ' + ((res && (res.detail || res.reason)) || 'שגיאה') + '. ההזמנה נשארת בטיוטה.');
+        po.status = 'נשלח לספק'; d.pi = r; d.moved = true; toast(d.no + ': עברה ל"נשלח לספק" לפי ה-PI', 'success'); refresh();
     }
     async function piApprove() {
         var d = st.dlg; if (!d || d.kind !== 'pi' || !d.pi || !d.supDate || st.busy) return;
