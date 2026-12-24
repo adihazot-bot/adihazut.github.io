@@ -764,7 +764,7 @@
         st.busy = false;
         if (!r || !r.ok) { toast('הקליטה לא נשמרה: ' + reasonText(r), 'error'); renderDlg(); return; }
         st.dlg = null; renderDlg();
-        toast(d.no + ': ' + stName(r.status) + '. הסחורה נכנסה למלאי' + (poByNumber(d.no) && poByNumber(d.no).customer_order_number ? ' ונשמרה להזמנה ' + poByNumber(d.no).customer_order_number : '') + (r.paint_dispatch ? '. נרשמה תעודת מצבעה ' + r.paint_dispatch + ' (סופק ישירות למצבעה)' : '') + '.', 'success');
+        toast(d.no + ': ' + r.status + '. הסחורה נכנסה למלאי' + (poByNumber(d.no) && poByNumber(d.no).customer_order_number ? ' ונשמרה להזמנה ' + poByNumber(d.no).customer_order_number : '') + (r.paint_dispatch ? '. נרשמה תעודת מצבעה ' + r.paint_dispatch + ' (סופק ישירות למצבעה)' : '') + '.', 'success');
         await refresh();
         if (st.ord.no) loadOrder(st.ord.no);
     }
@@ -1058,7 +1058,7 @@
     function gapsHtml() {
         var d = st.dlg, po = poByNumber(d.no) || {}, info = d.info || {};
         var status = info.status || po.status;
-        var h = '<h3>📋 דוח פערים: ' + esc(d.no) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(po.supplier_name || '') + ' · ' + badge(stName(status)) + '</div>';
+        var h = '<h3>📋 דוח פערים: ' + esc(d.no) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(po.supplier_name || '') + ' · ' + badge(status) + '</div>';
         if (d.loading) return h + '<div class="muted">טוען…</div>';
         if (d.err) return h + '<div class="warn">' + esc(d.err) + '</div>' + closeBtn();
         var shortN = 0, overN = 0;
@@ -1720,11 +1720,9 @@
         var ok = (po.status_history || []).filter(function (x) { return x && x.status === 'אושר ע"י ספק'; }).map(function (x) { return x.at; }).sort().pop();
         return !ok || String(last.at) > String(ok) ? { at: last.at, to: last.to || '' } : null;
     }
-    // 24.12 (יורם "כן" ל"לשנות ל'נקלט'?"): שם מוצג בלבד. בשרת נשאר "התקבל" / "התקבל חלקית", כך שקליטה, שריונים ומסננים לא משתנים
-    function stName(s) { return s === 'התקבל' ? 'נקלט' : s === 'התקבל חלקית' ? 'נקלט חלקית' : s; }
-    function poShown(po) { return poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : stName(po.status); }
+    function poShown(po) { return poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : po.status; }
     function badge(s) {
-        var cls = { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נקלט חלקית': 'b-part', 'נקלט': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
+        var cls = { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
         return '<span class="badge ' + cls + '">' + esc(s || '') + '</span>';
     }
     function originLabel(o) { return o === 'abroad' ? 'חו"ל' : 'מקומי'; }
@@ -2811,7 +2809,7 @@
             return rep;
         },
         __init: true,
-        refresh: refresh, loadAvail: loadAvail, reservedFor: reservedFor, _poShown: poShown,
+        refresh: refresh, loadAvail: loadAvail, reservedFor: reservedFor,
         view: function (v) { if (st.view === 'incoming' && v !== 'incoming' && window.KlilColFilter) window.KlilColFilter.reset('incoming'); st.view = v; renderTab(); if (v === 'stock') loadAvail(); if (v === 'sku' || !st.sku.loaded) loadSku(); },
         search: function (v) {
             st.q = v; renderTab();

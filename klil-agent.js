@@ -119,7 +119,7 @@
             var q = lc(a.query).trim(), lim = Math.min(Number(a.limit) || 20, 50);
             var hits = KP._agentPos().filter(function (p) { return !q || lc((p.po_number || '') + ' ' + (sups[p.supplier_id] || '') + ' ' + (p.customer_order_number || '')).indexOf(q) !== -1; }).reverse();
             return { count: hits.length, suppliers: KP._agentSuppliers(), pos: hits.slice(0, lim).map(function (p) {
-                return { po_number: p.po_number, supplier: sups[p.supplier_id] || '', type: p.po_type, status: KP._poShown ? KP._poShown(p) : p.status, for_order: p.customer_order_number || '', expected: p.expected_date || '', lines: (p.items || []).length };
+                return { po_number: p.po_number, supplier: sups[p.supplier_id] || '', type: p.po_type, status: p.status, for_order: p.customer_order_number || '', expected: p.expected_date || '', lines: (p.items || []).length };
             }) };
         },
         get_po: async function (a) {
@@ -129,7 +129,7 @@
             var p = KP._agentPos().filter(function (x) { return String(x.po_number || '').toUpperCase() === n; })[0];
             if (!p) return { error: 'הזמנת הרכש לא נמצאה: ' + n };
             var sup = KP._agentSuppliers().filter(function (s) { return Number(s.id) === Number(p.supplier_id); })[0];
-            return { po_number: p.po_number, supplier: sup ? sup.name : '', type: p.po_type, currency: p.currency, status: KP._poShown ? KP._poShown(p) : p.status, for_order: p.customer_order_number || '',
+            return { po_number: p.po_number, supplier: sup ? sup.name : '', type: p.po_type, currency: p.currency, status: p.status, for_order: p.customer_order_number || '',
                      expected: p.expected_date || '', at_sea: (p.sea_items || []).length > 0, received_lines: (p.received_items || []).length,
                      lines: (p.items || []).map(function (it) { return { code: it.cat || '', desc: it.desc || '', qty: it.qty, length: it.length, color: it.color || '' }; }) };
         },
