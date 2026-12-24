@@ -11956,7 +11956,7 @@ function renderAdminOrdersRepository() {
                 const stMeta = getStageMeta(o.status);
                 return `
                     <span style="display:inline-flex; align-items:center; gap:4px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:3px 8px; font-size:0.82rem; font-weight:bold; color:#002060;">
-                        <span onclick="event.stopPropagation(); viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}');" title="לחץ לצפייה בטופס הזמנה #${escapeXml(o.orderNumber)}" style="cursor:pointer;">🖨️ #${escapeXml(o.orderNumber)} (${klilStageLabelWithDate(o)})</span>
+                        <span onclick="event.stopPropagation(); viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}');" title="לחץ לצפייה בטופס הזמנה #${escapeXml(o.orderNumber)}" style="cursor:pointer;">🖨️ #${escapeXml(o.orderNumber)} (${klilStageLabelWithDate(o)})</span>${window.KlilDivisions && window.KlilDivisions.badgeHtml ? window.KlilDivisions.badgeHtml(o.items, true) : ''}
                         <span onclick="event.stopPropagation(); openPriorityOrderQrModal('${escapeXml(o.orderNumber)}');" title="לחץ לסריקת QR הזמנה #${escapeXml(o.orderNumber)} ל-Priority" style="background:#eef2ff; color:#4f46e5; padding:1px 6px; border-radius:4px; cursor:pointer; border:1px solid #c7d2fe;">📱 QR</span>
                     </span>
                 `;
