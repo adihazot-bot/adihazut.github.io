@@ -291,6 +291,54 @@
     }
 
     // ---------- הזמנת רכש ----------
+    // 24.12 (יורם: "זה נתון שהוא צריך לבוא אוטומטית"): שער יציג של בנק ישראל להזמנת רכש חדשה בדולר או ביורו.
+    // רק לטיוטה חדשה ורק כשהשדה ריק; שער שנשמר בהזמנה לא משתנה. אם לא נמשך, כתוב ליד השדה ומקלידים ידנית
+    var BOI_URL = 'https://edge.boi.org.il/FusionEdgeServer/sdmx/v2/data/dataflow/BOI.STATISTICS/EXR/1.0/RER_USD_ILS,RER_EUR_ILS?lastNObservations=1&format=csv';
+    function boiParse(csv) {
+        var rows = String(csv || '').trim().split(/\r?\n/).map(function (l) { return l.split(',').map(function (c) { return c.replace(/^"|"$/g, '').trim(); }); });
+        var head = (rows.shift() || []).map(function (h) { return h.toUpperCase(); }), out = {};
+        var iT = head.indexOf('TIME_PERIOD'), iV = head.indexOf('OBS_VALUE');
+        rows.forEach(function (r) {
+            var key = r.join(' ').match(/RER_(USD|EUR)_ILS/); if (!key) return;
+            var date = iT >= 0 ? r[iT] : (r.filter(function (c) { return /^\d{4}-\d{2}-\d{2}$/.test(c); })[0] || '');
+            var v = Number(iV >= 0 ? r[iV] : NaN);
+            if (isFinite(v) && v > 0 && /^\d{4}-\d{2}-\d{2}/.test(date)) out[key[1]] = { v: v, date: date.slice(0, 10) };
+        });
+        return out;
+    }
+    function loadBoi() {
+        if (st.boi && (st.boi.loading || (st.boi.rates && Date.now() - st.boi.at < 30 * 60000))) return;
+        if (typeof fetch !== 'function') { st.boi = { loading: false, rates: null, at: Date.now(), err: 'no fetch' }; return; }
+        st.boi = { loading: true, rates: st.boi && st.boi.rates, at: 0, err: '' };
+        fetch(BOI_URL, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) {
+            var rates = boiParse(t);
+            if (!rates.USD && !rates.EUR) throw new Error('אין שער בתשובה');
+            st.boi = { loading: false, rates: rates, at: Date.now(), err: '' };
+        }).catch(function (e) {
+            st.boi = { loading: false, rates: null, at: Date.now(), err: String(e && e.message || e) };
+        }).then(function () { if (st.dlg && st.dlg.kind === 'po' && autoRate()) renderDlg(); else if (st.dlg && st.dlg.kind === 'po') renderDlg(); });
+    }
+    function autoRate() { // ממלא שער יציג בטיוטה חדשה כשהשדה ריק או מולא קודם אוטומטית; מחזיר true אם שינה
+        var d = st.dlg; if (!d || d.kind !== 'po' || d.locked || d.p.id || d.rateTouched) return false;
+        var cur = d.p.currency; if (cur !== 'USD' && cur !== 'EUR') return false;
+        var auto = d.rateAuto && d.rateAuto.cur === cur && num(d.p.exchange_rate) === d.rateAuto.v;
+        if (d.p.exchange_rate !== '' && d.p.exchange_rate != null && !d.rateAuto) return false;
+        if (auto) return false;
+        var r = st.boi && st.boi.rates && st.boi.rates[cur];
+        if (!r) { if (!st.boi || (!st.boi.loading && !st.boi.err)) loadBoi(); if (d.rateAuto) { d.p.exchange_rate = ''; d.rateAuto = null; return true; } return false; }
+        d.p.exchange_rate = r.v; d.rateAuto = { cur: cur, v: r.v, date: r.date };
+        return true;
+    }
+    function rateHint(p, d) {
+        if (p.currency !== 'USD' && p.currency !== 'EUR') return '';
+        if (d.rateAuto && d.rateAuto.cur === p.currency && num(p.exchange_rate) === d.rateAuto.v) {
+            var dt = d.rateAuto.date.split('-'); return '<div class="muted" style="font-size:12px">שער יציג בנק ישראל ' + esc(dt[2] + '.' + dt[1] + '.' + dt[0]) + '</div>';
+        }
+        if (d.p.id || d.locked || d.rateTouched) return '';
+        if (st.boi && st.boi.loading) return '<div class="muted" style="font-size:12px">מושך שער יציג מבנק ישראל…</div>';
+        if (st.boi && st.boi.err) return '<div class="warn" style="font-size:12px;padding:2px 6px">לא נמשך שער יציג מבנק ישראל. יש להקליד את השער.</div>';
+        return '';
+    }
     function blankPo() {
         var s = st.suppliers.filter(function (x) { return x.active !== false; })[0] || {};
         return { id: null, supplier_id: s.id || '', po_type: s.origin || 'local', currency: s.currency || 'ILS', exchange_rate: '',
@@ -1971,6 +2019,7 @@
             document.body.appendChild(el);
         }
         var k = st.dlg.kind;
+        if (k === 'po') autoRate();
         var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : k === 'short' ? shortHtml() : shipHtml();
         // 21.12 (יורם: "החלון קופץ"): לא לצייר מחדש כשאין שינוי, ולשמור את מקום הגלילה בחלון
         // 21.12 (יורם): X לסגירה בראש כל חלון של רכש
@@ -2041,7 +2090,7 @@
                 sups.map(function (s) { return '<option value="' + Number(s.id) + '"' + (Number(s.id) === Number(p.supplier_id) ? ' selected' : '') + '>' + esc(s.name) + ' (' + originLabel(s.origin) + ')</option>'; }).join('') + '</select>') +
             field('סוג', '<select onchange="KlilPurchase.set(\'p.po_type\', this.value)"' + (locked || d.sea ? ' disabled' : '') + '><option value="local"' + (p.po_type === 'local' ? ' selected' : '') + '>מקומי</option><option value="abroad"' + (p.po_type === 'abroad' ? ' selected' : '') + '>חו"ל</option></select>') +
             field('מטבע', '<input readonly value="' + esc(p.currency || 'ILS') + '" title="נקבע לפי הספק: מקומי בשקלים, חו&quot;ל בדולרים">') +
-            (p.currency !== 'ILS' ? field(req('שער ' + (p.currency === 'EUR' ? 'יורו' : 'דולר') + ': כמה ₪ ל-1 ' + esc(p.currency || ''), !(Number(p.exchange_rate) > 0)), inp('p.exchange_rate', p.exchange_rate, 'number', ' step="0.01" min="0" placeholder="למשל 3.65"')) : '') +
+            (p.currency !== 'ILS' ? field(req('שער ' + (p.currency === 'EUR' ? 'יורו' : 'דולר') + ': כמה ₪ ל-1 ' + esc(p.currency || ''), !(Number(p.exchange_rate) > 0)), inp('p.exchange_rate', p.exchange_rate, 'number', ' step="0.01" min="0" placeholder="למשל 3.65"') + rateHint(p, d)) : '') +
             field(req('תאריך אספקה צפוי', !p.expected_date), inp('p.expected_date', p.expected_date || '', 'date', full ? ' disabled' : '')) +
             field('אספקה אל', '<select onchange="KlilPurchase.set(\'p.delivery_to\', this.value)"' + (locked ? ' disabled' : '') + '>' + Object.keys(DELIVER_TO).map(function (k) { return '<option value="' + k + '"' + ((p.delivery_to || 'business') === k ? ' selected' : '') + '>' + DELIVER_TO[k] + '</option>'; }).join('') + '</select>') +
             (p.delivery_to === 'other' ? field(req('מקום אספקה', !String(p.delivery_note || '').trim()), inp('p.delivery_note', p.delivery_note || '', 'text', locked ? ' disabled' : '')) : '') +
@@ -2242,6 +2291,7 @@
         var parts = path.split('.'), obj = d[parts[0]];
         if (!obj) return;
         obj[parts[1]] = v;
+        if (d.kind === 'po' && parts[1] === 'exchange_rate') d.rateTouched = true; // הקליד ביד: לא ממלאים יותר אוטומטית
         // תאריך: בלוח השנה כל שינוי של יום/חודש/שנה שולח שינוי. ציור מחדש סגר את לוח השנה ועצר את ההקלדה באמצע, לכן רק מעדכנים את הסימון
         if (d.kind === 'po' && parts[1] === 'expected_date') {
             try { document.querySelectorAll('#klilPurDlg input[type="date"]').forEach(function (i) { var l = i.closest('label'), r = l && l.querySelector('.req-star'); if (l) l.classList.toggle('req-miss-lbl', !v); if (r) r.classList.toggle('req-miss', !v); }); } catch (e) {}
