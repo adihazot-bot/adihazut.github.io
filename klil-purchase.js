@@ -631,7 +631,7 @@
     }
     // 24.12 (יורם: "אני צריך הרי לחתום על הדף, ולשלוח לו איזה חתום"; "למה לא אותו קובץ של שלח לספק?"):
     // אחרי אישור ה-PI אותו כפתור שולח את ה-PI החתום. אסקור לא חותם ולא מצרף: יורם חותם, שומר ומצרף בעצמו
-    var SIGNED_LOG = false; // רישום "PI חתום נשלח" צריך תוספת בשרת: עד שיאושר, אין כפתור רישום
+    var SIGNED_LOG = true; // 24.12 (יורם "כן, להעלות שניהם"): רישום "PI חתום נשלח" בהזמנה, רק אחרי שהוא לוחץ "המייל נשלח"
     function piTotals(po) {
         var pi = po.pi || {}, t = pi.total || {}, L = pi.lines || [];
         var sum = function (k) { return L.reduce(function (a, l) { return a + num(l[k]); }, 0); };
@@ -674,7 +674,7 @@
                 '<li><b>צרף למייל את ה-PI החתום</b> ולחץ שלח.</li></ol>' +
                 '<div class="muted">ההזמנה עצמה זמינה תמיד בכפתור ההדפסה בשורה. ההזמנה נשארת "אושר ע״י ספק".</div>' +
                 '<div class="u-bar" style="margin-top:10px">' +
-                (SIGNED_LOG ? '<button class="u-btn go" onclick="KlilPurchase.signedDone()"' + b + '>✅ נשלח</button>' : '') +
+                (SIGNED_LOG ? '<button class="u-btn go" onclick="KlilPurchase.signedDone()"' + b + '>✅ המייל נשלח</button>' : '') +
                 '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור</button></div>';
         }
         var m = mailParts(po);
@@ -689,6 +689,15 @@
             '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.sendDone()"' + b + (d.opened ? '' : ' disabled') + '>✅ נשלח</button>' +
             '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>לא נשלח</button></div>';
         return h;
+    }
+    async function signedDone() {
+        var d = st.dlg; if (!d || d.kind !== 'send' || !d.signed || st.busy) return;
+        if (!d.opened && !window.confirm(d.no + ': לרשום שה-PI החתום נשלח ל-' + d.to + '?')) return;
+        st.busy = true; renderDlg();
+        var r = await rpc('klil_po_pi_signed_sent', { p_token: token(), p_po: d.no, p_to: d.to });
+        st.busy = false;
+        if (!r || !r.ok) { toast('לא נרשם: ' + ((r && (r.detail || r.reason)) || 'שגיאה'), 'error'); renderDlg(); return; }
+        st.dlg = null; renderDlg(); toast(d.no + ': נרשם שה-PI החתום נשלח ל-' + d.to, 'success'); refresh();
     }
     async function sendDone() {
         var d = st.dlg; if (!d || d.kind !== 'send' || st.busy) return;
@@ -2799,7 +2808,7 @@
         newPo: function (orderNo) { openPo(null, orderNo || null); }, incomingFor: incomingFor,
         shortPo: function (no) { openShort(no); },
         bankSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'supplier' && d.bank && !d.bank.err) d.bank[k] = v; },
-        send: openSend, sendDone: sendDone,
+        send: openSend, sendDone: sendDone, signedDone: signedDone,
         sendOpened: function () { var d = st.dlg; if (d && d.kind === 'send' && !d.opened) { d.opened = true; setTimeout(renderDlg, 50); } },
         sendPrint: function () { var d = st.dlg; if (d && d.kind === 'send') printPo(d.no, true); },
         piReturned: async function () {
