@@ -1057,6 +1057,22 @@
         return '<div style="margin-top:3px;font-size:12px">מדבקת הגנה: <select onchange="KlilPurchase.item(' + i + ',\'film\',this.value)"' + dis + (miss ? ' style="border:1px solid #dc2626"' : '') + '>' +
             '<option value=""' + (miss ? ' selected' : '') + '>בחר</option><option value="with"' + (it.film === 'with' ? ' selected' : '') + '>עם</option><option value="without"' + (it.film === 'without' ? ' selected' : '') + '>בלי</option></select></div>';
     }
+    // 24.12 (יורם: "למה שלא לשים את זה במקביל"): קוד הצבע של הספק ומדבקת ההגנה באותה שורה.
+    // בהזמנה לחו"ל השורה תופסת תמיד אותו גובה, גם לפני שבוחרים צבע, כדי שהטבלה לא תקפוץ
+    function supFilmRow(p, it, i, dis) {
+        if (!p || p.po_type !== 'abroad') return '';
+        var painted = (it.coat === 'c' || it.color) && !isRawColor(it.color);
+        var box = 'display:flex;gap:6px;align-items:flex-end;flex-wrap:nowrap;margin-top:4px;min-height:44px' + (painted ? '' : ';visibility:hidden');
+        if (!painted) return '<div style="' + box + '" aria-hidden="true"></div>';
+        var sc = supColorFor(p, it), miss = !it.film;
+        return '<div style="' + box + '">' +
+            '<label style="display:flex;flex-direction:column;font-size:12px;white-space:nowrap;min-width:0">קוד צבע ספק' +
+            '<input type="text" dir="ltr" style="width:110px;box-sizing:border-box' + (sc ? '' : ';border:1px solid #c0392b') + '" value="' + esc(sc) + '"' + (sc ? '' : ' placeholder="חסר קוד"') +
+            ' onchange="KlilPurchase.item(' + i + ',\'supplier_color\',this.value)"' + dis + '></label>' +
+            '<label style="display:flex;flex-direction:column;font-size:12px;white-space:nowrap">מדבקה' +
+            '<select style="width:64px' + (miss ? ';border:1px solid #dc2626' : '') + '" onchange="KlilPurchase.item(' + i + ',\'film\',this.value)"' + dis + '>' +
+            '<option value=""' + (miss ? ' selected' : '') + '>בחר</option><option value="with"' + (it.film === 'with' ? ' selected' : '') + '>עם</option><option value="without"' + (it.film === 'without' ? ' selected' : '') + '>בלי</option></select></label></div>';
+    }
     // מפתח צבע מתוך הטקסט בשורה: "RAL 9016" -> 9016; "9005 מט" -> "9005 מט"; "40-I-1200" כמו שהוא
     function colorKey(t) {
         var u = String(t || '').toUpperCase().replace(/RAL/g, ' ').replace(/\s+/g, ' ').trim();
@@ -2171,7 +2187,7 @@
                 '<td style="vertical-align:top"><input type="number" min="0" step="1" style="width:80px" value="' + esc(it.qty) + '" onchange="KlilPurchase.item(' + i + ',\'qty\',this.value)"' + disL + '></td>' +
                 '<td style="vertical-align:top"><input type="number" min="1" step="0.5" style="width:70px" value="' + esc(it.length || 6) + '" onchange="KlilPurchase.item(' + i + ',\'length\',this.value)"' + disL + '></td>' +
                 '<td style="vertical-align:top">' + poColorSelect(it.color, 'KlilPurchase.item(' + i + ',\'color\',this.value)', disL) +
-                    (it.ocolor && !it.color ? '<div class="muted" style="font-size:12px">בהזמנת הלקוח: ' + esc(it.ocolor) + '</div>' : '') + supColorEdit(p, it, i, disL) + filmSelect(p, it, i, disL) + '</td>' +
+                    (it.ocolor && !it.color ? '<div class="muted" style="font-size:12px">בהזמנת הלקוח: ' + esc(it.ocolor) + '</div>' : '') + supFilmRow(p, it, i, disL) + '</td>' +
                 '<td style="vertical-align:top;white-space:nowrap"><input type="number" min="0" step="0.001" style="width:80px" value="' + esc(it.price == null ? '' : it.price) + '" onchange="KlilPurchase.item(' + i + ',\'price\',this.value)"' + dis + '>' +
                 ' <select onchange="KlilPurchase.item(' + i + ',\'ptype\',this.value)"' + dis + '><option value="unit"' + (it.ptype !== 'kg' ? ' selected' : '') + '>למוט</option><option value="kg"' + (it.ptype === 'kg' ? ' selected' : '') + '>לק״ג</option></select></td>' +
                 '<td style="vertical-align:top">' + fmt(lineKg(it), 1) + (isAlug(p.supplier_id) ? '<div class="muted" style="font-size:12px">' + (supKgM(p.supplier_id, it) > 0 ? 'לחיוב: ' + fmt(supLineKg(p.supplier_id, it), 1) : '<span class="neg">חסר משקל אלום גולד</span>') + '</div>' : '') + '</td>' +
