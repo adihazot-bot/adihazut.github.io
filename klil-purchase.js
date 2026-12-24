@@ -926,12 +926,12 @@
         }).join('');
         var html = '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"><title>הזמנת רכש ' + esc(po.po_number) + '</title><style>' +
             'body{font-family:Arial,sans-serif;margin:24px;color:#0f172a}h1{color:#002060;margin:0 0 4px;font-size:24px}' +
-            '.top{display:flex;justify-content:space-between;border-bottom:3px solid #002060;padding-bottom:10px;margin-bottom:14px}' +
+            '.top{display:flex;justify-content:space-between;border-bottom:3px solid #002060;padding-bottom:10px;margin-bottom:14px}.logo{height:54px;display:block;margin-bottom:6px}' +
             '.num{font-size:28px;font-weight:bold;color:#002060}.meta{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 24px;font-size:15px;margin-bottom:14px}' +
             'table{width:100%;border-collapse:collapse;font-size:15px}th{background:#002060;color:#fff;padding:8px;text-align:right;white-space:nowrap}td{padding:7px 8px;border-bottom:1px solid #cbd5e1}' +
             '.im{width:84px;padding:3px;text-align:center}.im img{width:78px;height:44px;object-fit:contain}.noimg{color:#94a3b8;font-size:13px}' +
             '.sku{font-weight:bold;font-size:15px;white-space:nowrap}.col{font-weight:bold;font-size:15px;white-space:nowrap}.code{white-space:nowrap;font-size:15px}.desc{font-size:13px;color:#334155}td{white-space:nowrap}td.our{white-space:normal}.tot{margin-top:12px;font-size:17px;text-align:left}@media print{.noprint{display:none}}</style></head><body>' +
-            '<div class="top"><div><h1>קליל גולן</h1><div>הזמנת רכש</div></div><div class="num">' + esc(po.po_number) + '</div></div>' +
+            '<div class="top"><div><img class="logo" src="' + esc(new URL('klil-logo-full.png', document.baseURI).href) + '" alt="קליל"><h1>קליל גולן</h1><div>הזמנת רכש</div></div><div class="num">' + esc(po.po_number) + '</div></div>' +
             '<div class="meta"><div>ספק: <b>' + esc(po.supplier_name || '') + '</b></div><div>תאריך: <b>' + esc(dShort(po.order_date)) + '</b></div>' +
             '<div>אספקה צפויה: <b>' + esc(dShort(po.expected_date) || '—') + '</b></div><div>מטבע: <b>' + esc(po.currency) + '</b></div>' +
             '<div>ייעוד: <b>' + esc(po.customer_order_number ? 'הזמנת לקוח ' + po.customer_order_number : 'מלאי') + '</b></div><div></div>' +
