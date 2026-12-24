@@ -765,6 +765,14 @@
     async function setStatus(no, status) {
         if (st.busy) return;
         if (status === 'בוטל' && !window.confirm('לבטל את ' + no + '?')) { renderTab(); return; }
+        // 24.12 (יורם: "רק חזרה לטיוטה"): חזרה לטיוטה אחרי אישור PI מבטלת את האישור, בשאלת אישור שמסבירה מה קורה
+        var poB = poByNumber(no);
+        if (status === 'טיוטה' && poB && poB.status !== 'טיוטה' && poB.pi_approved_at) {
+            var wk = poWork(poB);
+            if (!window.confirm(no + ': להחזיר לטיוטה?\n\n' +
+                '• אישור ה-PI יבוטל.\n• התאריך הצפוי יחזור למה שהיה לפני האישור, אם לא שונה מאז.\n• ה-PI הישן והשליחות נשמרים בהיסטוריה.' +
+                (wk ? '\n\nלספק כבר נשלח PI חתום. צריך להודיע לו. אסקור לא שולח לו כלום לבד.' : ''))) { renderTab(); return; }
+        }
         var po0 = poByNumber(no);
         if (po0 && po0.status === 'טיוטה' && SEND_STATUS.indexOf(status) >= 0) {
             var miss = poMissing(po0.supplier_id, po0.items);
@@ -1721,7 +1729,7 @@
             P + ' .sku-mx td{padding:2px 6px;line-height:1.2}' + P + ' .sku-mx td img{margin:0 auto}' + P + ' .sku-mx td img{width:84px!important;height:48px!important;object-fit:contain;cursor:zoom-in;display:block}' + P + ' .sku-mx td .muted{line-height:1.1}',
             '#klilImgZoom{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.82);display:flex;align-items:center;justify-content:center;cursor:zoom-out}#klilImgZoom img{max-width:92vw;max-height:88vh;background:#fff;border-radius:8px;padding:10px;object-fit:contain}',
             P + ' .badge{border-radius:10px;padding:2px 9px;font-size:0.78rem;white-space:nowrap;background:#f1f5f9;color:#334155}',
-            P + ' .b-draft{background:#f1f5f9}' + P + ' .b-sent{background:#fef3c7;color:#92400e}' + P + ' .b-fix{background:#fee2e2;color:#991b1b;border:1px solid #b91c1c}' + P + ' .b-way{background:#e0e7ff;color:#1e3a8a}',
+            P + ' select.st-sel{border-radius:6px;font-weight:bold}' + P + ' select.st-sel option{background:#fff;color:#0f172a;font-weight:normal}' + P + ' .b-draft{background:#f1f5f9}' + P + ' .b-sent{background:#fef3c7;color:#92400e}' + P + ' .b-fix{background:#fee2e2;color:#991b1b;border:1px solid #b91c1c}' + P + ' .b-way{background:#e0e7ff;color:#1e3a8a}',
             P + ' .b-part{background:#ede9fe;color:#5b21b6}' + P + ' .b-ok{background:#dcfce7;color:#166534}' + P + ' .b-closed{background:#fef3c7;color:#92400e}' + P + ' .b-no-strong{background:#fee2e2;color:#b91c1c;font-weight:bold}' + P + ' .b-no{color:#64748b;text-decoration:line-through}',
             P + ' .card{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px}',
             P + ' .muted{color:#64748b;font-size:0.8rem}' + P + ' .late{color:#b91c1c;font-weight:bold}' + P + ' .num{font-weight:bold;color:#002060}',
@@ -1774,9 +1782,11 @@
         return !ok || String(last.at) > String(ok) ? { at: last.at, to: last.to || '' } : null;
     }
     function poShown(po) { return poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : po.status; }
+    function badgeCls(s) {
+        return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
+    }
     function badge(s) {
-        var cls = { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
-        return '<span class="badge ' + cls + '">' + esc(s || '') + '</span>';
+        return '<span class="badge ' + badgeCls(s) + '">' + esc(s || '') + '</span>';
     }
     function originLabel(o) { return o === 'abroad' ? 'חו"ל' : 'מקומי'; }
 
@@ -1869,8 +1879,8 @@
         list.forEach(function (po) {
             var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0;
             var statusCell = (open && !received)
-                ? '<select onchange="KlilPurchase.setStatus(\'' + jsq(po.po_number) + '\', this.value)">' +
-                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s) + '</option>'; }).join('') + '</select>'
+                ? '<select class="st-sel ' + badgeCls(poShown(po)) + '" onchange="KlilPurchase.setStatus(\'' + jsq(po.po_number) + '\', this.value)">' +
+                  (poWork(po) ? ['אושר ע"י ספק', 'טיוטה'] : SETTABLE).map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s) + '</option>'; }).join('') + '</select>'
                 : badge(poShown(po));
             var perKg = po.cost_per_kg_ils != null ? '₪' + fmt(po.cost_per_kg_ils, 2) : '—';
             if (po.cost_per_kg_ils != null) perKg += po.cost_final ? '<div class="muted">סופי</div>' : '<div class="muted">זמני</div>';
