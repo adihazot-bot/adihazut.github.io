@@ -411,7 +411,8 @@
             var onPo = onPoForLine(it);
             var buy = Math.max(0, r2(short - free - onPo));
             var sups = shortSups(it);
-            return { i: i, it: it, short: short, free: free, onPo: onPo, buy: buy, sups: sups, sup: sups.length === 1 ? String(sups[0].id) : '' };
+            // 24.12 (יורם "שלא יבחר... כי זה עלול להטעות"): אף ספק לא נבחר מראש, גם כשיש רק אחד
+            return { i: i, it: it, short: short, free: free, onPo: onPo, buy: buy, sups: sups, sup: '' };
         });
         st.dlg = { kind: 'short', orderNo: o.orderNumber, lines: lines, all: '' };
         renderDlg();
@@ -432,7 +433,7 @@
             allIds.map(function (id) { return '<option value="' + esc(id) + '">' + esc(all[id].name) + '</option>'; }).join('') + '</select></div>';
         h += '<div class="wrap"><table><thead><tr><th>#</th><th>מק״ט</th><th>תיאור</th><th>אורך</th><th>צבע</th><th>חסר</th><th>מלאי פנוי</th><th>כבר בהזמנות רכש</th><th>להזמין</th><th>ספק</th></tr></thead><tbody>' +
             d.lines.map(function (l, n) {
-                var it = l.it, miss = l.buy > 0 && l.sups.length && !l.sup, dim = l.buy > 0 ? (miss ? ' style="background:#fef2f2"' : '') : ' style="opacity:.55"';
+                var it = l.it, miss = !!d.touched && l.buy > 0 && l.sups.length && !l.sup, dim = l.buy > 0 ? (miss ? ' style="background:#fef2f2"' : '') : ' style="opacity:.55"';
                 var sel = !l.sups.length ? '<span class="warn">אין לאף ספק קוד לפרופיל</span>' : l.buy <= 0 ? '—' :
                     '<select onchange="KlilPurchase.shortSet(' + n + ', this.value)"' + b + (miss ? ' style="border:2px solid #dc2626"' : '') + '><option value="">בחר ספק</option>' + l.sups.map(function (s) {
                         return '<option value="' + esc(s.id) + '"' + (String(s.id) === l.sup ? ' selected' : '') + '>' + esc(s.name) + '</option>';
@@ -444,9 +445,9 @@
         var groups = shortGroups(d);
         h += '<div class="muted" style="margin-top:6px">' +
             (groups.list.length ? 'ייפתחו ' + groups.list.length + ' טיוטות: ' + groups.list.map(function (g) { var s = supplierById(g.sup); return esc(s ? s.name : g.sup) + ' (' + g.items.length + ')'; }).join(', ') : '') + '</div>';
-        return h + '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.shortGo()"' + b + (groups.miss || !groups.list.length ? ' disabled' : '') + '>פתח טיוטות</button>' +
+        return h + '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.shortGo()"' + b + '>פתח טיוטות</button>' +
             '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>ביטול</button>' +
-            (groups.miss ? '<span style="color:#b91c1c;font-weight:bold">חסר ספק ב-' + groups.miss + ' שורות (מסומנות באדום)</span>' : '') + '</div>';
+            (groups.miss ? (d.touched ? '<span style="color:#b91c1c;font-weight:bold">חסר ספק ב-' + groups.miss + ' שורות (מסומנות באדום)</span>' : '<span class="muted">בוחרים ספק ב-' + groups.miss + ' שורות</span>') : '') + '</div>';
     }
     function shortGroups(d) {
         var by = {}, order = [], miss = 0;
@@ -2304,13 +2305,13 @@
         supplier: openSupplier, saveSupplier: saveSupplier,
         newPo: function (orderNo) { openPo(null, orderNo || null); }, incomingFor: incomingFor,
         shortPo: function (no) { openShort(no); },
-        shortSet: function (n, v) { var d = st.dlg; if (d && d.kind === 'short' && d.lines[n]) { d.lines[n].sup = String(v || ''); renderDlg(); } },
+        shortSet: function (n, v) { var d = st.dlg; if (d && d.kind === 'short' && d.lines[n]) { d.lines[n].sup = String(v || ''); d.touched = true; renderDlg(); } },
         shortQty: function (n, v) { var d = st.dlg; if (d && d.kind === 'short' && d.lines[n]) { d.lines[n].buy = Math.max(0, num(v)); renderDlg(); } },
-        shortAll: function (v) { var d = st.dlg; if (!d || d.kind !== 'short' || !v) return; d.lines.forEach(function (l) { if (l.buy > 0 && l.sups.some(function (s) { return String(s.id) === String(v); })) l.sup = String(v); }); renderDlg(); },
+        shortAll: function (v) { var d = st.dlg; if (!d || d.kind !== 'short' || !v) return; d.lines.forEach(function (l) { if (l.buy > 0 && l.sups.some(function (s) { return String(s.id) === String(v); })) l.sup = String(v); }); d.touched = true; renderDlg(); },
         shortGo: function () {
             var d = st.dlg; if (!d || d.kind !== 'short' || st.busy) return;
             var g = shortGroups(d);
-            if (g.miss) { toast('צריך לבחור ספק בכל שורה שיש בה מה להזמין', 'error'); return; }
+            if (g.miss) { d.touched = true; renderDlg(); toast('חסר ספק ב-' + g.miss + ' שורות. הן מסומנות באדום.', 'error'); return; }
             if (!g.list.length) return;
             var nd = openQueued(g.list[0], d.orderNo, 1, g.list.length); nd.queue = g.list.slice(1); st.dlg = nd; renderDlg();
         },
