@@ -27,6 +27,7 @@
     };
     var DELIVER_TO = { business: 'בית העסק', barkan: 'מצבעת ברקן', glossy: 'מצבעת גלוסי', other: 'אחר' };
     function deliverText(p) { var k = p && p.delivery_to || 'business'; return k === 'other' ? (p.delivery_note || '') : DELIVER_TO[k] || DELIVER_TO.business; }
+    var PO_CSV_BTN = false; // 24.12 (יורם: "אם אני לא צריך אותו, אז בוא נעיף אותו משם"): כפתור הקובץ לספק (CSV) ירד; הקוד נשאר, true מחזיר אותו
     var SEND_STATUS = ['נשלח לספק', 'אושר ע"י ספק', 'בדרך'];
 
     // ---------- עזרים ----------
@@ -1796,7 +1797,7 @@
                 ((po.status === 'נשלח לספק' || po.status === 'אושר ע"י ספק') && PI_SUP[po.supplier_id] ? '<button class="u-btn sm" title="קליטת PI מהספק והשוואה להזמנה" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾 PI</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
                 // 21.12 (יורם): הזמנה שהתקבלה במלואה לא צריכה קובץ לספק
-                (['התקבל', 'נסגר ידנית', 'בוטל'].indexOf(po.status) >= 0 ? '' : '<button class="u-btn sm" title="קובץ לספק (CSV) במק״טי הספק" onclick="KlilPurchase.exportPo(\'' + jsq(po.po_number) + '\')">⬇️</button>') + '</td></tr>';
+                (PO_CSV_BTN && ['התקבל', 'נסגר ידנית', 'בוטל'].indexOf(po.status) < 0 ? '<button class="u-btn sm" title="קובץ לספק (CSV) במק״טי הספק" onclick="KlilPurchase.exportPo(\'' + jsq(po.po_number) + '\')">⬇️</button>' : '') + '</td></tr>';
         });
         return h + '</tbody></table></div>';
     }
