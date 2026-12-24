@@ -352,6 +352,7 @@
         if (!o) { toast('ההזמנה ' + no + ' לא נמצאה ברשימת ההזמנות. רענן את הדף ונסה שוב.', 'error'); return; }
         // 24.12 (יורם "הכפתור לא נפתח"): החלון נפתח מיד עם "טוען", וכל תקלה נכתבת בו. אף פעם לא שקט
         st.dlg = { kind: 'short', orderNo: o.orderNumber, loading: true, lines: [] }; renderDlg();
+        await new Promise(function (r) { (window.requestAnimationFrame || setTimeout)(function () { setTimeout(r, 0); }); }); // לתת לדפדפן לצייר את "טוען" לפני העבודה
         try {
             if (!st.loaded) { await refresh(); await waitFor(function () { return st.loaded; }, 15000); }
             if (!st.loaded) throw new Error('הספקים לא נטענו' + (st.error ? ': ' + st.error : ''));
