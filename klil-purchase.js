@@ -1213,6 +1213,9 @@
             P + ' table{width:100%;border-collapse:collapse;font-size:0.86rem;background:#fff}',
             P + ' th{background:#002060;color:#fff;padding:7px 6px;text-align:right;white-space:nowrap}',
             P + ' td{padding:6px;border-bottom:1px solid #eef2f7;vertical-align:middle}',
+            // 24.12 (יורם): מקטי ספקים, שורות צפופות ותמונה גדולה יותר. לחיצה על התמונה פותחת אותה בגדול
+            P + ' .sku-mx td{padding:2px 6px;line-height:1.2}' + P + ' .sku-mx td img{width:84px!important;height:48px!important;object-fit:contain;cursor:zoom-in;display:block}' + P + ' .sku-mx td .muted{line-height:1.1}',
+            '#klilImgZoom{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.82);display:flex;align-items:center;justify-content:center;cursor:zoom-out}#klilImgZoom img{max-width:92vw;max-height:88vh;background:#fff;border-radius:8px;padding:10px;object-fit:contain}',
             P + ' .badge{border-radius:10px;padding:2px 9px;font-size:0.78rem;white-space:nowrap;background:#f1f5f9;color:#334155}',
             P + ' .b-draft{background:#f1f5f9}' + P + ' .b-sent{background:#fef3c7;color:#92400e}' + P + ' .b-way{background:#e0e7ff;color:#1e3a8a}',
             P + ' .b-part{background:#ede9fe;color:#5b21b6}' + P + ' .b-ok{background:#dcfce7;color:#166534}' + P + ' .b-closed{background:#fef3c7;color:#92400e}' + P + ' .b-no-strong{background:#fee2e2;color:#b91c1c;font-weight:bold}' + P + ' .b-no{color:#64748b;text-decoration:line-through}',
@@ -1235,6 +1238,18 @@
             '#klilOrderPurchase{margin-top:12px}'
         ].join('\n');
         document.head.appendChild(s);
+        document.addEventListener('click', function (e) {
+            var im = e.target && e.target.closest ? e.target.closest('.klil-pur .sku-mx td img') : null;
+            if (!im) return;
+            e.preventDefault(); e.stopPropagation();
+            var z = document.createElement('div'); z.id = 'klilImgZoom';
+            var big = document.createElement('img'); big.src = im.getAttribute('src') || ''; big.alt = '';
+            z.appendChild(big);
+            var close = function () { z.remove(); document.removeEventListener('keydown', esc); };
+            var esc = function (ev) { if (ev.key === 'Escape') close(); };
+            z.addEventListener('click', close); document.addEventListener('keydown', esc);
+            document.body.appendChild(z);
+        }, true);
     }
     function badge(s) {
         var cls = { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
