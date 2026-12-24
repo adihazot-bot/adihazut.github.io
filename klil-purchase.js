@@ -1002,21 +1002,29 @@
             return normCode([r.code, r.desc, codes].join(' ')).indexOf(q) >= 0;
         });
         h += '<h3 style="margin:0 0 4px">מקטי ספקים</h3><div class="muted" style="margin-bottom:8px">שורה לכל פרופיל, עמודה לכל ספק. לוחצים על תא כדי להוסיף או לשנות מק״ט. לכל ספק מק״ט אחד לפרופיל, ומק״ט ספק לא חוזר פעמיים. ' + k.rows.length + ' מיפויים.</div>';
-        h += '<div class="u-bar" style="margin:8px 0"><select onchange="KlilPurchase.skuFilter(\'sup\', this.value)"><option value="">כל הספקים</option>' +
+        // 24.12 (יורם): מונה מק״טים למעלה, נשאר גלוי בגלילה
+        var supName = k.sup ? (allSups.filter(function (s) { return String(s.id) === String(k.sup); })[0] || {}).name || '' : '';
+        var withCode = k.sup ? list.filter(function (r) { return !!byKey[normCode(r.code) + '|' + Number(k.sup)]; }) : list;
+        var cIn = withCode.filter(function (r) { return r.inCat; }).length, cOut = withCode.length - cIn;
+        var countTxt = k.sup
+            ? 'מוצגים <b>' + fmt(withCode.length, 0) + '</b> מק״טים של ' + esc(supName) + ': <b>' + fmt(cIn, 0) + '</b> בקטלוג' + (cOut ? ', <b>' + fmt(cOut, 0) + '</b> לא בקטלוג' : '') +
+              (list.length > withCode.length ? ' · ועוד <b>' + fmt(list.length - withCode.length, 0) + '</b> פרופילים בלי קוד' : '')
+            : 'מוצגות <b>' + fmt(list.length, 0) + '</b> שורות';
+        h += '<div class="sku-top"><div class="u-bar" style="margin:8px 0"><select onchange="KlilPurchase.skuFilter(\'sup\', this.value)"><option value="">כל הספקים</option>' +
             allSups.map(function (s) { return '<option value="' + Number(s.id) + '"' + (String(s.id) === String(k.sup) ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>' +
             '<input id="klilSkuQ" type="text" placeholder="חיפוש מק״ט, תיאור או מק״ט ספק" value="' + esc(k.q) + '" oninput="KlilPurchase.skuFilter(\'q\', this.value)" style="min-width:220px">' +
             '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + (k.onlyNoCat ? ' checked' : '') + ' onchange="KlilPurchase.skuFilter(\'onlyNoCat\', this.checked)"> רק מק״טים שלא בקטלוג</label>' +
             (k.sup ? '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + (k.showAll ? ' checked' : '') + ' onchange="KlilPurchase.skuFilter(\'showAll\', this.checked)"> הצג גם פרופילים בלי קוד</label>' : '') +
-            '<button class="u-btn" onclick="KlilPurchase.skuReload()">🔄</button></div>';
+            '<button class="u-btn" onclick="KlilPurchase.skuReload()">🔄</button></div><div class="sku-count">' + countTxt + '</div></div>';
         var one = !!k.sup;
-        h += '<div class="wrap"><table class="sku-mx"><thead><tr><th>תמונה</th><th>מק״ט שלנו</th>' + (one ? '' : '<th>תיאור</th>') +
+        h += '<div class="wrap"><table class="sku-mx"><thead><tr><th>#</th><th>תמונה</th><th>מק״ט שלנו</th>' + (one ? '' : '<th>תיאור</th>') +
             sups.map(function (s) { var a = alsoFor(s); return '<th>' + esc(s.name) + (a.length ? '<div class="muted" style="font-size:11px;font-weight:normal">גם ' + esc(a.join(', ')) + '</div>' : '') + '</th>'; }).join('') + (one ? '<th>תיאור</th>' : '') + '</tr></thead><tbody>';
-        if (!list.length) h += '<tr><td colspan="' + (3 + sups.length) + '" class="empty">אין פרופילים שמתאימים</td></tr>';
+        if (!list.length) h += '<tr><td colspan="' + (4 + sups.length) + '" class="empty">אין פרופילים שמתאימים</td></tr>';
         var cell = k.cell;
-        list.slice(0, 400).forEach(function (r) {
+        list.forEach(function (r, ix) {
             var c = normCode(r.code);
             var pim = r.pid ? poImg(r.pid) : '';
-            h += '<tr><td>' + (pim ? '<img src="' + esc(pim) + '" alt="" style="width:28px;height:28px;object-fit:contain;border:1px solid #eee;border-radius:4px;background:#fff">' : '') + '</td><td><b>' + esc(r.code) + '</b></td>';
+            h += '<tr><td class="muted" style="text-align:center">' + (ix + 1) + '</td><td>' + (pim ? '<img src="' + esc(pim) + '" alt="" style="width:28px;height:28px;object-fit:contain;border:1px solid #eee;border-radius:4px;background:#fff">' : '') + '</td><td><b>' + esc(r.code) + '</b></td>';
             var descTd = '<td>' + esc(r.desc) + (r.inactive ? ' <span class="muted">(לא פעיל)</span>' : '') + (!r.inCat ? ' <span class="neg">לא בקטלוג</span>' : '') + '</td>';
             if (!one) h += descTd;
             sups.forEach(function (s) {
@@ -1036,7 +1044,6 @@
             h += '</tr>';
         });
         h += '</tbody></table></div>';
-        if (list.length > 400) h += '<div class="muted">מוצגות 400 שורות ראשונות. אפשר לצמצם עם חיפוש או ספק.</div>';
         if (k.reserved.length) h += '<div class="muted" style="margin-top:8px">מק״טים שמורים לפרופילים חדשים (לא נכנסים למיפוי): <b>' + k.reserved.map(function (r) { return esc(r.code); }).join(', ') + '</b></div>';
         return h;
     }
@@ -1167,7 +1174,7 @@
             P + ' .u-btn.org{background:#c2410c;color:#fff;border-color:#c2410c;font-weight:bold}',
             P + ' .u-btn.del{color:#b91c1c;border-color:#fecaca}',
             P + ' .u-btn.sm{padding:4px 9px;font-size:0.8rem}',
-            P + ' .sku-mx td.sku-c{cursor:pointer;text-align:center;white-space:nowrap}' + P + ' .sku-mx td.sku-c:hover{background:#e0f2fe}' + P + ' .sku-mx td.empty-c{background:#fafafa}' + P + ' .sku-mx td.sku-ed{white-space:nowrap;background:#fff7ed}' + P + ' .sku-mx th{white-space:nowrap}',
+            P + ' .sku-top{position:sticky;top:0;z-index:3;background:#fff;padding-bottom:4px}' + P + ' .sku-count{font-size:0.95rem;color:#002060}' + P + ' .sku-mx td.sku-c{cursor:pointer;text-align:center;white-space:nowrap}' + P + ' .sku-mx td.sku-c:hover{background:#e0f2fe}' + P + ' .sku-mx td.empty-c{background:#fafafa}' + P + ' .sku-mx td.sku-ed{white-space:nowrap;background:#fff7ed}' + P + ' .sku-mx th{white-space:nowrap}',
             P + ' .u-btn[disabled]{opacity:.5;cursor:default}',
             P + ' input,' + P + ' select,' + P + ' textarea{padding:6px 8px;border:1px solid #94a3b8;border-radius:7px;font-size:0.9rem;font-family:inherit}',
             P + ' table{width:100%;border-collapse:collapse;font-size:0.86rem;background:#fff}',
