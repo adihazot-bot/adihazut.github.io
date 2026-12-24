@@ -641,7 +641,7 @@
         var signed = (po.pi_log || []).filter(function (e) { return e && e.action === 'signed_sent' && String(e.at) > String(prev.at); }).pop() || null;
         return { at: prev.at, changed: changed, signed: signed ? { at: signed.at, pi_no: (po.pi || {}).pi_no || '' } : null };
     }
-    var REV_SIGNED_LINE = false; // שורת "ה-PI שחתמנו היה לגרסה הקודמת, לא לייצר לפיה": מוכנה, מחכה לאישור יורם בנפרד
+    var REV_SIGNED_LINE = true; // 24.12 (יורם "אוקיי" 17:12): שורת "ה-PI שחתמנו היה לגרסה הקודמת, לא לייצר לפיה", רק כשכבר יצא PI חתום
     function revAuto(po) { var r = revisedInfo(po); return r && r.changed !== false ? r : null; } // שינוי, או שאי אפשר להשוות
     function mailParts(po, rev) {
         var en = po.po_type === 'abroad';
@@ -653,7 +653,7 @@
             body: 'Hello,\n\nPlease find attached our purchase order ' + po.po_number + '.\nPlease return your PI with prices, quantities and protective film as stated in the order, and a delivery date.\n\nThank you,\n' + KLIL_EN.name };
         if (rev) return { subject: 'הזמנת רכש מתוקנת ' + po.po_number + ' - מחליפה את הקודמת - קליל גולן',
             body: 'שלום,\n\nמצורפת הזמנת רכש מתוקנת ' + po.po_number + '. היא מחליפה את ההזמנה ששלחנו ב-' + dShort(rev.at) + '. נא לא לעבוד לפי ההזמנה הקודמת.\n' +
-                  (rev.signed && REV_SIGNED_LINE ? 'ה-PI' + (rev.signed.pi_no ? ' ' + rev.signed.pi_no : '') + ' שחתמנו עליו ב-' + dShort(rev.signed.at) + ' היה להזמנה הקודמת.\n' : '') +
+                  (rev.signed && REV_SIGNED_LINE ? 'ה-PI' + (rev.signed.pi_no ? ' ' + rev.signed.pi_no : '') + ' שחתמנו עליו ב-' + dShort(rev.signed.at) + ' היה להזמנה הקודמת. נא לא לייצר לפי ההזמנה הקודמת.\n' : '') +
                   'נא לאשר מחירים, כמויות ותאריך אספקה.\n\nתודה,\nקליל גולן' };
         return { subject: 'הזמנת רכש ' + po.po_number + ' - קליל גולן',
             body: 'שלום,\n\nמצורפת הזמנת רכש ' + po.po_number + '.\nנא לאשר מחירים, כמויות ותאריך אספקה.\n\nתודה,\nקליל גולן' };
