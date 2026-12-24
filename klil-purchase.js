@@ -1018,7 +1018,7 @@
             '<button class="u-btn" onclick="KlilPurchase.skuReload()">🔄</button></div><div class="sku-count">' + countTxt + '</div></div>';
         var one = !!k.sup;
         h += '<div class="wrap"><table class="sku-mx"><thead><tr><th>#</th><th>תמונה</th><th>מק״ט שלנו</th>' + (one ? '' : '<th>תיאור</th>') +
-            sups.map(function (s) { var a = alsoFor(s); return '<th>' + esc(s.name) + (a.length ? '<div class="muted" style="font-size:11px;font-weight:normal">גם ' + esc(a.join(', ')) + '</div>' : '') + '</th>'; }).join('') + (one ? '<th>תיאור</th>' : '') + '</tr></thead><tbody>';
+            sups.map(function (s) { var a = alsoFor(s); return '<th class="sku-h">' + esc(s.name) + (a.length ? '<div class="muted" style="font-size:11px;font-weight:normal">גם ' + esc(a.join(', ')) + '</div>' : '') + '</th>'; }).join('') + (one ? '<th>תיאור</th>' : '') + '</tr></thead><tbody>';
         if (!list.length) h += '<tr><td colspan="' + (4 + sups.length) + '" class="empty">אין פרופילים שמתאימים</td></tr>';
         var cell = k.cell;
         list.forEach(function (r, ix) {
@@ -1174,7 +1174,7 @@
             P + ' .u-btn.org{background:#c2410c;color:#fff;border-color:#c2410c;font-weight:bold}',
             P + ' .u-btn.del{color:#b91c1c;border-color:#fecaca}',
             P + ' .u-btn.sm{padding:4px 9px;font-size:0.8rem}',
-            P + ' .sku-top{position:sticky;top:0;z-index:3;background:#fff;padding-bottom:4px}' + P + ' .sku-count{font-size:0.95rem;color:#002060}' + P + ' .sku-mx td.sku-c{cursor:pointer;text-align:center;white-space:nowrap}' + P + ' .sku-mx td.sku-c:hover{background:#e0f2fe}' + P + ' .sku-mx td.empty-c{background:#fafafa}' + P + ' .sku-mx td.sku-ed{white-space:nowrap;background:#fff7ed}' + P + ' .sku-mx th{white-space:nowrap}',
+            P + ' .sku-top{position:sticky;top:0;z-index:3;background:#fff;padding-bottom:4px}' + P + ' .sku-count{font-size:0.95rem;color:#002060}' + P + ' .sku-mx td.sku-c{cursor:pointer;text-align:center;white-space:nowrap}' + P + ' .sku-mx th.sku-h{text-align:center}' + P + ' .sku-mx td.sku-c:hover{background:#e0f2fe}' + P + ' .sku-mx td.empty-c{background:#fafafa}' + P + ' .sku-mx td.sku-ed{white-space:nowrap;background:#fff7ed}' + P + ' .sku-mx th{white-space:nowrap}',
             P + ' .u-btn[disabled]{opacity:.5;cursor:default}',
             P + ' input,' + P + ' select,' + P + ' textarea{padding:6px 8px;border:1px solid #94a3b8;border-radius:7px;font-size:0.9rem;font-family:inherit}',
             P + ' table{width:100%;border-collapse:collapse;font-size:0.86rem;background:#fff}',
