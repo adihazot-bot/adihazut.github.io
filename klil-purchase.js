@@ -1194,9 +1194,70 @@
             '<div class="noprint" style="margin-top:20px"><button onclick="window.print()" style="padding:10px 18px;font-size:16px">🖨️ הדפס / שמור PDF</button></div></body></html>';
         return html;
     }
+    // ---------- 24.12 (יורם: "הספק לא קורא עברית... כל ההזמנת רכש של חול צריך להיות באנגלית") ----------
+    // הדפסה וקובץ לספק בחו"ל: אנגלית בלבד, משמאל לימין. בלי תיאור בעברית, בלי שם לקוח ובלי מספר הזמנת לקוח.
+    // השורה מזוהה במק"ט הספק, המק"ט שלנו, ק"ג למטר ואורך. הערה בעברית לא מודפסת, ומקבלים על זה הודעה לפני ההדפסה
+    var KLIL_EN = { name: 'KLIL GOLAN LTD.', address: '70 Shtulim St., Tel Aviv, Israel', tax: '517255683' };
+    var DELIVER_EN = { business: 'Klil Golan warehouse', barkan: 'Barkan paint shop', glossy: 'Glossy paint shop' };
+    var HEB = /[\u0590-\u05FF]/;
+    function hasHeb(v) { return HEB.test(String(v == null ? '' : v)); }
+    function dEn(v) { if (!v) return ''; var d = new Date(v); if (isNaN(d)) return ''; var z = function (n) { return (n < 10 ? '0' : '') + n; }; return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear(); }
+    function colorEn(po, it) {
+        if (isRawColor(it.color)) return 'Mill finish';
+        var KC = window.KlilColors, hit = KC && KC.find ? KC.find(it.color) : null, name = hit ? hit.name : String(it.color || ''), g = hit ? hit.group : '';
+        var m = name.match(/^(\d{4})\b/), base = g === 'A01' ? 'Passivation' : /^AN/.test(g) || /אנודייז/.test(name) ? 'Anodized' + (/שחור/.test(name) ? ' black' : '') : g === 'A60' || g === 'V60' ? 'Wood effect' : m ? 'RAL ' + m[1] : '';
+        var sc = supColorFor(po, it);
+        return (sc ? sc : '') + (sc && base ? ' (' + base + ')' : (!sc ? (base || 'see colour code') + ' - supplier colour code missing' : ''));
+    }
+    function supplierEn(po) { var s = supplierById(po.supplier_id) || {}; var n = s.legal_name || ''; return hasHeb(n) ? '' : n; }
+    function deliverEn(po) { var k = po.delivery_to || 'business'; if (k !== 'other') return DELIVER_EN[k] || DELIVER_EN.business; var t = po.delivery_note || ''; return hasHeb(t) ? '' : t; }
+    function kgmOf(po, it) { var a = supKgM(po.supplier_id, it); if (a > 0) return a; var c = catById(it.itemId); return c && c.weight ? r3(c.weight / 6) : 0; }
+    function lineKgEn(po, it) { return r3(kgmOf(po, it) * num(it.length || 6) * num(it.qty)); }
+    function poHebLeft(po) { // מה בעברית ולא יודפס לספק בחו"ל
+        var w = [];
+        if (po.notes && hasHeb(po.notes)) w.push('ההערה');
+        if ((po.delivery_to === 'other') && hasHeb(po.delivery_note)) w.push('מקום האספקה "אחר"');
+        if (!supplierEn(po)) w.push('שם הספק באנגלית (שם חוקי בכרטיס הספק)');
+        return w;
+    }
+    function poDocHtmlEn(po, imgFor) {
+        imgFor = imgFor || poImg;
+        var pmiss = poMissing(po.supplier_id, po.items), anyFilm = filmLines(po).length > 0, s = supplierById(po.supplier_id) || {};
+        var tq = 0, tk = 0;
+        var rows = (po.items || []).map(function (it, i) {
+            var sk = skuFor(po.supplier_id, it), im = imgFor(it.itemId), pr = linePrice(it), kgm = kgmOf(po, it), kg = lineKgEn(po, it);
+            tq += num(it.qty); tk += kg;
+            var amt = pr ? (pr.kg ? kg * pr.v : num(it.qty) * pr.v) : null;
+            return '<tr><td>' + (i + 1) + '</td><td class="im">' + (im ? '<img src="' + esc(im) + '">' : '') + '</td><td class="sku">' + (sk ? esc(sk.supplier_code) : '<span style="color:#c0392b">MISSING</span>') + '</td>' +
+                '<td>' + esc(it.cat || it.itemId || '') + '</td><td>' + esc(colorEn(po, it)) + '</td>' + (anyFilm ? '<td>' + (filmText(it, true) || '-') + '</td>' : '') +
+                '<td class="n">' + (kgm ? fmt(kgm, 3) : '-') + '</td><td class="n">' + fmt(it.length || 6, 1) + '</td><td class="n"><b>' + fmt(it.qty, 0) + '</b></td><td class="n">' + (kg ? fmt(kg, 1) : '-') + '</td>' +
+                '<td class="n">' + (pr ? esc(po.currency) + ' ' + fmt(pr.v, 3) + ' / ' + (pr.kg ? 'kg' : 'bar') : '-') + '</td><td class="n">' + (amt != null ? esc(po.currency) + ' ' + fmt(amt, 2) : '-') + '</td></tr>';
+        }).join('');
+        var inc = s.incoterm && !hasHeb(s.incoterm) ? s.incoterm : '';
+        return '<!DOCTYPE html><html dir="ltr" lang="en"><head><meta charset="UTF-8"><title>Purchase Order ' + esc(po.po_number) + '</title><style>' +
+            'body{font-family:Arial,sans-serif;margin:24px;color:#0f172a}h1{color:#002060;margin:0;font-size:24px}' +
+            '.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #002060;padding-bottom:10px;margin-bottom:14px}.logo{height:54px;display:block;margin-bottom:6px}' +
+            '.num{font-size:26px;font-weight:bold;color:#002060;text-align:right}.meta{display:flex;flex-wrap:wrap;font-size:14px;margin-bottom:12px}.meta>div{width:50%;padding:2px 0}' +
+            'table{width:100%;border-collapse:collapse;font-size:13px}th{background:#002060;color:#fff;padding:6px;text-align:left;white-space:nowrap}td{padding:5px 6px;border-bottom:1px solid #cbd5e1;white-space:nowrap}' +
+            '.n{text-align:right}.im{width:70px;padding:2px;text-align:center}.im img{width:64px;height:38px;object-fit:contain}.sku{font-weight:bold}' +
+            '.tot{margin-top:10px;font-size:15px;text-align:right}.ask{margin-top:14px;border:2px solid #002060;padding:8px;font-weight:bold}@media print{.noprint{display:none}}</style></head><body>' +
+            '<div class="top"><div><img class="logo" src="' + esc(new URL('klil-logo-full.png', document.baseURI).href) + '" alt="Klil"><h1>' + KLIL_EN.name + '</h1><div style="font-size:13px">' + esc(KLIL_EN.address) + ' &middot; Tax No. ' + KLIL_EN.tax + '</div></div>' +
+            '<div class="num">PURCHASE ORDER<br>' + esc(po.po_number) + '</div></div>' +
+            '<div class="meta"><div>Supplier: <b>' + esc(supplierEn(po) || '-') + '</b></div><div>Date: <b>' + esc(dEn(po.order_date || po.created_at)) + '</b></div>' +
+            '<div>Requested delivery: <b>' + esc(dEn(po.expected_date) || '-') + '</b></div><div>Currency: <b>' + esc(po.currency) + '</b></div>' +
+            (inc ? '<div>Trade terms: <b>' + esc(inc) + '</b></div>' : '') + '<div>Deliver to: <b>' + esc(deliverEn(po) || '-') + '</b></div></div>' +
+            (pmiss.length ? '<div style="border:2px solid #c0392b;color:#c0392b;padding:8px;margin-bottom:10px;font-weight:bold">DRAFT - supplier code missing for ' + esc(pmiss.join(', ')) + '. Not for sending.</div>' : '') +
+            '<table><thead><tr><th>#</th><th>Picture</th><th>Your code</th><th>Our code</th><th>Finish / colour</th>' + (anyFilm ? '<th>Protective film</th>' : '') +
+            '<th class="n">kg/m</th><th class="n">Length (m)</th><th class="n">Qty (bars)</th><th class="n">Weight (kg)</th><th class="n">Price</th><th class="n">Amount</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+            '<div class="tot">Total: <b>' + fmt(tq, 0) + '</b> bars &middot; <b>' + fmt(tk, 1) + '</b> kg (theoretical)' + (po.total_amount != null ? ' &middot; <b>' + esc(po.currency) + ' ' + fmt(po.total_amount, 2) + '</b>' : '') + '</div>' +
+            (po.notes && !hasHeb(po.notes) ? '<div style="margin-top:10px">Note: <b>' + esc(po.notes) + '</b></div>' : '') +
+            '<div class="ask">Please confirm this order with your PI, and state the delivery time in the PI (production lead time and shipping date).</div>' +
+            '<div class="noprint" style="margin-top:20px"><button onclick="window.print()" style="padding:10px 18px;font-size:16px">Print / Save PDF</button></div></body></html>';
+    }
     function printPo(no) {
         var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
-        var html = poDocHtml(po);
+        if (po.po_type === 'abroad') { var hl = poHebLeft(po); if (hl.length && !window.confirm(no + ': ההזמנה לספק בחו"ל מודפסת באנגלית. בעברית ולכן לא יודפס: ' + hl.join(', ') + '.\nלהדפיס בלי זה?')) return; }
+        var html = po.po_type === 'abroad' ? poDocHtmlEn(po) : poDocHtml(po);
         var w = window.open('', '_blank');
         if (!w) { toast('הדפדפן חסם חלון חדש. צריך לאפשר חלונות קופצים לאתר.', 'error'); return; }
         w.document.open(); w.document.write(html); w.document.close();
@@ -1208,6 +1269,7 @@
         var miss = poMissing(po.supplier_id, po.items);
         if (miss.length) { toast('אי אפשר להוציא קובץ לספק: חסר מק״ט ספק ל-' + miss.join(', ') + '.', 'error'); return; }
         var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+        if (po.po_type === 'abroad') { var hl0 = poHebLeft(po); if (hl0.length && !window.confirm(no + ': הקובץ לספק בחו"ל באנגלית. בעברית ולכן לא ייכנס: ' + hl0.join(', ') + '.\nלהמשיך?')) return; return exportPoEn(po, q); }
         var alug = isAlug(po.supplier_id);
         var anyFilm = filmLines(po).length > 0;
         var lines = [['Supplier code', 'Our code', 'Description', 'Color'].concat(anyFilm ? ['Protective film'] : []).concat(['Length (m)', 'Qty (bars)']).concat(alug ? ['Weight (kg)'] : []).concat(['Price', 'Price per']).join(',')];
@@ -1220,6 +1282,22 @@
         var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
         var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
         a.download = po.po_number + '-' + String(po.supplier_name || 'supplier').replace(/[^\w\u0590-\u05FF-]+/g, '_') + '.csv';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+
+    function exportPoEn(po, q) {
+        var anyFilm = filmLines(po).length > 0;
+        var lines = [['Your code', 'Our code', 'Finish / colour'].concat(anyFilm ? ['Protective film'] : []).concat(['kg/m', 'Length (m)', 'Qty (bars)', 'Weight (kg)', 'Price', 'Price per']).join(',')];
+        (po.items || []).forEach(function (it) {
+            var sk = skuFor(po.supplier_id, it), pr = linePrice(it);
+            lines.push([sk.supplier_code, it.cat || it.itemId, colorEn(po, it)].concat(anyFilm ? [filmText(it, true)] : []).concat([kgmOf(po, it) || '', num(it.length) || 6, num(it.qty), lineKgEn(po, it) || '', pr ? pr.v : '', pr ? (pr.kg ? 'kg' : 'bar') : '']).map(q).join(','));
+        });
+        var csv = '\ufeff' + 'Purchase Order,' + q(po.po_number) + '\nBuyer,' + q(KLIL_EN.name) + '\nSupplier,' + q(supplierEn(po)) + '\nDate,' + q(dEn(po.order_date || po.created_at)) + '\nRequested delivery,' + q(dEn(po.expected_date)) +
+            '\nCurrency,' + q(po.currency || '') + '\nDeliver to,' + q(deliverEn(po)) + (po.notes && !hasHeb(po.notes) ? '\nNote,' + q(po.notes) : '') + '\n\n' + lines.join('\n') + '\n\nPlease confirm this order with your PI and state the delivery time in the PI.\n';
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = po.po_number + '-' + (supplierEn(po).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30) || 'supplier') + '.csv';
         document.body.appendChild(a); a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     }
@@ -2579,7 +2657,7 @@
             var nd = openQueued(g.list[0], d.orderNo, 1, g.list.length); nd.queue = g.list.slice(1); st.dlg = nd; renderDlg();
         },
         editPo: function (no) { openPo(no); }, savePo: savePo, setStatus: setStatus,
-        receive: openReceive, doReceive: doReceive, print: printPo, exportPo: exportPo, recvByCodes: recvByCodes,
+        receive: openReceive, doReceive: doReceive, print: printPo, _docEn: function (no) { var po = poByNumber(no); return po ? poDocHtmlEn(po) : ''; }, exportPo: exportPo, recvByCodes: recvByCodes,
         recvCodesText: function (v) { if (st.dlg && st.dlg.kind === 'recv') st.dlg.codesText = v; },
         skuReload: loadSku, skuEdit: skuEdit, skuSave: skuSave, skuDelete: skuDelete,
         skuCell: skuCell, skuCellSave: skuCellSave,
