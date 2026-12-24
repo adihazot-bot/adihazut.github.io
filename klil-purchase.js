@@ -1019,9 +1019,12 @@
         var one = !!k.sup;
         // 24.12 (יורם): סימטריה. רוחב קבוע לכל טור, כך ששורות שמצטיירות בגלילה לא מזיזות טורים
         var colW = function (w) { return '<col style="width:' + w + 'px">'; };
-        var cols = colW(48) + colW(104) + colW(112) + (one ? '' : '<col>') + sups.map(function () { return colW(one ? 170 : 140); }).join('') + (one ? '<col>' : '');
-        var minW = 48 + 104 + 112 + 240 + sups.length * (one ? 170 : 140);
-        h += '<div class="wrap"><table class="sku-mx" style="min-width:' + minW + 'px"><colgroup>' + cols + '</colgroup><thead><tr><th>#</th><th>תמונה</th><th>מק״ט שלנו</th>' + (one ? '' : '<th class="sku-d">תיאור</th>') +
+        // 24.12 (יורם): טורים צמודים, בלי רווחים מיותרים. הטבלה ברוחב התוכן ולא נמתחת על כל החלון
+        var supW = 112, descW = one ? 300 : 260;
+        var cols = colW(44) + colW(96) + colW(96) + (one ? '' : colW(descW)) + sups.map(function () { return colW(supW); }).join('') + (one ? colW(descW) : '');
+        var tblW = 44 + 96 + 96 + descW + sups.length * supW;
+        setTimeout(skuStick, 0);
+        h += '<div class="wrap sku-wrap"><table class="sku-mx" style="width:' + tblW + 'px"><colgroup>' + cols + '</colgroup><thead><tr><th>#</th><th>תמונה</th><th>מק״ט שלנו</th>' + (one ? '' : '<th class="sku-d">תיאור</th>') +
             sups.map(function (s) { var a = alsoFor(s); return '<th class="sku-h">' + esc(s.name) + (a.length ? '<div class="muted" style="font-size:11px;font-weight:normal">גם ' + esc(a.join(', ')) + '</div>' : '') + '</th>'; }).join('') + (one ? '<th class="sku-d">תיאור</th>' : '') + '</tr></thead><tbody>';
         if (!list.length) h += '<tr><td colspan="' + (4 + sups.length) + '" class="empty">אין פרופילים שמתאימים</td></tr>';
         var cell = k.cell;
@@ -1063,6 +1066,14 @@
         return h;
     }
     var SKU_CHUNK = 150, _skuObs = null;
+    // 24.12 (יורם): שורת הכותרות של הטבלה נשארת למעלה בגלילה, מתחת לחלק העליון (בחירת ספק, חיפוש, מונה)
+    function skuStick() {
+        var top = document.querySelector('#mgrTabPurchase .sku-top'), ths = document.querySelectorAll('#mgrTabPurchase .sku-mx thead th');
+        if (!ths.length) return;
+        var hgt = top ? top.offsetHeight : 0;
+        ths.forEach(function (th) { th.style.top = hgt + 'px'; });
+    }
+    window.addEventListener('resize', function () { if (st.view === 'sku') skuStick(); });
     function skuMoreRow() { return '<tr id="klilSkuMore"><td colspan="' + (st.sku._cols || 4) + '" class="muted" style="text-align:center">טוען עוד שורות…</td></tr>'; }
     function skuMore() {
         var k = st.sku, more = document.getElementById('klilSkuMore');
@@ -1218,7 +1229,7 @@
             P + ' th{background:#002060;color:#fff;padding:7px 6px;text-align:right;white-space:nowrap}',
             P + ' td{padding:6px;border-bottom:1px solid #eef2f7;vertical-align:middle}',
             // 24.12 (יורם): מקטי ספקים, שורות צפופות ותמונה גדולה יותר. לחיצה על התמונה פותחת אותה בגדול
-            P + ' .sku-mx{table-layout:fixed}' + P + ' .sku-mx th,' + P + ' .sku-mx td{text-align:center}' + P + ' .sku-mx th.sku-d,' + P + ' .sku-mx td.sku-d{text-align:right;white-space:normal}' +
+            P + ' .wrap.sku-wrap{overflow:visible}' + P + ' .sku-mx thead th{position:sticky;top:0;z-index:2;background:#002060;box-shadow:0 1px 0 #002060}' + P + ' .sku-mx{table-layout:fixed}' + P + ' .sku-mx td.sku-ed{white-space:normal}' + P + ' .sku-mx td.sku-ed input{width:100%!important;box-sizing:border-box;margin-bottom:3px}' + P + ' .sku-mx th,' + P + ' .sku-mx td{text-align:center}' + P + ' .sku-mx th.sku-d,' + P + ' .sku-mx td.sku-d{text-align:right;white-space:normal}' +
             P + ' .sku-top .u-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}' + P + ' .sku-top .u-bar select,' + P + ' .sku-top .u-bar input[type=text],' + P + ' .sku-top .u-bar .u-btn{height:36px;box-sizing:border-box}' + P + ' .sku-top .u-bar label{height:36px}' + P + ' .sku-count{margin:2px 0 6px}' +
             P + ' .sku-mx td{padding:2px 6px;line-height:1.2}' + P + ' .sku-mx td img{margin:0 auto}' + P + ' .sku-mx td img{width:84px!important;height:48px!important;object-fit:contain;cursor:zoom-in;display:block}' + P + ' .sku-mx td .muted{line-height:1.1}',
             '#klilImgZoom{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.82);display:flex;align-items:center;justify-content:center;cursor:zoom-out}#klilImgZoom img{max-width:92vw;max-height:88vh;background:#fff;border-radius:8px;padding:10px;object-fit:contain}',
