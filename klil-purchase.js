@@ -629,18 +629,55 @@
         return { subject: 'הזמנת רכש ' + po.po_number + ' - קליל גולן',
             body: 'שלום,\n\nמצורפת הזמנת רכש ' + po.po_number + '.\nנא לאשר מחירים, כמויות ותאריך אספקה.\n\nתודה,\nקליל גולן' };
     }
+    // 24.12 (יורם: "אני צריך הרי לחתום על הדף, ולשלוח לו איזה חתום"; "למה לא אותו קובץ של שלח לספק?"):
+    // אחרי אישור ה-PI אותו כפתור שולח את ה-PI החתום. אסקור לא חותם ולא מצרף: יורם חותם, שומר ומצרף בעצמו
+    var SIGNED_LOG = false; // רישום "PI חתום נשלח" צריך תוספת בשרת: עד שיאושר, אין כפתור רישום
+    function piTotals(po) {
+        var pi = po.pi || {}, t = pi.total || {}, L = pi.lines || [];
+        var sum = function (k) { return L.reduce(function (a, l) { return a + num(l[k]); }, 0); };
+        return { qty: num(t.qty) || sum('qty'), kg: num(t.kg) || sum('kg'), amount: num(t.amount) || sum('amount') };
+    }
+    function signedMailParts(po) {
+        var pi = po.pi || {}, no = pi.pi_no ? ' ' + pi.pi_no : '', t = piTotals(po), cur = po.currency || 'USD';
+        if (po.po_type === 'abroad') return { subject: 'Signed PI' + no + ' - our PO ' + po.po_number + ' - ' + KLIL_EN.name,
+            body: 'Hello,\n\nPlease find attached your PI' + no + (pi.pi_date ? ' dated ' + pi.pi_date : '') + ', signed by us, confirming our purchase order ' + po.po_number + '.\n' +
+                  (t.qty || t.kg || t.amount ? 'Total: ' + [t.qty ? fmt(t.qty, 0) + ' pcs' : '', t.kg ? fmt(t.kg, 2) + ' kg' : '', t.amount ? cur + ' ' + fmt(t.amount, 2) : ''].filter(Boolean).join(', ') + '.\n' : '') +
+                  (filmLines(po).length ? 'Protective film as stated in our purchase order.\n' : '') +
+                  'Please proceed with production and confirm the delivery date.\n\nThank you,\n' + KLIL_EN.name };
+        return { subject: 'PI חתום' + no + ' - הזמנת רכש ' + po.po_number + ' - קליל גולן',
+            body: 'שלום,\n\nמצורף ה-PI' + no + ' חתום על ידינו, כאישור להזמנת רכש ' + po.po_number + '.\n' +
+                  (t.qty || t.kg || t.amount ? 'סה"כ: ' + [t.qty ? fmt(t.qty, 0) + ' מוטות' : '', t.kg ? fmt(t.kg, 2) + ' ק"ג' : '', t.amount ? fmt(t.amount, 2) + ' ' + cur : ''].filter(Boolean).join(', ') + '.\n' : '') +
+                  'נא לאשר את תאריך האספקה.\n\nתודה,\nקליל גולן' };
+    }
     function gmailUrl(to, m) { return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body); }
     function openSend(no) {
         var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
         var s = supplierById(po.supplier_id) || {}, to = String(s.email || '').trim();
         if (!to) { window.alert('לספק ' + (s.name || '') + ' אין מייל בכרטיס. מוסיפים אותו בכרטיס הספק, ואז שולחים.'); openSupplier(po.supplier_id); return; }
+        if (po.status === 'אושר ע"י ספק') { st.dlg = { kind: 'send', no: no, to: to, opened: false, signed: true }; renderDlg(); return; }
         var pr = sendProblems(po);
         if (pr.length) { window.alert(no + ' לא יוצאת לספק:\n\n' + pr.join('\n')); return; }
         if (po.po_type === 'abroad') { var hl = poHebLeft(po); if (hl.length && !window.confirm(no + ': ההזמנה לספק בחו"ל באנגלית. בעברית ולכן לא יודפס: ' + hl.join(', ') + '.\nלהמשיך?')) return; }
         st.dlg = { kind: 'send', no: no, to: to, opened: false }; renderDlg();
     }
     function sendHtml() {
-        var d = st.dlg, po = poByNumber(d.no), m = mailParts(po), b = st.busy ? ' disabled' : '';
+        var d = st.dlg, po = poByNumber(d.no), b = st.busy ? ' disabled' : '';
+        if (d.signed) {
+            var ms = signedMailParts(po), pi = po.pi || {};
+            return '<h3>שליחת PI חתום לספק · ' + esc(d.no) + '</h3>' +
+                '<div style="line-height:1.7">אל: <b dir="ltr">' + esc(d.to) + '</b><br>נושא: <b dir="auto">' + esc(ms.subject) + '</b>' +
+                (pi.file ? '<br>ה-PI שאושר: <span dir="ltr">' + esc(pi.file) + '</span>' : '') + '</div>' +
+                '<ol style="line-height:1.8;margin:8px 0">' +
+                '<li>חתום על ה-PI של הספק ושמור אותו כקובץ. אסקור לא חותם.</li>' +
+                '<li><a class="u-btn go" href="' + esc(gmailUrl(d.to, ms)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">📧 פתח מייל ב-Gmail</a> ' +
+                '<a href="' + esc('mailto:' + d.to + '?subject=' + encodeURIComponent(ms.subject) + '&body=' + encodeURIComponent(ms.body)) + '" onclick="KlilPurchase.sendOpened()" style="font-size:12px">(תוכנת מייל אחרת)</a></li>' +
+                '<li><b>צרף למייל את ה-PI החתום</b> ולחץ שלח.</li></ol>' +
+                '<div class="muted">ההזמנה עצמה זמינה תמיד בכפתור ההדפסה בשורה. ההזמנה נשארת "אושר ע״י ספק".</div>' +
+                '<div class="u-bar" style="margin-top:10px">' +
+                (SIGNED_LOG ? '<button class="u-btn go" onclick="KlilPurchase.signedDone()"' + b + '>✅ נשלח</button>' : '') +
+                '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור</button></div>';
+        }
+        var m = mailParts(po);
         var h = '<h3>שליחה לספק · ' + esc(d.no) + '</h3>' +
             '<div style="line-height:1.7">אל: <b dir="ltr">' + esc(d.to) + '</b><br>נושא: <b dir="auto">' + esc(m.subject) + '</b></div>' +
             '<ol style="line-height:1.8;margin:8px 0">' +
@@ -1746,7 +1783,7 @@
                 (po.status !== 'בוטל' ? '<button class="u-btn sm" title="עריכה" onclick="KlilPurchase.editPo(\'' + jsq(po.po_number) + '\')">✏️</button> ' : '') +
                 (open ? '<button class="u-btn sm go" onclick="KlilPurchase.receive(\'' + jsq(po.po_number) + '\')">📥 קליטה</button> ' : '') +
                 (received ? '<button class="u-btn sm' + (po.status === 'התקבל חלקית' ? ' org' : '') + '" onclick="KlilPurchase.gaps(\'' + jsq(po.po_number) + '\')">📋 פערים</button> ' : '') +
-                ((po.status === 'טיוטה' || po.status === 'נשלח לספק') ? '<button class="u-btn sm go" title="שליחה לספק במייל" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧 שלח לספק</button> ' : '') +
+                ((po.status === 'טיוטה' || po.status === 'נשלח לספק' || po.status === 'אושר ע"י ספק') ? '<button class="u-btn sm go" title="' + (po.status === 'אושר ע"י ספק' ? 'שליחת ה-PI החתום לספק במייל' : 'שליחה לספק במייל') + '" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧 שלח לספק</button> ' : '') +
                 ((po.status === 'נשלח לספק' || po.status === 'אושר ע"י ספק') && PI_SUP[po.supplier_id] ? '<button class="u-btn sm" title="קליטת PI מהספק והשוואה להזמנה" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾 PI</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
                 // 21.12 (יורם): הזמנה שהתקבלה במלואה לא צריכה קובץ לספק
@@ -2707,7 +2744,7 @@
         var po = poByNumber(d.no), rows = piCompare(po, d.pi), bad = rows.filter(function (r) { return r.issues.length; }).length;
         if (bad && !d.okDiff) return;
         // פרטי בנק מה-PI לא נשמרים: רק השורות שנקראו, הסכומים, התאריכים ושם הקובץ
-        var pi = { file: d.file, lines: d.pi.lines.map(function (l) { return { code: l.code, length: l.length, finish: l.finish, qty: l.qty, kgm: l.kgm, kg: l.kg, price: l.price, amount: l.amount, item: l.item || undefined }; }),
+        var pi = { file: d.file, pi_no: d.pi.piNo || null, pi_date: d.pi.piDate || null, lines: d.pi.lines.map(function (l) { return { code: l.code, length: l.length, finish: l.finish, qty: l.qty, kgm: l.kgm, kg: l.kg, price: l.price, amount: l.amount, item: l.item || undefined }; }),
                    total: d.pi.total, diffs: bad, accepted_with_diffs: !!(bad && d.okDiff), deposit_date: d.depDate || null, production_days: num(d.lead) || null, supplier_date_source: d.supSrc === 'ours' ? 'default_' + ABROAD_MONTHS + '_months' : 'supplier', ready_at_supplier: d.readyDate || null };
         st.busy = true; renderDlg();
         var r = await rpc('klil_po_pi_approve', { p_token: token(), p_po: d.no, p_pi: pi, p_supplier_date: d.supDate });
