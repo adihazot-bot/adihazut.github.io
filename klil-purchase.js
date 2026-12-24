@@ -713,7 +713,7 @@
         var d = st.dlg, po = poByNumber(d.no), b = st.busy ? ' disabled' : '';
         if (d.signed) {
             var ms = signedMailParts(po), pi = po.pi || {};
-            return '<h3>שליחת PI חתום לספק · ' + esc(d.no) + '</h3>' +
+            return '<h3>📧 שלח PI חתום · ' + esc(d.no) + '</h3>' +
                 '<div style="line-height:1.7">אל: <b dir="ltr">' + esc(d.to) + '</b><br>נושא: <b dir="auto">' + esc(ms.subject) + '</b>' +
                 (pi.file ? '<br>ה-PI שאושר: <span dir="ltr">' + esc(pi.file) + '</span>' : '') + '</div>' +
                 '<ol style="line-height:1.8;margin:8px 0">' +
@@ -728,7 +728,7 @@
         }
         // 24.12 (יורם: "איזה בלאגן... למה את נותנת לי לעבוד קשה?"): כפתור אחד שמוריד PDF ופותח את המייל. ההדפסה נשארת כגיבוי
         var m = mailParts(po), sup = supplierById(po.supplier_id) || {}, supMail = String(sup.email || '').trim(), test = !sameMail(d.to, supMail);
-        var h = '<h3>שליחה לספק · ' + esc(d.no) + '</h3>' +
+        var h = '<h3>📧 שלח הזמנה לספק · ' + esc(d.no) + '</h3>' +
             '<div style="line-height:1.9"><label>לאן לשלוח: <input type="email" dir="ltr" value="' + esc(d.to) + '" oninput="KlilPurchase.sendTo(this.value)" style="min-width:260px"></label>' +
             (test ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק. גם כך, "המייל נשלח" יעביר את ההזמנה ל"נשלח לספק".</span>' : '') +
             '<br>נושא: <b dir="auto">' + esc(m.subject) + '</b></div>' +
@@ -1893,7 +1893,7 @@
         var h = '<div class="wrap"><table><thead><tr>' + sth('no', 'הזמנה') + sth('sup', 'ספק', 'supplier') + sth('type', 'סוג') + sth('status', 'סטטוס', 'status') + sth('ord', 'הוזמן') + sth('exp', 'צפוי') + sth('rec', 'התקבל') +
             sth('cust', 'ללקוח') + sth('bars', 'מוטות') + sth('amt', 'סכום') + sth('kg', 'עלות לק״ג') + '<th></th></tr></thead><tbody>';
         list.forEach(function (po) {
-            var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0;
+            var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0, nx = nextStep(po);
             var statusCell = (open && !received && !poWork(po))
                 ? '<select class="st-sel ' + badgeCls(poShown(po)) + '" onchange="KlilPurchase.setStatus(\'' + jsq(po.po_number) + '\', this.value)">' +
                   SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s) + '</option>'; }).join('') + '</select>'
@@ -1913,17 +1913,37 @@
                 '<td>' + fmt(poQty(po), 0) + (got ? '<div class="muted">התקבל ' + fmt(got, 0) + '</div>' : '') + '</td>' +
                 '<td>' + (po.total_amount != null ? money(po.total_amount, po.currency) : '—') + (po.landed_cost_ils != null ? '<div class="muted">נחתת ₪' + fmt(po.landed_cost_ils, 0) + '</div>' : '') + '</td>' +
                 '<td>' + perKg + '</td><td style="white-space:nowrap">' +
+                nextBtn(po, nx) +
                 (po.status !== 'בוטל' ? '<button class="u-btn sm" title="עריכה" onclick="KlilPurchase.editPo(\'' + jsq(po.po_number) + '\')">✏️</button> ' : '') +
-                (open ? '<button class="u-btn sm go" onclick="KlilPurchase.receive(\'' + jsq(po.po_number) + '\')">📥 קליטה</button> ' : '') +
+                (open && nx !== 'receive' ? '<button class="u-btn sm" title="קליטת סחורה שהגיעה" onclick="KlilPurchase.receive(\'' + jsq(po.po_number) + '\')">📥</button> ' : '') +
                 (received ? '<button class="u-btn sm' + (po.status === 'התקבל חלקית' ? ' org' : '') + '" onclick="KlilPurchase.gaps(\'' + jsq(po.po_number) + '\')">📋 פערים</button> ' : '') +
-                ((po.status === 'טיוטה' || po.status === 'נשלח לספק' || po.status === 'אושר ע"י ספק') ? '<button class="u-btn sm go" title="' + (po.status === 'אושר ע"י ספק' ? 'שליחת ה-PI החתום לספק במייל' : 'שליחה לספק במייל') + '" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧 שלח לספק</button> ' : '') +
-                ((po.status === 'טיוטה' || po.status === 'נשלח לספק' || po.status === 'אושר ע"י ספק') && PI_SUP[po.supplier_id] ? '<button class="u-btn sm" title="קליטת PI מהספק והשוואה להזמנה" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾 PI</button> ' : '') +
+                (SEND_ST.indexOf(po.status) >= 0 && nx !== 'send' && nx !== 'signed' ? '<button class="u-btn sm" title="' + (po.status === 'אושר ע"י ספק' ? 'שלח PI חתום' : 'שלח הזמנה לספק') + ' (שוב)" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧</button> ' : '') +
+                (SEND_ST.indexOf(po.status) >= 0 && PI_SUP[po.supplier_id] && nx !== 'pi' ? '<button class="u-btn sm" title="קלוט PI מהספק (טעינה והשוואה להזמנה)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
                 (poWork(po) ? '<button class="u-btn sm org" title="ההזמנה נעולה. פתיחה מחזירה אותה לטיוטה ומבטלת את אישור ה-PI" onclick="KlilPurchase.reopen(\'' + jsq(po.po_number) + '\')">🔓 פתיחת הזמנה</button> ' : '') +
                 // 21.12 (יורם): הזמנה שהתקבלה במלואה לא צריכה קובץ לספק
                 (PO_CSV_BTN && ['התקבל', 'נסגר ידנית', 'בוטל'].indexOf(po.status) < 0 ? '<button class="u-btn sm" title="קובץ לספק (CSV) במק״טי הספק" onclick="KlilPurchase.exportPo(\'' + jsq(po.po_number) + '\')">⬇️</button>' : '') + '</td></tr>';
         });
         return h + '</tbody></table></div>';
+    }
+    // 24.12 (יורם: "איך אני מוצא דרך לא להתבלבל? או לזכור את התהליך הזה" → "מעולה. בואי נעשה את זה"): בכל שורה כפתור בולט אחד, השלב הבא.
+    // שאר הפעולות נשארות לידו כאייקונים קטנים. ספק בלי קורא PI או ספק מקומי: אין שלב PI
+    var SEND_ST = ['טיוטה', 'נשלח לספק', 'אושר ע"י ספק'];
+    function nextStep(po) {
+        var abroad = po.po_type === 'abroad', s = po.status;
+        if (s === 'טיוטה') return 'send';
+        if (s === 'נשלח לספק') return PI_SUP[po.supplier_id] ? 'pi' : (abroad ? '' : 'receive');
+        if (s === 'אושר ע"י ספק') return poWork(po) ? 'receive' : (abroad ? 'signed' : 'receive');
+        if (s === 'בדרך' || s === 'התקבל חלקית') return 'receive';
+        return '';
+    }
+    function nextBtn(po, nx) {
+        var q = '(\'' + jsq(po.po_number) + '\')';
+        if (nx === 'send') return '<button class="u-btn sm go" onclick="KlilPurchase.send' + q + '">📧 שלח הזמנה לספק</button> ';
+        if (nx === 'pi') return '<button class="u-btn sm go" onclick="KlilPurchase.pi' + q + '">🧾 קלוט PI מהספק</button> ';
+        if (nx === 'signed') return '<button class="u-btn sm go" onclick="KlilPurchase.send' + q + '">📧 שלח PI חתום</button> ';
+        if (nx === 'receive') return '<button class="u-btn sm go" onclick="KlilPurchase.receive' + q + '">📥 קליטה</button> ';
+        return '';
     }
     function suppliersHtml() {
         var h = '<div class="u-bar"><button class="u-btn go" onclick="KlilPurchase.supplier()">➕ ספק חדש</button></div>';
@@ -2835,8 +2855,9 @@
     }
     function piHtml() {
         var d = st.dlg, po = poByNumber(d.no), b = st.busy ? ' disabled' : '';
-        var h = '<h3>PI מהספק · ' + esc(d.no) + (po ? ' · ' + esc(po.supplier_name || '') : '') + '</h3>';
+        var h = '<h3>🧾 קלוט PI מהספק · ' + esc(d.no) + (po ? ' · ' + esc(po.supplier_name || '') : '') + '</h3>';
         if (!po) return h + '<div class="warn">ההזמנה לא נמצאה.</div>';
+        h += '<div class="muted" style="margin-bottom:6px">כאן טוענים את ה-PI שהספק שלח אלינו, כדי להשוות אותו להזמנה. את ה-PI החתום שולחים אחרי האישור, מהכפתור "📧 שלח PI חתום".</div>';
         var key = PI_SUP[po.supplier_id], terms = PI_TERMS[key] || {};
         if (!key) return h + '<div class="warn">עדיין אין קורא ל-PI של הספק הזה.</div><div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
         if (po.status === 'טיוטה') h += '<div class="muted" style="margin-bottom:6px">ההזמנה בטיוטה. כשתטען PI שמתאים לה, היא תעבור לבד ל"נשלח לספק".</div>';
