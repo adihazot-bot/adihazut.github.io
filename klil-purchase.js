@@ -588,6 +588,8 @@
                 if (isAlug(p.supplier_id) && supKgM(p.supplier_id, x) > 0) o.bill_weight = supLineKg(p.supplier_id, x);
                 // 23.12 (יורם): קוד הצבע של הספק נשמר עם השורה, ולא נמחק בשמירה
                 if (String(x.supplier_color || '').trim()) o.supplier_color = String(x.supplier_color).trim();
+                // 24.12 (יורם: "זה לא נשמר"): מדבקת ההגנה נשמרת עם השורה הצבועה בהזמנה לחו"ל
+                if (p.po_type === 'abroad' && !isRawColor(x.color) && (x.film === 'with' || x.film === 'without')) o.film = x.film;
                 if (x.price !== '' && x.price != null && isFinite(Number(x.price))) { if (x.ptype === 'kg') o.price_per_kg = num(x.price); else o.unit_price = num(x.price); }
                 return o;
             }),
