@@ -1711,9 +1711,18 @@
         var sent = (po.status_history || []).filter(function (x) { return x && x.status === 'נשלח לספק'; }).map(function (x) { return x.at; }).sort().pop();
         return !sent || String(last.at) > String(sent) ? { at: last.at, n: (last.diffs || []).length, times: log.filter(function (x) { return !sent || String(x.at) > String(sent); }).length } : null;
     }
-    function poShown(po) { return poReturn(po) ? 'נשלח לתיקון' : po.status; }
+    // 24.12 (יורם: "למה הסטטוס לא השתנה... הזמנה אושרה, לעבודה"): אחרי שה-PI החתום נשלח ונרשם, מוצג "אושר לעבודה".
+    // מוצג בלבד, כמו "נשלח לתיקון": בשרת ההזמנה נשארת "אושר ע"י ספק"; נגמר כשההזמנה עוברת ל"בדרך" או חוזרת לטיוטה
+    function poWork(po) {
+        if (!po || po.status !== 'אושר ע"י ספק') return null;
+        var log = (po.pi_log || []).filter(function (x) { return x && (x.action === 'signed_sent' || x.action === 'approved'); }), last = log[log.length - 1];
+        if (!last || last.action !== 'signed_sent') return null;
+        var ok = (po.status_history || []).filter(function (x) { return x && x.status === 'אושר ע"י ספק'; }).map(function (x) { return x.at; }).sort().pop();
+        return !ok || String(last.at) > String(ok) ? { at: last.at, to: last.to || '' } : null;
+    }
+    function poShown(po) { return poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : po.status; }
     function badge(s) {
-        var cls = { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
+        var cls = { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
         return '<span class="badge ' + cls + '">' + esc(s || '') + '</span>';
     }
     function originLabel(o) { return o === 'abroad' ? 'חו"ל' : 'מקומי'; }
@@ -1773,7 +1782,7 @@
             var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0;
             var statusCell = (open && !received)
                 ? '<select onchange="KlilPurchase.setStatus(\'' + jsq(po.po_number) + '\', this.value)">' +
-                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s) + '</option>'; }).join('') + '</select>'
+                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s) + '</option>'; }).join('') + '</select>'
                 : badge(poShown(po));
             var perKg = po.cost_per_kg_ils != null ? '₪' + fmt(po.cost_per_kg_ils, 2) : '—';
             if (po.cost_per_kg_ils != null) perKg += po.cost_final ? '<div class="muted">סופי</div>' : '<div class="muted">זמני</div>';
@@ -2339,6 +2348,8 @@
         }
         var rt = p.id ? poReturn(poByNumber(p.po_number)) : null;
         if (rt) h += '<div style="border:2px solid #b91c1c;color:#991b1b;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-weight:bold">נשלח לתיקון: ה-PI הוחזר לספק ב-' + esc(dShort(rt.at)) + (rt.n ? ' עם ' + rt.n + ' הבדלים' : '') + (rt.times > 1 ? ' (פעם ' + rt.times + ')' : '') + '. מחכים ל-PI מתוקן.</div>';
+        var wk = p.id ? poWork(poByNumber(p.po_number)) : null;
+        if (wk) h += '<div style="border:2px solid #15803d;color:#166534;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-weight:bold">אושר לעבודה: ה-PI החתום נשלח לספק ב-' + esc(dShort(wk.at)) + (wk.to ? ' אל <span dir="ltr">' + esc(wk.to) + '</span>' : '') + '.</div>';
         if (p.parent_po_number) h += '<div class="muted" style="margin-bottom:6px">המשך של ' + esc(p.parent_po_number) + ' (שורות שחסרו שם)</div>';
         if (full) h += '<div class="warn">ההזמנה נקלטה: אפשר לעדכן רק שער, עלויות (הובלה, מכס) והערות.</div>';
         else if (locked) h += '<div class="warn">כבר נקלטה סחורה מההזמנה הזו: אפשר לעדכן תאריך, שער ועלויות, אבל לא ספק ופריטים.</div>';
