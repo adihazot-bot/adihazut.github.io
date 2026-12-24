@@ -1835,7 +1835,8 @@
         h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>מק״ט ספק</th><th>צבע</th><th>הוזמן</th><th>כבר התקבל</th><th>מתקבל עכשיו</th><th>משקל בפועל</th></tr></thead><tbody>';
         (po.items || []).forEach(function (it, i) {
             var left = Math.max(0, num(it.qty) - num(got[i]));
-            var theo = lineKg({ itemId: it.itemId, qty: num(d.qty[i]), length: it.length });
+            var tx = { itemId: it.itemId, cat: it.cat, qty: num(d.qty[i]), length: it.length };
+            var theo = isAlug(po.supplier_id) && supKgM(po.supplier_id, tx) > 0 ? supLineKg(po.supplier_id, tx) : lineKg(tx);
             var skr = skuFor(po.supplier_id, it);
             h += '<tr><td><b>' + esc(it.cat || it.itemId || '') + '</b><div class="muted">' + esc(it.desc || '') + ' · ' + fmt(it.length || 6, 1) + ' מ׳</div></td>' +
                 '<td>' + (skr ? '<b>' + esc(skr.supplier_code) + '</b>' : '<span class="muted">—</span>') + '</td>' +
@@ -1861,7 +1862,12 @@
     }
     function recvTheoMap(po, d) {
         var m = {};
-        (po.items || []).forEach(function (it, i) { if (num(d.qty[i]) > 0) m[i] = num(lineKg({ itemId: it.itemId, qty: num(d.qty[i]), length: it.length })); });
+        // 24.12 (יורם): אלום גולד מחייבים לפי שקילה בפועל. כשלא נשקל, נקלט המשקל של אלום גולד למוטות שהתקבלו (אם יש), אחרת המשקל שלנו
+        (po.items || []).forEach(function (it, i) {
+            if (!(num(d.qty[i]) > 0)) return;
+            var x = { itemId: it.itemId, cat: it.cat, qty: num(d.qty[i]), length: it.length };
+            m[i] = num(isAlug(po.supplier_id) && supKgM(po.supplier_id, x) > 0 ? supLineKg(po.supplier_id, x) : lineKg(x));
+        });
         return m;
     }
     function recvTheoTotal(po, d) { var m = recvTheoMap(po, d), t = 0; Object.keys(m).forEach(function (k) { t += m[k]; }); return r2(t); }
