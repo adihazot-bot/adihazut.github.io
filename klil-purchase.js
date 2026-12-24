@@ -2669,7 +2669,7 @@
                 var sup = supplierById(po.supplier_id) || {}, to = String(sup.email || '').trim(), diffs = piDiffLines(po, rows), mm = piReturnMail(po, d.pi, diffs);
                 h += '<div style="margin-top:10px;border:2px solid #b91c1c;border-radius:8px;padding:8px"><b>ה-PI לא תואם להזמנה.</b> ' +
                     (to ? '<a class="u-btn go" href="' + esc(gmailUrl(to, mm)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.piSet(\'retOpened\', true)">↩️ החזר לתיקון (מייל ב-Gmail)</a> ' +
-                        (PI_RETURN_LOG ? '<button class="u-btn" onclick="KlilPurchase.piReturned()"' + b + (d.retOpened ? '' : ' disabled') + '>✅ המייל נשלח</button>' : '') +
+                        (PI_RETURN_LOG ? '<button class="u-btn" onclick="KlilPurchase.piReturned()"' + b + '>✅ המייל נשלח</button>' : '') +
                         '<div class="muted" style="margin-top:4px">המייל באנגלית אל ' + esc(to) + ', עם ' + diffs.length + ' הבדלים. ההזמנה נשארת "נשלח לספק".</div>'
                       : '<span class="warn">לספק אין מייל בכרטיס.</span>') + '</div>';
             }
@@ -2751,6 +2751,8 @@
         sendPrint: function () { var d = st.dlg; if (d && d.kind === 'send') printPo(d.no, true); },
         piReturned: async function () {
             var d = st.dlg; if (!d || d.kind !== 'pi' || !d.pi || st.busy) return;
+            // 24.12: אחרי סגירה ופתיחה של החלון הכפתור לא נעול; כשלא נפתח מייל מהחלון הזה שואלים לפני הרישום
+            if (!d.retOpened && !window.confirm(d.no + ': לרשום שמייל "החזר לתיקון" נשלח לספק?')) return;
             var po = poByNumber(d.no), sup = supplierById(po.supplier_id) || {}, diffs = piDiffLines(po, piCompare(po, d.pi));
             st.busy = true; renderDlg();
             var r = await rpc('klil_po_pi_return', { p_token: token(), p_po: d.no, p_to: String(sup.email || '').trim(), p_pi_no: d.pi.piNo || null, p_diffs: diffs });
