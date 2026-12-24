@@ -609,6 +609,59 @@
         if (st.ord.no) await loadOrder(st.ord.no);
         if (nextQ.length && qi && !st.dlg) { var nd = openQueued(nextQ[0], qi.order, qi.n + 1, qi.of); nd.queue = nextQ.slice(1); st.dlg = nd; renderDlg(); }
     }
+    // ---------- 24.12 (יורם: "אמרנו שלח לספק עם כתובת המייל, בשביל זה נתתי את המייל") ----------
+    // כפתור שלח לספק: בודק כמו המעבר ל"נשלח לספק", פותח את ההדפסה (אנגלית לחו"ל) לשמירה כ-PDF ואת המייל ב-Gmail עם כתובת, נושא וטקסט.
+    // את ה-PDF הוא מצרף ולוחץ שלח בעצמו. אסקור רושם שנשלח רק אחרי שהוא עונה "נשלח"
+    function sendProblems(po) {
+        var g = [], miss = poMissing(po.supplier_id, po.items), gaps = poOpenGaps(po);
+        if (miss.length) g.push('חסר מק״ט ספק ל-' + miss.join(', '));
+        if (gaps.length) g.push('חסר: ' + gaps.join('; '));
+        if (po.currency !== 'ILS' && !(num(po.exchange_rate) > 0)) g.push('חסר שער');
+        var noFilm = filmLines(po).filter(function (it) { return it.film !== 'with' && it.film !== 'without'; });
+        if (noFilm.length) g.push('מדבקת הגנה לא סומנה ב-' + noFilm.map(function (it) { return it.cat || it.itemId; }).join(', '));
+        if (po.po_type === 'abroad') (po.items || []).forEach(function (it) { if (it.color && !isRawColor(it.color) && !supColorFor(po, it)) g.push('חסר קוד צבע של הספק ל-' + (it.cat || it.itemId) + ' ' + it.color); });
+        return g;
+    }
+    function mailParts(po) {
+        var en = po.po_type === 'abroad';
+        if (en) return { subject: 'Purchase Order ' + po.po_number + ' - ' + KLIL_EN.name,
+            body: 'Hello,\n\nPlease find attached our purchase order ' + po.po_number + '.\nPlease return your PI with prices, quantities and protective film as stated in the order, and a delivery date.\n\nThank you,\n' + KLIL_EN.name };
+        return { subject: 'הזמנת רכש ' + po.po_number + ' - קליל גולן',
+            body: 'שלום,\n\nמצורפת הזמנת רכש ' + po.po_number + '.\nנא לאשר מחירים, כמויות ותאריך אספקה.\n\nתודה,\nקליל גולן' };
+    }
+    function gmailUrl(to, m) { return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body); }
+    function openSend(no) {
+        var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
+        var s = supplierById(po.supplier_id) || {}, to = String(s.email || '').trim();
+        if (!to) { window.alert('לספק ' + (s.name || '') + ' אין מייל בכרטיס. מוסיפים אותו בכרטיס הספק, ואז שולחים.'); openSupplier(po.supplier_id); return; }
+        var pr = sendProblems(po);
+        if (pr.length) { window.alert(no + ' לא יוצאת לספק:\n\n' + pr.join('\n')); return; }
+        if (po.po_type === 'abroad') { var hl = poHebLeft(po); if (hl.length && !window.confirm(no + ': ההזמנה לספק בחו"ל באנגלית. בעברית ולכן לא יודפס: ' + hl.join(', ') + '.\nלהמשיך?')) return; }
+        st.dlg = { kind: 'send', no: no, to: to, opened: false }; renderDlg();
+    }
+    function sendHtml() {
+        var d = st.dlg, po = poByNumber(d.no), m = mailParts(po), b = st.busy ? ' disabled' : '';
+        var h = '<h3>שליחה לספק · ' + esc(d.no) + '</h3>' +
+            '<div style="line-height:1.7">אל: <b dir="ltr">' + esc(d.to) + '</b><br>נושא: <b dir="auto">' + esc(m.subject) + '</b></div>' +
+            '<ol style="line-height:1.8;margin:8px 0">' +
+            '<li><button class="u-btn" onclick="KlilPurchase.sendPrint()"' + b + '>🖨️ פתח הדפסה</button> ושמור כ-PDF בשם <b dir="ltr">' + esc(d.no) + '.pdf</b></li>' +
+            '<li><a class="u-btn go" href="' + esc(gmailUrl(d.to, m)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">📧 פתח מייל ב-Gmail</a> ' +
+            '<a href="' + esc('mailto:' + d.to + '?subject=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body)) + '" onclick="KlilPurchase.sendOpened()" style="font-size:12px">(תוכנת מייל אחרת)</a></li>' +
+            '<li>גרור את ה-PDF למייל ולחץ שלח.</li></ol>' +
+            '<div class="muted">אסקור לא שולח לבד ולא יודע אם המייל יצא. רק אחרי שלחצת שלח במייל, לחץ "נשלח".</div>' +
+            '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.sendDone()"' + b + (d.opened ? '' : ' disabled') + '>✅ נשלח</button>' +
+            '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>לא נשלח</button></div>';
+        return h;
+    }
+    async function sendDone() {
+        var d = st.dlg; if (!d || d.kind !== 'send' || st.busy) return;
+        var po = poByNumber(d.no); st.busy = true; renderDlg();
+        var r = await rpc('klil_po_mark_sent', { p_token: token(), p_po: d.no, p_to: d.to, p_lang: po.po_type === 'abroad' ? 'en' : 'he',
+            p_snapshot: { items: po.items, total_amount: po.total_amount, currency: po.currency, expected_date: po.expected_date } });
+        st.busy = false;
+        if (!r || !r.ok) { toast('לא נרשם: ' + reasonText(r), 'error'); renderDlg(); return; }
+        st.dlg = null; renderDlg(); toast(d.no + ': נרשם שנשלח ל-' + d.to, 'success'); refresh();
+    }
     async function setStatus(no, status) {
         if (st.busy) return;
         if (status === 'בוטל' && !window.confirm('לבטל את ' + no + '?')) { renderTab(); return; }
@@ -1234,8 +1287,9 @@
                 '<td class="n">' + (pr ? esc(po.currency) + ' ' + fmt(pr.v, 3) + ' / ' + (pr.kg ? 'kg' : 'bar') : '-') + '</td><td class="n">' + (amt != null ? esc(po.currency) + ' ' + fmt(amt, 2) : '-') + '</td></tr>';
         }).join('');
         var inc = s.incoterm && !hasHeb(s.incoterm) ? s.incoterm : '';
-        return '<!DOCTYPE html><html dir="ltr" lang="en"><head><meta charset="UTF-8"><title>Purchase Order ' + esc(po.po_number) + '</title><style>' +
-            'body{font-family:Arial,sans-serif;margin:24px;color:#0f172a}h1{color:#002060;margin:0;font-size:24px}' +
+        return '<!DOCTYPE html><html dir="ltr" lang="en"><head><meta charset="UTF-8"><title>' + esc(po.po_number) + '</title><style>' +
+            '@page{size:A4 landscape;margin:9mm}thead{display:table-header-group}tr{page-break-inside:avoid}' +
+            'body{font-family:Arial,sans-serif;margin:24px;color:#0f172a}@media print{body{margin:0}}h1{color:#002060;margin:0;font-size:24px}' +
             '.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #002060;padding-bottom:10px;margin-bottom:14px}.logo{height:54px;display:block;margin-bottom:6px}' +
             '.num{font-size:26px;font-weight:bold;color:#002060;text-align:right}.meta{display:flex;flex-wrap:wrap;font-size:14px;margin-bottom:12px}.meta>div{width:50%;padding:2px 0}' +
             'table{width:100%;border-collapse:collapse;font-size:13px}th{background:#002060;color:#fff;padding:6px;text-align:left;white-space:nowrap}td{padding:5px 6px;border-bottom:1px solid #cbd5e1;white-space:nowrap}' +
@@ -1254,9 +1308,9 @@
             '<div class="ask">Please confirm this order with your PI, and state the delivery time in the PI (production lead time and shipping date).</div>' +
             '<div class="noprint" style="margin-top:20px"><button onclick="window.print()" style="padding:10px 18px;font-size:16px">Print / Save PDF</button></div></body></html>';
     }
-    function printPo(no) {
+    function printPo(no, asked) {
         var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
-        if (po.po_type === 'abroad') { var hl = poHebLeft(po); if (hl.length && !window.confirm(no + ': ההזמנה לספק בחו"ל מודפסת באנגלית. בעברית ולכן לא יודפס: ' + hl.join(', ') + '.\nלהדפיס בלי זה?')) return; }
+        if (po.po_type === 'abroad' && !asked) { var hl = poHebLeft(po); if (hl.length && !window.confirm(no + ': ההזמנה לספק בחו"ל מודפסת באנגלית. בעברית ולכן לא יודפס: ' + hl.join(', ') + '.\nלהדפיס בלי זה?')) return; }
         var html = po.po_type === 'abroad' ? poDocHtmlEn(po) : poDocHtml(po);
         var w = window.open('', '_blank');
         if (!w) { toast('הדפדפן חסם חלון חדש. צריך לאפשר חלונות קופצים לאתר.', 'error'); return; }
@@ -1679,6 +1733,7 @@
                 (po.status !== 'בוטל' ? '<button class="u-btn sm" title="עריכה" onclick="KlilPurchase.editPo(\'' + jsq(po.po_number) + '\')">✏️</button> ' : '') +
                 (open ? '<button class="u-btn sm go" onclick="KlilPurchase.receive(\'' + jsq(po.po_number) + '\')">📥 קליטה</button> ' : '') +
                 (received ? '<button class="u-btn sm' + (po.status === 'התקבל חלקית' ? ' org' : '') + '" onclick="KlilPurchase.gaps(\'' + jsq(po.po_number) + '\')">📋 פערים</button> ' : '') +
+                ((po.status === 'טיוטה' || po.status === 'נשלח לספק') ? '<button class="u-btn sm go" title="שליחה לספק במייל" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧 שלח לספק</button> ' : '') +
                 ((po.status === 'נשלח לספק' || po.status === 'אושר ע"י ספק') && PI_SUP[po.supplier_id] ? '<button class="u-btn sm" title="קליטת PI מהספק והשוואה להזמנה" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾 PI</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
                 // 21.12 (יורם): הזמנה שהתקבלה במלואה לא צריכה קובץ לספק
@@ -2134,7 +2189,7 @@
         }
         var k = st.dlg.kind;
         if (k === 'po') autoRate();
-        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : k === 'short' ? shortHtml() : k === 'pi' ? piHtml() : shipHtml();
+        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : k === 'short' ? shortHtml() : k === 'pi' ? piHtml() : k === 'send' ? sendHtml() : shipHtml();
         // 21.12 (יורם: "החלון קופץ"): לא לצייר מחדש כשאין שינוי, ולשמור את מקום הגלילה בחלון
         // 21.12 (יורם): X לסגירה בראש כל חלון של רכש
         var html = '<div class="box klil-pur"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.close()">✕</button>' + inner + '</div>';
@@ -2643,6 +2698,9 @@
         newPo: function (orderNo) { openPo(null, orderNo || null); }, incomingFor: incomingFor,
         shortPo: function (no) { openShort(no); },
         bankSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'supplier' && d.bank && !d.bank.err) d.bank[k] = v; },
+        send: openSend, sendDone: sendDone,
+        sendOpened: function () { var d = st.dlg; if (d && d.kind === 'send' && !d.opened) { d.opened = true; setTimeout(renderDlg, 50); } },
+        sendPrint: function () { var d = st.dlg; if (d && d.kind === 'send') printPo(d.no, true); },
         pi: openPi, piFile: piFile, piApprove: piApprove, _piParse: piParse, _piCompare: piCompare,
         piSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'pi') { d[k] = v; renderDlg(); } },
         piCalc: function () { var d = st.dlg; if (!d || d.kind !== 'pi' || !d.depDate) return; var t = new Date(d.depDate + 'T12:00:00'); t.setDate(t.getDate() + (num(d.lead) || 0)); d.supDate = t.toISOString().slice(0, 10); renderDlg(); },
