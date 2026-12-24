@@ -1220,7 +1220,7 @@
         var rows = (po.items || []).map(function (it) {
             var sk = skuFor(po.supplier_id, it);
             var im = imgFor(it.itemId);
-            var fl = filmText(it, false) ? filmText(it, false) + ' / ' + filmText(it, true) : '';
+            var fl = filmText(it, false) ? (it.film === 'without' ? '<span style="' + NO_BOX + '">בלי / NO</span>' : filmText(it, false) + ' / ' + filmText(it, true)) : '';
             return '<tr><td class="im">' + (im ? '<img src="' + esc(im) + '">' : '<div class="noimg">אין תמונה</div>') + '</td><td class="sku" nowrap>' + (sk ? esc(sk.supplier_code) : '<span style="color:#c0392b">חסר</span>') + '</td>' +
                 '<td class="our"><b class="code" nowrap>' + esc(it.cat || it.itemId || '') + '</b><div class="desc">' + esc(it.desc || '') + '</div></td>' +
                 '<td class="col" nowrap>' + poColorCell(po, it) + '</td>' + (anyFilm ? '<td nowrap>' + (fl || '—') + '</td>' : '') + '<td nowrap>' + fmt(it.length || 6, 1) + ' מ׳</td><td nowrap><b>' + fmt(it.qty, 0) + '</b></td>' +
@@ -1262,6 +1262,9 @@
         var sc = supColorFor(po, it);
         return (sc ? sc : '') + (sc && base ? ' (' + base + ')' : (!sc ? (base || 'see colour code') + ' - supplier colour code missing' : ''));
     }
+    // 24.12 (יורם: "איפה שכתוב no שתהיה לו איזושהי הבלטה... מסגרת שחורה... כי זה קריטי"): מסגרת ולא רקע, כדי שתודפס תמיד
+    var NO_BOX = 'display:inline-block;border:2px solid #000;padding:0 6px;font-weight:bold';
+    function filmCellEn(it) { var t = filmText(it, true); return t === 'No' ? '<span style="' + NO_BOX + '">NO</span>' : (t || '-'); }
     function supplierEn(po) { var s = supplierById(po.supplier_id) || {}; var n = s.legal_name || ''; return hasHeb(n) ? '' : n; }
     function deliverEn(po) { var k = po.delivery_to || 'business'; if (k !== 'other') return DELIVER_EN[k] || DELIVER_EN.business; var t = po.delivery_note || ''; return hasHeb(t) ? '' : t; }
     function kgmOf(po, it) { var a = supKgM(po.supplier_id, it); if (a > 0) return a; var c = catById(it.itemId); return c && c.weight ? r3(c.weight / 6) : 0; }
@@ -1282,7 +1285,7 @@
             tq += num(it.qty); tk += kg;
             var amt = pr ? (pr.kg ? kg * pr.v : num(it.qty) * pr.v) : null;
             return '<tr><td>' + (i + 1) + '</td><td class="im">' + (im ? '<img src="' + esc(im) + '">' : '') + '</td><td class="sku">' + (sk ? esc(sk.supplier_code) : '<span style="color:#c0392b">MISSING</span>') + '</td>' +
-                '<td>' + esc(it.cat || it.itemId || '') + '</td><td>' + esc(colorEn(po, it)) + '</td>' + (anyFilm ? '<td>' + (filmText(it, true) || '-') + '</td>' : '') +
+                '<td>' + esc(it.cat || it.itemId || '') + '</td><td>' + esc(colorEn(po, it)) + '</td>' + (anyFilm ? '<td>' + filmCellEn(it) + '</td>' : '') +
                 '<td class="n">' + (kgm ? fmt(kgm, 3) : '-') + '</td><td class="n">' + fmt(it.length || 6, 1) + '</td><td class="n"><b>' + fmt(it.qty, 0) + '</b></td><td class="n">' + (kg ? fmt(kg, 1) : '-') + '</td>' +
                 '<td class="n">' + (pr ? esc(po.currency) + ' ' + fmt(pr.v, 3) + ' / ' + (pr.kg ? 'kg' : 'bar') : '-') + '</td><td class="n">' + (amt != null ? esc(po.currency) + ' ' + fmt(amt, 2) : '-') + '</td></tr>';
         }).join('');
@@ -1345,7 +1348,7 @@
         var lines = [['Your code', 'Our code', 'Finish / colour'].concat(anyFilm ? ['Protective film'] : []).concat(['kg/m', 'Length (m)', 'Qty (bars)', 'Weight (kg)', 'Price', 'Price per']).join(',')];
         (po.items || []).forEach(function (it) {
             var sk = skuFor(po.supplier_id, it), pr = linePrice(it);
-            lines.push([sk.supplier_code, it.cat || it.itemId, colorEn(po, it)].concat(anyFilm ? [filmText(it, true)] : []).concat([kgmOf(po, it) || '', num(it.length) || 6, num(it.qty), lineKgEn(po, it) || '', pr ? pr.v : '', pr ? (pr.kg ? 'kg' : 'bar') : '']).map(q).join(','));
+            lines.push([sk.supplier_code, it.cat || it.itemId, colorEn(po, it)].concat(anyFilm ? [filmText(it, true) === 'No' ? 'NO' : filmText(it, true)] : []).concat([kgmOf(po, it) || '', num(it.length) || 6, num(it.qty), lineKgEn(po, it) || '', pr ? pr.v : '', pr ? (pr.kg ? 'kg' : 'bar') : '']).map(q).join(','));
         });
         var csv = '\ufeff' + 'Purchase Order,' + q(po.po_number) + '\nBuyer,' + q(KLIL_EN.name) + '\nSupplier,' + q(supplierEn(po)) + '\nDate,' + q(dEn(po.order_date || po.created_at)) + '\nRequested delivery,' + q(dEn(po.expected_date)) +
             '\nCurrency,' + q(po.currency || '') + '\nDeliver to,' + q(deliverEn(po)) + (po.notes && !hasHeb(po.notes) ? '\nNote,' + q(po.notes) : '') + '\n\n' + lines.join('\n') + '\n\nPlease confirm this order with your PI and state the delivery time in the PI.\n';
