@@ -1021,10 +1021,16 @@
             sups.map(function (s) { var a = alsoFor(s); return '<th>' + esc(s.name) + (a.length ? '<div class="muted" style="font-size:11px;font-weight:normal">גם ' + esc(a.join(', ')) + '</div>' : '') + '</th>'; }).join('') + (one ? '<th>תיאור</th>' : '') + '</tr></thead><tbody>';
         if (!list.length) h += '<tr><td colspan="' + (4 + sups.length) + '" class="empty">אין פרופילים שמתאימים</td></tr>';
         var cell = k.cell;
-        list.forEach(function (r, ix) {
+        // 24.12: מהירות. תמונות ממפה אחת (לא חיפוש בדף לכל שורה), טעינה עצלה, ושורות שמצוירות בגלילה
+        var imgMap = {};
+        document.querySelectorAll('.item-row[data-id] img').forEach(function (im) { var id = im.closest('.item-row').getAttribute('data-id'); if (id && !(id in imgMap)) imgMap[id] = im.getAttribute('src') || ''; });
+        var sig = [k.sup, k.q, k.onlyNoCat, k.showAll].join('|');
+        if (k._sig !== sig || !k.shown) { k._sig = sig; k.shown = SKU_CHUNK; }
+        var rowHtml = function (r, ix) {
+            var h = '';
             var c = normCode(r.code);
-            var pim = r.pid ? poImg(r.pid) : '';
-            h += '<tr><td class="muted" style="text-align:center">' + (ix + 1) + '</td><td>' + (pim ? '<img src="' + esc(pim) + '" alt="" style="width:28px;height:28px;object-fit:contain;border:1px solid #eee;border-radius:4px;background:#fff">' : '') + '</td><td><b>' + esc(r.code) + '</b></td>';
+            var pim = r.pid ? (imgMap[r.pid] || '') : '';
+            h += '<tr><td class="muted" style="text-align:center">' + (ix + 1) + '</td><td>' + (pim ? '<img loading="lazy" decoding="async" src="' + esc(pim) + '" alt="" style="width:28px;height:28px;object-fit:contain;border:1px solid #eee;border-radius:4px;background:#fff">' : '') + '</td><td><b>' + esc(r.code) + '</b></td>';
             var descTd = '<td>' + esc(r.desc) + (r.inactive ? ' <span class="muted">(לא פעיל)</span>' : '') + (!r.inCat ? ' <span class="neg">לא בקטלוג</span>' : '') + '</td>';
             if (!one) h += descTd;
             sups.forEach(function (s) {
@@ -1042,10 +1048,37 @@
             });
             if (one) h += descTd;
             h += '</tr>';
-        });
+            return h;
+        };
+        k._list = list; k._row = rowHtml; k._cols = 4 + sups.length;
+        k.shown = Math.min(Math.max(k.shown, SKU_CHUNK), list.length || SKU_CHUNK);
+        for (var ri = 0; ri < Math.min(k.shown, list.length); ri++) h += rowHtml(list[ri], ri);
+        if (list.length > k.shown) { h += skuMoreRow(); setTimeout(skuArm, 0); }
         h += '</tbody></table></div>';
         if (k.reserved.length) h += '<div class="muted" style="margin-top:8px">מק״טים שמורים לפרופילים חדשים (לא נכנסים למיפוי): <b>' + k.reserved.map(function (r) { return esc(r.code); }).join(', ') + '</b></div>';
         return h;
+    }
+    var SKU_CHUNK = 150, _skuObs = null;
+    function skuMoreRow() { return '<tr id="klilSkuMore"><td colspan="' + (st.sku._cols || 4) + '" class="muted" style="text-align:center">טוען עוד שורות…</td></tr>'; }
+    function skuMore() {
+        var k = st.sku, more = document.getElementById('klilSkuMore');
+        if (!more || !k._list || !k._row) return;
+        var end = Math.min(k.shown + SKU_CHUNK, k._list.length), h = '';
+        for (var i = k.shown; i < end; i++) h += k._row(k._list[i], i);
+        k.shown = end;
+        more.insertAdjacentHTML('beforebegin', h);
+        if (end >= k._list.length) { if (_skuObs) _skuObs.disconnect(); more.remove(); }
+    }
+    function skuArm() {
+        var more = document.getElementById('klilSkuMore');
+        if (!more) return;
+        if (_skuObs) _skuObs.disconnect();
+        if (typeof IntersectionObserver === 'function') {
+            _skuObs = new IntersectionObserver(function (en) { if (en.some(function (x) { return x.isIntersecting; })) { skuMore(); var m = document.getElementById('klilSkuMore'); if (m && _skuObs) { _skuObs.disconnect(); _skuObs.observe(m); } } }, { rootMargin: '600px 0px' });
+            _skuObs.observe(more);
+        } else {
+            (function step() { if (document.getElementById('klilSkuMore')) { skuMore(); setTimeout(step, 30); } })();
+        }
     }
     function skuCell(our, sup) {
         st.sku.cell = our == null ? null : { our: our, sup: sup };
