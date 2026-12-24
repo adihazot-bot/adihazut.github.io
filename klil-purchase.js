@@ -730,7 +730,7 @@
         var m = mailParts(po), sup = supplierById(po.supplier_id) || {}, supMail = String(sup.email || '').trim(), test = !sameMail(d.to, supMail);
         var h = '<h3>שליחה לספק · ' + esc(d.no) + '</h3>' +
             '<div style="line-height:1.9"><label>לאן לשלוח: <input type="email" dir="ltr" value="' + esc(d.to) + '" oninput="KlilPurchase.sendTo(this.value)" style="min-width:260px"></label>' +
-            (test ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק: ייחשב כבדיקה, ההזמנה לא תסומן כנשלחה לספק.</span>' : '') +
+            (test ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק. גם כך, "המייל נשלח" יעביר את ההזמנה ל"נשלח לספק".</span>' : '') +
             '<br>נושא: <b dir="auto">' + esc(m.subject) + '</b></div>' +
             '<div class="u-bar" style="margin:10px 0"><button class="u-btn go" onclick="KlilPurchase.sendOne()"' + b + (d.making ? ' disabled' : '') + '>' + (d.making ? '⏳ מכין PDF…' : '📧 הורד PDF ופתח מייל') + '</button></div>' +
             (d.pdfErr ? '<div class="warn">' + esc(d.pdfErr) + ' אפשר להשתמש ב"🖨️ הדפסה" למטה ולשמור כ-PDF.</div>' : '') +
@@ -756,12 +756,13 @@
         var d = st.dlg; if (!d || d.kind !== 'send' || st.busy) return;
         var po = poByNumber(d.no); st.busy = true; renderDlg();
         var supMail = String((supplierById(po.supplier_id) || {}).email || '').trim(), isTest = !sameMail(d.to, supMail);
-        if (isTest && !window.confirm(d.no + ': נשלח אל ' + d.to + ', לא לכתובת של הספק. לרשום כבדיקה? ההזמנה לא תסומן כנשלחה לספק.')) return;
+        // 24.12 (יורם: "גם אם שלחתי לעצמי, אני מצפה שזה ישנה את הסטטוס"): כל כתובת מעבירה ל"נשלח לספק"; ההיסטוריה שומרת לאן נשלח
+        if (isTest && !window.confirm(d.no + ': נשלח אל ' + d.to + ', לא לכתובת שבכרטיס הספק. ההזמנה תעבור ל"נשלח לספק". להמשיך?')) return;
         var r = await rpc('klil_po_mark_sent', { p_token: token(), p_po: d.no, p_to: String(d.to).trim(), p_lang: po.po_type === 'abroad' ? 'en' : 'he',
             p_snapshot: { items: po.items, total_amount: po.total_amount, currency: po.currency, expected_date: po.expected_date } });
         st.busy = false;
         if (!r || !r.ok) { toast('לא נרשם: ' + reasonText(r), 'error'); renderDlg(); return; }
-        st.dlg = null; renderDlg(); toast(d.no + (isTest ? ': נרשם כשליחת בדיקה אל ' : ': נרשם שנשלח ל-') + d.to, 'success'); refresh();
+        st.dlg = null; renderDlg(); toast(d.no + ': נרשם שנשלח ל-' + d.to + ', ההזמנה ב"נשלח לספק"', 'success'); refresh();
     }
     // 24.12 (יורם: "אם ירצו לפתוח את זה... שיתווסף כפתור ליד הכפתורים בסוף... לפתוח הזמנה"): הזמנה שאושרה לעבודה נפתחת רק מכאן, עם סיבה
     async function reopenPo(no) {
