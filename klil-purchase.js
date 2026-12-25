@@ -1265,7 +1265,7 @@
     function closeBtn() { return '<div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>'; }
     function gapsHtml() {
         var d = st.dlg, po = poByNumber(d.no) || {}, info = d.info || {};
-        var status = info.status || po.status;
+        var status = info.status || poShown(po);
         var h = '<h3>📋 דוח פערים: ' + esc(d.no) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(po.supplier_name || '') + ' · ' + badge(status) + '</div>';
         if (d.loading) return h + '<div class="muted">טוען…</div>';
         if (d.err) return h + '<div class="warn">' + esc(d.err) + '</div>' + closeBtn();
@@ -1944,7 +1944,10 @@
         var sent = (po.status_history || []).filter(function (x) { return x && x.status === 'נשלח לספק'; }).map(function (x) { return x.at; }).sort().pop();
         return !sent || String(last.at) >= String(sent) ? { at: last.at, pi_no: last.pi_no || '' } : null;
     }
-    function poShown(po) { return poLoaded(po) ? 'PI נקלט' : poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : po.status; }
+    // 25.12 (יורם: "PI אושר"): הזמנה שאישרו לה PI מוצגת "PI אושר" (מי שמאשר זה אנחנו, לא הספק). מוצג בלבד; בשרת נשאר "אושר ע"י ספק".
+    // בלי PI (ויקי, ספק מקומי) נשאר "אושר ע"י ספק"
+    function poPiOk(po) { return !!po && po.status === 'אושר ע"י ספק' && !!po.pi_approved_at; }
+    function poShown(po) { return poLoaded(po) ? 'PI נקלט' : poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : poPiOk(po) ? 'PI אושר' : po.status; }
     // קליטת סחורה: לא בטיוטה, לא כש-PI נקלט ומחכה לאישור, ולא אצל ספק מחו"ל עם שלב PI לפני שה-PI אושר.
     // ספק מחו"ל בלי קורא PI (ויקי): הקליטה נשארת זמינה, אחרת אין דרך לקלוט את ההזמנות שלה
     // 25.12 (יורם: "מה שרלוונטי אנחנו שמים, מה שלא רלוונטי אנחנו מורידים"): ספק מחו"ל עם קריאת PI, אחרי אישור ה-PI ועד שה-PI החתום נרשם כנשלח.
@@ -1956,7 +1959,7 @@
         return true;
     }
     function badgeCls(s) {
-        return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'PI נקלט': 'b-part', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
+        return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'PI נקלט': 'b-part', 'PI אושר': 'b-sent', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
     }
     // 25.12 (יורם: "הזמנה נשלחה, כן"): שם התצוגה של "נשלח לספק". בשרת הסטטוס נשאר כמו שהוא, כך שהנעילות, הקליטה והבדיקות לא משתנות
     var ST_NAME = { 'נשלח לספק': 'הזמנה נשלחה' };
@@ -2014,7 +2017,7 @@
         wrapped.__klilPurchase = true;
         window.switchMgrTab = wrapped;
     }
-    var STATUS_ORDER = ['טיוטה', 'נשלח לספק', 'נשלח לתיקון', 'PI נקלט', 'אושר ע"י ספק', 'אושר לעבודה', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
+    var STATUS_ORDER = ['טיוטה', 'נשלח לספק', 'נשלח לתיקון', 'PI נקלט', 'PI אושר', 'אושר ע"י ספק', 'אושר לעבודה', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
     function poSorter() {
         var k = st.poSort.k, dir = st.poSort.dir;
         var no = function (x) { return parseInt(String(x.po_number || '').replace(/\D/g, ''), 10) || 0; };
@@ -2056,7 +2059,7 @@
             var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0, nx = nextStep(po);
             var statusCell = (STATUS_BOX && open && !received && !poWork(po))
                 ? '<select class="st-sel ' + badgeCls(poShown(po)) + '" onchange="KlilPurchase.setStatus(\'' + jsq(po.po_number) + '\', this.value)">' +
-                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && !poReturn(po) ? stName(s) : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s) + '</option>'; }).join('') + '</select>'
+                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && !poReturn(po) ? stName(s) : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s === 'אושר ע"י ספק' && poPiOk(po) ? 'PI אושר' : s) + '</option>'; }).join('') + '</select>'
                 : badge(poShown(po));
             var perKg = po.cost_per_kg_ils != null ? '₪' + fmt(po.cost_per_kg_ils, 2) : '—';
             if (po.cost_per_kg_ils != null) perKg += po.cost_final ? '<div class="muted">סופי</div>' : '<div class="muted">זמני</div>';
@@ -3157,7 +3160,7 @@
                         (d.retErr ? '<div class="warn">' + esc(d.retErr) + '</div>' : '') + (d.retOk ? '<div style="color:#15803d;font-weight:bold">' + esc(d.retOk) + '</div>' : '')
                       : '<span class="warn">צריך כתובת מייל.</span>') + '</div>';
             }
-            h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn' + (bad ? '' : ' go') + '" onclick="KlilPurchase.piApprove()"' + b + (can ? '' : ' disabled') + '>✅ אשר PI: ההזמנה עוברת ל"אושר ע״י ספק"</button>' +
+            h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn' + (bad ? '' : ' go') + '" onclick="KlilPurchase.piApprove()"' + b + (can ? '' : ' disabled') + '>✅ אשר PI: ההזמנה עוברת ל"PI אושר"</button>' +
                 '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור</button>' + (can ? '' : '<span class="muted">' + (!d.supDate ? 'צריך תאריך אספקה מהספק' : 'צריך לסמן אישור למרות ההבדלים') + '</span>') + '</div>';
         } else h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
         return h;
@@ -3205,7 +3208,7 @@
         var r = await rpc('klil_po_pi_approve', { p_token: token(), p_po: d.no, p_pi: pi, p_supplier_date: d.supDate });
         st.busy = false;
         if (!r || !r.ok) { d.err = 'האישור לא נשמר: ' + ((r && (r.detail || r.reason)) || 'שגיאה'); renderDlg(); return; }
-        toast(d.no + ': ה-PI אושר, ההזמנה ב"אושר ע״י ספק".', 'success'); st.dlg = null; renderDlg(); refresh();
+        toast(d.no + ': ה-PI אושר, ההזמנה ב"PI אושר".', 'success'); st.dlg = null; renderDlg(); refresh();
     }
     window.KlilPurchase = {
         colorSetCardHtml: colorSetCardHtml, setColorSet: setColorSet, loadSupColors: loadSupColors,
