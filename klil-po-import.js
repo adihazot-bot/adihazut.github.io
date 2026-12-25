@@ -583,7 +583,7 @@
             if (!st.container) { toast('צריך מספר קונטיינר כדי לסמן בים.', 'error'); return; }
             if (!st.eta) { toast('צריך למלא תאריך הגעה ("מגיע") כדי לסמן בים.', 'error'); return; }
             var bad = order.filter(function (k) { return ['נשלח לספק', 'אושר ע"י ספק', 'בדרך', 'התקבל חלקית'].indexOf(byPo[k].p.status) < 0; });
-            if (bad.length) { toast('אי אפשר לסמן בים הזמנה בסטטוס הזה: ' + bad.map(function (k) { return k + ' (' + (window.KlilPurchase && window.KlilPurchase._stName ? window.KlilPurchase._stName(byPo[k].p.status) : byPo[k].p.status) + ')'; }).join(', '), 'error'); return; }
+            if (bad.length) { toast('אי אפשר לסמן בים הזמנה בסטטוס הזה: ' + bad.map(function (k) { return k + ' (' + (window.KlilPurchase && window.KlilPurchase._statusName ? window.KlilPurchase._statusName(byPo[k].p) : byPo[k].p.status) + ')'; }).join(', '), 'error'); return; }
             if (!histWarn(st.container, true)) return;
             var msg = 'הסחורה תסומן כנמצאת בים. שום דבר לא ייכנס למלאי. להמשיך?\n\nקונטיינר ' + st.container + (st.eta ? ', מגיע ' + st.eta.split('-').reverse().join('.') : '') + '\n' +
                 order.map(function (k) { var t = 0; Object.keys(byPo[k].lines).forEach(function (i) { t += byPo[k].lines[i].qty; }); return k + ': ' + t + ' מוטות'; }).join('\n') +
