@@ -821,9 +821,9 @@
         if (st.dlg && st.dlg.kind === 'po') { st.dlg = null; renderDlg(); }
         toast(no + ': נפתחה וחזרה לטיוטה', 'success'); refresh();
     }
-    async function setStatus(no, status) {
+    async function setStatus(no, status, asked) {
         if (st.busy) return;
-        if (status === 'בוטל' && !window.confirm('לבטל את ' + no + '?')) { renderTab(); return; }
+        if (status === 'בוטל' && !asked && !window.confirm('לבטל את ' + no + '?')) { renderTab(); return; }
         // 24.12 (יורם: "רק חזרה לטיוטה"): חזרה לטיוטה אחרי אישור PI מבטלת את האישור, בשאלת אישור שמסבירה מה קורה
         var poB = poByNumber(no);
         if (status === 'טיוטה' && poB && poB.status !== 'טיוטה' && poB.pi_approved_at) {
@@ -1962,7 +1962,7 @@
             sth('cust', 'ללקוח') + sth('bars', 'מוטות') + sth('amt', 'סכום') + sth('kg', 'עלות לק״ג') + '<th></th></tr></thead><tbody>';
         list.forEach(function (po) {
             var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0, nx = nextStep(po);
-            var statusCell = (open && !received && !poWork(po))
+            var statusCell = (STATUS_BOX && open && !received && !poWork(po))
                 ? '<select class="st-sel ' + badgeCls(poShown(po)) + '" onchange="KlilPurchase.setStatus(\'' + jsq(po.po_number) + '\', this.value)">' +
                   SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && !poReturn(po) ? stName(s) : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s) + '</option>'; }).join('') + '</select>'
                 : badge(poShown(po));
@@ -1991,6 +1991,8 @@
                 (SEND_ST.indexOf(po.status) >= 0 && PI_SUP[po.supplier_id] && nx !== 'pi' && !poLoaded(po) && !(PI_LOCK_HIDE && poWork(po)) ? '<button class="u-btn sm" title="קלוט PI מהספק (טעינה והשוואה להזמנה)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
                 (poWork(po) ? '<button class="u-btn sm org" title="ההזמנה נעולה. פתיחה מחזירה אותה לטיוטה ומבטלת את אישור ה-PI" onclick="KlilPurchase.reopen(\'' + jsq(po.po_number) + '\')">🔓 פתיחת הזמנה</button> ' : '') +
+                (!STATUS_BOX && canBackToDraft(po) ? '<button class="u-btn sm" title="חזרה לטיוטה, כדי לתקן ולשלוח שוב" onclick="KlilPurchase.toDraft(\'' + jsq(po.po_number) + '\')">📝 לטיוטה</button> ' : '') +
+                (!STATUS_BOX && canCancel(po) ? '<button class="u-btn sm" style="color:#b91c1c" title="ביטול ההזמנה" onclick="KlilPurchase.cancelPo(\'' + jsq(po.po_number) + '\')">✖ ביטול</button> ' : '') +
                 // 21.12 (יורם): הזמנה שהתקבלה במלואה לא צריכה קובץ לספק
                 (PO_CSV_BTN && ['התקבל', 'נסגר ידנית', 'בוטל'].indexOf(po.status) < 0 ? '<button class="u-btn sm" title="קובץ לספק (CSV) במק״טי הספק" onclick="KlilPurchase.exportPo(\'' + jsq(po.po_number) + '\')">⬇️</button>' : '') + '</td></tr>';
         });
@@ -1999,10 +2001,16 @@
     // 24.12 (יורם: "איך אני מוצא דרך לא להתבלבל? או לזכור את התהליך הזה" → "מעולה. בואי נעשה את זה"): בכל שורה כפתור בולט אחד, השלב הבא.
     // שאר הפעולות נשארות לידו כאייקונים קטנים. ספק בלי קורא PI או ספק מקומי: אין שלב PI
     var SEND_ST = ['טיוטה', 'נשלח לספק', 'אושר ע"י ספק'];
+    // 25.12 (יורם: "למה יש רשימה נפתחת אם הכל מתבצע אוטומטית? אז אפשר לוותר על זה?" → "כן"): תיבת הסטטוס ירדה, הסטטוס לקריאה בלבד.
+    // במקומה כפתורים רק למה שעוד צריך יד: ביטול, חזרה לטיוטה, ואישור ספק מחו"ל בלי קורא PI (ויקי). "בדרך" בא מסימון "בים" במסך הקונטיינר
+    var STATUS_BOX = false;
+    function canCancel(po) { return !!po && ['טיוטה', 'נשלח לספק', 'אושר ע"י ספק'].indexOf(po.status) >= 0 && !poGot(po) && !poWork(po); }
+    function canBackToDraft(po) { return !!po && ['נשלח לספק', 'אושר ע"י ספק'].indexOf(po.status) >= 0 && !poGot(po) && !poWork(po); }
+    function needsManualOk(po) { return !!po && po.status === 'נשלח לספק' && po.po_type === 'abroad' && !PI_SUP[po.supplier_id]; }
     function nextStep(po) {
         var abroad = po.po_type === 'abroad', s = po.status;
         if (s === 'טיוטה') return 'send';
-        if (s === 'נשלח לספק') return poLoaded(po) ? 'approve' : PI_SUP[po.supplier_id] ? 'pi' : (abroad ? '' : 'receive');
+        if (s === 'נשלח לספק') return poLoaded(po) ? 'approve' : PI_SUP[po.supplier_id] ? 'pi' : (abroad ? (STATUS_BOX ? '' : 'supok') : 'receive');
         if (s === 'אושר ע"י ספק') return poWork(po) ? 'receive' : (abroad ? 'signed' : 'receive');
         if (s === 'בדרך' || s === 'התקבל חלקית') return 'receive';
         return '';
@@ -2011,6 +2019,7 @@
         var q = '(\'' + jsq(po.po_number) + '\')';
         if (nx === 'send') return '<button class="u-btn sm go" onclick="KlilPurchase.send' + q + '">📧 שלח הזמנה לספק</button> ';
         if (nx === 'pi') return '<button class="u-btn sm go" onclick="KlilPurchase.pi' + q + '">🧾 קלוט PI מהספק</button> ';
+        if (nx === 'supok') return '<button class="u-btn sm go" title="לספק הזה אין קריאת PI: מסמנים ידנית שהוא אישר" onclick="KlilPurchase.supOk' + q + '">✅ הספק אישר</button> ';
         if (nx === 'approve') return '<button class="u-btn sm go" onclick="KlilPurchase.pi' + q + '">✅ אישור PI</button> ';
         if (nx === 'signed') return '<button class="u-btn sm go" onclick="KlilPurchase.send' + q + '">📧 שלח PI חתום</button> ';
         if (nx === 'receive') return '<button class="u-btn sm go" onclick="KlilPurchase.receive' + q + '">📥 קליטה</button> ';
@@ -3084,6 +3093,22 @@
             st.busy = false;
             if (!r || !r.ok) { d.err = 'לא נרשם: ' + reasonText(r); renderDlg(); return; }
             toast(d.no + ': נרשם שה-PI הוחזר לתיקון.', 'success'); st.dlg = null; renderDlg(); refresh();
+        },
+        cancelPo: function (no) {
+            var po = poByNumber(no); if (!canCancel(po)) return;
+            if (!window.confirm('לבטל את ' + no + '?')) return;
+            if (!window.confirm('בטוח? ' + no + ' (' + (po.supplier_name || '') + ') תבוטל, ואי אפשר להחזיר הזמנה שבוטלה.')) return;
+            setStatus(no, 'בוטל', true);
+        },
+        toDraft: function (no) {
+            var po = poByNumber(no); if (!canBackToDraft(po)) return;
+            if (!po.pi_approved_at && !window.confirm(no + ': להחזיר לטיוטה? אחרי התיקון שולחים שוב, והספק יקבל הזמנה מתוקנת.')) return;
+            setStatus(no, 'טיוטה');
+        },
+        supOk: function (no) {
+            var po = poByNumber(no); if (!needsManualOk(po)) return;
+            if (!window.confirm(no + ': לסמן ש' + (po.supplier_name || 'הספק') + ' אישר את ההזמנה?\n\nלספק הזה אין קריאת PI, אז אסקור לא משווה כמויות ומחירים. כדאי לבדוק את ה-PI שלו ידנית.')) return;
+            setStatus(no, 'אושר ע"י ספק');
         },
         setMailFrom: function () {
             var cur = mailFrom(), v = window.prompt('מאיזה חשבון Gmail לפתוח את המיילים לספקים?\nהכתובת נשמרת רק בדפדפן הזה. צריך להיות מחובר אליה ב-Gmail באותו דפדפן.\nריק = החשבון הראשי בדפדפן.', cur);
