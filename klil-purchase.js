@@ -824,8 +824,7 @@
                     '<label class="u-btn sm"' + (d.scanBusy ? ' style="opacity:.6"' : '') + '>' + (d.scanBusy ? '⏳ שומר…' : sc ? '🔁 החלף סריקה' : '📎 בחר קובץ סריקה') +
                     '<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style="display:none" onchange="KlilPurchase.scanUpload(this)"' + (d.scanBusy ? ' disabled' : '') + '></label>' +
                     ' <span class="muted" style="font-size:12px">PDF, JPG או PNG, עד 5MB. נשמר רק במערכת, למנהל.</span>' + (d.scanErr ? '<div class="warn">' + esc(d.scanErr) + '</div>' : '') + '</li>' : '') +
-                '<li><a class="u-btn go" href="' + esc(gmailUrl(d.to, ms)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">📧 פתח מייל ב-Gmail</a> ' +
-                '<a href="' + esc('mailto:' + d.to + '?subject=' + encodeURIComponent(ms.subject) + '&body=' + encodeURIComponent(ms.body)) + '" onclick="KlilPurchase.sendOpened()" style="font-size:12px">(תוכנת מייל אחרת)</a></li>' +
+                '<li><a class="u-btn go" href="' + esc(gmailUrl(d.to, ms)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">📧 פתח מייל ב-Gmail</a></li>' + // 25.12: Gmail בלבד (הכלל של יורם)
                 '<li><b>צרף למייל את ה-PI החתום</b> ולחץ שלח.</li></ol>' +
                 '<div class="muted">ההזמנה עצמה זמינה תמיד בכפתור ההדפסה בשורה. ההזמנה נשארת "אושר ע״י ספק".</div>' + (MAIL_ASK ? '<div class="muted" style="font-size:12px">אחרי פתיחת המייל החלון ישאל רק אם נשלח.</div>' : '') +
                 '<div class="u-bar" style="margin-top:10px">' +
@@ -849,8 +848,7 @@
             '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.sendDone()"' + b + (d.opened ? '' : ' disabled') + '>✅ המייל נשלח</button>' +
             '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>לא נשלח</button></div>' +
             '<div class="muted" style="margin-top:8px;font-size:12px">גיבוי: <a href="#" onclick="KlilPurchase.sendPrint();return false">🖨️ הדפסה</a> · ' +
-            '<a href="' + esc(gmailUrl(d.to, m)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">רק לפתוח מייל ב-Gmail</a> · ' +
-            '<a href="' + esc('mailto:' + d.to + '?subject=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body)) + '" onclick="KlilPurchase.sendOpened()">תוכנת מייל אחרת</a></div>';
+            '<a href="' + esc(gmailUrl(d.to, m)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">רק לפתוח מייל ב-Gmail</a></div>';
         return h;
     }
     async function signedDone() {
@@ -2066,7 +2064,7 @@
                 (poLoaded(po) ? '<button class="u-btn sm" title="החזרה לספק לתיקון (נפתח חלון ה-PI)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">↩️ החזרה לתיקון</button> ' +
                     (PI_DISCARD ? '<button class="u-btn sm" title="ביטול ה-PI שנקלט, בלי מייל לספק. העריכה חוזרת" onclick="KlilPurchase.piDiscard(\'' + jsq(po.po_number) + '\')">🗑️ ביטול ה-PI</button> ' : '') : '') +
                 (received ? '<button class="u-btn sm' + (po.status === 'התקבל חלקית' ? ' org' : '') + '" onclick="KlilPurchase.gaps(\'' + jsq(po.po_number) + '\')">📋 פערים</button> ' : '') +
-                (SEND_ST.indexOf(po.status) >= 0 && nx !== 'send' && nx !== 'signed' && !poLoaded(po) && !(PI_LOCK_HIDE && poWork(po)) ? '<button class="u-btn sm" title="' + (po.status === 'אושר ע"י ספק' ? 'שלח PI חתום' : 'שלח הזמנה לספק') + ' (שוב)" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧</button> ' : '') +
+                (SEND_ST.indexOf(po.status) >= 0 && nx !== 'send' && nx !== 'signed' && !poLoaded(po) && !(PI_LOCK_HIDE && poWork(po)) && !(po.status === 'אושר ע"י ספק' && po.po_type !== 'abroad') ? '<button class="u-btn sm" title="' + (po.status === 'אושר ע"י ספק' ? 'שלח PI חתום' : 'שלח הזמנה לספק') + ' (שוב)" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧</button> ' : '') +
                 (po.status !== 'טיוטה' && SEND_ST.indexOf(po.status) >= 0 && PI_SUP[po.supplier_id] && nx !== 'pi' && !poLoaded(po) && !piGate(po) && !(PI_LOCK_HIDE && poWork(po)) ? '<button class="u-btn sm" title="קלוט PI מהספק (טעינה והשוואה להזמנה)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
                 (SIGNED_SCAN && signedScan(po) ? '<button class="u-btn sm" title="ה-PI החתום (סריקה)" onclick="KlilPurchase.fileOpen(' + Number(signedScan(po).file_id) + ')">📎</button> ' : '') +
