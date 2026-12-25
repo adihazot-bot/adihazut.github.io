@@ -763,6 +763,17 @@
             document.body.appendChild(fr);
         });
     }
+    // 25.12 (יורם: "למה ההודעה הזאת? הדפדפן חסם את פתיחת המייל?"): עם 'noopener' הדפדפן מחזיר null גם כשהלשונית נפתחה,
+    // ולכן נכתב "נחסם" בכל פעם. פותחים לשונית ריקה, מנתקים ממנה את אסקור (opener = null), ורק אז שולחים אותה ל-Gmail.
+    // null אמיתי = הדפדפן באמת חסם
+    function openTab(url) {
+        var t = null;
+        try { t = window.open('', '_blank'); } catch (e) { t = null; }
+        if (!t) return false;
+        try { t.opener = null; } catch (e) { }
+        try { t.location.href = url; } catch (e) { try { t.close(); } catch (e2) { } return false; }
+        return true;
+    }
     function downloadBlob(blob, name) {
         var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click();
         setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 4000);
@@ -772,9 +783,8 @@
         if (!validMail(d.to)) { window.alert('הכתובת לא תקינה.'); return; }
         var po = poByNumber(d.no), rev = d.revised ? revisedInfo(po) : null, m = mailParts(po, rev);
         // המייל נפתח מיד, בתוך הלחיצה, כי דפדפן חוסם לשונית חדשה שנפתחת אחרי המתנה. ה-PDF מוכן ויורד אחר כך באותו לשונית של אסקור
-        var tab = window.open(gmailUrl(d.to, m), '_blank', 'noopener');
-        d.opened = true; d.back = false; d.making = true; d.pdfErr = ''; d.pdfOk = false; renderDlg();
-        if (!tab) d.pdfErr = 'הדפדפן חסם את פתיחת המייל. אפשר "רק לפתוח מייל ב-Gmail" למטה.';
+        var tab = openTab(gmailUrl(d.to, m));
+        d.opened = true; d.back = false; d.making = true; d.pdfErr = ''; d.pdfOk = false; d.blocked = !tab; renderDlg();
         poPdfBlob(po, rev).then(function (blob) { downloadBlob(blob, d.no + '.pdf'); if (!d.pdfErr) d.pdfOk = true; },
             function (e) { d.pdfErr = 'ה-PDF לא ירד: ' + String(e && e.message || e); })
             .then(function () { d.making = false; if (st.dlg === d) renderDlg(); });
@@ -807,7 +817,8 @@
             return '<h3>' + (d.signed ? '📧 PI חתום' : '📧 הזמנה לספק') + ' · ' + esc(d.no) + '</h3>' +
                 (d.making ? '<div class="muted">⏳ מכין PDF…</div>' : '') + (d.pdfOk ? '<div style="color:#15803d;font-weight:bold">הקובץ ' + esc(d.no) + '.pdf ירד. גרור אותו למייל.</div>' : '') +
                 (d.pdfErr ? '<div class="warn">' + esc(d.pdfErr) + '</div>' : '') +
-                '<div style="margin:8px 0">המייל נפתח ב-Gmail אל <b dir="ltr">' + esc(d.to) + '</b>.' + (d.signed ? ' צרף אליו את ה-PI החתום.' : '') + ' שלחת אותו?</div>' +
+                (d.blocked ? '<div class="warn">הדפדפן חסם את פתיחת המייל.</div><div style="margin:6px 0"><a class="u-btn go" href="' + esc(gmailUrl(d.to, d.signed ? signedMailParts(po) : mailParts(po, d.revised ? revisedInfo(po) : null))) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendUnblocked()">📧 פתח את המייל ב-Gmail</a></div>' : '') +
+                '<div style="margin:8px 0">' + (d.blocked ? 'אחרי שהמייל נפתח ונשלח' : 'המייל נפתח ב-Gmail') + ' אל <b dir="ltr">' + esc(d.to) + '</b>.' + (d.signed ? ' צרף אליו את ה-PI החתום.' : '') + ' שלחת אותו?</div>' +
                 '<div class="u-bar"><button class="u-btn go" onclick="KlilPurchase.' + (d.signed ? 'signedDone' : 'sendDone') + '()"' + b + '>✅ המייל נשלח</button>' +
                 '<button class="u-btn" onclick="KlilPurchase.sendBack()"' + b + '>לא נשלח, חזרה לחלון</button></div>';
         }
@@ -3083,7 +3094,8 @@
         // 25.12 (יורם: "למה הוא החזיר אותי לאותו חלון של החזר לתיקון? הוא צריך להיסגר"): אחרי שהמייל נפתח, החלון מתכווץ לשאלה אחת
         if (d.retOpened && !d.retBack) return '<h3>↩️ החזרה לתיקון · ' + esc(d.no) + '</h3>' +
             (d.retOk ? '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">' + esc(d.retOk) + '</div>' : '') + (d.retErr ? '<div class="warn">' + esc(d.retErr) + '</div>' : '') +
-            '<div style="margin:8px 0">המייל לתיקון נפתח ב-Gmail אל <b dir="ltr">' + esc(d.retTo || '') + '</b>.' + (d.retOk ? ' גרור את הקובץ למייל ולחץ שלח.' : '') + ' שלחת אותו?</div>' +
+            (d.retUrl ? '<div style="margin:6px 0"><a class="u-btn go" href="' + esc(d.retUrl) + '" target="_blank" rel="noopener" onclick="KlilPurchase.piSet(\'retUrl\', \'\'); KlilPurchase.piSet(\'retErr\', \'\')">📧 פתח את המייל ב-Gmail</a></div>' : '') +
+            '<div style="margin:8px 0">' + (d.retUrl ? 'אחרי שהמייל נפתח ונשלח' : 'המייל לתיקון נפתח ב-Gmail') + ' אל <b dir="ltr">' + esc(d.retTo || '') + '</b>.' + (d.retOk ? ' גרור את הקובץ למייל ולחץ שלח.' : '') + ' שלחת אותו?</div>' +
             '<div class="u-bar"><button class="u-btn go" onclick="KlilPurchase.piReturned()"' + b + '>✅ המייל נשלח</button><button class="u-btn" onclick="KlilPurchase.piSet(\'retBack\', true)"' + b + '>לא נשלח, חזרה לחלון</button></div>';
         var h = '<h3>🧾 קלוט PI מהספק · ' + esc(d.no) + (po ? ' · ' + esc(po.supplier_name || '') : '') + '</h3>';
         if (!po) return h + '<div class="warn">ההזמנה לא נמצאה.</div>';
@@ -3237,6 +3249,7 @@
         send: openSend, sendDone: sendDone, signedDone: signedDone, reopen: reopenPo,
         sendOne: sendOne, sendTo: function (v) { var d = st.dlg; if (d && d.kind === 'send') { var was = sameMail(d.to, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); d.to = v; var now = sameMail(v, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); if (was !== now) renderDlg(); } },
         sendOpened: function () { var d = st.dlg; if (d && d.kind === 'send' && (!d.opened || d.back)) { d.opened = true; d.back = false; setTimeout(renderDlg, 50); } },
+        sendUnblocked: function () { var d = st.dlg; if (d && d.kind === 'send') { d.blocked = false; setTimeout(renderDlg, 50); } },
         sendBack: function () { var d = st.dlg; if (d && d.kind === 'send') { d.back = true; renderDlg(); } },
         scanUpload: scanUpload, fileOpen: fileOpen, _signedScan: function (no) { return signedScan(poByNumber(no)); },
         sendPrint: function () { var d = st.dlg; if (d && d.kind === 'send') printPo(d.no, true, d.revised ? revisedInfo(poByNumber(d.no)) : null); },
@@ -3292,8 +3305,8 @@
             var po = poByNumber(d.no), to = String(d.retTo || '').trim(); if (!validMail(to)) { window.alert('הכתובת לא תקינה.'); return; }
             var withFile = !!(d.fileObj && /\.(xlsx|xls|csv|txt)$/i.test(d.fileObj.name || ''));
             var mm = piReturnMail(po, d.pi, piDiffLines(po, piCompare(po, d.pi)), withFile);
-            var tab = window.open(gmailUrl(to, mm), '_blank', 'noopener'); // נפתח בתוך הלחיצה, אחרת הדפדפן חוסם
-            d.retOpened = true; d.retBack = false; d.retErr = tab ? '' : 'הדפדפן חסם את פתיחת המייל.'; d.retOk = '';
+            var tab = openTab(gmailUrl(to, mm)); // נפתח בתוך הלחיצה, אחרת הדפדפן חוסם
+            d.retOpened = true; d.retBack = false; d.retErr = tab ? '' : 'הדפדפן חסם את פתיחת המייל.'; d.retOk = ''; d.retUrl = tab ? '' : gmailUrl(to, mm);
             if (!withFile) { renderDlg(); return; }
             d.retMaking = true; renderDlg();
             piMarkedFile(po, d.fileObj, PI_SUP[po.supplier_id]).then(function (r) {
