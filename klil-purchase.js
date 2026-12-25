@@ -2866,9 +2866,9 @@
             var len = PI_NUM(r[idx.len]);
             lines.push({ code: normCode(code), length: len != null ? r3(len / P.lenDiv) : null, finish: String(r[idx.finish] == null ? '' : r[idx.finish]).trim(),
                 qty: PI_NUM(r[idx.qty]), kgm: PI_NUM(r[idx.kgm]), kg: PI_NUM(r[idx.kg]), price: PI_NUM(r[idx.price]), amount: PI_NUM(r[idx.amount]),
-                item: item, loose: !!item && normCode(item) !== normCode(code) });
+                item: item, loose: !!item && normCode(item) !== normCode(code), src: i });
         }
-        return { ok: true, lines: lines, total: total, piNo: piNo, piDate: piDate };
+        return { ok: true, lines: lines, total: total, piNo: piNo, piDate: piDate, idx: idx, hi: hi, lenDiv: P.lenDiv };
     }
     function loadXlsxLib() {
         if (window.XLSX) return Promise.resolve(window.XLSX);
@@ -2928,14 +2928,83 @@
         });
         return out;
     }
-    function piReturnMail(po, pi, diffs) {
+    // 25.12 (יורם: "צריך להחזיר לו באותו פורמט שהוא החזיר. ועם השינויים באנגלית"): עותק של קובץ ה-PI של הספק, באותו מבנה,
+    // עם התאים השגויים מסומנים באדום, הערה באנגלית בכל תא, ועמודת תיקונים מימין. שורות שחסרות ב-PI נוספות מתחת לכל מה שיש בגיליון.
+    // הערכים של הספק לא משתנים. אין בקובץ לקוח או הזמנת לקוח: רק מק"ט הספק, אורך, צבע, כמות ומחיר מההזמנה שלנו
+    function loadExcelJs() {
+        if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+        return new Promise(function (res, rej) {
+            var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+            sc.onload = function () { window.ExcelJS ? res(window.ExcelJS) : rej(new Error('ספריית אקסל לא נטענה')); };
+            sc.onerror = function () { rej(new Error('ספריית אקסל לא נטענה')); }; document.head.appendChild(sc);
+        });
+    }
+    function xCellText(c) {
+        var v = c && c.value; if (v == null) return '';
+        if (v instanceof Date) return v.toISOString().slice(0, 10);
+        if (typeof v === 'object') { if (v.richText) return v.richText.map(function (t) { return t.text; }).join(''); if (v.result != null) return v.result instanceof Date ? v.result.toISOString().slice(0, 10) : v.result; if (v.text != null) return v.text; return ''; }
+        return v;
+    }
+    async function piMarkedFile(po, file, key) {
+        var X = await loadExcelJs(), name = String(file.name || 'PI'), isX = /\.xlsx$/i.test(name), wb = new X.Workbook(), rows = [], map = [];
+        if (isX) {
+            await wb.xlsx.load(await file.arrayBuffer());
+            wb.worksheets.forEach(function (ws) { for (var r = 1; r <= ws.rowCount; r++) { var row = ws.getRow(r), vals = []; for (var c = 1; c <= ws.columnCount; c++) vals.push(xCellText(row.getCell(c))); rows.push(vals); map.push({ ws: ws, r: r }); } });
+        } else { // xls / csv: אי אפשר לשמור את העיצוב. עותק עם אותן עמודות וערכים, בלי עיצוב
+            var src = await piRowsFromFile(file), ws0 = wb.addWorksheet('PI');
+            src.forEach(function (vals, k) { ws0.addRow(vals); rows.push(vals); map.push({ ws: ws0, r: k + 1 }); });
+        }
+        var pi = piParse(rows, key); if (!pi.ok) throw new Error(pi.reason);
+        var cmp = piCompare(po, pi), I = pi.idx, red = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC7CE' } }, notes = 0, unmapped = [];
+        var head = map[pi.hi], hws = head.ws, cc = hws.columnCount + 1;
+        var mark = function (ws, r, c, note) { if (c == null || c < 0) return false; var cell = ws.getRow(r).getCell(c + 1); cell.fill = red; cell.font = Object.assign({}, cell.font || {}, { bold: true, color: { argb: 'FFC00000' } }); if (note) { cell.note = note; notes++; } return true; };
+        var colFor = { 'כמות': I.qty, 'מחיר': I.price, 'גימור': I.finish, 'קוד צבע': I.finish };
+        var hc = hws.getRow(head.r).getCell(cc); hc.value = 'KLIL CORRECTIONS (our PO ' + po.po_number + ')'; hc.font = { bold: true, color: { argb: 'FFC00000' } }; hc.fill = red;
+        hws.getColumn(cc).width = Math.max(hws.getColumn(cc).width || 0, 60);
+        cmp.forEach(function (x) {
+            if (!x.issues.length || !x.l) return;
+            var m = map[x.l.src], text = piDiffLines(po, [x])[0] || ''; if (!m) { unmapped.push(text); return; }
+            x.issues.forEach(function (is) {
+                if (is === 'לא בהזמנה') { [I.code, I.qty, I.len, I.finish, I.price].forEach(function (c, k) { mark(m.ws, m.r, c, k === 0 ? 'Not in our order ' + po.po_number + '. Please remove.' : ''); }); return; }
+                if (/^לא נקרא/.test(is)) { if (/כמות/.test(is)) mark(m.ws, m.r, I.qty, 'Missing'); if (/מחיר/.test(is)) mark(m.ws, m.r, I.price, 'Missing'); if (/אורך/.test(is)) mark(m.ws, m.r, I.len, 'Missing'); return; }
+                var c = colFor[is], it = x.it, note = '';
+                if (is === 'כמות') note = 'Ordered: ' + fmt(it.qty, 0) + ' pcs';
+                if (is === 'מחיר' && x.pr) note = 'Ordered: ' + (po.currency || 'USD') + ' ' + fmt(x.pr.v, 3) + '/kg';
+                if (is === 'גימור' || is === 'קוד צבע') note = 'Ordered: ' + colorEn(po, it);
+                if (!mark(m.ws, m.r, c, note)) unmapped.push(text);
+            });
+            var tc = m.ws.getRow(m.r).getCell(m.ws === hws ? cc : m.ws.columnCount + 1); tc.value = text; tc.font = { color: { argb: 'FFC00000' } };
+        });
+        var miss = cmp.filter(function (x) { return !x.l; });
+        if (miss.length) {
+            var r0 = hws.rowCount + 2, t = hws.getRow(r0).getCell(1); t.value = 'MISSING FROM YOUR PI - PLEASE ADD (our PO ' + po.po_number + '):'; t.font = { bold: true, color: { argb: 'FFC00000' } };
+            miss.forEach(function (x, k) {
+                var it = x.it, row = hws.getRow(r0 + 1 + k), sk = skuFor(po.supplier_id, it), pr = linePrice(it), put = function (c, v) { if (c != null && c >= 0) { var cell = row.getCell(c + 1); cell.value = v; cell.fill = red; } };
+                put(I.code, sk ? sk.supplier_code : (it.cat || ''));
+                put(I.len, r3((num(it.length) || 6) * (pi.lenDiv || 1)));
+                put(I.finish, isRawColor(it.color) ? 'MF' : (supColorFor(po, it) || colorEn(po, it)));
+                put(I.qty, num(it.qty));
+                if (pr && pr.kg) put(I.price, pr.v);
+                var tc2 = row.getCell(cc); tc2.value = piDiffLines(po, [x])[0] || ''; tc2.font = { color: { argb: 'FFC00000' } };
+            });
+        }
+        var out = await wb.xlsx.writeBuffer();
+        return { blob: new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name: name.replace(/\.[^.]+$/, '') + ' - KLIL corrections.xlsx', layoutKept: isX, notes: notes, unmapped: unmapped, missing: miss.length };
+    }
+    function piReturnMail(po, pi, diffs, withFile) {
         return { subject: 'Corrections to your PI' + (pi.piNo ? ' ' + pi.piNo : '') + ' - our PO ' + po.po_number,
             body: 'Hello,\n\nThank you for your PI' + (pi.piNo ? ' ' + pi.piNo : '') + (pi.piDate ? ' dated ' + pi.piDate : '') + ' for our purchase order ' + po.po_number + '.\n' +
                 'We found the following differences from our order:\n\n' + diffs.map(function (x) { return '- ' + x; }).join('\n') +
+                (withFile ? '\n\nThe attached copy of your PI shows each correction in red, with a note in the cell and a corrections column on the right.' : '') +
                 '\n\nPlease send a corrected PI according to our order, including the delivery date.\n\nThank you,\n' + KLIL_EN.name };
     }
     function piHtml() {
         var d = st.dlg, po = poByNumber(d.no), b = st.busy ? ' disabled' : '';
+        // 25.12 (יורם: "למה הוא החזיר אותי לאותו חלון של החזר לתיקון? הוא צריך להיסגר"): אחרי שהמייל נפתח, החלון מתכווץ לשאלה אחת
+        if (d.retOpened && !d.retBack) return '<h3>↩️ החזרה לתיקון · ' + esc(d.no) + '</h3>' +
+            (d.retOk ? '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">' + esc(d.retOk) + '</div>' : '') + (d.retErr ? '<div class="warn">' + esc(d.retErr) + '</div>' : '') +
+            '<div style="margin:8px 0">המייל לתיקון נפתח ב-Gmail אל <b dir="ltr">' + esc(d.retTo || '') + '</b>.' + (d.retOk ? ' גרור את הקובץ למייל ולחץ שלח.' : '') + ' שלחת אותו?</div>' +
+            '<div class="u-bar"><button class="u-btn go" onclick="KlilPurchase.piReturned()"' + b + '>✅ המייל נשלח</button><button class="u-btn" onclick="KlilPurchase.piSet(\'retBack\', true)"' + b + '>לא נשלח, חזרה לחלון</button></div>';
         var h = '<h3>🧾 קלוט PI מהספק · ' + esc(d.no) + (po ? ' · ' + esc(po.supplier_name || '') : '') + '</h3>';
         if (!po) return h + '<div class="warn">ההזמנה לא נמצאה.</div>';
         h += '<div class="muted" style="margin-bottom:6px">כאן טוענים את ה-PI שהספק שלח אלינו, כדי להשוות אותו להזמנה. את ה-PI החתום שולחים אחרי האישור, מהכפתור "📧 שלח PI חתום".</div>';
@@ -2975,12 +3044,17 @@
             if (bad) h += '<label style="display:block;margin-top:6px"><input type="checkbox"' + (d.okDiff ? ' checked' : '') + ' onchange="KlilPurchase.piSet(\'okDiff\', this.checked)"> אני מאשר את ה-PI למרות השורות שלא תואמות</label>';
             var can = !!d.supDate && (!bad || d.okDiff);
             if (bad) {
-                var sup = supplierById(po.supplier_id) || {}, to = String(sup.email || '').trim(), diffs = piDiffLines(po, rows), mm = piReturnMail(po, d.pi, diffs);
-                h += '<div style="margin-top:10px;border:2px solid #b91c1c;border-radius:8px;padding:8px"><b>ה-PI לא תואם להזמנה.</b> ' + (to ? mailFromLine() : '') +
-                    (to ? '<a class="u-btn go" href="' + esc(gmailUrl(to, mm)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.piSet(\'retOpened\', true)">↩️ החזר לתיקון (מייל ב-Gmail)</a> ' +
-                        (PI_RETURN_LOG ? '<button class="u-btn" onclick="KlilPurchase.piReturned()"' + b + '>✅ המייל נשלח</button>' : '') +
-                        '<div class="muted" style="margin-top:4px">המייל באנגלית אל ' + esc(to) + ', עם ' + diffs.length + ' הבדלים. ההזמנה נשארת "הזמנה נשלחה".</div>'
-                      : '<span class="warn">לספק אין מייל בכרטיס.</span>') + '</div>';
+                var sup = supplierById(po.supplier_id) || {}, supMail = String(sup.email || '').trim(), diffs = piDiffLines(po, rows);
+                if (d.retTo == null) d.retTo = supMail;
+                var to = String(d.retTo || '').trim(), withFile = !!(d.fileObj && /\.(xlsx|xls|csv|txt)$/i.test(d.fileObj.name || '')), mm = piReturnMail(po, d.pi, diffs, withFile);
+                h += '<div style="margin-top:10px;border:2px solid #b91c1c;border-radius:8px;padding:8px"><b>ה-PI לא תואם להזמנה.</b> ' +
+                    '<div style="margin:6px 0"><label>לאן לשלוח: <input type="email" dir="ltr" value="' + esc(to) + '" oninput="KlilPurchase.piSet(\'retTo\', this.value, true)" style="min-width:240px"></label>' +
+                    (to && !sameMail(to, supMail) ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק.</span>' : '') + '</div>' + (validMail(to) ? mailFromLine() : '') +
+                    (validMail(to) ? '<button class="u-btn go" onclick="KlilPurchase.piRetMail()"' + b + (d.retMaking ? ' disabled' : '') + '>' + (d.retMaking ? '⏳ מכין קובץ…' : (withFile ? '↩️ החזר לתיקון: הורד PI מסומן ופתח מייל' : '↩️ החזר לתיקון (מייל ב-Gmail)')) + '</button>' +
+                        '<div class="muted" style="margin-top:4px">המייל באנגלית, עם ' + diffs.length + ' הבדלים' + (withFile ? ', וקובץ ה-PI של הספק עם התיקונים מסומנים באדום לגרירה למייל' : '') + '. ההזמנה נשארת "הזמנה נשלחה".</div>' +
+                        (!withFile && d.pi ? '<div class="muted" style="font-size:12px">לקובץ המסומן צריך לטעון שוב את קובץ ה-PI (הקובץ עצמו לא נשמר בהזמנה, רק מה שנקרא ממנו).</div>' : '') +
+                        (d.retErr ? '<div class="warn">' + esc(d.retErr) + '</div>' : '') + (d.retOk ? '<div style="color:#15803d;font-weight:bold">' + esc(d.retOk) + '</div>' : '')
+                      : '<span class="warn">צריך כתובת מייל.</span>') + '</div>';
             }
             h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn' + (bad ? '' : ' go') + '" onclick="KlilPurchase.piApprove()"' + b + (can ? '' : ' disabled') + '>✅ אשר PI: ההזמנה עוברת ל"אושר ע״י ספק"</button>' +
                 '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור</button>' + (can ? '' : '<span class="muted">' + (!d.supDate ? 'צריך תאריך אספקה מהספק' : 'צריך לסמן אישור למרות ההבדלים') + '</span>') + '</div>';
@@ -3000,7 +3074,7 @@
     function openPi(no) { var po = poByNumber(no); var key = po && PI_SUP[po.supplier_id]; var pend = poLoaded(po) ? piFromPending(po) : null; st.dlg = { kind: 'pi', no: no, pi: pend, file: pend ? (po.pi_pending.file || '') : '', saved: !!pend, supDate: addMonthsIso(null, ABROAD_MONTHS), supSrc: 'ours', depDate: '', readyDate: '', lead: key && PI_TERMS[key] ? PI_TERMS[key].lead : '' }; renderDlg(); } // 24.12 (יורם: "צריך להיות זמן ייצור"): ימי ייצור של הספק, לא הגעה
     function piFile(inp) {
         var d = st.dlg, f = inp && inp.files && inp.files[0]; if (!d || d.kind !== 'pi' || !f) return;
-        var po = poByNumber(d.no); d.file = f.name; d.loading = true; d.err = ''; d.pi = null; renderDlg();
+        var po = poByNumber(d.no); d.file = f.name; d.fileObj = f; d.loading = true; d.err = ''; d.pi = null; d.retOk = d.retErr = ''; renderDlg();
         piRowsFromFile(f).then(function (rows) { var r = piParse(rows, PI_SUP[po.supplier_id]); if (!r.ok) throw new Error(r.reason); if (!r.lines.length) throw new Error('אין בקובץ שורות פרופילים (אולי זה PI על תבניות או הובלה). צריך את ה-PI של הפרופילים.');
                 if (poByNumber(d.no).status === 'טיוטה') return piFromDraft(d, r).then(function () { return piSaveLoaded(d); }); d.pi = r; d.saved = false; return piSaveLoaded(d); })
             .catch(function (e) { d.err = String(e && e.message || e); }).then(function () { d.loading = false; if (st.dlg === d) renderDlg(); });
@@ -3090,7 +3164,7 @@
             if (!d.retOpened && !window.confirm(d.no + ': לרשום שמייל "החזר לתיקון" נשלח לספק?')) return;
             var po = poByNumber(d.no), sup = supplierById(po.supplier_id) || {}, diffs = piDiffLines(po, piCompare(po, d.pi));
             st.busy = true; renderDlg();
-            var r = await rpc('klil_po_pi_return', { p_token: token(), p_po: d.no, p_to: String(sup.email || '').trim(), p_pi_no: d.pi.piNo || null, p_diffs: diffs });
+            var r = await rpc('klil_po_pi_return', { p_token: token(), p_po: d.no, p_to: String(d.retTo || sup.email || '').trim(), p_pi_no: d.pi.piNo || null, p_diffs: diffs });
             st.busy = false;
             if (!r || !r.ok) { d.err = 'לא נרשם: ' + reasonText(r); renderDlg(); return; }
             toast(d.no + ': נרשם שה-PI הוחזר לתיקון.', 'success'); st.dlg = null; renderDlg(); refresh();
@@ -3128,8 +3202,23 @@
             toast(no + ': ה-PI שנקלט בוטל', 'success'); refresh();
         },
         _canReceive: function (no) { return canReceive(poByNumber(no)); }, _shown: function (no) { return poShown(poByNumber(no)); },
-        pi: openPi, piFile: piFile, piApprove: piApprove, _piParse: piParse, _piCompare: piCompare,
-        piSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'pi') { d[k] = v; renderDlg(); } },
+        pi: openPi, piFile: piFile, piApprove: piApprove, _piParse: piParse, _piCompare: piCompare, _piMarked: piMarkedFile,
+        piSet: function (k, v, quiet) { var d = st.dlg; if (d && d.kind === 'pi') { d[k] = v; if (k === 'retBack' && v) d.retOpened = false; if (!quiet) renderDlg(); else if (k === 'retTo') { clearTimeout(d._rt); d._rt = setTimeout(renderDlg, 600); } } },
+        piRetMail: function () {
+            var d = st.dlg; if (!d || d.kind !== 'pi' || !d.pi || d.retMaking) return;
+            var po = poByNumber(d.no), to = String(d.retTo || '').trim(); if (!validMail(to)) { window.alert('הכתובת לא תקינה.'); return; }
+            var withFile = !!(d.fileObj && /\.(xlsx|xls|csv|txt)$/i.test(d.fileObj.name || ''));
+            var mm = piReturnMail(po, d.pi, piDiffLines(po, piCompare(po, d.pi)), withFile);
+            var tab = window.open(gmailUrl(to, mm), '_blank', 'noopener'); // נפתח בתוך הלחיצה, אחרת הדפדפן חוסם
+            d.retOpened = true; d.retBack = false; d.retErr = tab ? '' : 'הדפדפן חסם את פתיחת המייל.'; d.retOk = '';
+            if (!withFile) { renderDlg(); return; }
+            d.retMaking = true; renderDlg();
+            piMarkedFile(po, d.fileObj, PI_SUP[po.supplier_id]).then(function (r) {
+                downloadBlob(r.blob, r.name);
+                d.retOk = 'הקובץ "' + r.name + '" ירד.' + (r.layoutKept ? '' : ' (הקובץ של הספק לא היה xlsx, אז העיצוב שלו לא נשמר: אותן עמודות וערכים.)') + (r.unmapped.length ? ' ' + r.unmapped.length + ' תיקונים לא סומנו בתא, הם רק במייל.' : '');
+            }, function (e) { d.retErr = 'הקובץ המסומן לא נוצר: ' + String(e && e.message || e) + '. המייל עם רשימת התיקונים נפתח בכל זאת.'; })
+                .then(function () { d.retMaking = false; if (st.dlg === d) renderDlg(); });
+        },
         piCalc: function () { var d = st.dlg; if (!d || d.kind !== 'pi' || !d.depDate) return; var t = new Date(d.depDate + 'T12:00:00'); t.setDate(t.getDate() + (num(d.lead) || 0)); d.readyDate = t.toISOString().slice(0, 10); renderDlg(); }, // מוכן אצל הספק; לא נוגע בתאריך ההגעה
         shortSet: function (n, v) { var d = st.dlg, l = d && d.kind === 'short' && d.lines[n]; if (l) { if (v === 'stock' && !l.stock) return; l.sup = String(v || ''); if (l.stock && l.sup !== 'stock' && !(l.buy > 0)) l.buy = l.need; d.touched = true; renderDlg(); } },
         shortQty: function (n, v) { var d = st.dlg; if (d && d.kind === 'short' && d.lines[n]) { d.lines[n].buy = Math.max(0, num(v)); renderDlg(); } },
