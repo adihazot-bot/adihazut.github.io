@@ -725,7 +725,17 @@
             function (e) { d.pdfErr = 'ה-PDF לא ירד: ' + String(e && e.message || e); })
             .then(function () { d.making = false; if (st.dlg === d) renderDlg(); });
     }
-    function gmailUrl(to, m) { return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body); }
+    // 25.12 (יורם: "אני רוצה לשנות את זה, לשלוח את זה במייל הפרטי שלי"): מאיזה חשבון Gmail ייפתחו המיילים לספקים.
+    // נשמר רק בדפדפן הזה (localStorage), לא בקוד ולא בשרת: הקוד של האתר ציבורי, והחשבון שנפתח תלוי ממילא בחשבונות שמחוברים בדפדפן הזה.
+    // ריק = כמו היום, החשבון הראשי בדפדפן
+    var MAIL_FROM_KEY = 'klil_mail_from_v1';
+    function mailFrom() { try { return String(window.localStorage.getItem(MAIL_FROM_KEY) || '').trim(); } catch (e) { return ''; } }
+    function mailFromLine() {
+        var f = mailFrom();
+        return '<div class="muted" style="font-size:12px;margin:4px 0">המייל ייפתח מ-' + (f ? '<b dir="ltr">' + esc(f) + '</b>' : 'החשבון הראשי בדפדפן') +
+            ' · <a href="#" onclick="KlilPurchase.setMailFrom();return false">' + (f ? 'שנה' : 'בחר חשבון') + '</a></div>';
+    }
+    function gmailUrl(to, m) { var f = mailFrom(); return 'https://mail.google.com/mail/?' + (f ? 'authuser=' + encodeURIComponent(f) + '&' : '') + 'view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body); }
     function openSend(no) {
         var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
         var s = supplierById(po.supplier_id) || {}, to = String(s.email || '').trim();
@@ -743,7 +753,7 @@
             var ms = signedMailParts(po), pi = po.pi || {};
             return '<h3>📧 שלח PI חתום · ' + esc(d.no) + '</h3>' +
                 '<div style="line-height:1.7">אל: <b dir="ltr">' + esc(d.to) + '</b><br>נושא: <b dir="auto">' + esc(ms.subject) + '</b>' +
-                (pi.file ? '<br>ה-PI שאושר: <span dir="ltr">' + esc(pi.file) + '</span>' : '') + '</div>' +
+                (pi.file ? '<br>ה-PI שאושר: <span dir="ltr">' + esc(pi.file) + '</span>' : '') + '</div>' + mailFromLine() +
                 '<ol style="line-height:1.8;margin:8px 0">' +
                 '<li>חתום על ה-PI של הספק ושמור אותו כקובץ. אסקור לא חותם.</li>' +
                 '<li><a class="u-btn go" href="' + esc(gmailUrl(d.to, ms)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">📧 פתח מייל ב-Gmail</a> ' +
@@ -762,8 +772,8 @@
                 '<div class="muted" style="font-size:12px">' + (ri.changed === true ? 'יש שינוי מאז מה שנשלח לספק.' : ri.changed === false ? 'זהה למה שנשלח לספק, אז לא מסומן.' : 'אי אפשר להשוות לשליחה הקודמת, אז מסומן.') +
                 (ri.signed ? ' הספק כבר קיבל PI חתום להזמנה הקודמת (' + esc(dShort(ri.signed.at)) + ')' + (REV_SIGNED_LINE ? ', והמייל יבקש לא לייצר לפיה.' : '.') : '') + '</div></div>' : '') +
             '<div style="line-height:1.9"><label>לאן לשלוח: <input type="email" dir="ltr" value="' + esc(d.to) + '" oninput="KlilPurchase.sendTo(this.value)" style="min-width:260px"></label>' +
-            (test ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק. גם כך, "המייל נשלח" יעביר את ההזמנה ל"נשלח לספק".</span>' : '') +
-            '<br>נושא: <b dir="auto">' + esc(m.subject) + '</b></div>' +
+            (test ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק. גם כך, "המייל נשלח" יעביר את ההזמנה ל"הזמנה נשלחה".</span>' : '') +
+            '<br>נושא: <b dir="auto">' + esc(m.subject) + '</b></div>' + mailFromLine() +
             '<div class="u-bar" style="margin:10px 0"><button class="u-btn go" onclick="KlilPurchase.sendOne()"' + b + (d.making ? ' disabled' : '') + '>' + (d.making ? '⏳ מכין PDF…' : '📧 הורד PDF ופתח מייל') + '</button></div>' +
             (d.pdfErr ? '<div class="warn">' + esc(d.pdfErr) + ' אפשר להשתמש ב"🖨️ הדפסה" למטה ולשמור כ-PDF.</div>' : '') +
             (d.pdfOk ? '<div style="color:#15803d;font-weight:bold">הקובץ ' + esc(d.no) + '.pdf ירד, והמייל נפתח בלשונית חדשה. גרור את הקובץ למייל ולחץ שלח.</div>' : '') +
@@ -789,12 +799,12 @@
         var po = poByNumber(d.no); st.busy = true; renderDlg();
         var supMail = String((supplierById(po.supplier_id) || {}).email || '').trim(), isTest = !sameMail(d.to, supMail);
         // 24.12 (יורם: "גם אם שלחתי לעצמי, אני מצפה שזה ישנה את הסטטוס"): כל כתובת מעבירה ל"נשלח לספק"; ההיסטוריה שומרת לאן נשלח
-        if (isTest && !window.confirm(d.no + ': נשלח אל ' + d.to + ', לא לכתובת שבכרטיס הספק. ההזמנה תעבור ל"נשלח לספק". להמשיך?')) return;
+        if (isTest && !window.confirm(d.no + ': נשלח אל ' + d.to + ', לא לכתובת שבכרטיס הספק. ההזמנה תעבור ל"הזמנה נשלחה". להמשיך?')) return;
         var r = await rpc('klil_po_mark_sent', { p_token: token(), p_po: d.no, p_to: String(d.to).trim(), p_lang: po.po_type === 'abroad' ? 'en' : 'he',
             p_snapshot: { items: po.items, total_amount: po.total_amount, currency: po.currency, expected_date: po.expected_date, revised: !!(d.revised && revisedInfo(po)) } });
         st.busy = false;
         if (!r || !r.ok) { toast('לא נרשם: ' + reasonText(r), 'error'); renderDlg(); return; }
-        st.dlg = null; renderDlg(); toast(d.no + ': נרשם שנשלח ל-' + d.to + ', ההזמנה ב"נשלח לספק"', 'success'); refresh();
+        st.dlg = null; renderDlg(); toast(d.no + ': נרשם שנשלח ל-' + d.to + ', ההזמנה ב"הזמנה נשלחה"', 'success'); refresh();
     }
     // 24.12 (יורם: "אם ירצו לפתוח את זה... שיתווסף כפתור ליד הכפתורים בסוף... לפתוח הזמנה"): הזמנה שאושרה לעבודה נפתחת רק מכאן, עם סיבה
     async function reopenPo(no) {
@@ -1856,8 +1866,11 @@
     function badgeCls(s) {
         return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'PI נקלט': 'b-part', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
     }
+    // 25.12 (יורם: "הזמנה נשלחה, כן"): שם התצוגה של "נשלח לספק". בשרת הסטטוס נשאר כמו שהוא, כך שהנעילות, הקליטה והבדיקות לא משתנות
+    var ST_NAME = { 'נשלח לספק': 'הזמנה נשלחה' };
+    function stName(s) { return ST_NAME[s] || s; }
     function badge(s) {
-        return '<span class="badge ' + badgeCls(s) + '">' + esc(s || '') + '</span>';
+        return '<span class="badge ' + badgeCls(s) + '">' + esc(stName(s || '')) + '</span>';
     }
     function originLabel(o) { return o === 'abroad' ? 'חו"ל' : 'מקומי'; }
 
@@ -1951,7 +1964,7 @@
             var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0, nx = nextStep(po);
             var statusCell = (open && !received && !poWork(po))
                 ? '<select class="st-sel ' + badgeCls(poShown(po)) + '" onchange="KlilPurchase.setStatus(\'' + jsq(po.po_number) + '\', this.value)">' +
-                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s) + '</option>'; }).join('') + '</select>'
+                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && !poReturn(po) ? stName(s) : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s) + '</option>'; }).join('') + '</select>'
                 : badge(poShown(po));
             var perKg = po.cost_per_kg_ils != null ? '₪' + fmt(po.cost_per_kg_ils, 2) : '—';
             if (po.cost_per_kg_ils != null) perKg += po.cost_final ? '<div class="muted">סופי</div>' : '<div class="muted">זמני</div>';
@@ -2250,7 +2263,7 @@
             });
             // 24.12 (יורם: "מיון של הסטטוס, מיון של צפי, הוזמן, התקבל... שיהיה מיון לספק"): סינון לפי סטטוס וספק בכותרת, ומיון בלחיצה על כל כותרת
             var CFx = window.KlilColFilter, before = list.length;
-            if (CFx) list = CFx.apply('pos', list, { status: function (p) { return poShown(p); }, supplier: function (p) { return p.supplier_name || ''; } }, renderTab);
+            if (CFx) list = CFx.apply('pos', list, { status: function (p) { return stName(poShown(p)); }, supplier: function (p) { return p.supplier_name || ''; } }, renderTab);
             list.sort(poSorter());
             var cfOn = CFx ? CFx.active('pos') : 0;
             if (cfOn) h += '<div class="u-bar" style="margin:6px 0;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:5px 9px"><b>סינון פעיל:</b> מוצגות ' + list.length + ' מתוך ' + before +
@@ -2919,8 +2932,8 @@
         if (d.saved && d.pi) h += '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">ה-PI שמור בהזמנה' + (d.file ? ' (' + esc(d.file) + ')' : '') + '. אפשר לסגור ולאשר אחר כך.</div>';
         var key = PI_SUP[po.supplier_id], terms = PI_TERMS[key] || {};
         if (!key) return h + '<div class="warn">עדיין אין קורא ל-PI של הספק הזה.</div><div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
-        if (po.status === 'טיוטה') h += '<div class="muted" style="margin-bottom:6px">ההזמנה בטיוטה. כשתטען PI שמתאים לה, היא תעבור לבד ל"נשלח לספק".</div>';
-        if (d.moved) h += '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">ההזמנה עברה ל"נשלח לספק" לפי ה-PI.</div>';
+        if (po.status === 'טיוטה') h += '<div class="muted" style="margin-bottom:6px">ההזמנה בטיוטה. כשתטען PI שמתאים לה, היא תעבור לבד ל"הזמנה נשלחה".</div>';
+        if (d.moved) h += '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">ההזמנה עברה ל"הזמנה נשלחה" לפי ה-PI.</div>';
         h += '<div class="u-bar" style="margin-bottom:6px"><label>קובץ ה-PI (אקסל): <input type="file" accept=".xlsx,.xls,.csv,.txt" onclick="this.value=\'\'" onchange="KlilPurchase.piFile(this)"' + b + '></label>' + (d.file ? ' <span class="muted">' + esc(d.file) + '</span>' : '') + '</div>';
         if (d.loading) return h + '<div class="muted">קורא את הקובץ…</div>';
         if (d.err) h += '<div class="warn">' + esc(d.err) + '</div>';
@@ -2953,10 +2966,10 @@
             var can = !!d.supDate && (!bad || d.okDiff);
             if (bad) {
                 var sup = supplierById(po.supplier_id) || {}, to = String(sup.email || '').trim(), diffs = piDiffLines(po, rows), mm = piReturnMail(po, d.pi, diffs);
-                h += '<div style="margin-top:10px;border:2px solid #b91c1c;border-radius:8px;padding:8px"><b>ה-PI לא תואם להזמנה.</b> ' +
+                h += '<div style="margin-top:10px;border:2px solid #b91c1c;border-radius:8px;padding:8px"><b>ה-PI לא תואם להזמנה.</b> ' + (to ? mailFromLine() : '') +
                     (to ? '<a class="u-btn go" href="' + esc(gmailUrl(to, mm)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.piSet(\'retOpened\', true)">↩️ החזר לתיקון (מייל ב-Gmail)</a> ' +
                         (PI_RETURN_LOG ? '<button class="u-btn" onclick="KlilPurchase.piReturned()"' + b + '>✅ המייל נשלח</button>' : '') +
-                        '<div class="muted" style="margin-top:4px">המייל באנגלית אל ' + esc(to) + ', עם ' + diffs.length + ' הבדלים. ההזמנה נשארת "נשלח לספק".</div>'
+                        '<div class="muted" style="margin-top:4px">המייל באנגלית אל ' + esc(to) + ', עם ' + diffs.length + ' הבדלים. ההזמנה נשארת "הזמנה נשלחה".</div>'
                       : '<span class="warn">לספק אין מייל בכרטיס.</span>') + '</div>';
             }
             h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn' + (bad ? '' : ' go') + '" onclick="KlilPurchase.piApprove()"' + b + (can ? '' : ' disabled') + '>✅ אשר PI: ההזמנה עוברת ל"אושר ע״י ספק"</button>' +
@@ -2991,8 +3004,8 @@
         var pr = sendProblems(po);
         if (pr.length) throw new Error(d.no + ' נשארת בטיוטה. לפני שה-PI נקלט צריך להשלים: ' + pr.join('; '));
         var res = await rpc('klil_po_set_status_note', { p_token: token(), p_po: d.no, p_status: 'נשלח לספק', p_note: 'לפי PI מהספק' + (r.piNo ? ' ' + r.piNo : '') + (d.file ? ' (' + d.file + ')' : '') });
-        if (!res || !res.ok) throw new Error('ההזמנה לא עברה ל"נשלח לספק": ' + ((res && (res.detail || res.reason)) || 'שגיאה') + '. ההזמנה נשארת בטיוטה.');
-        po.status = 'נשלח לספק'; d.pi = r; d.moved = true; toast(d.no + ': עברה ל"נשלח לספק" לפי ה-PI', 'success'); refresh();
+        if (!res || !res.ok) throw new Error('ההזמנה לא עברה ל"הזמנה נשלחה": ' + ((res && (res.detail || res.reason)) || 'שגיאה') + '. ההזמנה נשארת בטיוטה.');
+        po.status = 'נשלח לספק'; d.pi = r; d.moved = true; toast(d.no + ': עברה ל"הזמנה נשלחה" לפי ה-PI', 'success'); refresh();
     }
     async function piApprove() {
         var d = st.dlg; if (!d || d.kind !== 'pi' || !d.pi || !d.supDate || st.busy) return;
@@ -3072,9 +3085,17 @@
             if (!r || !r.ok) { d.err = 'לא נרשם: ' + reasonText(r); renderDlg(); return; }
             toast(d.no + ': נרשם שה-PI הוחזר לתיקון.', 'success'); st.dlg = null; renderDlg(); refresh();
         },
+        setMailFrom: function () {
+            var cur = mailFrom(), v = window.prompt('מאיזה חשבון Gmail לפתוח את המיילים לספקים?\nהכתובת נשמרת רק בדפדפן הזה. צריך להיות מחובר אליה ב-Gmail באותו דפדפן.\nריק = החשבון הראשי בדפדפן.', cur);
+            if (v == null) return; v = String(v).trim();
+            if (v && !validMail(v)) { window.alert('הכתובת לא תקינה.'); return; }
+            try { if (v) window.localStorage.setItem(MAIL_FROM_KEY, v); else window.localStorage.removeItem(MAIL_FROM_KEY); } catch (e) { window.alert('הדפדפן לא שומר הגדרות.'); return; }
+            toast(v ? 'המיילים לספקים ייפתחו מ-' + v : 'המיילים ייפתחו מהחשבון הראשי בדפדפן', 'success'); renderDlg();
+        },
+        _gmail: function (to, m) { return gmailUrl(to, m); }, _stName: stName, _statusName: function (p) { return stName(poShown(p)); },
         piDiscard: async function (no) {
             var po = poByNumber(no); if (!PI_DISCARD || !po || !poLoaded(po) || st.busy) return;
-            var why = window.prompt(no + ': ביטול ה-PI שנקלט, בלי מייל לספק. ההזמנה חוזרת ל"נשלח לספק" והעריכה חוזרת. למה? (חובה)', '');
+            var why = window.prompt(no + ': ביטול ה-PI שנקלט, בלי מייל לספק. ההזמנה חוזרת ל"הזמנה נשלחה" והעריכה חוזרת. למה? (חובה)', '');
             if (why == null || !String(why).trim()) return;
             var r = await rpc('klil_po_pi_discard', { p_token: token(), p_po: no, p_reason: String(why).trim() });
             if (!r || !r.ok) { toast('לא בוטל: ' + reasonText(r), 'error'); return; }
