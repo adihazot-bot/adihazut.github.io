@@ -633,6 +633,13 @@
         return JSON.stringify(v === undefined ? null : v);
     }
     function poSnap(x) { x = x || {}; return { items: x.items || [], total_amount: x.total_amount == null || x.total_amount === '' ? null : num(x.total_amount), currency: x.currency || '', expected_date: x.expected_date || null }; }
+    // 25.12 (יורם: "שלח הזמנה לספק, למה?"): כפתור שליחה חוזרת רק כשההזמנה באמת השתנתה מאז השליחה האחרונה, לכל כתובת
+    // (גם שליחה לעצמו נחשבת כאן, אחרת בניסיון הכפתור לא יופיע). זה נפרד מ-revisedInfo, שקובע אם המייל וה-PDF יגידו "מתוקנת"
+    // ולכן סופר רק שליחות שהגיעו לספק. בלי צילום של השליחה (שליחות ישנות) אי אפשר להשוות, ולכן אין כפתור
+    function changedSinceSend(po) {
+        var last = (po.sent_log || []).filter(function (e) { return e && e.snapshot; }).pop();
+        return !!last && stableJson(poSnap(po)) !== stableJson(poSnap(last.snapshot));
+    }
     function revisedInfo(po) {
         var sup = supplierById(po.supplier_id) || {};
         var real = (po.sent_log || []).filter(function (e) { return e && e.test !== true && (e.to_supplier === true || (e.to_supplier == null && sameMail(e.to, sup.email))); });
@@ -666,7 +673,8 @@
     // 25.12 (יורם: "צריך שיופיע רק חלון, המייל נשלח, כאילו שאלה"): אחרי שהמייל נפתח, חלון השליחה מתכווץ לשאלה אחת
     var MAIL_ASK = true;
     function signedScan(po) { // הסריקה האחרונה אחרי אישור ה-PI האחרון
-        var ok = String(po && po.pi_approved_at || ''), s = null;
+        if (!po || !po.pi_approved_at) return null; // בלי אישור PI נוכחי (טיוטה, אחרי פתיחת הזמנה) הסריקה הישנה היא היסטוריה
+        var ok = String(po.pi_approved_at), s = null;
         (po && po.pi_log || []).forEach(function (x) { if (x && x.action === 'signed_scan' && x.file_id && String(x.at) >= ok) s = x; });
         return s;
     }
@@ -837,10 +845,10 @@
                     ' <span class="muted" style="font-size:12px">PDF, JPG או PNG, עד 5MB. נשמר רק במערכת, למנהל.</span>' + (d.scanErr ? '<div class="warn">' + esc(d.scanErr) + '</div>' : '') + '</li>' : '') +
                 '<li><a class="u-btn go" href="' + esc(gmailUrl(d.to, ms)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">📧 פתח מייל ב-Gmail</a></li>' + // 25.12: Gmail בלבד (הכלל של יורם)
                 '<li><b>צרף למייל את ה-PI החתום</b> ולחץ שלח.</li></ol>' +
-                '<div class="muted">ההזמנה עצמה זמינה תמיד בכפתור ההדפסה בשורה. ההזמנה נשארת "אושר ע״י ספק".</div>' + (MAIL_ASK ? '<div class="muted" style="font-size:12px">אחרי פתיחת המייל החלון ישאל רק אם נשלח.</div>' : '') +
+                '<div class="muted">אחרי "המייל נשלח" ההזמנה עוברת ל"אושר לעבודה" וננעלת.</div>' +
                 '<div class="u-bar" style="margin-top:10px">' +
-                (SIGNED_LOG ? '<button class="u-btn go" onclick="KlilPurchase.signedDone()"' + b + '>✅ המייל נשלח</button>' : '') +
-                '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור</button></div>';
+                (SIGNED_LOG && d.opened ? '<button class="u-btn go" onclick="KlilPurchase.signedDone()"' + b + '>✅ המייל נשלח</button>' : '') +
+                '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>' + (d.opened ? 'לא נשלח, סגור' : 'סגור') + '</button></div>';
         }
         // 24.12 (יורם: "איזה בלאגן... למה את נותנת לי לעבוד קשה?"): כפתור אחד שמוריד PDF ופותח את המייל. ההדפסה נשארת כגיבוי
         var ri = revisedInfo(po), rev = d.revised && ri ? ri : null;
@@ -856,8 +864,8 @@
             (d.pdfErr ? '<div class="warn">' + esc(d.pdfErr) + ' אפשר להשתמש ב"🖨️ הדפסה" למטה ולשמור כ-PDF.</div>' : '') +
             (d.pdfOk ? '<div style="color:#15803d;font-weight:bold">הקובץ ' + esc(d.no) + '.pdf ירד, והמייל נפתח בלשונית חדשה. גרור את הקובץ למייל ולחץ שלח.</div>' : '') +
             '<div class="muted" style="margin-top:6px">אסקור לא שולח לבד ולא יודע אם המייל יצא. רק אחרי שלחצת שלח במייל, לחץ "המייל נשלח".</div>' +
-            '<div class="u-bar" style="margin-top:10px"><button class="u-btn go" onclick="KlilPurchase.sendDone()"' + b + (d.opened ? '' : ' disabled') + '>✅ המייל נשלח</button>' +
-            '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>לא נשלח</button></div>' +
+            '<div class="u-bar" style="margin-top:10px">' + (d.opened ? '<button class="u-btn go" onclick="KlilPurchase.sendDone()"' + b + '>✅ המייל נשלח</button>' : '') +
+            '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>' + (d.opened ? 'לא נשלח, סגור' : 'סגור') + '</button></div>' +
             '<div class="muted" style="margin-top:8px;font-size:12px">גיבוי: <a href="#" onclick="KlilPurchase.sendPrint();return false">🖨️ הדפסה</a> · ' +
             '<a href="' + esc(gmailUrl(d.to, m)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">רק לפתוח מייל ב-Gmail</a></div>';
         return h;
@@ -880,7 +888,7 @@
         var po = poByNumber(d.no);
         var supMail = String((supplierById(po.supplier_id) || {}).email || '').trim(), isTest = !sameMail(d.to, supMail);
         // 24.12 (יורם: "גם אם שלחתי לעצמי, אני מצפה שזה ישנה את הסטטוס"): כל כתובת מעבירה ל"נשלח לספק"; ההיסטוריה שומרת לאן נשלח
-        if (isTest && !window.confirm(d.no + ': נשלח אל ' + d.to + ', לא לכתובת שבכרטיס הספק. ההזמנה תעבור ל"הזמנה נשלחה". להמשיך?')) return;
+        // 25.12: בלי שאלה נוספת על הכתובת. הכתובת כתובה בשאלה "שלחת אותו?" ובאזהרה הצהובה בחלון
         st.busy = true; renderDlg(); // 25.12: נקבע רק אחרי השאלה, כדי שביטול בשאלה לא ישאיר את הכפתורים נעולים
         var r = await rpc('klil_po_mark_sent', { p_token: token(), p_po: d.no, p_to: String(d.to).trim(), p_lang: po.po_type === 'abroad' ? 'en' : 'he',
             p_snapshot: { items: po.items, total_amount: po.total_amount, currency: po.currency, expected_date: po.expected_date, revised: !!(d.revised && revisedInfo(po)) } });
@@ -892,10 +900,9 @@
     async function reopenPo(no) {
         var po = poByNumber(no); if (!po || st.busy) return;
         if (!poWork(po)) { toast(no + ' לא נעולה', 'error'); return; }
-        var reason = window.prompt(no + ': פתיחת הזמנה שאושרה לעבודה.\n\nההזמנה תחזור לטיוטה, אישור ה-PI יבוטל, והתאריך הצפוי יחזור למה שהיה לפני האישור (אם לא שונה מאז). ה-PI הישן והשליחות נשמרים בהיסטוריה.\n\nלמה פותחים? (חובה)', '');
+        var reason = window.prompt(no + ': פתיחת הזמנה שאושרה לעבודה.\n\nההזמנה תחזור לטיוטה, אישור ה-PI יבוטל, והתאריך הצפוי יחזור למה שהיה לפני האישור (אם לא שונה מאז). ה-PI הישן והשליחות נשמרים בהיסטוריה.\nלספק כבר נשלח PI חתום: צריך להודיע לו. אסקור לא שולח לו כלום לבד.\n\nלמה פותחים? (חובה. ביטול = לא פותחים)', '');
         if (reason == null) return;
         reason = String(reason).trim(); if (!reason) { window.alert('צריך לכתוב סיבה. ההזמנה לא נפתחה.'); return; }
-        if (!window.confirm(no + ': לפתוח את ההזמנה ולהחזיר אותה לטיוטה?\n\nסיבה: ' + reason + '\n\nלספק כבר נשלח PI חתום. צריך להודיע לו. אסקור לא שולח לו כלום לבד.')) return;
         st.busy = true;
         var r = await rpc('klil_po_reopen', { p_token: token(), p_po: no, p_reason: reason });
         st.busy = false;
@@ -2075,7 +2082,7 @@
                 (poLoaded(po) ? '<button class="u-btn sm" title="החזרה לספק לתיקון (נפתח חלון ה-PI)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">↩️ החזרה לתיקון</button> ' +
                     (PI_DISCARD ? '<button class="u-btn sm" title="ביטול ה-PI שנקלט, בלי מייל לספק. העריכה חוזרת" onclick="KlilPurchase.piDiscard(\'' + jsq(po.po_number) + '\')">🗑️ ביטול ה-PI</button> ' : '') : '') +
                 (received ? '<button class="u-btn sm' + (po.status === 'התקבל חלקית' ? ' org' : '') + '" onclick="KlilPurchase.gaps(\'' + jsq(po.po_number) + '\')">📋 פערים</button> ' : '') +
-                (SEND_ST.indexOf(po.status) >= 0 && nx !== 'send' && nx !== 'signed' && !poLoaded(po) && !(PI_LOCK_HIDE && poWork(po)) && !(po.status === 'אושר ע"י ספק' && po.po_type !== 'abroad') ? '<button class="u-btn sm" title="' + (po.status === 'אושר ע"י ספק' ? 'שלח PI חתום' : 'שלח הזמנה לספק') + ' (שוב)" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧</button> ' : '') +
+                (po.status === 'נשלח לספק' && !poLoaded(po) && changedSinceSend(po) ? '<button class="u-btn sm" title="ההזמנה השתנתה מאז ששלחת אותה" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧 שלח הזמנה מתוקנת</button> ' : '') +
                 (po.status !== 'טיוטה' && SEND_ST.indexOf(po.status) >= 0 && PI_SUP[po.supplier_id] && nx !== 'pi' && !poLoaded(po) && !piGate(po) && !(PI_LOCK_HIDE && poWork(po)) ? '<button class="u-btn sm" title="קלוט PI מהספק (טעינה והשוואה להזמנה)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
                 (SIGNED_SCAN && signedScan(po) ? '<button class="u-btn sm" title="ה-PI החתום (סריקה)" onclick="KlilPurchase.fileOpen(' + Number(signedScan(po).file_id) + ')">📎</button> ' : '') +
@@ -2607,7 +2614,7 @@
     function busyBtns(saveLabel, saveFn, cls) {
         var b = st.busy ? ' disabled' : '';
         return '<div class="u-bar" style="margin-top:10px"><button class="u-btn ' + (cls || 'go') + '" onclick="KlilPurchase.' + saveFn + '()"' + b + '>' + saveLabel + '</button>' +
-            '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>ביטול</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div>';
+            '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור בלי לשמור</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div>';
     }
     function field(label, inner) { return '<label' + (/class="req-star req-miss"/.test(label) ? ' class="req-miss-lbl"' : '') + '><span class="lbl">' + label + '</span>' + inner + '</label>'; }
     function req(label, missing) { return label + ' <span class="req-star' + (missing ? ' req-miss' : '') + '">* חובה</span>'; }
@@ -3100,7 +3107,7 @@
         var h = '<h3>🧾 קלוט PI מהספק · ' + esc(d.no) + (po ? ' · ' + esc(po.supplier_name || '') : '') + '</h3>';
         if (!po) return h + '<div class="warn">ההזמנה לא נמצאה.</div>';
         h += '<div class="muted" style="margin-bottom:6px">כאן טוענים את ה-PI שהספק שלח אלינו, כדי להשוות אותו להזמנה. את ה-PI החתום שולחים אחרי האישור, מהכפתור "📧 שלח PI חתום".</div>';
-        if (d.saved && d.pi) h += '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">ה-PI שמור בהזמנה' + (d.file ? ' (' + esc(d.file) + ')' : '') + '. אפשר לסגור ולאשר אחר כך.</div>';
+        if (d.saved && d.pi) h += '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">ה-PI שמור בהזמנה' + (d.file ? ' (' + esc(d.file) + ')' : '') + '. אפשר לסגור ולהמשיך אחר כך.</div>';
         var key = PI_SUP[po.supplier_id], terms = PI_TERMS[key] || {};
         if (!key) return h + '<div class="warn">עדיין אין קורא ל-PI של הספק הזה.</div><div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
         if (po.status === 'טיוטה') h += '<div class="muted" style="margin-bottom:6px">ההזמנה בטיוטה. כשתטען PI שמתאים לה, היא תעבור לבד ל"הזמנה נשלחה".</div>';
@@ -3250,6 +3257,7 @@
         sendOne: sendOne, sendTo: function (v) { var d = st.dlg; if (d && d.kind === 'send') { var was = sameMail(d.to, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); d.to = v; var now = sameMail(v, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); if (was !== now) renderDlg(); } },
         sendOpened: function () { var d = st.dlg; if (d && d.kind === 'send' && (!d.opened || d.back)) { d.opened = true; d.back = false; setTimeout(renderDlg, 50); } },
         sendUnblocked: function () { var d = st.dlg; if (d && d.kind === 'send') { d.blocked = false; setTimeout(renderDlg, 50); } },
+        _changed: function (no) { return changedSinceSend(poByNumber(no)); },
         sendBack: function () { var d = st.dlg; if (d && d.kind === 'send') { d.back = true; renderDlg(); } },
         scanUpload: scanUpload, fileOpen: fileOpen, _signedScan: function (no) { return signedScan(poByNumber(no)); },
         sendPrint: function () { var d = st.dlg; if (d && d.kind === 'send') printPo(d.no, true, d.revised ? revisedInfo(poByNumber(d.no)) : null); },
