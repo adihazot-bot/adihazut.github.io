@@ -1920,7 +1920,7 @@
     // בשרת ההזמנה נשארת "נשלח לספק", וה-PI שנקלט שמור בה (pi_pending) עד אישור או החזרה לתיקון
     var PI_LOAD = true;      // שמירת ה-PI שנקלט בשרת (klil_po_pi_load)
     var PI_DISCARD = false;  // "ביטול ה-PI שנקלט" כשהטעות אצלנו: מוכן, מחכה להחלטה של יורם
-    var PI_LOCK_HIDE = false; // הסתרת "קלוט PI" בהזמנה נעולה: הועלה, אין תשובה
+    var PI_LOCK_HIDE = true; // 25.12 (יורם "כן"): ב"אושר לעבודה" יורדים מהשורה "קלוט PI", "שלח PI חתום" והעיפרון
     function poLoaded(po) {
         if (!PI_LOAD || !po || po.status !== 'נשלח לספק' || !po.pi_pending) return null;
         var log = (po.pi_log || []).filter(function (x) { return x && ['loaded', 'returned', 'approved', 'discarded'].indexOf(x.action) >= 0; }), last = log[log.length - 1];
@@ -2058,12 +2058,15 @@
                 '<td>' + (po.total_amount != null ? money(po.total_amount, po.currency) : '—') + (po.landed_cost_ils != null ? '<div class="muted">נחתת ₪' + fmt(po.landed_cost_ils, 0) + '</div>' : '') + '</td>' +
                 '<td>' + perKg + '</td><td style="white-space:nowrap">' +
                 nextBtn(po, nx) +
-                (po.status !== 'בוטל' && !poLoaded(po) ? '<button class="u-btn sm" title="עריכה" onclick="KlilPurchase.editPo(\'' + jsq(po.po_number) + '\')">✏️</button> ' : '') +
+                (po.status !== 'בוטל' && !poLoaded(po) ? (PI_LOCK_HIDE && poWork(po)
+                    // נעולה: צפייה. באותו חלון נשארים פתוחים שער, תאריך אספקה צפוי, עלויות והערות (אין להם דרך אחרת)
+                    ? '<button class="u-btn sm" title="צפייה בהזמנה (נעולה). שער, תאריך צפוי, עלויות והערות אפשר עדיין לעדכן" onclick="KlilPurchase.editPo(\'' + jsq(po.po_number) + '\')">👁️</button> '
+                    : '<button class="u-btn sm" title="עריכה" onclick="KlilPurchase.editPo(\'' + jsq(po.po_number) + '\')">✏️</button> ') : '') +
                 (canReceive(po) && nx !== 'receive' ? '<button class="u-btn sm" title="קליטת סחורה שהגיעה" onclick="KlilPurchase.receive(\'' + jsq(po.po_number) + '\')">📥</button> ' : '') +
                 (poLoaded(po) ? '<button class="u-btn sm" title="החזרה לספק לתיקון (נפתח חלון ה-PI)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">↩️ החזרה לתיקון</button> ' +
                     (PI_DISCARD ? '<button class="u-btn sm" title="ביטול ה-PI שנקלט, בלי מייל לספק. העריכה חוזרת" onclick="KlilPurchase.piDiscard(\'' + jsq(po.po_number) + '\')">🗑️ ביטול ה-PI</button> ' : '') : '') +
                 (received ? '<button class="u-btn sm' + (po.status === 'התקבל חלקית' ? ' org' : '') + '" onclick="KlilPurchase.gaps(\'' + jsq(po.po_number) + '\')">📋 פערים</button> ' : '') +
-                (SEND_ST.indexOf(po.status) >= 0 && nx !== 'send' && nx !== 'signed' && !poLoaded(po) ? '<button class="u-btn sm" title="' + (po.status === 'אושר ע"י ספק' ? 'שלח PI חתום' : 'שלח הזמנה לספק') + ' (שוב)" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧</button> ' : '') +
+                (SEND_ST.indexOf(po.status) >= 0 && nx !== 'send' && nx !== 'signed' && !poLoaded(po) && !(PI_LOCK_HIDE && poWork(po)) ? '<button class="u-btn sm" title="' + (po.status === 'אושר ע"י ספק' ? 'שלח PI חתום' : 'שלח הזמנה לספק') + ' (שוב)" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧</button> ' : '') +
                 (SEND_ST.indexOf(po.status) >= 0 && PI_SUP[po.supplier_id] && nx !== 'pi' && !poLoaded(po) && !(PI_LOCK_HIDE && poWork(po)) ? '<button class="u-btn sm" title="קלוט PI מהספק (טעינה והשוואה להזמנה)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
                 (SIGNED_SCAN && signedScan(po) ? '<button class="u-btn sm" title="ה-PI החתום (סריקה)" onclick="KlilPurchase.fileOpen(' + Number(signedScan(po).file_id) + ')">📎</button> ' : '') +
@@ -2654,6 +2657,8 @@
         var rt = p.id ? poReturn(poByNumber(p.po_number)) : null;
         if (rt) h += '<div style="border:2px solid #b91c1c;color:#991b1b;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-weight:bold">נשלח לתיקון: ה-PI הוחזר לספק ב-' + esc(dShort(rt.at)) + (rt.n ? ' עם ' + rt.n + ' הבדלים' : '') + (rt.times > 1 ? ' (פעם ' + rt.times + ')' : '') + '. מחכים ל-PI מתוקן.</div>';
         var wk = p.id ? poWork(poByNumber(p.po_number)) : null;
+        var wkScan = wk && SIGNED_SCAN ? signedScan(poByNumber(p.po_number)) : null;
+        if (wkScan) h += '<div style="margin-bottom:6px">📎 <a href="#" onclick="KlilPurchase.fileOpen(' + Number(wkScan.file_id) + ');return false">ה-PI החתום (סריקה)</a> <span class="muted" dir="ltr">' + esc(wkScan.file || '') + '</span></div>';
         if (wk) h += '<div style="border:2px solid #15803d;color:#166534;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-weight:bold">אושר לעבודה: ה-PI החתום נשלח לספק ב-' + esc(dShort(wk.at)) + (wk.to ? ' אל <span dir="ltr">' + esc(wk.to) + '</span>' : '') + '.</div>';
         if (p.parent_po_number) h += '<div class="muted" style="margin-bottom:6px">המשך של ' + esc(p.parent_po_number) + ' (שורות שחסרו שם)</div>';
         if (full) h += '<div class="warn">ההזמנה נקלטה: אפשר לעדכן רק שער, עלויות (הובלה, מכס) והערות.</div>';
