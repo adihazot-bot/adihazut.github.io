@@ -848,6 +848,7 @@
     // ---------- קליטה ----------
     function openReceive(no) {
         var po = poByNumber(no); if (!po) return;
+        if (!canReceive(po)) { toast(no + ': ' + (po.status === 'טיוטה' ? 'בטיוטה עוד לא הוזמן כלום, אין מה לקלוט.' : poLoaded(po) ? 'ה-PI עוד לא אושר. קליטה אחרי אישור ה-PI.' : 'קליטה אחרי שה-PI אושר.'), 'error'); return; }
         var got = receivedPerLine(po);
         st.dlg = { kind: 'recv', no: no, qty: {}, kg: {} };
         (po.items || []).forEach(function (it, i) { st.dlg.qty[i] = Math.max(0, num(it.qty) - num(got[i])); });
@@ -1832,9 +1833,28 @@
         var ok = (po.status_history || []).filter(function (x) { return x && x.status === 'אושר ע"י ספק'; }).map(function (x) { return x.at; }).sort().pop();
         return !ok || String(last.at) > String(ok) ? { at: last.at, to: last.to || '' } : null;
     }
-    function poShown(po) { return poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : po.status; }
+    // 25.12 (יורם: "יפה, אז אפשר לסדר את זה ככה, כמו שסידרנו עכשיו?"): "PI נקלט" בין קליטת ה-PI לאישור. מוצג בלבד, כמו "נשלח לתיקון":
+    // בשרת ההזמנה נשארת "נשלח לספק", וה-PI שנקלט שמור בה (pi_pending) עד אישור או החזרה לתיקון
+    var PI_LOAD = true;      // שמירת ה-PI שנקלט בשרת (klil_po_pi_load)
+    var PI_DISCARD = false;  // "ביטול ה-PI שנקלט" כשהטעות אצלנו: מוכן, מחכה להחלטה של יורם
+    var PI_LOCK_HIDE = false; // הסתרת "קלוט PI" בהזמנה נעולה: הועלה, אין תשובה
+    function poLoaded(po) {
+        if (!PI_LOAD || !po || po.status !== 'נשלח לספק' || !po.pi_pending) return null;
+        var log = (po.pi_log || []).filter(function (x) { return x && ['loaded', 'returned', 'approved', 'discarded'].indexOf(x.action) >= 0; }), last = log[log.length - 1];
+        if (!last || last.action !== 'loaded') return null;
+        var sent = (po.status_history || []).filter(function (x) { return x && x.status === 'נשלח לספק'; }).map(function (x) { return x.at; }).sort().pop();
+        return !sent || String(last.at) >= String(sent) ? { at: last.at, pi_no: last.pi_no || '' } : null;
+    }
+    function poShown(po) { return poLoaded(po) ? 'PI נקלט' : poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : po.status; }
+    // קליטת סחורה: לא בטיוטה, לא כש-PI נקלט ומחכה לאישור, ולא אצל ספק מחו"ל עם שלב PI לפני שה-PI אושר.
+    // ספק מחו"ל בלי קורא PI (ויקי): הקליטה נשארת זמינה, אחרת אין דרך לקלוט את ההזמנות שלה
+    function canReceive(po) {
+        if (!po || OPEN.indexOf(po.status) < 0 || po.status === 'טיוטה' || poLoaded(po)) return false;
+        if (po.status === 'נשלח לספק' && po.po_type === 'abroad' && PI_SUP[po.supplier_id]) return false;
+        return true;
+    }
     function badgeCls(s) {
-        return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
+        return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'PI נקלט': 'b-part', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
     }
     function badge(s) {
         return '<span class="badge ' + badgeCls(s) + '">' + esc(s || '') + '</span>';
@@ -1889,7 +1909,7 @@
         wrapped.__klilPurchase = true;
         window.switchMgrTab = wrapped;
     }
-    var STATUS_ORDER = ['טיוטה', 'נשלח לספק', 'נשלח לתיקון', 'אושר ע"י ספק', 'אושר לעבודה', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
+    var STATUS_ORDER = ['טיוטה', 'נשלח לספק', 'נשלח לתיקון', 'PI נקלט', 'אושר ע"י ספק', 'אושר לעבודה', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
     function poSorter() {
         var k = st.poSort.k, dir = st.poSort.dir;
         var no = function (x) { return parseInt(String(x.po_number || '').replace(/\D/g, ''), 10) || 0; };
@@ -1931,7 +1951,7 @@
             var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0, nx = nextStep(po);
             var statusCell = (open && !received && !poWork(po))
                 ? '<select class="st-sel ' + badgeCls(poShown(po)) + '" onchange="KlilPurchase.setStatus(\'' + jsq(po.po_number) + '\', this.value)">' +
-                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s) + '</option>'; }).join('') + '</select>'
+                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s) + '</option>'; }).join('') + '</select>'
                 : badge(poShown(po));
             var perKg = po.cost_per_kg_ils != null ? '₪' + fmt(po.cost_per_kg_ils, 2) : '—';
             if (po.cost_per_kg_ils != null) perKg += po.cost_final ? '<div class="muted">סופי</div>' : '<div class="muted">זמני</div>';
@@ -1949,11 +1969,13 @@
                 '<td>' + (po.total_amount != null ? money(po.total_amount, po.currency) : '—') + (po.landed_cost_ils != null ? '<div class="muted">נחתת ₪' + fmt(po.landed_cost_ils, 0) + '</div>' : '') + '</td>' +
                 '<td>' + perKg + '</td><td style="white-space:nowrap">' +
                 nextBtn(po, nx) +
-                (po.status !== 'בוטל' ? '<button class="u-btn sm" title="עריכה" onclick="KlilPurchase.editPo(\'' + jsq(po.po_number) + '\')">✏️</button> ' : '') +
-                (open && nx !== 'receive' ? '<button class="u-btn sm" title="קליטת סחורה שהגיעה" onclick="KlilPurchase.receive(\'' + jsq(po.po_number) + '\')">📥</button> ' : '') +
+                (po.status !== 'בוטל' && !poLoaded(po) ? '<button class="u-btn sm" title="עריכה" onclick="KlilPurchase.editPo(\'' + jsq(po.po_number) + '\')">✏️</button> ' : '') +
+                (canReceive(po) && nx !== 'receive' ? '<button class="u-btn sm" title="קליטת סחורה שהגיעה" onclick="KlilPurchase.receive(\'' + jsq(po.po_number) + '\')">📥</button> ' : '') +
+                (poLoaded(po) ? '<button class="u-btn sm" title="החזרה לספק לתיקון (נפתח חלון ה-PI)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">↩️ החזרה לתיקון</button> ' +
+                    (PI_DISCARD ? '<button class="u-btn sm" title="ביטול ה-PI שנקלט, בלי מייל לספק. העריכה חוזרת" onclick="KlilPurchase.piDiscard(\'' + jsq(po.po_number) + '\')">🗑️ ביטול ה-PI</button> ' : '') : '') +
                 (received ? '<button class="u-btn sm' + (po.status === 'התקבל חלקית' ? ' org' : '') + '" onclick="KlilPurchase.gaps(\'' + jsq(po.po_number) + '\')">📋 פערים</button> ' : '') +
-                (SEND_ST.indexOf(po.status) >= 0 && nx !== 'send' && nx !== 'signed' ? '<button class="u-btn sm" title="' + (po.status === 'אושר ע"י ספק' ? 'שלח PI חתום' : 'שלח הזמנה לספק') + ' (שוב)" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧</button> ' : '') +
-                (SEND_ST.indexOf(po.status) >= 0 && PI_SUP[po.supplier_id] && nx !== 'pi' ? '<button class="u-btn sm" title="קלוט PI מהספק (טעינה והשוואה להזמנה)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾</button> ' : '') +
+                (SEND_ST.indexOf(po.status) >= 0 && nx !== 'send' && nx !== 'signed' && !poLoaded(po) ? '<button class="u-btn sm" title="' + (po.status === 'אושר ע"י ספק' ? 'שלח PI חתום' : 'שלח הזמנה לספק') + ' (שוב)" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧</button> ' : '') +
+                (SEND_ST.indexOf(po.status) >= 0 && PI_SUP[po.supplier_id] && nx !== 'pi' && !poLoaded(po) && !(PI_LOCK_HIDE && poWork(po)) ? '<button class="u-btn sm" title="קלוט PI מהספק (טעינה והשוואה להזמנה)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
                 (poWork(po) ? '<button class="u-btn sm org" title="ההזמנה נעולה. פתיחה מחזירה אותה לטיוטה ומבטלת את אישור ה-PI" onclick="KlilPurchase.reopen(\'' + jsq(po.po_number) + '\')">🔓 פתיחת הזמנה</button> ' : '') +
                 // 21.12 (יורם): הזמנה שהתקבלה במלואה לא צריכה קובץ לספק
@@ -1967,7 +1989,7 @@
     function nextStep(po) {
         var abroad = po.po_type === 'abroad', s = po.status;
         if (s === 'טיוטה') return 'send';
-        if (s === 'נשלח לספק') return PI_SUP[po.supplier_id] ? 'pi' : (abroad ? '' : 'receive');
+        if (s === 'נשלח לספק') return poLoaded(po) ? 'approve' : PI_SUP[po.supplier_id] ? 'pi' : (abroad ? '' : 'receive');
         if (s === 'אושר ע"י ספק') return poWork(po) ? 'receive' : (abroad ? 'signed' : 'receive');
         if (s === 'בדרך' || s === 'התקבל חלקית') return 'receive';
         return '';
@@ -1976,6 +1998,7 @@
         var q = '(\'' + jsq(po.po_number) + '\')';
         if (nx === 'send') return '<button class="u-btn sm go" onclick="KlilPurchase.send' + q + '">📧 שלח הזמנה לספק</button> ';
         if (nx === 'pi') return '<button class="u-btn sm go" onclick="KlilPurchase.pi' + q + '">🧾 קלוט PI מהספק</button> ';
+        if (nx === 'approve') return '<button class="u-btn sm go" onclick="KlilPurchase.pi' + q + '">✅ אישור PI</button> ';
         if (nx === 'signed') return '<button class="u-btn sm go" onclick="KlilPurchase.send' + q + '">📧 שלח PI חתום</button> ';
         if (nx === 'receive') return '<button class="u-btn sm go" onclick="KlilPurchase.receive' + q + '">📥 קליטה</button> ';
         return '';
@@ -2893,6 +2916,7 @@
         var h = '<h3>🧾 קלוט PI מהספק · ' + esc(d.no) + (po ? ' · ' + esc(po.supplier_name || '') : '') + '</h3>';
         if (!po) return h + '<div class="warn">ההזמנה לא נמצאה.</div>';
         h += '<div class="muted" style="margin-bottom:6px">כאן טוענים את ה-PI שהספק שלח אלינו, כדי להשוות אותו להזמנה. את ה-PI החתום שולחים אחרי האישור, מהכפתור "📧 שלח PI חתום".</div>';
+        if (d.saved && d.pi) h += '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">ה-PI שמור בהזמנה' + (d.file ? ' (' + esc(d.file) + ')' : '') + '. אפשר לסגור ולאשר אחר כך.</div>';
         var key = PI_SUP[po.supplier_id], terms = PI_TERMS[key] || {};
         if (!key) return h + '<div class="warn">עדיין אין קורא ל-PI של הספק הזה.</div><div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
         if (po.status === 'טיוטה') h += '<div class="muted" style="margin-bottom:6px">ההזמנה בטיוטה. כשתטען PI שמתאים לה, היא תעבור לבד ל"נשלח לספק".</div>';
@@ -2940,12 +2964,22 @@
         } else h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
         return h;
     }
-    function openPi(no) { var po = poByNumber(no); var key = po && PI_SUP[po.supplier_id]; st.dlg = { kind: 'pi', no: no, pi: null, file: '', supDate: addMonthsIso(null, ABROAD_MONTHS), supSrc: 'ours', depDate: '', readyDate: '', lead: key && PI_TERMS[key] ? PI_TERMS[key].lead : '' }; renderDlg(); } // 24.12 (יורם: "צריך להיות זמן ייצור"): ימי ייצור של הספק, לא הגעה
+    function piFromPending(po) { var x = po && po.pi_pending; return x && x.lines ? { ok: true, lines: x.lines, total: x.total || null, piNo: x.pi_no || '', piDate: x.pi_date || '', skipped: x.skipped || 0 } : null; }
+    function piPayload(d) { return { file: d.file, pi_no: d.pi.piNo || null, pi_date: d.pi.piDate || null, total: d.pi.total, skipped: d.pi.skipped || 0,
+        lines: d.pi.lines.map(function (l) { return { code: l.code, length: l.length, finish: l.finish, qty: l.qty, kgm: l.kgm, kg: l.kg, price: l.price, amount: l.amount, item: l.item || undefined, loose: l.loose || undefined }; }) }; }
+    async function piSaveLoaded(d) { // שומר בשרת את ה-PI שנקלט, כדי שסגירת החלון לא תאבד אותו. בלי פרטי בנק
+        if (!PI_LOAD || !d.pi) return;
+        var po = poByNumber(d.no), bad = piCompare(po, d.pi).filter(function (r) { return r.issues.length; }).length, pl = piPayload(d); pl.diffs = bad;
+        var r = await rpc('klil_po_pi_load', { p_token: token(), p_po: d.no, p_pi: pl });
+        if (!r || !r.ok) { d.err = 'ה-PI נקרא, אבל לא נשמר בהזמנה: ' + reasonText(r) + '. אם תסגור את החלון, צריך לטעון אותו שוב.'; return; }
+        d.saved = true; refresh();
+    }
+    function openPi(no) { var po = poByNumber(no); var key = po && PI_SUP[po.supplier_id]; var pend = poLoaded(po) ? piFromPending(po) : null; st.dlg = { kind: 'pi', no: no, pi: pend, file: pend ? (po.pi_pending.file || '') : '', saved: !!pend, supDate: addMonthsIso(null, ABROAD_MONTHS), supSrc: 'ours', depDate: '', readyDate: '', lead: key && PI_TERMS[key] ? PI_TERMS[key].lead : '' }; renderDlg(); } // 24.12 (יורם: "צריך להיות זמן ייצור"): ימי ייצור של הספק, לא הגעה
     function piFile(inp) {
         var d = st.dlg, f = inp && inp.files && inp.files[0]; if (!d || d.kind !== 'pi' || !f) return;
         var po = poByNumber(d.no); d.file = f.name; d.loading = true; d.err = ''; d.pi = null; renderDlg();
         piRowsFromFile(f).then(function (rows) { var r = piParse(rows, PI_SUP[po.supplier_id]); if (!r.ok) throw new Error(r.reason); if (!r.lines.length) throw new Error('אין בקובץ שורות פרופילים (אולי זה PI על תבניות או הובלה). צריך את ה-PI של הפרופילים.');
-                if (poByNumber(d.no).status === 'טיוטה') return piFromDraft(d, r); d.pi = r; })
+                if (poByNumber(d.no).status === 'טיוטה') return piFromDraft(d, r).then(function () { return piSaveLoaded(d); }); d.pi = r; d.saved = false; return piSaveLoaded(d); })
             .catch(function (e) { d.err = String(e && e.message || e); }).then(function () { d.loading = false; if (st.dlg === d) renderDlg(); });
     }
     // 24.12 (יורם: "ה-PI צריך לשנות לי את זה לנשלח לספק ברגע שאני משתמש ב-PI"): PI שנטען להזמנה בטיוטה מעביר אותה ל"נשלח לספק" לבד.
@@ -3038,6 +3072,15 @@
             if (!r || !r.ok) { d.err = 'לא נרשם: ' + reasonText(r); renderDlg(); return; }
             toast(d.no + ': נרשם שה-PI הוחזר לתיקון.', 'success'); st.dlg = null; renderDlg(); refresh();
         },
+        piDiscard: async function (no) {
+            var po = poByNumber(no); if (!PI_DISCARD || !po || !poLoaded(po) || st.busy) return;
+            var why = window.prompt(no + ': ביטול ה-PI שנקלט, בלי מייל לספק. ההזמנה חוזרת ל"נשלח לספק" והעריכה חוזרת. למה? (חובה)', '');
+            if (why == null || !String(why).trim()) return;
+            var r = await rpc('klil_po_pi_discard', { p_token: token(), p_po: no, p_reason: String(why).trim() });
+            if (!r || !r.ok) { toast('לא בוטל: ' + reasonText(r), 'error'); return; }
+            toast(no + ': ה-PI שנקלט בוטל', 'success'); refresh();
+        },
+        _canReceive: function (no) { return canReceive(poByNumber(no)); }, _shown: function (no) { return poShown(poByNumber(no)); },
         pi: openPi, piFile: piFile, piApprove: piApprove, _piParse: piParse, _piCompare: piCompare,
         piSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'pi') { d[k] = v; renderDlg(); } },
         piCalc: function () { var d = st.dlg; if (!d || d.kind !== 'pi' || !d.depDate) return; var t = new Date(d.depDate + 'T12:00:00'); t.setDate(t.getDate() + (num(d.lead) || 0)); d.readyDate = t.toISOString().slice(0, 10); renderDlg(); }, // מוכן אצל הספק; לא נוגע בתאריך ההגעה
