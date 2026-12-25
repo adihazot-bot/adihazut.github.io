@@ -660,6 +660,60 @@
     }
     // 24.12 (יורם: "אני צריך הרי לחתום על הדף, ולשלוח לו איזה חתום"; "למה לא אותו קובץ של שלח לספק?"):
     // אחרי אישור ה-PI אותו כפתור שולח את ה-PI החתום. אסקור לא חותם ולא מצרף: יורם חותם, שומר ומצרף בעצמו
+    // 25.12 (יורם "כן": שהסריקה החתומה תישמר בתוך ההזמנה באסקור): העלאת הסריקה בחלון "שלח PI חתום". נשמרת בשרת בטבלה פרטית, רק למנהל מחובר.
+    // SIGNED_SCAN_REQUIRED=false: בלי סריקה, "המייל נשלח" שואל פעם אחת ולא חוסם (ההחלטה של יורם)
+    var SIGNED_SCAN = true, SIGNED_SCAN_REQUIRED = false, SCAN_MAX = 5242880;
+    // 25.12 (יורם: "צריך שיופיע רק חלון, המייל נשלח, כאילו שאלה"): אחרי שהמייל נפתח, חלון השליחה מתכווץ לשאלה אחת
+    var MAIL_ASK = true;
+    function signedScan(po) { // הסריקה האחרונה אחרי אישור ה-PI האחרון
+        var ok = String(po && po.pi_approved_at || ''), s = null;
+        (po && po.pi_log || []).forEach(function (x) { if (x && x.action === 'signed_scan' && x.file_id && String(x.at) >= ok) s = x; });
+        return s;
+    }
+    function fileToB64(f) {
+        return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1] || ''); }; r.onerror = function () { rej(r.error || new Error('read')); }; r.readAsDataURL(f); });
+    }
+    // תמונה גדולה מ-5MB מוקטנת ל-JPEG (עד 2400 פיקסלים בצד הארוך) לפני ההעלאה; PDF גדול מ-5MB לא עולה
+    function shrinkImage(f) {
+        return new Promise(function (res, rej) {
+            var url = URL.createObjectURL(f), img = new Image();
+            img.onload = function () {
+                var k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+                c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+                var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(url);
+                c.toBlob(function (b) { b ? res(new File([b], String(f.name).replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' })) : rej(new Error('image')); }, 'image/jpeg', 0.85);
+            };
+            img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('התמונה לא נקראה')); };
+            img.src = url;
+        });
+    }
+    async function scanUpload(input) {
+        var d = st.dlg, f = input && input.files && input.files[0]; if (input) input.value = '';
+        if (!d || d.kind !== 'send' || !d.signed || !f || d.scanBusy) return;
+        var mime = /\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? 'application/pdf' : /\.png$/i.test(f.name) || f.type === 'image/png' ? 'image/png' : /\.jpe?g$/i.test(f.name) || f.type === 'image/jpeg' ? 'image/jpeg' : '';
+        if (!mime) { window.alert('רק PDF, JPG או PNG.'); return; }
+        var po = poByNumber(d.no), cur = signedScan(po);
+        if (cur && !window.confirm(d.no + ': כבר שמורה סריקה "' + (cur.file || '') + '". להחליף אותה? הקודמת נשארת בהיסטוריה של ההזמנה.')) return;
+        d.scanBusy = true; d.scanErr = ''; renderDlg();
+        try {
+            if (f.size > SCAN_MAX) {
+                if (mime === 'application/pdf') throw new Error('הקובץ גדול מ-5MB. סרוק ברזולוציה נמוכה יותר או שמור כ-JPG.');
+                f = await shrinkImage(f); mime = 'image/jpeg';
+                if (f.size > SCAN_MAX) throw new Error('גם אחרי הקטנה התמונה גדולה מ-5MB.');
+            }
+            var r = await rpc('klil_po_file_add', { p_token: token(), p_po: d.no, p_kind: 'signed_pi', p_name: f.name, p_mime: mime, p_b64: await fileToB64(f) });
+            if (!r || !r.ok) throw new Error((r && (r.detail || r.reason)) || 'שגיאה');
+            toast(d.no + ': הסריקה נשמרה בהזמנה.', 'success'); await refresh();
+        } catch (e) { d.scanErr = 'הסריקה לא נשמרה: ' + String(e && e.message || e); }
+        d.scanBusy = false; if (st.dlg === d) renderDlg();
+    }
+    async function fileOpen(id) {
+        var r = await rpc('klil_po_file_get', { p_token: token(), p_id: id });
+        if (!r || !r.ok) { toast('הקובץ לא נפתח: ' + ((r && (r.detail || r.reason)) || 'שגיאה'), 'error'); return; }
+        var bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        downloadBlob(new Blob([u8], { type: r.mime }), r.name);
+    }
     var SIGNED_LOG = true; // 24.12 (יורם "כן, להעלות שניהם"): רישום "PI חתום נשלח" בהזמנה, רק אחרי שהוא לוחץ "המייל נשלח"
     function piTotals(po) {
         var pi = po.pi || {}, t = pi.total || {}, L = pi.lines || [];
@@ -719,7 +773,7 @@
         var po = poByNumber(d.no), rev = d.revised ? revisedInfo(po) : null, m = mailParts(po, rev);
         // המייל נפתח מיד, בתוך הלחיצה, כי דפדפן חוסם לשונית חדשה שנפתחת אחרי המתנה. ה-PDF מוכן ויורד אחר כך באותו לשונית של אסקור
         var tab = window.open(gmailUrl(d.to, m), '_blank', 'noopener');
-        d.opened = true; d.making = true; d.pdfErr = ''; d.pdfOk = false; renderDlg();
+        d.opened = true; d.back = false; d.making = true; d.pdfErr = ''; d.pdfOk = false; renderDlg();
         if (!tab) d.pdfErr = 'הדפדפן חסם את פתיחת המייל. אפשר "רק לפתוח מייל ב-Gmail" למטה.';
         poPdfBlob(po, rev).then(function (blob) { downloadBlob(blob, d.no + '.pdf'); if (!d.pdfErr) d.pdfOk = true; },
             function (e) { d.pdfErr = 'ה-PDF לא ירד: ' + String(e && e.message || e); })
@@ -749,17 +803,31 @@
     }
     function sendHtml() {
         var d = st.dlg, po = poByNumber(d.no), b = st.busy ? ' disabled' : '';
+        if (MAIL_ASK && d.opened && !d.back) { // שאלה אחת אחרי שהמייל נפתח
+            return '<h3>' + (d.signed ? '📧 PI חתום' : '📧 הזמנה לספק') + ' · ' + esc(d.no) + '</h3>' +
+                (d.making ? '<div class="muted">⏳ מכין PDF…</div>' : '') + (d.pdfOk ? '<div style="color:#15803d;font-weight:bold">הקובץ ' + esc(d.no) + '.pdf ירד. גרור אותו למייל.</div>' : '') +
+                (d.pdfErr ? '<div class="warn">' + esc(d.pdfErr) + '</div>' : '') +
+                '<div style="margin:8px 0">המייל נפתח ב-Gmail אל <b dir="ltr">' + esc(d.to) + '</b>.' + (d.signed ? ' צרף אליו את ה-PI החתום.' : '') + ' שלחת אותו?</div>' +
+                '<div class="u-bar"><button class="u-btn go" onclick="KlilPurchase.' + (d.signed ? 'signedDone' : 'sendDone') + '()"' + b + '>✅ המייל נשלח</button>' +
+                '<button class="u-btn" onclick="KlilPurchase.sendBack()"' + b + '>לא נשלח, חזרה לחלון</button></div>';
+        }
         if (d.signed) {
-            var ms = signedMailParts(po), pi = po.pi || {};
+            var ms = signedMailParts(po), pi = po.pi || {}, sc = signedScan(po), supM = String((supplierById(po.supplier_id) || {}).email || '').trim();
             return '<h3>📧 שלח PI חתום · ' + esc(d.no) + '</h3>' +
-                '<div style="line-height:1.7">אל: <b dir="ltr">' + esc(d.to) + '</b><br>נושא: <b dir="auto">' + esc(ms.subject) + '</b>' +
+                '<div style="line-height:1.9"><label>לאן לשלוח: <input type="email" dir="ltr" value="' + esc(d.to) + '" oninput="KlilPurchase.sendTo(this.value)" style="min-width:260px"></label>' +
+                (!sameMail(d.to, supM) ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק.</span>' : '') +
+                '<br>נושא: <b dir="auto">' + esc(ms.subject) + '</b>' +
                 (pi.file ? '<br>ה-PI שאושר: <span dir="ltr">' + esc(pi.file) + '</span>' : '') + '</div>' + mailFromLine() +
                 '<ol style="line-height:1.8;margin:8px 0">' +
-                '<li>חתום על ה-PI של הספק ושמור אותו כקובץ. אסקור לא חותם.</li>' +
+                '<li>חתום על ה-PI של הספק וסרוק אותו. אסקור לא חותם.</li>' +
+                (SIGNED_SCAN ? '<li><b>שמור את הסריקה בהזמנה:</b> ' + (sc ? '✅ <a href="#" onclick="KlilPurchase.fileOpen(' + Number(sc.file_id) + ');return false" dir="ltr">' + esc(sc.file || 'PI חתום') + '</a> <span class="muted">(' + esc(dShort(sc.at)) + ')</span> ' : '') +
+                    '<label class="u-btn sm"' + (d.scanBusy ? ' style="opacity:.6"' : '') + '>' + (d.scanBusy ? '⏳ שומר…' : sc ? '🔁 החלף סריקה' : '📎 בחר קובץ סריקה') +
+                    '<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style="display:none" onchange="KlilPurchase.scanUpload(this)"' + (d.scanBusy ? ' disabled' : '') + '></label>' +
+                    ' <span class="muted" style="font-size:12px">PDF, JPG או PNG, עד 5MB. נשמר רק במערכת, למנהל.</span>' + (d.scanErr ? '<div class="warn">' + esc(d.scanErr) + '</div>' : '') + '</li>' : '') +
                 '<li><a class="u-btn go" href="' + esc(gmailUrl(d.to, ms)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">📧 פתח מייל ב-Gmail</a> ' +
                 '<a href="' + esc('mailto:' + d.to + '?subject=' + encodeURIComponent(ms.subject) + '&body=' + encodeURIComponent(ms.body)) + '" onclick="KlilPurchase.sendOpened()" style="font-size:12px">(תוכנת מייל אחרת)</a></li>' +
                 '<li><b>צרף למייל את ה-PI החתום</b> ולחץ שלח.</li></ol>' +
-                '<div class="muted">ההזמנה עצמה זמינה תמיד בכפתור ההדפסה בשורה. ההזמנה נשארת "' + esc(stName(poShown(po))) + '".</div>' +
+                '<div class="muted">ההזמנה עצמה זמינה תמיד בכפתור ההדפסה בשורה. ההזמנה נשארת "' + esc(stName(poShown(po))) + '".</div>' + (MAIL_ASK ? '<div class="muted" style="font-size:12px">אחרי פתיחת המייל החלון ישאל רק אם נשלח.</div>' : '') +
                 '<div class="u-bar" style="margin-top:10px">' +
                 (SIGNED_LOG ? '<button class="u-btn go" onclick="KlilPurchase.signedDone()"' + b + '>✅ המייל נשלח</button>' : '') +
                 '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור</button></div>';
@@ -787,9 +855,13 @@
     }
     async function signedDone() {
         var d = st.dlg; if (!d || d.kind !== 'send' || !d.signed || st.busy) return;
-        if (!d.opened && !window.confirm(d.no + ': לרשום שה-PI החתום נשלח ל-' + d.to + '?')) return;
+        if (!validMail(d.to)) { window.alert('הכתובת לא תקינה.'); return; }
+        if (SIGNED_SCAN && !signedScan(poByNumber(d.no))) {
+            if (SIGNED_SCAN_REQUIRED) { window.alert(d.no + ': קודם שומרים בהזמנה את סריקת ה-PI החתום.'); d.back = true; renderDlg(); return; }
+            if (!window.confirm(d.no + ': לא נשמרה בהזמנה סריקה של ה-PI החתום. לרשום שהמייל נשלח בכל זאת?')) return;
+        } else if (!d.opened && !window.confirm(d.no + ': לרשום שה-PI החתום נשלח ל-' + d.to + '?')) return;
         st.busy = true; renderDlg();
-        var r = await rpc('klil_po_pi_signed_sent', { p_token: token(), p_po: d.no, p_to: d.to });
+        var r = await rpc('klil_po_pi_signed_sent', { p_token: token(), p_po: d.no, p_to: String(d.to).trim() });
         st.busy = false;
         if (!r || !r.ok) { toast('לא נרשם: ' + ((r && (r.detail || r.reason)) || 'שגיאה'), 'error'); renderDlg(); return; }
         st.dlg = null; renderDlg(); toast(d.no + ': נרשם שה-PI החתום נשלח ל-' + d.to, 'success'); refresh();
@@ -1994,6 +2066,7 @@
                 (SEND_ST.indexOf(po.status) >= 0 && nx !== 'send' && nx !== 'signed' && !poLoaded(po) ? '<button class="u-btn sm" title="' + (po.status === 'אושר ע"י ספק' ? 'שלח PI חתום' : 'שלח הזמנה לספק') + ' (שוב)" onclick="KlilPurchase.send(\'' + jsq(po.po_number) + '\')">📧</button> ' : '') +
                 (SEND_ST.indexOf(po.status) >= 0 && PI_SUP[po.supplier_id] && nx !== 'pi' && !poLoaded(po) && !(PI_LOCK_HIDE && poWork(po)) ? '<button class="u-btn sm" title="קלוט PI מהספק (טעינה והשוואה להזמנה)" onclick="KlilPurchase.pi(\'' + jsq(po.po_number) + '\')">🧾</button> ' : '') +
                 '<button class="u-btn sm" title="הדפסה במק״טי הספק" onclick="KlilPurchase.print(\'' + jsq(po.po_number) + '\')">🖨️</button> ' +
+                (SIGNED_SCAN && signedScan(po) ? '<button class="u-btn sm" title="ה-PI החתום (סריקה)" onclick="KlilPurchase.fileOpen(' + Number(signedScan(po).file_id) + ')">📎</button> ' : '') +
                 (poWork(po) ? '<button class="u-btn sm org" title="ההזמנה נעולה. פתיחה מחזירה אותה לטיוטה ומבטלת את אישור ה-PI" onclick="KlilPurchase.reopen(\'' + jsq(po.po_number) + '\')">🔓 פתיחת הזמנה</button> ' : '') +
                 (!STATUS_BOX && canBackToDraft(po) ? '<button class="u-btn sm" title="חזרה לטיוטה, כדי לתקן ולשלוח שוב" onclick="KlilPurchase.toDraft(\'' + jsq(po.po_number) + '\')">📝 לטיוטה</button> ' : '') +
                 (!STATUS_BOX && canCancel(po) ? '<button class="u-btn sm" style="color:#b91c1c" title="ביטול ההזמנה" onclick="KlilPurchase.cancelPo(\'' + jsq(po.po_number) + '\')">✖ ביטול</button> ' : '') +
@@ -3158,7 +3231,9 @@
         bankSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'supplier' && d.bank && !d.bank.err) d.bank[k] = v; },
         send: openSend, sendDone: sendDone, signedDone: signedDone, reopen: reopenPo,
         sendOne: sendOne, sendTo: function (v) { var d = st.dlg; if (d && d.kind === 'send') { var was = sameMail(d.to, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); d.to = v; var now = sameMail(v, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); if (was !== now) renderDlg(); } },
-        sendOpened: function () { var d = st.dlg; if (d && d.kind === 'send' && !d.opened) { d.opened = true; setTimeout(renderDlg, 50); } },
+        sendOpened: function () { var d = st.dlg; if (d && d.kind === 'send' && (!d.opened || d.back)) { d.opened = true; d.back = false; setTimeout(renderDlg, 50); } },
+        sendBack: function () { var d = st.dlg; if (d && d.kind === 'send') { d.back = true; renderDlg(); } },
+        scanUpload: scanUpload, fileOpen: fileOpen, _signedScan: function (no) { return signedScan(poByNumber(no)); },
         sendPrint: function () { var d = st.dlg; if (d && d.kind === 'send') printPo(d.no, true, d.revised ? revisedInfo(poByNumber(d.no)) : null); },
         sendRevised: function (v) { var d = st.dlg; if (d && d.kind === 'send') { d.revised = !!v; renderDlg(); } }, _revInfo: function (no) { return revisedInfo(poByNumber(no)); }, _mail: function (no, r) { return mailParts(poByNumber(no), r); },
         piReturned: async function () {
