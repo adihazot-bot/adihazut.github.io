@@ -47,7 +47,17 @@
             return (getOrdersForCurrentCustomer() || []).filter(function (o) { return o && !o.deleted && !o.deletedAt && !o.deleted_at; });
         } catch (e) { return []; }
     }
-    function isOpenOrder(o) { return String(o.status || '') !== 'סופק'; }
+    // 26.12 (יורם): "היסטוריה" = סופקו ובוטלו. "פתוחות" = כל השאר. מחוקות לא מוצגות
+    function isClosedStatus(s) { s = String(s || '').trim(); return s === 'סופק' || /^(בוטל|מבוטל|בוטלה)/.test(s); }
+    function isOpenOrder(o) { return !isClosedStatus(o.status); }
+    function isUnhandled(o) {
+        try { if (typeof isOrderLockedForCustomerEdit === 'function') return !isOrderLockedForCustomerEdit(o) && !isClosedStatus(o.status); } catch (e) {}
+        return String(o.status || 'לא טופל').trim() === 'לא טופל';
+    }
+    function orderColors(o) {
+        try { if (typeof getOrderColorsList === 'function') return getOrderColorsList(o).join(' '); } catch (e) {}
+        return String(o.defaultColor || '');
+    }
     function unreadCount() {
         try {
             if (typeof getUnreadCountForCustomer === 'function' && typeof getCustomerThreadKey === 'function') {
@@ -115,10 +125,8 @@
     function chip(text, c, bg) {
         return '<span class="kcp-chip" style="color:' + c + ';background:' + bg + ';">' + esc(text) + '</span>';
     }
-    function statusChip(s) {
-        var p = STATUS_COLORS[s] || ['#475569', '#f1f5f9'];
-        return chip(s || 'לא טופל', p[0], p[1]);
-    }
+    // 26.12 (יורם: "אני רוצה להימנע מצבעים"): הסטטוס כתוב, בלי צבע לכל סטטוס
+    function statusChip(s) { return chip(s || 'לא טופל', '#1f2d3d', '#f1f5f9'); }
 
     function css() {
         if (document.getElementById('klilCustPortalCss')) return;
@@ -141,6 +149,10 @@
             '#klilCustPortal .kcp-btn.kcp-pri{background:var(--kn-blue);color:#fff;}',
             '#klilCustPortal .kcp-btn.kcp-pri:hover{background:var(--kn-blue-d);}',
             '#klilCustPortal .kcp-head .kcp-btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.7);}',
+            // 26.12: כפתורי ההזמנה אחד מעל השני, באותו רוחב; חיפוש ההזמנות
+            '#klilCustPortal .kcp-ord-btns{display:flex;flex-direction:column;gap:5px;width:170px;margin-inline-start:auto;}',
+            '#klilCustPortal .kcp-ord-btns .kcp-btn{width:100%;text-align:center;}',
+            '#klilCustPortal .kcp-ord-q{flex:1;min-width:200px;max-width:420px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:.9rem;}',
             '#klilCustPortal .kcp-head .kcp-btn:hover{background:rgba(255,255,255,.12);}',
             '#klilCustPortal .kcp-nav{grid-area:nav;background:var(--kn-navy);padding:12px 8px;overflow-y:auto;}',
             '#klilCustPortal .kcp-item{display:flex;align-items:center;gap:8px;width:100%;text-align:right;background:transparent;color:#dbe7f7;border:none;border-right:4px solid transparent;border-radius:6px;padding:10px 12px;margin-bottom:4px;cursor:pointer;font-size:.95rem;font-family:inherit;}',
@@ -183,6 +195,15 @@
         p.id = 'klilCustPortal';
         p.innerHTML = '<header class="kcp-head"></header><nav class="kcp-nav"></nav><main class="kcp-main"></main><footer class="kcp-foot"><span>קליל גולן · מערכת הזמנות</span><span class="kcp-ver"></span></footer>';
         p.addEventListener('click', onClick);
+        p.addEventListener('input', function (ev) {
+            var t = ev.target;
+            if (!t || !t.getAttribute || !t.getAttribute('data-kcp-q')) return;
+            var pos = t.selectionStart;
+            state.ordersQ = t.value;
+            render();
+            var n = p.querySelector('[data-kcp-q]');
+            if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }
+        });
         document.body.appendChild(p);
         return p;
     }
@@ -209,14 +230,25 @@
         }).join('');
     }
 
-    function ordersTable(list) {
-        if (!list.length) return '<div class="kcp-empty">אין הזמנות להצגה.</div>';
+    function ordersTable(list, withSearch) {
+        var q = withSearch ? String(state.ordersQ || '').trim().toLowerCase() : '';
+        if (q) list = list.filter(function (o) {
+            return [o.orderNumber, o.clientLabel, o.businessName, orderColors(o)].join(' ').toLowerCase().indexOf(q) >= 0;
+        });
+        if (!list.length) return '<div class="kcp-empty">' + (q ? 'אין הזמנות שמתאימות לחיפוש.' : 'אין הזמנות להצגה.') + '</div>';
         list = list.slice().sort(function (a, b) { return String(b.orderNumber || '').localeCompare(String(a.orderNumber || ''), 'he', { numeric: true }); });
-        return '<table><thead><tr><th>מס׳ הזמנה</th><th>תאריך</th><th>סטטוס</th><th></th></tr></thead><tbody>' +
+        return '<table><thead><tr><th>מס׳ הזמנה</th><th class="kcp-hide-sm">תאריך</th><th class="kcp-hide-sm">לקוח / פרויקט</th><th>סטטוס</th><th></th></tr></thead><tbody>' +
             list.map(function (o) {
-                var n = esc(o.orderNumber || '');
-                return '<tr><td><b>' + n + '</b></td><td>' + day(o.createdAt || o.created_at) + '</td><td>' + statusChip(o.status) +
-                    '</td><td style="text-align:left;"><button type="button" class="kcp-btn" data-kcp="view-order" data-no="' + n + '">צפה</button></td></tr>';
+                var n = esc(o.orderNumber || ''), open = isUnhandled(o);
+                // 26.12 (יורם): הכפתורים אחד מעל השני, באותו רוחב, כולם כחולים. עריכה והוספה רק בהזמנה ב"לא טופל"
+                var btns = '<div class="kcp-ord-btns">' +
+                    '<button type="button" class="kcp-btn kcp-pri" data-kcp="view-order" data-no="' + n + '">צפה והדפס</button>' +
+                    (open ? '<button type="button" class="kcp-btn kcp-pri" data-kcp="edit-order" data-no="' + n + '">צפה וערוך הזמנה</button>' +
+                            '<button type="button" class="kcp-btn kcp-pri" data-kcp="add-order" data-no="' + n + '">הוסף פרופילים</button>' : '') +
+                    '<button type="button" class="kcp-btn kcp-pri" data-kcp="again-order" data-no="' + n + '" title="מעתיק את השורות לסל כהזמנה חדשה, במחירים של היום">הזמן שוב</button>' +
+                    '</div>';
+                return '<tr><td><b>' + n + '</b></td><td class="kcp-hide-sm">' + day(o.createdAt || o.created_at) + '</td><td class="kcp-hide-sm">' + esc(o.clientLabel || '') + '</td><td>' + statusChip(o.status) +
+                    '</td><td style="text-align:left;">' + btns + '</td></tr>';
             }).join('') + '</tbody></table>';
     }
 
@@ -254,12 +286,12 @@
         }
         if (state.section === 'orders') {
             var tab = state.ordersTab, list = tab === 'open' ? openO : orders.filter(function (o) { return !isOpenOrder(o); });
-            return '<h2>הזמנות</h2><div class="kcp-box"><div class="kcp-box-h">' +
+            return '<h2>ההזמנות שלי</h2><div class="kcp-box"><div class="kcp-box-h">' +
                 '<button type="button" class="kcp-btn kcp-pri" data-kcp="new">+ הזמנה חדשה</button>' +
-                '<button type="button" class="kcp-btn" data-kcp="orders-full">🔎 חיפוש מלא</button>' +
+                '<input type="search" class="kcp-ord-q" data-kcp-q="1" placeholder="חיפוש: מספר הזמנה, לקוח / פרויקט או צבע" value="' + esc(state.ordersQ || '') + '">' +
                 '<span class="kcp-tabs"><button type="button" class="kcp-tab' + (tab === 'open' ? ' kcp-act' : '') + '" data-kcp="tab-open">פתוחות (' + openO.length + ')</button>' +
                 '<button type="button" class="kcp-tab' + (tab === 'hist' ? ' kcp-act' : '') + '" data-kcp="tab-hist">היסטוריה</button></span></div>' +
-                ordersTable(list) + '</div>';
+                ordersTable(list, true) + '</div>';
         }
         if (state.section === 'prices') {
             return '<h2>מחירון</h2><div class="kcp-box"><div class="kcp-empty">המחירון האישי שלך נפתח בחלון.<br><br>' +
@@ -279,8 +311,10 @@
         p.querySelector('.kcp-head').innerHTML = headHtml();
         p.querySelector('.kcp-nav').innerHTML = navHtml();
         var m = p.querySelector('.kcp-main'), top = m.scrollTop;
+        var ae = document.activeElement, inQ = !!(ae && ae.getAttribute && ae.getAttribute('data-kcp-q')), pos = inQ ? ae.selectionStart : 0;
         m.innerHTML = mainHtml();
         m.scrollTop = top;
+        if (inQ) { var nq = m.querySelector('[data-kcp-q]'); if (nq) { nq.focus(); try { nq.setSelectionRange(pos, pos); } catch (e) {} } }
         state.sig = signature();
         version();
     }
@@ -298,7 +332,9 @@
             o.map(function (x) { return x.orderNumber + ':' + x.status; }).join(',')].join('|');
     }
 
-    function go(sec) {
+    // 26.12 (יורם): "חזור" בדפדפן ובטלפון חוזר צעד אחד בין המסכים של הלקוח
+    function go(sec, fromBack) {
+        if (!fromBack && sec !== state.section) { try { history.pushState({ kcp: sec }, ''); } catch (e) {} }
         state.section = sec;
         if (sec === 'quotes' || sec === 'home') loadQuotes(false);
         render();
@@ -324,7 +360,10 @@
             if (a === 'switch') setTimeout(function () { var u = document.getElementById('custLoginUsername'); if (u) u.focus(); }, 50);
         } else if (a === 'chat') openChat();
         else if (a === 'prices') openPrices();
-        else if (a === 'orders-full') { if (typeof openMyOrdersModal === 'function') openMyOrdersModal(); }
+        else if (a === 'orders-full') go('orders');
+        else if (a === 'edit-order') { if (typeof openLargeOrderViewEditModal === 'function') openLargeOrderViewEditModal(t.getAttribute('data-no')); }
+        else if (a === 'add-order') { if (typeof window.loadOrderForEditing === 'function') { hide(); window.loadOrderForEditing(t.getAttribute('data-no'), false); } }
+        else if (a === 'again-order') { if (typeof window.loadOrderForEditing === 'function') { hide(); window.loadOrderForEditing(t.getAttribute('data-no'), true); } }
         else if (a === 'view-quote') openQuote(t.getAttribute('data-no'));
         else if (a === 'view-order') { if (typeof viewOrderInExcelDirectly === 'function') viewOrderInExcelDirectly(t.getAttribute('data-no')); }
         else if (a === 'new') { if (typeof startOrder === 'function') startOrder(); }
@@ -392,6 +431,7 @@
 
     function show() {
         var p = build();
+        if (!state.shown) { try { if (!(history.state && history.state.kcp)) history.replaceState(Object.assign({}, history.state || {}, { kcp: state.section }), ''); } catch (e) {} }
         state.shown = true;
         p.classList.add('kcp-on');
         document.documentElement.classList.remove('kcp-boot');
@@ -422,4 +462,22 @@
     window.klilCustPortalRefresh = function () { loadQuotes(true); render(); };
     setInterval(tick, 500);
     if (document.readyState !== 'loading') tick(); else document.addEventListener('DOMContentLoaded', tick);
+    window.addEventListener('popstate', function (ev) {
+        var st = ev.state;
+        if (!state.shown || !st || !st.kcp || st.kcp === state.section) return;   // חלון שנסגר באותו מסך: לא זזים
+        go(st.kcp, true);
+    });
+    // 26.12 (יורם): חלון "חיפוש מלא" ירד. כל דרך שפתחה אותו ("מסך מלא ומיון", "ההזמנות שלי במאגר") פותחת את הרשימה הרגילה
+    function redirectOldWindow() {
+        var orig = window.openMyOrdersModal;
+        if (typeof orig !== 'function' || orig.__kcpRedirect) return;
+        var w = function () {
+            if (isCustomer()) { show(); go('orders'); return; }
+            return orig.apply(this, arguments);
+        };
+        w.__kcpRedirect = true;
+        window.openMyOrdersModal = w;
+        try { openMyOrdersModal = w; } catch (e) {}
+    }
+    redirectOldWindow(); setTimeout(redirectOldWindow, 1500);
 })();

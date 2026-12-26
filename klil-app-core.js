@@ -6378,7 +6378,7 @@ function injectCustomerAuthUI() {
         myOrdersBtn.id = 'btnHeaderMyOrders';
         myOrdersBtn.className = 'btn-catalog-header';
         myOrdersBtn.style.backgroundColor = '#27ae60';
-        myOrdersBtn.onclick = openMyOrdersModal;
+        myOrdersBtn.onclick = function () { return window.openMyOrdersModal(); }; // 26.12: עובר דרך הרשימה הרגילה של הלקוח
         myOrdersBtn.innerHTML = '📋 ההזמנות שלי (<span id="headerMyOrdersCount">0</span>)';
         headerActions.insertBefore(myOrdersBtn, document.getElementById('btnHeaderCatalog') || null);
         if (typeof updateCustomerOrdersCountBadge === 'function') updateCustomerOrdersCountBadge();
