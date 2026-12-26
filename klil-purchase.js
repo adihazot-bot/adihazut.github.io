@@ -811,7 +811,7 @@
     function openSend(no) {
         var po = poByNumber(no); if (!po) { toast('ההזמנה לא נמצאה', 'error'); return; }
         var s = supplierById(po.supplier_id) || {}, to = String(s.email || '').trim();
-        if (!to) { window.alert('לספק ' + (s.name || '') + ' אין מייל בכרטיס. מוסיפים אותו בכרטיס הספק, ואז שולחים.'); openSupplier(po.supplier_id); return; }
+        // 26.12: ספק בלי מייל בכרטיס: החלון נפתח עם שדה ריק שחובה למלא (המייל לא נפתח בלי כתובת)
         if (po.status === 'אושר ע"י ספק') { st.dlg = { kind: 'send', no: no, to: to, opened: false, signed: true }; renderDlg(); return; }
         var pr = sendProblems(po);
         if (pr.length) { window.alert(no + ' לא יוצאת לספק:\n\n' + pr.join('\n')); return; }
@@ -834,7 +834,7 @@
             var ms = signedMailParts(po), pi = po.pi || {}, sc = signedScan(po), supM = String((supplierById(po.supplier_id) || {}).email || '').trim();
             return '<h3>📧 שלח PI חתום · ' + esc(d.no) + '</h3>' +
                 '<div style="line-height:1.9"><label>לאן לשלוח: <input type="email" dir="ltr" value="' + esc(d.to) + '" oninput="KlilPurchase.sendTo(this.value)" style="min-width:260px"></label>' +
-                (!sameMail(d.to, supM) ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק.</span>' : '') +
+                (!supM ? ' <span style="color:#b45309;font-weight:bold">לספק אין מייל בכרטיס. כתוב לאן לשלוח.</span>' : !sameMail(d.to, supM) ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק.</span>' : '') +
                 '<br>נושא: <b dir="auto">' + esc(ms.subject) + '</b>' +
                 (pi.file ? '<br>ה-PI שאושר: <span dir="ltr">' + esc(pi.file) + '</span>' : '') + '</div>' + mailFromLine() +
                 '<ol style="line-height:1.8;margin:8px 0">' +
@@ -843,7 +843,9 @@
                     '<label' + (sc ? ' style="font-size:12px;color:#1d4ed8;text-decoration:underline;cursor:pointer"' : ' class="u-btn sm"') + (d.scanBusy ? ' style="opacity:.6"' : '') + '>' + (d.scanBusy ? '⏳ שומר…' : sc ? 'החלף סריקה' : '📎 בחר קובץ סריקה') +
                     '<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style="display:none" onchange="KlilPurchase.scanUpload(this)"' + (d.scanBusy ? ' disabled' : '') + '></label>' +
                     (sc ? '' : ' <span class="muted" style="font-size:12px">PDF, JPG או PNG, עד 5MB. נשמר רק במערכת, למנהל.</span>') + (d.scanErr ? '<div class="warn">' + esc(d.scanErr) + '</div>' : '') + '</li>' : '') +
-                '<li><a class="u-btn go" href="' + esc(gmailUrl(d.to, ms)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">📧 פתח מייל ב-Gmail</a></li>' + // 25.12: Gmail בלבד (הכלל של יורם)
+                // 26.12 (יורם: "נראה שלא כתבת נמענים"): הקישור נבנה כשהחלון צויר, ואחרי מחיקה והקלדה של כתובת הוא נשאר עם כתובת ריקה.
+                // עכשיו המייל נבנה ברגע הלחיצה מהכתובת שבשדה, ולא נפתח בלי כתובת תקינה
+                '<li><button class="u-btn go" onclick="KlilPurchase.mailNow()"' + b + '>📧 פתח מייל ב-Gmail</button></li>' + // 25.12: Gmail בלבד (הכלל של יורם)
                 '<li><b>צרף למייל את ה-PI החתום</b> ולחץ שלח.</li></ol>' +
                 '<div class="muted">אחרי "המייל נשלח" ההזמנה עוברת ל"אושר לעבודה" וננעלת.</div>' +
                 '<div class="u-bar" style="margin-top:10px">' +
@@ -858,7 +860,7 @@
                 '<div class="muted" style="font-size:12px">' + (ri.changed === true ? 'יש שינוי מאז מה שנשלח לספק.' : ri.changed === false ? 'זהה למה שנשלח לספק, אז לא מסומן.' : 'אי אפשר להשוות לשליחה הקודמת, אז מסומן.') +
                 (ri.signed ? ' הספק כבר קיבל PI חתום להזמנה הקודמת (' + esc(dShort(ri.signed.at)) + ')' + (REV_SIGNED_LINE ? ', והמייל יבקש לא לייצר לפיה.' : '.') : '') + '</div></div>' : '') +
             '<div style="line-height:1.9"><label>לאן לשלוח: <input type="email" dir="ltr" value="' + esc(d.to) + '" oninput="KlilPurchase.sendTo(this.value)" style="min-width:260px"></label>' +
-            (test ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק. גם כך, "המייל נשלח" יעביר את ההזמנה ל"הזמנה נשלחה".</span>' : '') +
+            (!supMail ? ' <span style="color:#b45309;font-weight:bold">לספק אין מייל בכרטיס. כתוב לאן לשלוח.</span>' : test ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק. גם כך, "המייל נשלח" יעביר את ההזמנה ל"הזמנה נשלחה".</span>' : '') +
             '<br>נושא: <b dir="auto">' + esc(m.subject) + '</b></div>' + mailFromLine() +
             '<div class="u-bar" style="margin:10px 0"><button class="u-btn go" onclick="KlilPurchase.sendOne()"' + b + (d.making ? ' disabled' : '') + '>' + (d.making ? '⏳ מכין PDF…' : '📧 הורד PDF ופתח מייל') + '</button></div>' +
             (d.pdfErr ? '<div class="warn">' + esc(d.pdfErr) + ' אפשר להשתמש ב"🖨️ הדפסה" למטה ולשמור כ-PDF.</div>' : '') +
@@ -867,7 +869,7 @@
             '<div class="u-bar" style="margin-top:10px">' + (d.opened ? '<button class="u-btn go" onclick="KlilPurchase.sendDone()"' + b + '>✅ המייל נשלח</button>' : '') +
             '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>' + (d.opened ? 'לא נשלח, סגור' : 'סגור') + '</button></div>' +
             '<div class="muted" style="margin-top:8px;font-size:12px">גיבוי: <a href="#" onclick="KlilPurchase.sendPrint();return false">🖨️ הדפסה</a> · ' +
-            '<a href="' + esc(gmailUrl(d.to, m)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">רק לפתוח מייל ב-Gmail</a></div>';
+            '<a href="#" onclick="KlilPurchase.mailNow();return false">רק לפתוח מייל ב-Gmail</a></div>';
         return h;
     }
     async function signedDone() {
@@ -1944,10 +1946,10 @@
         var sent = (po.status_history || []).filter(function (x) { return x && x.status === 'נשלח לספק'; }).map(function (x) { return x.at; }).sort().pop();
         return !sent || String(last.at) >= String(sent) ? { at: last.at, pi_no: last.pi_no || '' } : null;
     }
-    // 25.12 (יורם: "PI אושר"): הזמנה שאישרו לה PI מוצגת "PI אושר" (מי שמאשר זה אנחנו, לא הספק). מוצג בלבד; בשרת נשאר "אושר ע"י ספק".
+    // 26.12 (יורם: "במקום אושר על ידי ספק, למה לא התקבל PI תקין?" ו"כן" ל"PI תקין"): הזמנה שאישרו לה PI מוצגת "PI תקין" (מי שמאשר זה אנחנו, לא הספק). מוצג בלבד; בשרת נשאר "אושר ע"י ספק".
     // בלי PI (ויקי, ספק מקומי) נשאר "אושר ע"י ספק"
     function poPiOk(po) { return !!po && po.status === 'אושר ע"י ספק' && !!po.pi_approved_at; }
-    function poShown(po) { return poLoaded(po) ? 'PI נקלט' : poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : poPiOk(po) ? 'PI אושר' : po.status; }
+    function poShown(po) { return poLoaded(po) ? 'PI נקלט' : poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : poPiOk(po) ? 'PI תקין' : po.status; }
     // קליטת סחורה: לא בטיוטה, לא כש-PI נקלט ומחכה לאישור, ולא אצל ספק מחו"ל עם שלב PI לפני שה-PI אושר.
     // ספק מחו"ל בלי קורא PI (ויקי): הקליטה נשארת זמינה, אחרת אין דרך לקלוט את ההזמנות שלה
     // 25.12 (יורם: "מה שרלוונטי אנחנו שמים, מה שלא רלוונטי אנחנו מורידים"): ספק מחו"ל עם קריאת PI, אחרי אישור ה-PI ועד שה-PI החתום נרשם כנשלח.
@@ -1959,7 +1961,7 @@
         return true;
     }
     function badgeCls(s) {
-        return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'PI נקלט': 'b-part', 'PI אושר': 'b-sent', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
+        return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'PI נקלט': 'b-part', 'PI תקין': 'b-sent', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
     }
     // 25.12 (יורם: "הזמנה נשלחה, כן"): שם התצוגה של "נשלח לספק". בשרת הסטטוס נשאר כמו שהוא, כך שהנעילות, הקליטה והבדיקות לא משתנות
     var ST_NAME = { 'נשלח לספק': 'הזמנה נשלחה' };
@@ -2017,7 +2019,7 @@
         wrapped.__klilPurchase = true;
         window.switchMgrTab = wrapped;
     }
-    var STATUS_ORDER = ['טיוטה', 'נשלח לספק', 'נשלח לתיקון', 'PI נקלט', 'PI אושר', 'אושר ע"י ספק', 'אושר לעבודה', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
+    var STATUS_ORDER = ['טיוטה', 'נשלח לספק', 'נשלח לתיקון', 'PI נקלט', 'PI תקין', 'אושר ע"י ספק', 'אושר לעבודה', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
     function poSorter() {
         var k = st.poSort.k, dir = st.poSort.dir;
         var no = function (x) { return parseInt(String(x.po_number || '').replace(/\D/g, ''), 10) || 0; };
@@ -2059,7 +2061,7 @@
             var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0, nx = nextStep(po);
             var statusCell = (STATUS_BOX && open && !received && !poWork(po))
                 ? '<select class="st-sel ' + badgeCls(poShown(po)) + '" onchange="KlilPurchase.setStatus(\'' + jsq(po.po_number) + '\', this.value)">' +
-                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && !poReturn(po) ? stName(s) : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s === 'אושר ע"י ספק' && poPiOk(po) ? 'PI אושר' : s) + '</option>'; }).join('') + '</select>'
+                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && !poReturn(po) ? stName(s) : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s === 'אושר ע"י ספק' && poPiOk(po) ? 'PI תקין' : s) + '</option>'; }).join('') + '</select>'
                 : badge(poShown(po));
             var perKg = po.cost_per_kg_ils != null ? '₪' + fmt(po.cost_per_kg_ils, 2) : '—';
             if (po.cost_per_kg_ils != null) perKg += po.cost_final ? '<div class="muted">סופי</div>' : '<div class="muted">זמני</div>';
@@ -3160,7 +3162,7 @@
                         (d.retErr ? '<div class="warn">' + esc(d.retErr) + '</div>' : '') + (d.retOk ? '<div style="color:#15803d;font-weight:bold">' + esc(d.retOk) + '</div>' : '')
                       : '<span class="warn">צריך כתובת מייל.</span>') + '</div>';
             }
-            h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn' + (bad ? '' : ' go') + '" onclick="KlilPurchase.piApprove()"' + b + (can ? '' : ' disabled') + '>✅ אשר PI: ההזמנה עוברת ל"PI אושר"</button>' +
+            h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn' + (bad ? '' : ' go') + '" onclick="KlilPurchase.piApprove()"' + b + (can ? '' : ' disabled') + '>✅ אשר PI: ההזמנה עוברת ל"PI תקין"</button>' +
                 '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור</button>' + (can ? '' : '<span class="muted">' + (!d.supDate ? 'צריך תאריך אספקה מהספק' : 'צריך לסמן אישור למרות ההבדלים') + '</span>') + '</div>';
         } else h += '<div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
         return h;
@@ -3208,7 +3210,7 @@
         var r = await rpc('klil_po_pi_approve', { p_token: token(), p_po: d.no, p_pi: pi, p_supplier_date: d.supDate });
         st.busy = false;
         if (!r || !r.ok) { d.err = 'האישור לא נשמר: ' + ((r && (r.detail || r.reason)) || 'שגיאה'); renderDlg(); return; }
-        toast(d.no + ': ה-PI אושר, ההזמנה ב"PI אושר".', 'success'); st.dlg = null; renderDlg(); refresh();
+        toast(d.no + ': ה-PI אושר, ההזמנה ב"PI תקין".', 'success'); st.dlg = null; renderDlg(); refresh();
     }
     window.KlilPurchase = {
         colorSetCardHtml: colorSetCardHtml, setColorSet: setColorSet, loadSupColors: loadSupColors,
@@ -3263,6 +3265,12 @@
         sendOpened: function () { var d = st.dlg; if (d && d.kind === 'send' && (!d.opened || d.back)) { d.opened = true; d.back = false; setTimeout(renderDlg, 50); } },
         sendUnblocked: function () { var d = st.dlg; if (d && d.kind === 'send') { d.blocked = false; setTimeout(renderDlg, 50); } },
         _changed: function (no) { return changedSinceSend(poByNumber(no)); },
+        mailNow: function () {
+            var d = st.dlg; if (!d || d.kind !== 'send') return;
+            var to = String(d.to || '').trim(); if (!validMail(to)) { window.alert('צריך לכתוב בשדה "לאן לשלוח" כתובת מייל תקינה.'); return; }
+            var po = poByNumber(d.no), m = d.signed ? signedMailParts(po) : mailParts(po, d.revised ? revisedInfo(po) : null);
+            var ok = openTab(gmailUrl(to, m)); d.to = to; d.opened = true; d.back = false; d.blocked = !ok; renderDlg();
+        },
         sendBack: function () { var d = st.dlg; if (d && d.kind === 'send') { d.back = true; renderDlg(); } },
         scanUpload: scanUpload, fileOpen: fileOpen, _signedScan: function (no) { return signedScan(poByNumber(no)); },
         sendPrint: function () { var d = st.dlg; if (d && d.kind === 'send') printPo(d.no, true, d.revised ? revisedInfo(poByNumber(d.no)) : null); },
