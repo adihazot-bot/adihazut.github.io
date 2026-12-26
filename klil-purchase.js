@@ -957,7 +957,33 @@
         var got = receivedPerLine(po);
         st.dlg = { kind: 'recv', no: no, qty: {}, kg: {} };
         (po.items || []).forEach(function (it, i) { st.dlg.qty[i] = Math.max(0, num(it.qty) - num(got[i])); });
+        // 26.12 (יורם: "למה קליטת קונטיינר?"): כשיש להזמנה קונטיינרים שסומנו בים, בוחרים קודם איזה קונטיינר הגיע.
+        // הכמויות מתמלאות ממה שסומן בו, אפשר לשנות, והקליטה נרשמת על הקונטיינר הזה בלבד. קליטה ידנית נשארת כאפשרות קטנה
+        if (seaConts(po).length) st.dlg.mode = 'pick';
         renderDlg();
+    }
+    // 26.12 (יורם: "קליטה חלק א' וקליטה חלק ב'"): כל קונטיינר בים הוא חלק, לפי סדר ההגעה
+    // השם קבוע: נספר מכל הקונטיינרים שסומנו בהזמנה, גם אלה שכבר נקלטו, כך שחלק ב' נשאר חלק ב' אחרי שחלק א' נקלט
+    function partName(n) { return 'חלק ' + ('אבגדהוזחטי'.charAt(n) || String(n + 1)) + "'"; }
+    function seaParts(po) {
+        var m = {}, order = [];
+        (po.sea_items || []).forEach(function (x) { var k = x.container || ''; if (!(k in m)) { m[k] = x.eta || ''; order.push(k); } else if (x.eta) m[k] = x.eta; });
+        return order.map(function (k, n) { return { k: k, eta: m[k], n: n }; }).sort(function (a, b) { return String(a.eta || '9').localeCompare(String(b.eta || '9')) || a.n - b.n; }).map(function (x) { return x.k; });
+    }
+    function partOf(po, k) { var ps = seaParts(po); return ps.length > 1 && ps.indexOf(k || '') >= 0 ? partName(ps.indexOf(k || '')) : ''; }
+    function seaAll(po) { var t = { lines: {} }; seaConts(po).forEach(function (c) { Object.keys(c.lines).forEach(function (i) { t.lines[i] = (t.lines[i] || 0) + c.lines[i]; }); }); return t; }
+    // הקונטיינרים שעוד בים בהזמנה: מספר, תאריך הגעה, מוטות, ומה בכל שורה (אחרי מה שכבר נקלט מהם)
+    function seaConts(po) {
+        var got = receivedPerLine(po), by = {}, order = [];
+        (po.items || []).forEach(function (it, i) {
+            var left = Math.max(0, num(it.qty) - num(got[i])); if (!(left > 0)) return;
+            seaOpen(po, i, left).forEach(function (c) {
+                var k = c.container || '';
+                if (!by[k]) { by[k] = { container: k, eta: c.eta, bars: 0, lines: {} }; order.push(k); }
+                by[k].bars += c.qty; by[k].lines[i] = (by[k].lines[i] || 0) + c.qty; if (c.eta) by[k].eta = c.eta;
+            });
+        });
+        return order.map(function (k) { return by[k]; }).sort(function (a, b) { return String(a.eta || '9').localeCompare(String(b.eta || '9')); });
     }
     async function doReceive() {
         var d = st.dlg; if (!d || st.busy) return;
@@ -968,11 +994,28 @@
         });
         if (!lines.length) { toast('לא סומנו מוטות לקליטה', 'error'); return; }
         var rpo = poByNumber(d.no), rgot = rpo ? receivedPerLine(rpo) : {};
+        // 26.12: יותר ממה שסומן בים בקונטיינר שנבחר צריך אישור מפורש, כי ההפרש אולי עוד בקונטיינר אחר או לא יצא
+        if ((d.mode === 'cont' || d.mode === 'all') && rpo) {
+            var cc = d.mode === 'all' ? seaAll(rpo) : seaConts(rpo).filter(function (c) { return c.container === (d.container || ''); })[0] || { lines: {} };
+            var more = lines.filter(function (l) { return l.qty > num(cc.lines[l.i]); });
+            if (more.length && !window.confirm('נקלט יותר ממה שסומן ' + (d.mode === 'all' ? 'בים' : 'בקונטיינר ' + (d.container || '')) + ': ' + more.map(function (l) { var it = rpo.items[l.i]; return (it.cat || it.itemId) + ' ' + fmt(l.qty, 0) + ' במקום ' + fmt(num(cc.lines[l.i]), 0); }).join(', ') + '. ההפרש אולי עוד בקונטיינר אחר. לקלוט בכל זאת?')) return;
+        }
         var overs = rpo ? lines.filter(function (l) { var it = (rpo.items || [])[l.i]; return it && l.qty > num(it.qty) - num(rgot[l.i]); }) : [];
         var linked = rpo && rpo.customer_order_number;
         if (linked && overs.some(function (l) { return !l.overTo; })) { toast('צריך לבחור לכל עודף: למלאי פנוי או להזמנה ' + rpo.customer_order_number, 'error'); return; }
         if (overs.length && !window.confirm('מתקבל יותר ממה שהוזמן: ' + overs.map(function (l) { var it = rpo.items[l.i]; return (it.cat || it.itemId) + ' עודף ' + fmt(l.qty - (num(it.qty) - num(rgot[l.i])), 0) + (linked ? (l.overTo === 'order' ? ' (להזמנה ' + rpo.customer_order_number + ', הכמות בה תעלה)' : ' (למלאי פנוי)') : ''); }).join(', ') + '. העודף מופיע בדוח הפערים. לקלוט?')) return;
         if (noKg && !window.confirm('לא נרשם משקל בפועל (כולל או בשורה). בשורות בלי משקל ייקלט המשקל המחושב. לקלוט?')) return;
+        // "הכול הגיע": כל שורה נרשמת על הקונטיינרים שסומנו בה, לפי סדר ההגעה, כדי שהסימון בים של כל אחד ירד. מה שמעבר לזה נרשם בלי קונטיינר
+        if (d.mode === 'all' && rpo) {
+            var cs2 = seaConts(rpo), out2 = [];
+            lines.forEach(function (l) {
+                var rest = l.qty, parts = [];
+                cs2.forEach(function (c) { var t = Math.min(rest, num(c.lines[l.i])); if (t > 0) { parts.push({ q: t, c: c.container || null }); rest -= t; } });
+                if (rest > 0 || !parts.length) parts.push({ q: rest > 0 ? rest : l.qty, c: null });
+                parts.forEach(function (pt) { out2.push(Object.assign({}, l, { qty: pt.q, container: pt.c, weightKg: l.weightKg ? Math.round(l.weightKg * pt.q / l.qty * 1000) / 1000 : null })); });
+            });
+            lines = out2;
+        }
         st.busy = true; renderDlg();
         var r = await rpc('klil_po_receive', { p_token: token(), p_po: d.no, p_lines: lines });
         st.busy = false;
@@ -2798,6 +2841,25 @@
         var got = receivedPerLine(po);
         var h = '<h3>📥 קליטה: ' + esc(po.po_number) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(po.supplier_name || '') + ' · ' + originLabel(po.po_type) +
             (po.customer_order_number ? ' · נשמר אוטומטית להזמנה <b>' + esc(po.customer_order_number) + '</b>' : '') + '</div>';
+        if (d.mode === 'pick') {
+            var cs = seaConts(po);
+            h += '<div style="font-weight:bold;margin:6px 0">' + (cs.length > 1 ? 'איזה חלק הגיע?' : partOf(po, cs[0].container) ? partOf(po, cs[0].container) + ' הגיע?' : 'הקונטיינר הגיע?') + '</div>';
+            cs.forEach(function (c, n) {
+                h += '<div class="card" style="display:flex;align-items:center;gap:10px;justify-content:space-between;margin:6px 0"><div>' + (partOf(po, c.container) ? '<b>' + partOf(po, c.container) + '</b> · ' : '') + '🚢 <b dir="ltr">' + esc(c.container || 'בלי מספר קונטיינר') + '</b>' +
+                    (c.eta ? ' · מגיע ' + esc(dShort(c.eta)) : '') + ' · <b>' + fmt(c.bars, 0) + '</b> מוטות</div>' +
+                    '<button class="u-btn go" onclick="KlilPurchase.recvCont(' + n + ')">הגיע</button></div>';
+            });
+            return h + '<div style="margin-top:10px;font-size:12px">' + (cs.length > 1 ? '<a href="#" onclick="KlilPurchase.recvAll();return false">כל החלקים הגיעו יחד</a> · ' : '') +
+                '<a href="#" onclick="KlilPurchase.recvManual();return false">קליטה ידנית, בלי קונטיינר</a></div>' +
+                '<div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
+        }
+        if (d.mode === 'manual') h += '<div class="card" style="background:#fff7ed">לא מולא כלום, כי יש בהזמנה קונטיינרים בים. כתוב רק מה שהגיע בפועל. ' +
+            '<a href="#" onclick="KlilPurchase.recvPick();return false" style="font-size:12px">חזרה לבחירה</a></div>';
+        if (d.mode === 'all') h += '<div class="card" style="background:#eff6ff">🚢 כל החלקים: ' + seaConts(po).map(function (c) { return '<b dir="ltr">' + esc(c.container || 'בלי מספר') + '</b>'; }).join(', ') + '. הכמויות מהסימון בים, ואפשר לשנות אותן. ' +
+            '<a href="#" onclick="KlilPurchase.recvPick();return false" style="font-size:12px">רק חלק אחד</a></div>';
+        if (d.mode === 'cont') { var pn = partOf(po, d.container), many = seaConts(po).length > 1;
+            h += '<div class="card" style="background:#eff6ff">🚢 ' + (pn ? 'קליטה ' + pn + ': ' : 'קליטת קונטיינר ') + '<b dir="ltr">' + esc(d.container || 'בלי מספר') + '</b>. הכמויות מהסימון בים, ואפשר לשנות אותן. ' +
+            (many ? '<a href="#" onclick="KlilPurchase.recvPick();return false" style="font-size:12px">חלק אחר</a>' : '') + '</div>'; }
         var split = recvSplit(po, d), hasTot = num(d.totalKg) > 0;
         h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>מק״ט ספק</th><th>צבע</th><th>הוזמן</th><th>כבר התקבל</th><th>מתקבל עכשיו</th><th>משקל בפועל</th></tr></thead><tbody>';
         (po.items || []).forEach(function (it, i) {
@@ -2818,7 +2880,7 @@
         h += '</tbody></table></div>';
         h += '<div style="margin-top:8px"><b>משקל כולל בפועל:</b> <input type="number" min="0" step="0.1" style="width:110px" value="' + esc(d.totalKg || '') + '" placeholder="' + fmt(recvTheoTotal(po, d), 1) + '" onchange="KlilPurchase.dlgTotalKg(this.value)"> ק״ג <span class="muted">מחושב: ' + fmt(recvTheoTotal(po, d), 1) + ' ק״ג</span></div>';
         // 21.12 (יורם): הזמנה שמגיעה בכמה קונטיינרים. מספר קונטיינר לכל קליטה, ורשימה של מה הגיע בכל אחד
-        h += '<div style="margin-top:8px"><b>מספר קונטיינר:</b> <input type="text" maxlength="40" style="width:160px;direction:ltr" value="' + esc(d.container || '') + '" placeholder="לא חובה" onchange="KlilPurchase.dlgContainer(this.value)"></div>';
+        if (d.mode !== 'cont' && d.mode !== 'all') h += '<div style="margin-top:8px"><b>מספר קונטיינר:</b> <input type="text" maxlength="40" style="width:160px;direction:ltr" value="' + esc(d.container || '') + '" placeholder="לא חובה" onchange="KlilPurchase.dlgContainer(this.value)"></div>';
         var byCont = {}, contOrder = [];
         (po.received_items || []).forEach(function (x) { var k = x.container || (x.at ? 'קליטה ' + dShort(x.at) : 'בלי מספר קונטיינר'); if (!byCont[k]) { byCont[k] = { q: 0, kg: 0 }; contOrder.push(k); } byCont[k].q += num(x.qty); byCont[k].kg += num(x.weight); });
         if (contOrder.length) h += '<div class="muted" style="margin-top:6px">כבר נקלט: ' + contOrder.map(function (k) { return '<b>' + esc(k) + '</b> ' + fmt(byCont[k].q, 0) + ' מוטות' + (byCont[k].kg > 0 ? ', ' + fmt(byCont[k].kg, 1) + ' ק״ג' : ''); }).join(' · ') + '</div>';
@@ -3518,6 +3580,20 @@
             var r = await rpc('klil_po_receive', { p_token: token(), p_po: no, p_lines: lines });
             return r || { ok: false };
         },
+        recvCont: function (n) {
+            var d = st.dlg; if (!d || d.kind !== 'recv') return; var po = poByNumber(d.no), c = po && seaConts(po)[n]; if (!c) return;
+            d.mode = 'cont'; d.container = c.container; (po.items || []).forEach(function (it, i) { d.qty[i] = c.lines[i] || 0; }); d.kg = {}; d.totalKg = ''; d.overTo = {}; renderDlg();
+        },
+        recvManual: function () {
+            var d = st.dlg; if (!d || d.kind !== 'recv') return; var po = poByNumber(d.no), got = receivedPerLine(po);
+            // כשיש קונטיינרים בים לא ממלאים כלום: כותבים רק מה שהגיע בפועל, כדי שמוטות שעוד בים לא ייכנסו למלאי
+            d.mode = 'manual'; d.container = ''; (po.items || []).forEach(function (it, i) { d.qty[i] = 0; }); renderDlg();
+        },
+        recvAll: function () {
+            var d = st.dlg; if (!d || d.kind !== 'recv') return; var po = poByNumber(d.no), t = po && seaAll(po); if (!t) return;
+            d.mode = 'all'; d.container = ''; (po.items || []).forEach(function (it, i) { d.qty[i] = t.lines[i] || 0; }); d.kg = {}; d.totalKg = ''; d.overTo = {}; renderDlg();
+        },
+        recvPick: function () { if (st.dlg && st.dlg.kind === 'recv') { st.dlg.mode = 'pick'; renderDlg(); } },
         dlgContainer: function (v) { if (st.dlg && st.dlg.kind === 'recv') st.dlg.container = String(v || '').trim().slice(0, 40); },
         recvApply: function (byLine, totalKg, container) {
             var d = st.dlg; if (!d || d.kind !== 'recv') return false;
