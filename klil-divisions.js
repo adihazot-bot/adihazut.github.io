@@ -1128,7 +1128,10 @@
         if (!c) return '';
         if (c.priceListRow !== undefined && c.priceListRow !== null && c.priceListRow !== '') return String(c.priceListRow);
         var id = Number(c.id);
-        return (id >= 1000 && id < 2000) ? String(id - 1000) : '';
+        if (id >= 1000 && id < 2000) return String(id - 1000);
+        // 26.12 (יורם): גם ללקוח בלי שורה במחירון קליל יש "שנה ללקוח". השורה שלו במחירון הסיסטמות היא cust:<מזהה>,
+        // נפרדת לגמרי ממחירון הפרגולות. עד ששומרים לו מחירים, הוא מקבל את הבסיסי כמו היום
+        return (c.id !== undefined && c.id !== null && String(c.id) !== '') ? 'cust:' + String(c.id) : '';
     }
     function numMap(o) { var out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { var v = o[k]; if (v !== null && v !== '' && isFinite(Number(v))) out[k] = Number(v); }); return out; }
     function tokens() {
