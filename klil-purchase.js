@@ -1377,7 +1377,12 @@
         var el = document.getElementById('klilPurCloseNote'); if (el && el.value.trim()) d.note = el.value;
         var note = String(d.note || '').trim();
         if (note.length < 3) { toast('צריך לכתוב למה סוגרים את ההזמנה', 'error'); return; }
-        if (!window.confirm('לסגור את ' + d.no + ' ידנית? אחרי הסגירה אי אפשר לקלוט ממנה יותר.')) return;
+        // 26.12 (יורם: "צריך ברגע שלוחצים, שתקפוץ הערה, שאומרת מה הוא עושה"): ההערה אומרת מה הסגירה עושה, וכמה מוטות עוד בים ובאיזה חלק.
+        // הסגירה תמיד אפשרית ("אם אני מחליט לסגור באמת את ההזמנה, אז שתהיה לי אופציה")
+        var cpo = poByNumber(d.no), cs = cpo ? seaConts(cpo) : [], seaBars = cs.reduce(function (t, c) { return t + c.bars; }, 0);
+        if (!window.confirm('סגירה ידנית של ' + d.no + ': זה סוגר את כל ההזמנה עם מה שהגיע, ואי אפשר יהיה לקלוט ממנה יותר.' +
+            (seaBars ? '\n\nעוד ' + fmt(seaBars, 0) + ' מוטות בים: ' + cs.map(function (c) { return (partOf(cpo, c.container) || 'קונטיינר') + ' ' + (c.container || '') + ' (' + fmt(c.bars, 0) + ' מוטות' + (c.eta ? ', מגיע ' + dShort(c.eta) : '') + ')'; }).join(', ') + '. אחרי הסגירה הם לא ייקלטו מההזמנה הזאת.' : '') +
+            '\n\nלסגור?')) return;
         st.busy = true; renderDlg();
         var r = await rpc('klil_po_close', { p_token: token(), p_po: d.no, p_note: note });
         st.busy = false;
