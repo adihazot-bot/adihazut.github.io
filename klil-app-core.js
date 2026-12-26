@@ -11318,17 +11318,8 @@ function renderAdminCustomersList() {
                         ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח לקוח: <b>${escapeXml(c.accountKey)}</b>` : ''}
                     </div>
                     ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.join(', '))}</b></div>` : ''}
-                    <div style="font-size:0.78rem; color:#002060; font-weight:bold; margin-top:6px;">🏗️ מחירון פרגולות, גדרות ושערים</div>
-                    ${hasAnyDefinedPrice(c.prices) ? `
-                        <div class="cust-prices-grid-mini">
-                            ${KLIL_PRICE_ITEMS_META.filter(m => klilPriceForKey(c.prices, m.key)).map(m => { const pv = klilPriceForKey(c.prices, m.key); return `
-                                <div class="cust-price-chip"${pv.isBase ? ' title="מחיר בסיס של המחירון (ללקוח אין מחיר משלו)"' : ''}>
-                                    <span style="font-weight:bold; color:#002060;">${escapeXml(m.code)}</span>
-                                    <b style="color:${pv.isBase ? '#64748b' : '#15803d'};">${pv.val.toFixed(1)} ₪${pv.isBase ? ' <small>(בסיס)</small>' : ''}</b>
-                                </div>
-                            `; }).join('')}
-                        </div>
-                    ` : `<div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
+                    <!-- 26.12 (יורם: "יש צפה במחירון לקוח, למה אני צריך לראות את זה חשוף?"): המחירון לא מוצג פתוח בכרטיס; רואים אותו ב"צפה במחירון לקוח" -->
+                    ${hasAnyDefinedPrice(c.prices) ? '' : `<div style="font-size:0.78rem; color:#002060; font-weight:bold; margin-top:6px;">🏗️ מחירון פרגולות, גדרות ושערים</div><div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
                     ${(window.KlilDivisions && KlilDivisions.winCardHtml) ? KlilDivisions.winCardHtml(c) : ''}
                     ${(window.KlilPurchase && KlilPurchase.colorSetCardHtml) ? KlilPurchase.colorSetCardHtml(c) : ''}
                 </div>
