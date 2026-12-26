@@ -8526,6 +8526,8 @@ function renderLargeOrderViewEditModal() {
     const meta = getStageMeta(o.status);
     // 21.12 (יורם): מחיר לשורה, מנהל בלבד, רק כשההזמנה לא טופלה. השרת נועל גם הוא
     const priceEditable = !!isAdminAuthenticated && klilOrderUnhandledStatus(o.status);
+    // 26.12 (יורם): טור "התקבל" (מה שהתקבל להזמנה, חוסר/עודף) הוא כלי של המנהל - אצל הלקוח ובכניסה כלקוח הוא לא מוצג
+    const showReceived = !!isAdminAuthenticated;
     const pricingCust = getPricingCustomerForActiveOrder(o.customerUsername);
 
     let totU = 0, totW = 0;
@@ -8544,7 +8546,7 @@ function renderLargeOrderViewEditModal() {
                 <td style="padding:8px; text-align:center;">
                     ${it.originalQty != null ? `<b title="הכמות שהוזמנה. היא לא משתנה">${escapeXml(String(it.originalQty))}</b>` : locked ? escapeXml(String(it.qty || 1)) : `<input type="number" min="1" step="1" value="${Number(it.qty) || 1}" oninput="updateLargeOrderDraftItem(${idx}, 'qty', this.value)" style="width:68px; padding:5px; border:1px solid #94a3b8; border-radius:6px; text-align:center; font-weight:bold;">`}
                 </td>
-                <td class="klil-paintback" data-line="${idx}" style="padding:8px; text-align:center; white-space:nowrap;">${(window.KlilPurchase && KlilPurchase.paintBackCell) ? KlilPurchase.paintBackCell(idx) : ''}</td>
+                ${showReceived ? `<td class="klil-paintback" data-line="${idx}" style="padding:8px; text-align:center; white-space:nowrap;">${(window.KlilPurchase && KlilPurchase.paintBackCell) ? KlilPurchase.paintBackCell(idx) : ''}</td>` : ''}
                 <td style="padding:8px; text-align:center;">
                     ${locked ? escapeXml(String(it.length || 6)) : `<input type="number" min="0.5" step="0.5" value="${Number(it.length) || 6}" oninput="updateLargeOrderDraftItem(${idx}, 'length', this.value)" style="width:68px; padding:5px; border:1px solid #94a3b8; border-radius:6px; text-align:center;">`}
                 </td>
@@ -8597,7 +8599,7 @@ function renderLargeOrderViewEditModal() {
                                 <th style="padding:9px;">מק״ט</th>
                                 <th style="padding:9px;">תיאור פרופיל</th>
                                 <th style="padding:9px;">הוזמן</th>
-                                <th style="padding:9px;" title="מה שהתקבל להזמנה ויוצא ללקוח, וחוסר או עודף מול מה שהוזמן">התקבל</th>
+                                ${showReceived ? '<th style="padding:9px;" title="מה שהתקבל להזמנה ויוצא ללקוח, וחוסר או עודף מול מה שהוזמן">התקבל</th>' : ''}
                                 <th style="padding:9px;">אורך (מ')</th>
                                 <th style="padding:9px;">צבע</th>
                                 <th style="padding:9px;">קוד מחיר</th>
