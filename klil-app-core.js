@@ -11273,6 +11273,17 @@ function klilCustDlg(html) {
     document.body.appendChild(ov);
     return ov;
 }
+// 26.12: הרשימה מתרעננת מהשרת כל כמה שניות ומחליפה את האובייקטים, אז בכל שלב מחפשים את הלקוח מחדש
+function custByIdNow(id) { return customersList.find(x => String(x.id) === String(id)) || null; }
+function applyCustActiveResult(id, active, sc, reason) {
+    const cur = custByIdNow(id);
+    if (!cur) return null;
+    cur.active = active;
+    cur.inactiveReason = active ? '' : ((sc && sc.inactiveReason) || reason || '');
+    cur.inactiveAt = active ? null : ((sc && sc.inactiveAt) || new Date().toISOString());
+    cur.inactiveBy = active ? '' : ((sc && sc.inactiveBy) || '');
+    return cur;
+}
 function closeCustActiveDlg() { const ov = document.getElementById('klilCustActiveDlg'); if (ov) ov.remove(); }
 window.closeCustActiveDlg = closeCustActiveDlg;
 async function custActiveRpc(c, active, reason) {
@@ -11328,11 +11339,12 @@ function deactivateCustomerStep2(custId) {
     ok.onclick = async () => {
         const reason = ta.value.trim();
         if (reason.length < 2) return;
-        ok.disabled = true;
+        const now = custByIdNow(c.id);
+        if (now && now.active === false) { closeCustActiveDlg(); renderAdminCustomersList(); showToast(`הלקוח "${c.businessName}" כבר לא פעיל.`, 'info'); return; }
+        ok.disabled = true; ok.textContent = 'שומר...';
         const r = await custActiveRpc(c, false, reason);
-        if (!r || r.ok !== true) { ok.disabled = false; showToast(custActiveFailMsg(r), 'error'); return; }
-        const sc = r.customer || {};
-        c.active = false; c.inactiveReason = sc.inactiveReason || reason; c.inactiveAt = sc.inactiveAt || new Date().toISOString(); c.inactiveBy = sc.inactiveBy || '';
+        if (!r || r.ok !== true) { ok.disabled = false; ok.textContent = 'אישור'; showToast(custActiveFailMsg(r), 'error'); return; }
+        applyCustActiveResult(c.id, false, r.customer || {}, reason);
         closeCustActiveDlg();
         recordAdminAuditLog('⚪ לקוח הפך ללא פעיל', c.businessName, `הלקוח "${c.businessName}" הפך ללא פעיל. סיבה: ${reason}`);
         saveCustomersData();
@@ -11347,7 +11359,7 @@ async function reactivateCustomerInAdmin(custId) {
     if (!confirm(`להפוך את "${c.businessName}" לפעיל? הוא יוכל להיכנס לאתר ולקבל הצעות והזמנות חדשות.`)) return;
     const r = await custActiveRpc(c, true, '');
     if (!r || r.ok !== true) { showToast(custActiveFailMsg(r), 'error'); return; }
-    c.active = true; c.inactiveReason = ''; c.inactiveAt = null; c.inactiveBy = '';
+    applyCustActiveResult(c.id, true, null, '');
     recordAdminAuditLog('✅ לקוח הפך לפעיל', c.businessName, `הלקוח "${c.businessName}" הפך לפעיל.`);
     saveCustomersData();
     renderAdminCustomersList();
