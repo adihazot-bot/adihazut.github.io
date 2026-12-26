@@ -3989,6 +3989,8 @@ window.activateImpersonatedCustomerInCurrentTab = function(cust) {
 };
 
 window.adminEnterAsCustomer = function(custId) {
+    { const cx = customersList.find(x => String(x.id) === String(custId));
+      if (cx && cx.active === false) { showToast('הלקוח לא פעיל. הפוך אותו לפעיל קודם.', 'error'); return; } }
     loadCustomersData();
     const cust = customersList.find(c => String(c.id) === String(custId));
     if (!cust) {
@@ -9917,7 +9919,7 @@ function injectAdminTabsForCustomersAndOrders() {
                     <select id="custFieldApprovalState">
                         <option value="approved">🟢 מאושר ופעיל (רשאי להיכנס ולהזמין)</option>
                         <option value="pending">⏳ ממתין לאישור ספק</option>
-                        <option value="blocked">🔴 חסום לכניסה</option>
+                        <option value="blocked" hidden>⚪ לא פעיל (משנים רק בכרטיס הלקוח)</option>
                     </select>
                 </div>
             </div>
@@ -9939,6 +9941,12 @@ function injectAdminTabsForCustomersAndOrders() {
         </div>
         <div class="mgr-list-toolbar">
             <input type="text" id="custSearchInput" placeholder="🔍 חפש לקוח לפי שם עסק, ח.פ/ת.ז, טלפון, אימייל או כתובת..." oninput="renderAdminCustomersList()">
+            <select id="custNoOrdersFilter" onchange="renderAdminCustomersList()" title="מציג בלבד, לא משנה כלום בלקוח" style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-weight:bold; color:#002060; background:#fff;">
+                <option value="">📦 ללא הזמנות: הכול</option>
+                <option value="1">ללא הזמנות בחודש האחרון</option>
+                <option value="12">ללא הזמנות בשנה האחרונה</option>
+                <option value="24">ללא הזמנות בשנתיים האחרונות</option>
+            </select>
         </div>
         <div id="adminCustomersListContainer" class="mgr-items-list"></div>
     `;
@@ -10983,16 +10991,17 @@ function renderSupplierCustomersKpiBar() {
     const bar = document.getElementById('supplierCustomersKpiBar');
     if (!bar) return;
 
-    const total = customersList.length;
-    const pending = customersList.filter(c => c.approved === false).length;
+    // 26.12 (יורם): לקוח לא פעיל לא מופיע ברשימה הרגילה, רק ב"לקוחות לא פעילים" (או בחיפוש)
+    const total = customersList.filter(c => c.active !== false).length;
+    const pending = customersList.filter(c => c.approved === false && c.active !== false).length;
     const approved = customersList.filter(c => c.approved !== false && c.active !== false).length;
     const blocked = customersList.filter(c => c.active === false).length;
 
     const cards = [
-        { key: 'all', num: total, label: '📋 כל הלקוחות הרשומים', color: '#002060' },
+        { key: 'all', num: total, label: '📋 כל הלקוחות', color: '#002060' },
         { key: 'pending', num: pending, label: '⏳ ממתינים לאישור הרשמה', color: '#d97706' },
         { key: 'approved', num: approved, label: '🟢 לקוחות מאושרים ופעילים', color: '#16a34a' },
-        { key: 'blocked', num: blocked, label: '🔴 לקוחות חסומים', color: '#dc2626' }
+        { key: 'blocked', num: blocked, label: '⚪ לקוחות לא פעילים', color: '#64748b' }
     ];
 
     bar.innerHTML = cards.map(c => `
@@ -11079,6 +11088,7 @@ function resetCustomerForm() {
     document.getElementById('custFieldUsername').value = '';
     document.getElementById('custFieldPassword').value = '';
     document.getElementById('custFieldApprovalState').value = 'approved';
+    document.getElementById('custFieldApprovalState').disabled = false;
     const baseCb = document.getElementById('custFieldAttachBasePriceList');
     if (baseCb) {
         baseCb.checked = false;
@@ -11211,6 +11221,8 @@ function editCustomerInAdmin(custId, noScroll) {
     } else {
         document.getElementById('custFieldApprovalState').value = 'approved';
     }
+    // 26.12: לא פעיל משנים רק בכפתורים בכרטיס הלקוח (עם סיבה), לא מהטופס
+    document.getElementById('custFieldApprovalState').disabled = (c.active === false);
     const baseCb = document.getElementById('custFieldAttachBasePriceList');
     if (baseCb) {
         baseCb.checked = false; // 26.12: הסימון הוא שינוי של המנהל עצמו, לא מסומן מראש
@@ -11223,6 +11235,144 @@ function editCustomerInAdmin(custId, noScroll) {
 }
 
 let _pendingDeleteCustomerId = null;
+
+// ===== 26.12 (יורם): לקוח לא פעיל במקום מחיקה =====
+function customerOrdersOf(c) {
+    const u = String(c && c.username || '').trim().toLowerCase();
+    return (typeof ordersRepository !== 'undefined' ? ordersRepository : []).filter(o => o && !o.deleted && !o.deletedAt
+        && u && String(o.customerUsername || '').trim().toLowerCase() === u);
+}
+function customerQuotesOf(c) {
+    const u = String(c && c.username || '').trim().toLowerCase();
+    let rows = [];
+    try { rows = (window.KlilQuotes && window.KlilQuotes._agentRows) ? window.KlilQuotes._agentRows() : []; } catch (e) {}
+    return rows.filter(q => q && !q.deleted_at && u && String(q.customer_username || '').trim().toLowerCase() === u);
+}
+// הזמנה אחרונה שלא בוטלה (לסינון "ללא הזמנות")
+function customerLastOrderMs(c) {
+    let last = 0;
+    customerOrdersOf(c).forEach(o => {
+        if (/בוטל/.test(String(o.status || ''))) return;
+        const raw = String(o.createdAt || o.created_at || o.orderDate || '');
+        const dm = raw.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/); // תאריך מקומי כמו 26.12.2026
+        const t = (dm ? new Date(+dm[3], +dm[2] - 1, +dm[1]).getTime() : Date.parse(raw)) || Number(o.createdAtMs || o.timestamp || 0) || Date.now();
+        if (t > last) last = t;
+    });
+    return last;
+}
+function customerHasLocalHistory(c) {
+    return customerOrdersOf(c).length > 0 || customerQuotesOf(c).length > 0;
+}
+function klilCustDlg(html) {
+    let ov = document.getElementById('klilCustActiveDlg');
+    if (ov) ov.remove();
+    ov = document.createElement('div');
+    ov.id = 'klilCustActiveDlg';
+    ov.style.cssText = 'position:fixed; inset:0; z-index:1000001; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; padding:16px;';
+    ov.innerHTML = '<div role="dialog" aria-modal="true" style="background:#fff; border:2px solid #002060; border-radius:12px; width:100%; max-width:480px; direction:rtl; text-align:right; padding:16px 18px; box-shadow:0 18px 44px rgba(0,0,0,0.35);">' + html + '</div>';
+    document.body.appendChild(ov);
+    return ov;
+}
+function closeCustActiveDlg() { const ov = document.getElementById('klilCustActiveDlg'); if (ov) ov.remove(); }
+window.closeCustActiveDlg = closeCustActiveDlg;
+async function custActiveRpc(c, active, reason) {
+    const R = window.KlilAuth && window.KlilAuth.setCustomerActive;
+    if (typeof R !== 'function') return { ok: false, reason: 'no_rpc' };
+    return await R(c.username, active, reason || '');
+}
+function custActiveFailMsg(r) {
+    const why = r && r.reason;
+    if (why === 'forbidden') return '🔒 רק מנהל ראשי יכול לשנות פעיל / לא פעיל.';
+    if (why === 'reason_required') return 'נא לכתוב סיבה.';
+    if (why === 'not_found') return 'הלקוח לא נמצא בשרת.';
+    return 'השינוי לא נשמר בשרת, לא שונה כלום. נסה שוב.';
+}
+// שלב 1 מתוך 3
+function openDeactivateCustomerModal(custId) {
+    const c = customersList.find(x => String(x.id) === String(custId));
+    if (!c || c.active === false) return;
+    if (!currentAdminCanDeleteCustomers()) { showToast('🔒 רק מנהל ראשי יכול להפוך לקוח ללא פעיל.', 'error'); return; }
+    const openOrders = customerOrdersOf(c).filter(o => !/סופק|בוטל/.test(String(o.status || '')));
+    const openQuotes = customerQuotesOf(c).filter(q => ['טיוטה', 'פתוחה', 'נשלחה'].indexOf(String(q.status || '')) !== -1 && !q.order_number);
+    const list = openOrders.map(o => '<li>הזמנה ' + escapeXml(o.orderNumber || o.order_number || '') + ' (' + escapeXml(o.status || '') + ')</li>')
+        .concat(openQuotes.map(q => '<li>הצעת מחיר ' + escapeXml(q.quote_number || 'טיוטה') + ' (' + escapeXml(q.status || '') + ')</li>')).join('');
+    const ov = klilCustDlg(
+        '<div style="font-weight:bold; color:#002060; font-size:1.05rem; margin-bottom:8px;">⚪ הפיכת לקוח ללא פעיל</div>' +
+        '<div style="margin-bottom:6px;">כפתור זה הופך את הלקוח ללא פעיל. האם להמשיך?</div>' +
+        '<div style="font-weight:bold; background:#f1f5f9; border-radius:6px; padding:6px 10px; margin-bottom:8px;">🏢 ' + escapeXml(c.businessName || '') + '</div>' +
+        (list ? '<div style="color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:6px 10px; margin-bottom:8px;">יש ללקוח פריטים פתוחים. הם נשארים וממשיכים כרגיל, אבל אי אפשר לפתוח לו הצעה או הזמנה חדשה עד שיחזור להיות פעיל:<ul style="margin:4px 18px 0 0; padding:0;">' + list + '</ul></div>' : '') +
+        '<div style="display:flex; gap:8px; justify-content:flex-start;"><button type="button" class="primary" id="klilDeactNext" style="background:#002060; color:#fff; border:none; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">המשך</button>' +
+        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>');
+    ov.addEventListener('click', e => { if (e.target === ov) closeCustActiveDlg(); });
+    ov.querySelector('#klilDeactNext').onclick = () => deactivateCustomerStep2(c.id);
+}
+// שלב 2: סיבה חובה. שלב 3: אישור
+function deactivateCustomerStep2(custId) {
+    const c = customersList.find(x => String(x.id) === String(custId));
+    if (!c) return closeCustActiveDlg();
+    const ov = klilCustDlg(
+        '<div style="font-weight:bold; color:#002060; font-size:1.05rem; margin-bottom:8px;">מה הסיבה?</div>' +
+        '<div style="font-size:0.88rem; color:#334155; margin-bottom:6px;">🏢 ' + escapeXml(c.businessName || '') + '</div>' +
+        '<textarea id="klilDeactReason" rows="3" style="width:100%; box-sizing:border-box; border:1px solid #94a3b8; border-radius:7px; padding:8px; font-size:0.95rem;" placeholder="לדוגמה: לא קונה מאיתנו יותר"></textarea>' +
+        '<div style="display:flex; gap:8px; margin-top:10px;"><button type="button" id="klilDeactOk" disabled style="background:#ffffff; color:#94a3b8; border:1.5px dashed #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:not-allowed;">אישור</button>' +
+        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>');
+    const ta = ov.querySelector('#klilDeactReason'), ok = ov.querySelector('#klilDeactOk');
+    const paint = () => {
+        const on = ta.value.trim().length >= 2;
+        ok.disabled = !on; ok.classList.toggle('primary', on);
+        ok.style.cssText = on ? 'background:#002060; color:#fff; border:none; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;'
+            : 'background:#ffffff; color:#94a3b8; border:1.5px dashed #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:not-allowed;';
+    };
+    ta.addEventListener('input', paint);
+    try { ta.focus(); } catch (e) {}
+    ok.onclick = async () => {
+        const reason = ta.value.trim();
+        if (reason.length < 2) return;
+        ok.disabled = true;
+        const r = await custActiveRpc(c, false, reason);
+        if (!r || r.ok !== true) { ok.disabled = false; showToast(custActiveFailMsg(r), 'error'); return; }
+        const sc = r.customer || {};
+        c.active = false; c.inactiveReason = sc.inactiveReason || reason; c.inactiveAt = sc.inactiveAt || new Date().toISOString(); c.inactiveBy = sc.inactiveBy || '';
+        closeCustActiveDlg();
+        recordAdminAuditLog('⚪ לקוח הפך ללא פעיל', c.businessName, `הלקוח "${c.businessName}" הפך ללא פעיל. סיבה: ${reason}`);
+        saveCustomersData();
+        renderAdminCustomersList();
+        showToast(`הלקוח "${c.businessName}" לא פעיל עכשיו. הוא ב"לקוחות לא פעילים".`, 'info');
+    };
+}
+async function reactivateCustomerInAdmin(custId) {
+    const c = customersList.find(x => String(x.id) === String(custId));
+    if (!c || c.active !== false) return;
+    if (!currentAdminCanDeleteCustomers()) { showToast('🔒 רק מנהל ראשי יכול להפוך לקוח לפעיל.', 'error'); return; }
+    if (!confirm(`להפוך את "${c.businessName}" לפעיל? הוא יוכל להיכנס לאתר ולקבל הצעות והזמנות חדשות.`)) return;
+    const r = await custActiveRpc(c, true, '');
+    if (!r || r.ok !== true) { showToast(custActiveFailMsg(r), 'error'); return; }
+    c.active = true; c.inactiveReason = ''; c.inactiveAt = null; c.inactiveBy = '';
+    recordAdminAuditLog('✅ לקוח הפך לפעיל', c.businessName, `הלקוח "${c.businessName}" הפך לפעיל.`);
+    saveCustomersData();
+    renderAdminCustomersList();
+    showToast(`הלקוח "${c.businessName}" פעיל שוב.`, 'success');
+}
+// מחיקה רק מ"לקוחות לא פעילים" ורק ללקוח בלי היסטוריה. האישור האחד (עם שם הלקוח) הוא אישור המחיקה הכללי של האתר
+async function deleteInactiveCustomerInAdmin(custId) {
+    const c = customersList.find(x => String(x.id) === String(custId));
+    if (!c || c.active !== false) return;
+    if (!currentAdminCanDeleteCustomers()) { showToast('🔒 מחיקת לקוח שמורה למנהל ראשי בלבד.', 'error'); return; }
+    if (customerHasLocalHistory(c)) { showToast('ללקוח יש הזמנות או הצעות, אז הוא לא נמחק. הוא נשאר לא פעיל.', 'error'); return; }
+    const D = window.KlilAuth && window.KlilAuth.deleteCustomerNow;
+    if (typeof D !== 'function') { showToast('המחיקה לא זמינה כרגע, לא נמחק כלום.', 'error'); return; }
+    const r = await D(c.username);
+    if (!r || r.ok !== true) { showToast(r && r.reason === 'forbidden' ? '🔒 מחיקת לקוח שמורה למנהל ראשי בלבד.' : 'המחיקה לא בוצעה בשרת, לא נמחק כלום.', 'error'); return; }
+    if (!(Number(r.deleted) > 0)) { showToast('ללקוח יש היסטוריה בשרת (הזמנה, הצעה או צ\'אט), אז הוא לא נמחק. הוא נשאר לא פעיל.', 'error'); return; }
+    customersList = customersList.filter(x => String(x.id) !== String(custId));
+    recordAdminAuditLog('🗑️ מחיקת לקוח', c.businessName, `נמחק הלקוח "${c.businessName}" (לא פעיל, בלי היסטוריה).`);
+    saveCustomersData();
+    renderAdminCustomersList();
+    showToast(`הלקוח "${c.businessName}" נמחק.`, 'info');
+}
+window.openDeactivateCustomerModal = openDeactivateCustomerModal;
+window.reactivateCustomerInAdmin = reactivateCustomerInAdmin;
+window.deleteInactiveCustomerInAdmin = deleteInactiveCustomerInAdmin;
 
 function deleteCustomerInAdmin(custId) {
     const c = customersList.find(x => String(x.id) === String(custId));
@@ -11327,10 +11477,15 @@ function renderAdminCustomersList() {
         return 0;
     });
 
+    const noOrdMonths = Number(document.getElementById('custNoOrdersFilter')?.value || 0);
+    const noOrdCut = noOrdMonths ? (() => { const d = new Date(); d.setMonth(d.getMonth() - noOrdMonths); return d.getTime(); })() : 0;
     const filtered = sortedCusts.filter(c => {
         if (activeSupplierCustomerFilter === 'pending' && c.approved !== false) return false;
         if (activeSupplierCustomerFilter === 'approved' && (c.approved === false || c.active === false)) return false;
         if (activeSupplierCustomerFilter === 'blocked' && c.active !== false) return false;
+        // 26.12 (יורם): לקוח לא פעיל לא ברשימה הרגילה; בחיפוש הוא כן מופיע, מסומן
+        if (activeSupplierCustomerFilter !== 'blocked' && c.active === false && !q) return false;
+        if (noOrdCut) { const last = customerLastOrderMs(c); if (last && last >= noOrdCut) return false; }
         if (!q) return true;
         return `${c.businessName} ${c.contactName || ''} ${c.companyId || ''} ${c.username} ${c.phone || ''} ${c.email || ''} ${c.deliveryLocation || ''}`.toLowerCase().includes(q);
     });
@@ -11352,8 +11507,12 @@ function renderAdminCustomersList() {
         if (isPending) {
             statusHtml = '<span style="background:#fef3c7; color:#92400e; border:1.5px solid #f59e0b; padding:4px 10px; border-radius:8px; font-size:0.84rem; font-weight:bold;">⏳ ממתין לאישור הרשמה</span>';
         } else if (isBlocked) {
-            statusHtml = '<span style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">🔴 חסום</span>';
+            statusHtml = '<span style="background:#f1f5f9; color:#334155; border:1px solid #94a3b8; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">⚪ לא פעיל</span>';
         }
+        const inactiveInfoHtml = isBlocked && (c.inactiveReason || c.inactiveAt)
+            ? `<div style="font-size:0.82rem; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; margin-top:4px; display:inline-block;">⚪ סיבה: <b>${escapeXml(c.inactiveReason || '-')}</b>${c.inactiveAt ? ` &nbsp;|&nbsp; סומן ב-${escapeXml(new Date(c.inactiveAt).toLocaleDateString('he-IL'))}` : ''}${c.inactiveBy ? ` ע"י ${escapeXml(c.inactiveBy)}` : ''}</div>` : '';
+        const lastOrdMs = noOrdCut ? customerLastOrderMs(c) : 0;
+        const lastOrdHtml = noOrdCut ? `<div style="font-size:0.82rem; color:#002060; font-weight:bold; margin-top:4px;">🕒 ${lastOrdMs ? 'הזמנה אחרונה: ' + escapeXml(new Date(lastOrdMs).toLocaleDateString('he-IL')) : 'אין הזמנות'}</div>` : '';
 
         const row = document.createElement('div');
         row.className = 'mgr-item-row' + (isPending ? ' pending-approval-row' : '');
@@ -11377,6 +11536,7 @@ function renderAdminCustomersList() {
                         &nbsp;|&nbsp; 📦 הזמנות במאגר: <b>${custOrdersCount}</b>
                         ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח לקוח: <b>${escapeXml(c.accountKey)}</b>` : ''}
                     </div>
+                    ${inactiveInfoHtml}${lastOrdHtml}
                     ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.join(', '))}</b></div>` : ''}
                     <!-- 26.12 (יורם: "יש צפה במחירון לקוח, למה אני צריך לראות את זה חשוף?"): המחירון לא מוצג פתוח בכרטיס; רואים אותו ב"צפה במחירון לקוח" -->
                     ${hasAnyDefinedPrice(c.prices) ? '' : `<div style="font-size:0.78rem; color:#002060; font-weight:bold; margin-top:6px;">🏗️ מחירון פרגולות, גדרות ושערים</div><div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
@@ -11391,13 +11551,17 @@ function renderAdminCustomersList() {
                     <span style="font-size:0.71rem; font-weight:bold; color:#002060;">🪪 QR כרטיס לקוח</span>
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(2, minmax(158px, 1fr)); gap:6px; align-content:center;">
-                    <button type="button" onclick="adminEnterAsCustomer('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">👁️ כנס למשתמש (ללא סיסמה)</button>
+                    ${isBlocked ? '' : `<button type="button" onclick="adminEnterAsCustomer('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">👁️ כנס למשתמש (ללא סיסמה)</button>`}
                     <button type="button" onclick="openMyPriceListModal('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">📋 צפה במחירון לקוח</button>
-                    <button type="button" onclick="copyCustomerCredentialsForWhatsApp('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">💬 העתק פרטים לוואטסאפ</button>
+                    ${isBlocked ? '' : `<button type="button" onclick="copyCustomerCredentialsForWhatsApp('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">💬 העתק פרטים לוואטסאפ</button>`}
                     <button type="button" onclick="openCustomerPriorityQrModal('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">🪪 סרוק QR ל-Priority</button>
                     <button type="button" onclick="editCustomerInAdmin('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center; ${currentAdminCanDeleteCustomers() ? '' : 'grid-column:1 / -1;'}">✏️ ערוך פרטים / סיסמה</button>
                     ${currentAdminCanDeleteCustomers()
-                        ? `<button type="button" onclick="deleteCustomerInAdmin('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">🗑️ מחק לקוח</button>`
+                        ? (isBlocked
+                            ? `<button type="button" onclick="reactivateCustomerInAdmin('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">✅ הפוך לפעיל</button>`
+                              + ((activeSupplierCustomerFilter === 'blocked' && !customerHasLocalHistory(c))
+                                ? `<button type="button" data-name="${escapeXml(c.businessName || '')}" onclick="deleteInactiveCustomerInAdmin('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">🗑️ מחק לקוח</button>` : '')
+                            : `<button type="button" onclick="openDeactivateCustomerModal('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">⚪ הפוך ללא פעיל</button>`)
                         : ''
                     }
                     ${isPending

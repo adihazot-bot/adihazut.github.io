@@ -177,7 +177,8 @@
         var hit = function (hay) { hay = hay.toLowerCase(); for (var k = 0; k < toks.length; k++) if (hay.indexOf(toks[k]) === -1) return false; return true; };
         if (kind === 'cust') {
             return customers().filter(function (c) { return hit((c.businessName || '') + ' ' + (c.username || '')); }).slice(0, 200).map(function (c) {
-                return { value: c.businessName || '', html: '<b>' + esc(c.businessName || '') + '</b> <span style="color:#94a3b8">' + esc(c.username || '') + '</span>' };
+                // 26.12 (יורם): לקוח לא פעיל מופיע בחיפוש, מסומן, אבל אי אפשר לבחור אותו עד שיהפוך לפעיל
+                return { value: c.businessName || '', html: '<b>' + esc(c.businessName || '') + '</b> <span style="color:#94a3b8">' + esc(c.username || '') + '</span>' + (c.active === false ? ' <span style="color:#475569;background:#f1f5f9;border:1px solid #94a3b8;border-radius:6px;padding:0 6px;font-size:0.8rem">⚪ לא פעיל</span>' : '') };
             });
         }
         if (kind === 'prof') {
@@ -560,9 +561,16 @@
         if (!st.edit || locked()) return;
         markDirty();
         var prevDefault = st.edit.default_color || '';
+        var prevBiz = st.edit.business_name || '';
         st.edit[k] = v;
         if (k === 'business_name') {
             var c = customers().find(function (x) { return String(x.businessName || '') === v; });
+            if (c && c.active === false) {
+                st.edit[k] = prevBiz;
+                toast('הלקוח "' + (c.businessName || '') + '" לא פעיל. הפוך אותו לפעיל ב"לקוחות" ואז בחר אותו.', 'error');
+                render();
+                return;
+            }
             if (c) { st.edit.customer_username = c.username || ''; if (!st.edit.delivery_location) st.edit.delivery_location = c.deliveryLocation || ''; }
             else st.edit.customer_username = '';
         }

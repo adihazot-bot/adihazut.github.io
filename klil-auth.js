@@ -484,6 +484,7 @@
                 return await completeCustomerLogin(d, rememberMe);
             }
             if (d.reason === 'locked') { toast(adminBlockedMessage(res), 'error'); return; }
+            if (kind === 'customer' && d.reason === 'inactive') { toast('החשבון לא פעיל כרגע. לחידוש החשבון, פנה לקליל גולן.', 'error'); return; }
             if (kind === 'admin' && (d.reason === 'pending' || d.reason === 'blocked')) { toast(adminBlockedMessage(res), d.reason === 'pending' ? 'info' : 'error'); return; }
         }
         toast('פרטי הכניסה או הסיסמה שגויים. אם שכחת סיסמה לחץ על "🔑 שכחתי סיסמה / סיסמה חדשה".', 'error');
@@ -901,6 +902,20 @@
         hasAdminToken: function () { return !!adminToken(); },
         hasCustomerToken: function () { return !!custToken(); },
         lastError: function () { return lastError; },
+        // 26.12 (יורם): פעיל / לא פעיל רק דרך השרת, עם סיבה. מחיקה רק ללקוח לא פעיל בלי היסטוריה
+        setCustomerActive: async function (username, active, reason) {
+            var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
+            var r = await rpc('klil_admin_set_customer_active', { p_token: tok, p_username: username, p_active: !!active, p_reason: reason || '' });
+            if (r.error || !r.data) return { ok: false, reason: 'error' };
+            return r.data;
+        },
+        deleteCustomerNow: async function (username) {
+            var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
+            var r = await rpc('klil_admin_delete_customers', { p_token: tok, p_usernames: [username] });
+            if (r.error || !r.data) return { ok: false, reason: 'error' };
+            if (r.data.ok === true && Number(r.data.deleted) > 0) delete customersSnap[String(username || '').trim().toLowerCase()];
+            return r.data;
+        },
         _internals: { hydrateCustomer: hydrateCustomer, toWire: toWire, custSig: custSig }
     };
 
