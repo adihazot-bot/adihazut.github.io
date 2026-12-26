@@ -2412,14 +2412,16 @@
     // המאזין נרשם בשלב הלכידה, כדי לרוץ לפני המאזין הכללי שסוגר את כל מרכז הניהול
     window.addEventListener('popstate', function (e) {
         if (window.__klilIgnorePops > 0) return; // צעד שהוסר מההיסטוריה בכוונה (klil-admin-back.js סופר אותו)
-        if (psId != null) { psId = null; psPushed = false; renderPs(); e.stopImmediatePropagation(); return; }
+        // "חזור" של הדפדפן כשחלון פתוח: סוגר רק את החלון, ומחזיר להיסטוריה את הצעד שנוצל, כדי ש"חזור" הבא לא יצא מהאתר
+        var keep = function () { try { window.history.pushState({ klilView: 'keep', ts: Date.now() }, ''); } catch (x) {} };
+        if (psId != null) { psId = null; psPushed = false; renderPs(); e.stopImmediatePropagation(); keep(); return; }
         if (st.dlg && document.getElementById('klilPurDlg')) {
             e.stopImmediatePropagation(); dlgPushed = false;
             // חלון שאפשר להקליד בו (הזמנה, קליטה, PI) שואל קודם, כדי שלא יאבד מה שהוקלד
             if (['po', 'recv', 'pi', 'send', 'supplier', 'gaps'].indexOf(st.dlg.kind) >= 0 && !window.confirm('לסגור את החלון? מה שלא נשמר לא יישמר.')) {
-                return;
+                keep(); return;
             }
-            st.dlg = null; renderDlg();
+            st.dlg = null; renderDlg(); keep();
         }
     }, true);
     // 26.12 (יורם: "ליד הכפתור ערוך פרופיל, שיהיה כפתור מצב פרופיל"): הכפתור עבר לרשימת הפרופילים, וכבר לא בכרטיס העריכה
