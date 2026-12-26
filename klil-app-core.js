@@ -6028,12 +6028,12 @@ async function allocateNextUniqueOrderNumberFromServer() {
 
 // שורות הלקוחות ב"הזמנות": חמשת השלבים ועוד "בוטל" (בוטל לא נבלע ב"בטיפול")
 const KLIL_ROW_STAGES = [
-    { id: 'לא טופל', label: '🔴 לא טופל', css: 'st-unhandled' },
-    { id: 'בטיפול', label: '🟡 בטיפול', css: 'st-inreview' },
-    { id: 'נשלח לצבע', label: '🎨 בצבע', css: 'st-sentpaint' },
-    { id: 'מוכן לאספקה', label: '📦 מוכן', css: 'st-ready' },
-    { id: 'סופק', label: '✅ סופק', css: 'st-delivered' },
-    { id: 'בוטל', label: '⛔ בוטל', css: 'st-cancelled' }
+    { id: 'לא טופל', label: 'לא טופל', css: 'st-unhandled' },
+    { id: 'בטיפול', label: 'בטיפול', css: 'st-inreview' },
+    { id: 'נשלח לצבע', label: 'בצבע', css: 'st-sentpaint' },
+    { id: 'מוכן לאספקה', label: 'מוכן', css: 'st-ready' },
+    { id: 'סופק', label: 'סופק', css: 'st-delivered' },
+    { id: 'בוטל', label: 'בוטל', css: 'st-cancelled' }
 ];
 function klilRowStageId(statusStr) {
     const s = String(statusStr || '').trim();
@@ -12273,7 +12273,7 @@ function renderAdminOrdersRepository() {
                 </div>
                 <div class="klil-row-stages" style="${rowGrid}">
                     ${rowCols.map(st => g.byStage[st.id] > 0
-                        ? `<span class="status-badge ${st.css}" style="display:block; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeXml(st.label)}">${g.byStage[st.id]} <span class="klil-st-txt">${st.label}</span></span>`
+                        ? `<span class="status-badge ${st.css}" style="display:block; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeXml(st.label)}">${g.byStage[st.id]} <span class="klil-st-lbl">${st.label}</span></span>`
                         : '<span></span>').join('')}
                     <button type="button" class="btn-mgr-edit" style="background:#002060; padding:9px 10px; font-size:0.9rem; width:var(--klil-go-w, 210px); white-space:nowrap; overflow:hidden;">📂 <span class="klil-st-txt">כנס להזמנות</span> (${g.orders.length}) ⬅️</button>
                 </div>

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html dir="rtl" lang="he">
 <head>
+<script src="klil-noemoji.js?v=20261226_ne1"></script>
 <script>
 // 26.12 (יורם: "זה הראה לי קודם כל את החלון שלא רצינו"): מנהל מחובר לא רואה את מסך הפתיחה מהבהב לפני המסך הראשי.
 // המסך מוסתר רק עד שמרכז הניהול נפתח, ולכל היותר 6 שניות, כך שאם הטעינה איטית או נכשלת הוא חוזר להופיע ולא נשאר מסך ריק.
@@ -1692,7 +1693,8 @@
     .st-sentpaint { background: #fce7f3; color: #9d174d; border: 1.5px solid #f9a8d4; }
     .st-cancelled { background: #f1f5f9; color: #475569; border: 1.5px solid #cbd5e1; }
     /* 26.12: טורי הסטטוס בשורות הלקוחות - צרים במסך צר, אותו רוחב בכל השורות */
-    @media (max-width: 760px) { .klil-row-stages { --klil-stage-w: 54px; --klil-go-w: 92px; } .klil-row-stages .klil-st-txt { display: none; } }
+    /* 26.12: בלי אימוג'י - במסך צר נשארות מילים קצרות (בשתי שורות אם צריך), לא רק מספר */
+    @media (max-width: 760px) { .klil-row-stages { --klil-stage-w: 66px; --klil-go-w: 92px; } .klil-row-stages .klil-st-txt { display: none; } .klil-row-stages .status-badge { white-space: normal !important; font-size: 0.72rem; line-height: 1.15; padding: 3px 2px; } }
     .st-ready { background: #e0f2fe; color: #075985; border: 1.5px solid #7dd3fc; }
     .st-delivered { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; }
 
