@@ -2333,7 +2333,6 @@
     var psId = null;
     async function profileStatus(id) {
         // 26.12: "חזור" של הדפדפן סוגר את החלון הזה ולא את כל מרכז הניהול
-        if (psId == null && !psPushed) { try { window.history.pushState({ klilView: 'profstat', ts: Date.now() }, ''); psPushed = true; } catch (e) {} }
         psId = String(id); renderPs();
         var w = [];
         if (!st.loaded) w.push(refresh());
@@ -2418,7 +2417,7 @@
             e.stopImmediatePropagation(); dlgPushed = false;
             // חלון שאפשר להקליד בו (הזמנה, קליטה, PI) שואל קודם, כדי שלא יאבד מה שהוקלד
             if (['po', 'recv', 'pi', 'send', 'supplier', 'gaps'].indexOf(st.dlg.kind) >= 0 && !window.confirm('לסגור את החלון? מה שלא נשמר לא יישמר.')) {
-                try { window.history.pushState({ klilView: 'purdlg', ts: Date.now() }, ''); } catch (x) {} dlgPushed = true; return;
+                return;
             }
             st.dlg = null; renderDlg();
         }
@@ -2703,15 +2702,13 @@
     // 26.12: חלון רכש שנפתח מוסיף צעד להיסטוריה, וסגירה בכפתור מורידה אותו, כדי ש"חזור" אחרי X לא יהיה לחיצה מתה
     var psPushed = false, dlgPushed = false;
     function unwindPush(which) {
-        var on = which === 'ps' ? psPushed : dlgPushed; if (!on) return;
+        // 26.12 (יורם: "אם אני סוגר את זה מה-X למעלה, הוא פשוט זורק אותי החוצה ללקוחות"): סגירת חלון לא נוגעת יותר
+        // בהיסטוריה של הדפדפן. החלון נסגר, ונשארים בדיוק באותו מסך
         if (which === 'ps') psPushed = false; else dlgPushed = false;
-        window.__klilIgnorePops = (window.__klilIgnorePops || 0) + 1;
-        try { window.history.back(); } catch (e) { window.__klilIgnorePops--; }
     }
     function renderDlg() {
         var el = document.getElementById('klilPurDlg');
         if (!st.dlg) { st.pendingRender = false; if (el) el.remove(); unwindPush('dlg'); return; }
-        if (!dlgPushed) { try { window.history.pushState({ klilView: 'purdlg', ts: Date.now() }, ''); dlgPushed = true; } catch (e) {} }
         if (st.ptrDown && Date.now() - (st.ptrAt || 0) < 2000 && el && el.__dlg === st.dlg) { st.pendingRender = true; return; }
         injectCss();
         if (!el) {
