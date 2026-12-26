@@ -840,9 +840,9 @@
                 '<ol style="line-height:1.8;margin:8px 0">' +
                 '<li>חתום על ה-PI של הספק וסרוק אותו. אסקור לא חותם.</li>' +
                 (SIGNED_SCAN ? '<li><b>שמור את הסריקה בהזמנה:</b> ' + (sc ? '✅ <a href="#" onclick="KlilPurchase.fileOpen(' + Number(sc.file_id) + ');return false" dir="ltr">' + esc(sc.file || 'PI חתום') + '</a> <span class="muted">(' + esc(dShort(sc.at)) + ')</span> ' : '') +
-                    '<label class="u-btn sm"' + (d.scanBusy ? ' style="opacity:.6"' : '') + '>' + (d.scanBusy ? '⏳ שומר…' : sc ? '🔁 החלף סריקה' : '📎 בחר קובץ סריקה') +
+                    '<label' + (sc ? ' style="font-size:12px;color:#1d4ed8;text-decoration:underline;cursor:pointer"' : ' class="u-btn sm"') + (d.scanBusy ? ' style="opacity:.6"' : '') + '>' + (d.scanBusy ? '⏳ שומר…' : sc ? 'החלף סריקה' : '📎 בחר קובץ סריקה') +
                     '<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style="display:none" onchange="KlilPurchase.scanUpload(this)"' + (d.scanBusy ? ' disabled' : '') + '></label>' +
-                    ' <span class="muted" style="font-size:12px">PDF, JPG או PNG, עד 5MB. נשמר רק במערכת, למנהל.</span>' + (d.scanErr ? '<div class="warn">' + esc(d.scanErr) + '</div>' : '') + '</li>' : '') +
+                    (sc ? '' : ' <span class="muted" style="font-size:12px">PDF, JPG או PNG, עד 5MB. נשמר רק במערכת, למנהל.</span>') + (d.scanErr ? '<div class="warn">' + esc(d.scanErr) + '</div>' : '') + '</li>' : '') +
                 '<li><a class="u-btn go" href="' + esc(gmailUrl(d.to, ms)) + '" target="_blank" rel="noopener" onclick="KlilPurchase.sendOpened()">📧 פתח מייל ב-Gmail</a></li>' + // 25.12: Gmail בלבד (הכלל של יורם)
                 '<li><b>צרף למייל את ה-PI החתום</b> ולחץ שלח.</li></ol>' +
                 '<div class="muted">אחרי "המייל נשלח" ההזמנה עוברת ל"אושר לעבודה" וננעלת.</div>' +
@@ -3110,9 +3110,11 @@
         if (d.saved && d.pi) h += '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">ה-PI שמור בהזמנה' + (d.file ? ' (' + esc(d.file) + ')' : '') + '. אפשר לסגור ולהמשיך אחר כך.</div>';
         var key = PI_SUP[po.supplier_id], terms = PI_TERMS[key] || {};
         if (!key) return h + '<div class="warn">עדיין אין קורא ל-PI של הספק הזה.</div><div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>';
-        if (po.status === 'טיוטה') h += '<div class="muted" style="margin-bottom:6px">ההזמנה בטיוטה. כשתטען PI שמתאים לה, היא תעבור לבד ל"הזמנה נשלחה".</div>';
         if (d.moved) h += '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">ההזמנה עברה ל"הזמנה נשלחה" לפי ה-PI.</div>';
-        h += '<div class="u-bar" style="margin-bottom:6px"><label>קובץ ה-PI (אקסל): <input type="file" accept=".xlsx,.xls,.csv,.txt" onclick="this.value=\'\'" onchange="KlilPurchase.piFile(this)"' + b + '></label>' + (d.file ? ' <span class="muted">' + esc(d.file) + '</span>' : '') + '</div>';
+        // 26.12 (יורם: "למה יש לי פה אפשרות לבחור קובץ?"): אחרי שה-PI נקלט, במקום בחירת הקובץ נשאר קישור קטן "החלף קובץ"
+        if (d.pi && !d.pick && !d.loading) h += '<div style="margin-bottom:6px">קובץ ה-PI: <span dir="ltr">' + esc(d.file || '') + '</span> · <a href="#" onclick="KlilPurchase.piSet(\'pick\', true);return false" style="font-size:12px">החלף קובץ</a></div>';
+        else h += '<div class="u-bar" style="margin-bottom:6px"><label>קובץ ה-PI (אקסל): <input type="file" accept=".xlsx,.xls,.csv,.txt" onclick="this.value=\'\'" onchange="KlilPurchase.piFile(this)"' + b + '></label>' + (d.file && !d.pi ? ' <span class="muted">' + esc(d.file) + '</span>' : '') +
+            (d.pi && d.pick ? ' <a href="#" onclick="KlilPurchase.piSet(\'pick\', false);return false" style="font-size:12px">השאר את הקובץ הנוכחי</a>' : '') + '</div>';
         if (d.loading) return h + '<div class="muted">קורא את הקובץ…</div>';
         if (d.err) h += '<div class="warn">' + esc(d.err) + '</div>';
         if (d.pi) {
@@ -3174,7 +3176,7 @@
         var po = po0; var key = po && PI_SUP[po.supplier_id]; var pend = poLoaded(po) ? piFromPending(po) : null; st.dlg = { kind: 'pi', no: no, pi: pend, file: pend ? (po.pi_pending.file || '') : '', saved: !!pend, supDate: addMonthsIso(null, ABROAD_MONTHS), supSrc: 'ours', depDate: '', readyDate: '', lead: key && PI_TERMS[key] ? PI_TERMS[key].lead : '' }; renderDlg(); } // 24.12 (יורם: "צריך להיות זמן ייצור"): ימי ייצור של הספק, לא הגעה
     function piFile(inp) {
         var d = st.dlg, f = inp && inp.files && inp.files[0]; if (!d || d.kind !== 'pi' || !f) return;
-        var po = poByNumber(d.no); d.file = f.name; d.fileObj = f; d.loading = true; d.err = ''; d.pi = null; d.retOk = d.retErr = ''; renderDlg();
+        var po = poByNumber(d.no); d.file = f.name; d.fileObj = f; d.loading = true; d.err = ''; d.pi = null; d.pick = false; d.retOk = d.retErr = ''; renderDlg();
         piRowsFromFile(f).then(function (rows) { var r = piParse(rows, PI_SUP[po.supplier_id]); if (!r.ok) throw new Error(r.reason); if (!r.lines.length) throw new Error('אין בקובץ שורות פרופילים (אולי זה PI על תבניות או הובלה). צריך את ה-PI של הפרופילים.');
                 if (poByNumber(d.no).status === 'טיוטה') return piFromDraft(d, r).then(function () { return piSaveLoaded(d); }); d.pi = r; d.saved = false; return piSaveLoaded(d); })
             .catch(function (e) { d.err = String(e && e.message || e); }).then(function () { d.loading = false; if (st.dlg === d) renderDlg(); });
