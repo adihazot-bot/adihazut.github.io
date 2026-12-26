@@ -476,12 +476,14 @@
         var note = document.getElementById('klilLockNote');
         if (!locked) { if (note) note.remove(); return; }
         if (!note) {
-            var idEl = document.getElementById('mgrFieldId');
-            var anchor = idEl && (idEl.closest('.form-group') || idEl.parentNode);
+            // 26.12 (יורם: "הריבוע הזה ממש תקוע באמצע"): ההודעה מתחת לתיאור הפרופיל, ברוחב כל השורה
+            var dEl = document.getElementById('mgrFieldDesc') || document.getElementById('mgrFieldId');
+            var anchor = dEl && (dEl.closest('.mgr-field') || dEl.closest('.form-group') || dEl.parentNode);
             if (!anchor || !anchor.parentNode) return;
             note = document.createElement('div');
             note.id = 'klilLockNote';
-            anchor.parentNode.insertBefore(note, anchor);
+            note.style.gridColumn = '1 / -1';
+            anchor.parentNode.insertBefore(note, anchor.nextSibling);
         }
         note.textContent = '🔒 הפרופיל מופיע בהצעת מחיר, בהזמנה או בהזמנת רכש. מספר, מק״ט, משקל ומידות נעולים. אפשר לשנות קטגוריה ותמונה. אם יש טעות: סמן אותו כלא פעיל ופתח פרופיל חדש.';
     }
