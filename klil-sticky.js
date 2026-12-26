@@ -38,12 +38,25 @@
                         top += h.offsetHeight;
                     });
                 }
+                // 26.12: שורות קפואות של המסך עצמו (class klil-stk-own, כמו שורת החיפוש ברכש): נערמות זו מתחת לזו,
+                // וכותרות הטבלה שבאותו מסך קופאות מתחתיהן. נספרות רק שורות גלויות של אותו מסך.
+                var own = {};
+                box.querySelectorAll('.klil-stk-own').forEach(function (el) {
+                    var tab = el.closest('[id^="mgrTab"]') || box, key = tab.id || '_';
+                    if (!own[key]) own[key] = { tab: tab, h: 0 };
+                    if (!el.offsetHeight) return;
+                    if (el.style.top !== (top + own[key].h) + 'px') el.style.top = (top + own[key].h) + 'px';
+                    own[key].h += el.offsetHeight;
+                });
+                Object.keys(own).forEach(function (k) { own[k].tab.style.setProperty('--klil-own-h', (top + own[k].h) + 'px'); });
                 box.querySelectorAll('table > thead > tr:first-child > th').forEach(function (th) {
                     if (th.style.position && th.style.position !== 'sticky') return; // טבלה שקבעה לעצמה אחרת
                     // כותרת שכבר קופאת בתוך מסגרת גלילה משלה (כמו דוח יתרות) נשארת כמו שהיא
                     if (th.style.position === 'sticky' && !th.classList.contains('klil-stk-th')) return;
                     th.classList.add('klil-stk-th');
-                    if (th.style.top !== top + 'px') th.style.top = top + 'px';
+                    var tab = th.closest('[id^="mgrTab"]') || box, o = own[tab.id || '_'];
+                    var t = top + (o ? o.h : 0);
+                    if (th.style.top !== t + 'px') th.style.top = t + 'px';
                 });
             });
         });

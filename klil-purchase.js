@@ -1750,7 +1750,7 @@
             ? 'מוצגים <b>' + fmt(withCode.length, 0) + '</b> מק״טים של ' + esc(supName) + ': <b>' + fmt(cIn, 0) + '</b> בקטלוג' + (cOut ? ', <b>' + fmt(cOut, 0) + '</b> לא בקטלוג' : '') +
               (list.length > withCode.length ? ' · ועוד <b>' + fmt(list.length - withCode.length, 0) + '</b> פרופילים בלי קוד' : '')
             : 'מוצגות <b>' + fmt(list.length, 0) + '</b> שורות';
-        h += '<div class="sku-top"><div class="u-bar" style="margin:8px 0"><select onchange="KlilPurchase.skuFilter(\'sup\', this.value)"><option value="">כל הספקים</option>' +
+        h += '<div class="sku-top klil-stk-own"><div class="u-bar" style="margin:8px 0"><select onchange="KlilPurchase.skuFilter(\'sup\', this.value)"><option value="">כל הספקים</option>' +
             allSups.map(function (s) { return '<option value="' + Number(s.id) + '"' + (String(s.id) === String(k.sup) ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>' +
             '<input id="klilSkuQ" type="text" placeholder="חיפוש מק״ט, תיאור או מק״ט ספק" value="' + esc(k.q) + '" oninput="KlilPurchase.skuFilter(\'q\', this.value)" style="min-width:220px">' +
             '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + (k.onlyNoCat ? ' checked' : '') + ' onchange="KlilPurchase.skuFilter(\'onlyNoCat\', this.checked)"> רק מק״טים שלא בקטלוג</label>' +
@@ -1956,13 +1956,14 @@
             P + '{direction:rtl}',
             '#mgrTabPurchase{flex:1 1 0%;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box}',
             P + ' .u-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}',
+            P + ' .u-bar.pur-top{position:sticky;top:0;z-index:6;background:#fff;padding:6px 0;margin-bottom:6px;box-shadow:0 2px 0 rgba(15,23,42,.06)}',
             P + ' .u-btn{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 12px;font-size:0.88rem;cursor:pointer;color:#0f172a;font-family:inherit}',
             P + ' .u-btn.on{background:#002060;color:#fff;border-color:#002060;font-weight:bold}',
             P + ' .u-btn.go{background:#15803d;color:#fff;border-color:#15803d;font-weight:bold}',
             P + ' .u-btn.org{background:#c2410c;color:#fff;border-color:#c2410c;font-weight:bold}',
             P + ' .u-btn.del{color:#b91c1c;border-color:#fecaca}',
             P + ' .u-btn.sm{padding:4px 9px;font-size:0.8rem}',
-            P + ' .sku-top{position:sticky;top:0;z-index:3;background:#fff;padding-bottom:4px}' + P + ' .sku-count{font-size:0.95rem;color:#002060}' + P + ' .sku-mx td.sku-c{cursor:pointer;text-align:center;white-space:nowrap}' + P + ' .sku-mx th.sku-h{text-align:center}' + P + ' .sku-mx td.sku-c:hover{background:#e0f2fe}' + P + ' .sku-mx td.empty-c{background:#fafafa}' + P + ' .sku-mx td.sku-ed{white-space:nowrap;background:#fff7ed}' + P + ' .sku-mx th{white-space:nowrap}',
+            P + ' .sku-top{position:sticky;top:var(--klil-own-h,0px);z-index:5;background:#fff;padding-bottom:4px}' + P + ' .sku-count{font-size:0.95rem;color:#002060}' + P + ' .sku-mx td.sku-c{cursor:pointer;text-align:center;white-space:nowrap}' + P + ' .sku-mx th.sku-h{text-align:center}' + P + ' .sku-mx td.sku-c:hover{background:#e0f2fe}' + P + ' .sku-mx td.empty-c{background:#fafafa}' + P + ' .sku-mx td.sku-ed{white-space:nowrap;background:#fff7ed}' + P + ' .sku-mx th{white-space:nowrap}',
             P + ' .u-btn[disabled]{opacity:.5;cursor:default}',
             P + ' input,' + P + ' select,' + P + ' textarea{padding:6px 8px;border:1px solid #94a3b8;border-radius:7px;font-size:0.9rem;font-family:inherit}',
             P + ' table{width:100%;border-collapse:collapse;font-size:0.86rem;background:#fff}',
@@ -2471,14 +2472,17 @@
         var y = box ? box.scrollTop : 0;
         var openCount = st.pos.filter(function (p) { return OPEN.indexOf(p.status) >= 0; }).length;
         var lateCount = st.pos.filter(isLate).length;
-        var h = '<div class="u-bar">' +
+        // 26.12 (יורם: "כשמעלים את החלון הוא נעלם, הוא צריך להיות מוקפא עם קליטת קונטיינר באותה שורה"): שורה אחת קפואה למעלה
+        var h = '<div class="u-bar pur-top klil-stk-own">' +
             '<button class="u-btn' + (st.view === 'open' ? ' on' : '') + '" onclick="KlilPurchase.view(\'open\')">פתוחות (' + openCount + ')</button>' +
             '<button class="u-btn' + (st.view === 'all' ? ' on' : '') + '" onclick="KlilPurchase.view(\'all\')">כל הזמנות הרכש</button>' +
             '<button class="u-btn' + (st.view === 'suppliers' ? ' on' : '') + '" onclick="KlilPurchase.view(\'suppliers\')">ספקים</button>' +
             '<button class="u-btn' + (st.view === 'stock' ? ' on' : '') + '" onclick="KlilPurchase.view(\'stock\')">מלאי: במחסן / שמור / פנוי</button>' +
             '<button class="u-btn' + (st.view === 'incoming' ? ' on' : '') + '" onclick="KlilPurchase.view(\'incoming\')">🚚 בדרך</button>' +
             '<input type="text" placeholder="חיפוש" value="' + esc(st.q) + '" oninput="KlilPurchase.search(this.value)" style="min-width:170px">' +
-            '<button class="u-btn" onclick="KlilPurchase.refresh()">🔄</button></div>';
+            '<button class="u-btn" onclick="KlilPurchase.refresh()">🔄</button>' +
+            ((st.view === 'open' || st.view === 'all') ? '<button class="u-btn go" onclick="KlilPoImport.startContainer()" style="background:#16a34a;color:#fff;border-color:#16a34a">📦 קליטת קונטיינר (כמה הזמנות רכש בקובץ אחד)</button>' : '') +
+            '</div>';
         // 24.12 (יורם: "אם אנחנו מאחרים בזמן... צריכה להיות התראה שאנחנו באיחור"): אילו הזמנות, ספק, כמה ימים, ולחיצה פותחת
         if (lateCount && (st.view === 'open' || st.view === 'all')) {
             var lateList = st.pos.filter(isLate).map(function (po) { return { po: po, d: Math.round((Date.parse(todayIso()) - Date.parse(po.expected_date)) / 86400000) }; })
@@ -2506,7 +2510,6 @@
             var cfOn = CFx ? CFx.active('pos') : 0;
             if (cfOn) h += '<div class="u-bar" style="margin:6px 0;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:5px 9px"><b>סינון פעיל:</b> מוצגות ' + list.length + ' מתוך ' + before +
                 ' <button class="u-btn sm" onclick="KlilColFilter.clearAll(\'pos\')">✖ נקה סינון</button></div>';
-            if (st.view === 'open' || st.view === 'all') h += '<div class="u-bar" style="margin:6px 0"><button class="u-btn go" onclick="KlilPoImport.startContainer()" style="background:#16a34a;color:#fff;border-color:#16a34a">📦 קליטת קונטיינר (כמה הזמנות רכש בקובץ אחד)</button></div>';
             h += poTable(list);
         }
         var fid = document.activeElement && document.activeElement.id;
@@ -2514,6 +2517,7 @@
         root.innerHTML = h;
         if (fid === 'klilSkuQ') { var fe = document.getElementById(fid); if (fe) { fe.focus(); try { if (fpos != null) fe.setSelectionRange(fpos, fpos); } catch (e) {} } }
         if (box) box.scrollTop = y;
+        if (window.KlilSticky && window.KlilSticky.refresh) window.KlilSticky.refresh();
     }
 
     // ---------- בחלון ההזמנה ----------
