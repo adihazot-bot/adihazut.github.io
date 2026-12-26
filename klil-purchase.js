@@ -1310,6 +1310,10 @@
         st.dlg.rows = r.rows || []; st.dlg.info = r;
         renderDlg();
     }
+    // העברת חוסרים כשיש מוטות בים: השרת היום מעביר את כל מה שלא התקבל, גם מה שבים. נפתח רק אחרי תיקון בשרת שמוריד את מה שבים
+    var CARRY_SEA_SERVER = false;
+    // סגירה ידנית כשיש מוטות בים: מוסתרת עד החלטה של יורם (מתג אחד להסרה)
+    var CLOSE_HIDE_SEA = false;
     var GAP_CLS = { 'תקין': 'b-ok', 'חוסר': 'b-no-strong', 'עודף': 'b-way', 'לא הוזמן': 'b-closed' };
     function closeBtn() { return '<div class="u-bar" style="margin-top:10px"><button class="u-btn" onclick="KlilPurchase.close()">סגור</button></div>'; }
     function gapsHtml() {
@@ -1318,20 +1322,35 @@
         var h = '<h3>📋 דוח פערים: ' + esc(d.no) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(po.supplier_name || '') + ' · ' + badge(status) + '</div>';
         if (d.loading) return h + '<div class="muted">טוען…</div>';
         if (d.err) return h + '<div class="warn">' + esc(d.err) + '</div>' + closeBtn();
-        var shortN = 0, overN = 0;
-        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>אורך</th><th>צבע</th><th>הוזמן</th><th>התקבל</th><th>הפרש</th><th>ק״ג הוזמן</th><th>ק״ג התקבל</th><th>מצב</th></tr></thead><tbody>';
-        if (!d.rows.length) h += '<tr><td colspan="9" class="empty">אין שורות</td></tr>';
+        var shortN = 0, overN = 0, seaN = 0, cs = OPEN.indexOf(po.status) >= 0 ? seaConts(po) : [];
+        // 26.12 (יורם: "כל זמן שהוא לא בים, הכפתור צריך להיות קיים. אם זה בים, הוא לא רלוונטי"): מוטות שבים מוצגים "בים" עם החלק והתאריך,
+        // וחוסר הוא רק מה שלא התקבל ולא בים
+        var seaOf = function (g) {
+            var out = [];
+            (po.items || []).forEach(function (it, i) {
+                if (String(it.itemId) !== String(g.item_id) || num(it.length || 6) !== num(g.length_m || 6) || String(it.color || '') !== String(g.color || '')) return;
+                cs.forEach(function (c) { var q = num(c.lines[i]); if (q > 0) { var e = out.filter(function (x) { return x.c === c; })[0]; if (e) e.q += q; else out.push({ c: c, q: q }); } });
+            });
+            return out;
+        };
+        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>אורך</th><th>צבע</th><th>הוזמן</th><th>התקבל</th>' + (cs.length ? '<th>בים</th>' : '') + '<th>הפרש</th><th>ק״ג הוזמן</th><th>ק״ג התקבל</th><th>מצב</th></tr></thead><tbody>';
+        if (!d.rows.length) h += '<tr><td colspan="10" class="empty">אין שורות</td></tr>';
         d.rows.forEach(function (g) {
-            if (g.gap === 'חוסר') shortN++;
+            var sea = g.gap === 'חוסר' ? seaOf(g) : [], seaQ = sea.reduce(function (t, x) { return t + x.q; }, 0), realShort = Math.max(0, -num(g.diff_qty) - seaQ);
+            g.real_short = g.gap === 'חוסר' ? realShort : 0; g.sea_qty = seaQ;
+            if (g.gap === 'חוסר' && realShort > 0) shortN++;
+            if (seaQ > 0) seaN++;
             if (g.gap === 'עודף' || g.gap === 'לא הוזמן') overN++;
             var df = num(g.diff_qty);
             h += '<tr><td><b>' + esc(g.descr || g.item_id || '') + '</b><div class="muted">' + esc(g.item_id || '') + '</div></td><td>' + fmt(g.length_m, 1) + ' מ׳</td><td>' + esc(g.color || 'גולמי') + '</td>' +
                 '<td>' + fmt(g.ordered_qty, 0) + '</td><td>' + fmt(g.received_qty, 0) + '</td>' +
+                (cs.length ? '<td>' + (sea.length ? sea.map(function (x) { return '🚢 <b>' + fmt(x.q, 0) + '</b> ' + esc(partOf(po, x.c.container) || 'בים') + (x.c.eta ? '<div class="muted">מגיע ' + esc(dShort(x.c.eta)) + '</div>' : ''); }).join('<br>') : '—') + '</td>' : '') +
                 '<td class="' + (df < 0 ? 'neg' : df > 0 ? 'resv' : '') + '">' + (df > 0 ? '+' : '') + fmt(df, 0) + '</td>' +
-                '<td>' + fmt(g.ordered_weight, 1) + '</td><td>' + fmt(g.received_weight, 1) + '</td><td><span class="badge ' + (GAP_CLS[g.gap] || '') + '">' + esc(g.gap) + '</span></td></tr>';
+                '<td>' + fmt(g.ordered_weight, 1) + '</td><td>' + fmt(g.received_weight, 1) + '</td><td>' +
+                (g.gap === 'חוסר' && seaQ > 0 ? (realShort > 0 ? '<span class="badge b-no-strong">חוסר ' + fmt(realShort, 0) + '</span> ' : '') + '<span class="badge b-way">בים ' + fmt(seaQ, 0) + '</span>' : '<span class="badge ' + (GAP_CLS[g.gap] || '') + '">' + esc(g.gap) + '</span>') + '</td></tr>';
         });
         h += '</tbody></table></div>';
-        h += '<div class="muted" style="margin-top:6px">' + (shortN ? shortN + ' שורות בחוסר' : 'אין חוסרים') + (overN ? ' · ' + overN + ' שורות בעודף או שלא הוזמנו' : '') +
+        h += '<div class="muted" style="margin-top:6px">' + (shortN ? shortN + ' שורות בחוסר' : 'אין חוסרים') + (seaN ? ' · ' + seaN + ' שורות בים, עוד לא הגיעו' : '') + (overN ? ' · ' + overN + ' שורות בעודף או שלא הוזמנו' : '') +
             (info.cost_per_kg_ils != null ? ' · עלות לק״ג ₪' + fmt(info.cost_per_kg_ils, 2) + (info.cost_final ? ' (סופית)' : ' (זמנית)') : '') + '</div>';
         if (status === 'נסגר ידנית') {
             h += '<div class="card" style="background:#fef3c7;margin-top:10px"><b>נסגרה ידנית</b>' + (info.closed_by ? ' ע״י ' + esc(info.closed_by) : '') +
@@ -1339,13 +1358,17 @@
                 (po.carried_to_po ? '<div>החוסרים עברו להזמנה <b>' + esc(po.carried_to_po) + '</b></div>' : '') + '</div>';
             return h + closeBtn();
         }
+        // סגירה ידנית כשיש מוטות בים: ההזמנה נסגרת והחלק שבים לא יוכל להיקלט ממנה. מוסתר בינתיים (CLOSE_HIDE_SEA), עד שיורם יחליט
+        if (status === 'התקבל חלקית' && seaN && CLOSE_HIDE_SEA && !(shortN && CARRY_SEA_SERVER)) {
+            return h + '<div class="card" style="background:#eff6ff;margin-top:10px">יש בהזמנה מוטות בים. סגירה והעברת חוסרים אחרי שהם נקלטים.</div>' + closeBtn();
+        }
         if (status === 'התקבל חלקית') {
             h += '<div class="warn" style="margin-top:10px">סגירה ידנית: ההזמנה נסגרת עם מה שהגיע, ואי אפשר לקלוט ממנה יותר. כל העלויות הנלוות (הובלה ימית, מכס, הובלה יבשתית ופריקה) נטענות על מה שהגיע, והעלות לק״ג הופכת לסופית.</div>' +
                 field('למה סוגרים (חובה)', '<textarea id="klilPurCloseNote" rows="2" style="width:100%;box-sizing:border-box" placeholder="למשל: הספק לא ישלים את החוסר" onchange="KlilPurchase.closeNote(this.value)">' + esc(d.note || '') + '</textarea>');
             var b = st.busy ? ' disabled' : '';
-            return h + '<div class="u-bar" style="margin-top:10px"><button class="u-btn org" onclick="KlilPurchase.doClose()"' + b + '>🔒 סגירה ידנית</button>' +
-                (shortN ? '<button class="u-btn go" onclick="KlilPurchase.doCarry()"' + b + ' title="סוגר את ההזמנה ופותח הזמנת רכש חדשה לאותו ספק רק עם השורות החסרות">➡️ העבר חוסרים להזמנה חדשה</button>' : '') +
-                '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>ביטול</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div>';
+            return h + '<div class="u-bar" style="margin-top:10px">' + (seaN && CLOSE_HIDE_SEA ? '' : '<button class="u-btn org" onclick="KlilPurchase.doClose()"' + b + '>🔒 סגירה ידנית</button>') +
+                (shortN && (!seaN || CARRY_SEA_SERVER) ? '<button class="u-btn go" onclick="KlilPurchase.doCarry()"' + b + ' title="סוגר את ההזמנה ופותח הזמנת רכש חדשה לאותו ספק רק עם השורות החסרות">➡️ העבר חוסרים להזמנה חדשה</button>' : '') +
+                '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>ביטול</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div>' + (shortN && seaN && !CARRY_SEA_SERVER ? '<div class="muted" style="margin-top:6px">העברת חוסרים להזמנה חדשה תופיע אחרי שהחלק שבים ייקלט, כדי שמוטות שבים לא יוזמנו פעמיים.</div>' : '');
         }
         return h + closeBtn();
     }
@@ -1366,7 +1389,7 @@
 
     async function doCarry() {
         var d = st.dlg; if (!d || d.kind !== 'gaps' || st.busy) return;
-        var n = d.rows.filter(function (g) { return g.gap === 'חוסר'; }).length;
+        var n = d.rows.filter(function (g) { return g.gap === 'חוסר' && (g.real_short == null || g.real_short > 0); }).length;
         if (!window.confirm('לסגור את ' + d.no + ' ולפתוח הזמנת רכש חדשה לאותו ספק עם ' + n + ' השורות החסרות? ההזמנה החדשה תיפתח כטיוטה.')) return;
         st.busy = true; renderDlg();
         var r = await rpc('klil_po_carry', { p_token: token(), p_po: d.no });
