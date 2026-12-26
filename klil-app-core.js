@@ -8830,15 +8830,16 @@ function buildCustomerModalOrderCardHtml(o) {
                 <img src="${qrSvgUri}" style="width:68px; height:68px; display:block;">
                 <span style="font-size:0.7rem; font-weight:bold; color:#002060;">📱 QR הזמנה</span>
             </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <div class="klil-ord-btns" style="display:flex; flex-direction:column; gap:6px; align-items:stretch; width:230px;">
+                <!-- 26.12 (יורם): כפתורי ההזמנה אחד מעל השני, כולם כחולים ובאותו רוחב -->
                 ${!locked
-                    ? `<button type="button" class="btn-mgr-edit" style="background:#d35400; padding:8px 12px;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">✏️ צפה וערוך הזמנה (מסך רחב)</button>
-                       <button type="button" class="btn-mgr-edit" style="background:#0284c7; padding:8px 12px;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', false)">🛒 טען לסל להוספה</button>`
-                    : `<button type="button" class="btn-mgr-edit" style="background:#0f766e; padding:8px 12px;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">👁️ צפה בהזמנה</button>
-                       <span style="font-size:0.82rem; color:#6d28d9; font-weight:bold; padding:7px 10px; background:#f3e8ff; border:1px solid #c4b5fd; border-radius:8px;">🔒 בטיפול הספק - לא ניתן לשנות</span>`
+                    ? `<button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">✏️ צפה וערוך הזמנה (מסך רחב)</button>
+                       <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', false)">🛒 טען לסל להוספה</button>`
+                    : `<button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">👁️ צפה בהזמנה</button>
+                       <span style="font-size:0.82rem; color:#6d28d9; font-weight:bold; padding:7px 10px; background:#f3e8ff; border:1px solid #c4b5fd; border-radius:8px; text-align:center;">🔒 בטיפול הספק - לא ניתן לשנות</span>`
                 }
-                <button type="button" class="btn-mgr-edit" style="background:#002060; padding:8px 12px;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
-                <button type="button" class="btn-mgr-edit" style="background:#217346; padding:8px 12px;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 הצג / הדפס טופס הזמנה</button>
+                <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
+                <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 הצג / הדפס טופס הזמנה</button>
             </div>
         </div>
     `;
