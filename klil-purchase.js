@@ -1312,6 +1312,8 @@
     }
     // העברת חוסרים כשיש מוטות בים: השרת היום מעביר את כל מה שלא התקבל, גם מה שבים. נפתח רק אחרי תיקון בשרת שמוריד את מה שבים
     var CARRY_SEA_SERVER = false;
+    // 26.12 הצעה: עמודת "הפרש" מראה רק חוסר אמיתי (הוזמן פחות התקבל פחות בים). מתג נפרד
+    var GAP_DIFF_REAL = true;
     // סגירה ידנית כשיש מוטות בים: מוסתרת עד החלטה של יורם (מתג אחד להסרה)
     var CLOSE_HIDE_SEA = false;
     var GAP_CLS = { 'תקין': 'b-ok', 'חוסר': 'b-no-strong', 'עודף': 'b-way', 'לא הוזמן': 'b-closed' };
@@ -1342,12 +1344,13 @@
             if (seaQ > 0) seaN++;
             if (g.gap === 'עודף' || g.gap === 'לא הוזמן') overN++;
             var df = num(g.diff_qty);
+            if (GAP_DIFF_REAL && g.gap === 'חוסר' && seaQ > 0) df = -realShort; // 26.12: הפרש רק על מה שחסר באמת, בלי מה שבים
             h += '<tr><td><b>' + esc(g.descr || g.item_id || '') + '</b><div class="muted">' + esc(g.item_id || '') + '</div></td><td>' + fmt(g.length_m, 1) + ' מ׳</td><td>' + esc(g.color || 'גולמי') + '</td>' +
                 '<td>' + fmt(g.ordered_qty, 0) + '</td><td>' + fmt(g.received_qty, 0) + '</td>' +
                 (cs.length ? '<td>' + (sea.length ? sea.map(function (x) { return '🚢 <b>' + fmt(x.q, 0) + '</b> ' + esc(partOf(po, x.c.container) || 'בים') + (x.c.eta ? '<div class="muted">מגיע ' + esc(dShort(x.c.eta)) + '</div>' : ''); }).join('<br>') : '—') + '</td>' : '') +
                 '<td class="' + (df < 0 ? 'neg' : df > 0 ? 'resv' : '') + '">' + (df > 0 ? '+' : '') + fmt(df, 0) + '</td>' +
                 '<td>' + fmt(g.ordered_weight, 1) + '</td><td>' + fmt(g.received_weight, 1) + '</td><td>' +
-                (g.gap === 'חוסר' && seaQ > 0 ? (realShort > 0 ? '<span class="badge b-no-strong">חוסר ' + fmt(realShort, 0) + '</span> ' : '') + '<span class="badge b-way">בים ' + fmt(seaQ, 0) + '</span>' : '<span class="badge ' + (GAP_CLS[g.gap] || '') + '">' + esc(g.gap) + '</span>') + '</td></tr>';
+                (g.gap === 'חוסר' && seaQ > 0 ? (realShort > 0 ? '<span class="badge b-no-strong">חסר ' + fmt(realShort, 0) + '</span>' : '<span class="badge b-way">בים</span>') : '<span class="badge ' + (GAP_CLS[g.gap] || '') + '">' + esc(g.gap) + '</span>') + '</td></tr>';
         });
         h += '</tbody></table></div>';
         h += '<div class="muted" style="margin-top:6px">' + (shortN ? shortN + ' שורות בחוסר' : 'אין חוסרים') + (seaN ? ' · ' + seaN + ' שורות בים, עוד לא הגיעו' : '') + (overN ? ' · ' + overN + ' שורות בעודף או שלא הוזמנו' : '') +
