@@ -2332,6 +2332,8 @@
     // 21.12 (יורם): "מצב פרופיל" בלחיצה אחת מכרטיס הפרופיל: מלאי עכשיו, שמירות, ומה בדרך, לפי הזמנה ולפי קונטיינר
     var psId = null;
     async function profileStatus(id) {
+        // 26.12: "חזור" של הדפדפן סוגר את החלון הזה ולא את כל מרכז הניהול
+        if (psId == null) { try { window.history.pushState({ klilView: 'profstat', ts: Date.now() }, ''); } catch (e) {} }
         psId = String(id); renderPs();
         var w = [];
         if (!st.loaded) w.push(refresh());
@@ -2405,6 +2407,19 @@
         }, 500);
     })();
     // קיצור מכרטיס הפרופיל: כפתור "בדרך" ליד הכותרת בעריכת פרופיל
+    // 26.12 (יורם "יצא לי החוצה"): "חזור" בדפדפן או בטלפון כשחלון רכש או "מצב פרופיל" פתוח סוגר רק אותו.
+    // המאזין נרשם בשלב הלכידה, כדי לרוץ לפני המאזין הכללי שסוגר את כל מרכז הניהול
+    window.addEventListener('popstate', function (e) {
+        if (psId != null) { psId = null; renderPs(); e.stopImmediatePropagation(); return; }
+        if (st.dlg && document.getElementById('klilPurDlg')) {
+            e.stopImmediatePropagation();
+            // חלון שאפשר להקליד בו (הזמנה, קליטה, PI) שואל קודם, כדי שלא יאבד מה שהוקלד
+            if (['po', 'recv', 'pi', 'send', 'supplier', 'gaps'].indexOf(st.dlg.kind) >= 0 && !window.confirm('לסגור את החלון? מה שלא נשמר לא יישמר.')) {
+                try { window.history.pushState({ klilView: 'purdlg', ts: Date.now() }, ''); } catch (x) {} return;
+            }
+            st.dlg = null; renderDlg();
+        }
+    }, true);
     (function hookProfileCard() {
         var tries = 0, t = setInterval(function () {
             var orig = window.editProfileById;
