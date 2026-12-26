@@ -1353,6 +1353,16 @@
                 (g.gap === 'חוסר' && seaQ > 0 ? (realShort > 0 ? '<span class="badge b-no-strong">חסר ' + fmt(realShort, 0) + '</span>' : '<span class="badge b-way">בים</span>') : '<span class="badge ' + (GAP_CLS[g.gap] || '') + '">' + esc(g.gap) + '</span>') + '</td></tr>';
         });
         h += '</tbody></table></div>';
+        // 26.12 (יורם: "סך הכל בים והמשקל שלהם"): שורת סיכום רק כשיש משהו בים. המשקל כמו בקליטה: משקל הספק כשהכללים אומרים, אחרת המשקל המחושב
+        if (seaN) {
+            var sb = 0, sk = 0, noW = [];
+            cs.forEach(function (c) { Object.keys(c.lines).forEach(function (i) {
+                var it = (po.items || [])[i] || {}, q = num(c.lines[i]), tx = { itemId: it.itemId, cat: it.cat, qty: q, length: it.length };
+                var kg = isAlug(po.supplier_id) && supKgM(po.supplier_id, tx) > 0 ? supLineKg(po.supplier_id, tx) : lineKg(tx);
+                sb += q; if (num(kg) > 0) sk += num(kg); else if (noW.indexOf(it.cat || it.itemId) < 0) noW.push(it.cat || it.itemId);
+            }); });
+            h += '<div style="margin-top:6px"><b>סה״כ בים: ' + fmt(sb, 0) + ' מוטות · ' + (noW.length ? 'משקל לא ידוע (' + esc(noW.join(', ')) + ' בלי משקל)' : fmt(sk, 2) + ' ק״ג') + '</b></div>';
+        }
         h += '<div class="muted" style="margin-top:6px">' + (shortN ? shortN + ' שורות בחוסר' : 'אין חוסרים') + (seaN ? ' · ' + seaN + ' שורות בים, עוד לא הגיעו' : '') + (overN ? ' · ' + overN + ' שורות בעודף או שלא הוזמנו' : '') +
             (info.cost_per_kg_ils != null ? ' · עלות לק״ג ₪' + fmt(info.cost_per_kg_ils, 2) + (info.cost_final ? ' (סופית)' : ' (זמנית)') : '') + '</div>';
         if (status === 'נסגר ידנית') {
