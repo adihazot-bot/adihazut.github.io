@@ -2360,7 +2360,8 @@
         var av = st.avail.filter(function (a) { return String(a.profile_id) === id; }).sort(function (a, b) { return num(a.length_m) - num(b.length_m) || String(a.state).localeCompare(String(b.state)); });
         var tot = { on: 0, res: 0, free: 0, painter: 0 };
         av.forEach(function (a) { if (a.state === 'painter') tot.painter += num(a.on_hand); else { tot.on += num(a.on_hand); tot.res += num(a.reserved); tot.free += num(a.available); } });
-        var inc = incomingRows().filter(function (r) { return String(r.it.itemId) === id; })
+        // 26.12 (יורם: "כן, להכין"): הזמנת רכש בטיוטה עוד לא נשלחה לספק, אז היא לא נספרת כ"בדרך" או "אצל הספק"
+        var inc = incomingRows().filter(function (r) { return String(r.it.itemId) === id && r.po.status !== 'טיוטה'; })
             .sort(function (a, b) { return String(a.po.expected_date || '9').localeCompare(String(b.po.expected_date || '9')); });
         var tIn = 0, tSea = 0; inc.forEach(function (r) { tIn += r.left; r.sea.forEach(function (x) { tSea += x.qty; }); });
         h += '<div class="sum"><span>במחסן: <b>' + fmt(tot.on, 0) + '</b></span><span>שמור: <b>' + fmt(tot.res, 0) + '</b></span><span>פנוי: <b>' + fmt(tot.free, 0) + '</b></span>' +
