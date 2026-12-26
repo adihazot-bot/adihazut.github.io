@@ -1345,7 +1345,7 @@
             if (g.gap === 'עודף' || g.gap === 'לא הוזמן') overN++;
             var df = num(g.diff_qty);
             if (GAP_DIFF_REAL && g.gap === 'חוסר' && seaQ > 0) df = realShort > 0 ? -realShort : 0; // 26.12: הפרש רק על מה שחסר באמת, בלי מה שבים
-            h += '<tr><td><b>' + esc(g.descr || g.item_id || '') + '</b><div class="muted">' + esc(g.item_id || '') + '</div></td><td>' + fmt(g.length_m, 1) + ' מ׳</td><td>' + esc(g.color || 'גולמי') + '</td>' +
+            h += '<tr><td><b>' + esc(g.descr || (catById(g.item_id) || {}).cat || '') + '</b></td><td>' + fmt(g.length_m, 1) + ' מ׳</td><td>' + esc(g.color || 'גולמי') + '</td>' +
                 '<td>' + fmt(g.ordered_qty, 0) + '</td><td>' + fmt(g.received_qty, 0) + '</td>' +
                 (cs.length ? '<td>' + (sea.length ? sea.map(function (x) { return '🚢 <b>' + fmt(x.q, 0) + '</b> ' + esc(partOf(po, x.c.container) || 'בים') + (x.c.eta ? '<div class="muted">מגיע ' + esc(dShort(x.c.eta)) + '</div>' : ''); }).join('<br>') : '—') + '</td>' : '') +
                 '<td class="' + (df < 0 ? 'neg' : df > 0 ? 'resv' : '') + '">' + (df > 0 ? '+' : '') + fmt(df, 0) + '</td>' +
