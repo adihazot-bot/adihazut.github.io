@@ -3,6 +3,8 @@
 // ורק מהמסך הראשון יוצאים ממרכז הניהול, כמו היום. צד הלקוח לא משתנה: כל זה פועל רק כשמרכז הניהול פתוח.
 (function () {
     'use strict';
+    var MAIN_TAB = 'customers', ENTRY_TO_MAIN = true;
+    var basePushed = true, autoOpening = false;
     var stack = [], restoring = false, formSnap = null, scrolls = {};
     function body() { return document.querySelector('#profileManagerOverlay > .mgr-modal > .mgr-modal-body'); }
     function signedIn() { try { return typeof isAdminAuthenticated === 'undefined' || !!isAdminAuthenticated; } catch (e) { return true; } }
@@ -27,7 +29,7 @@
             var r = cur.apply(this, arguments);
             try {
                 if (!restoring && ov()) {
-                    if (!wasOpen) { stack = [tab]; push(tab); }
+                    if (!wasOpen) { stack = [tab]; basePushed = !autoOpening; if (basePushed) push(tab); }
                     else if (stack[stack.length - 1] !== tab) {
                         // חזרה למסך שהיה רגע לפני (למשל "ביטול וחזרה" מכרטיס הפרופיל) נחשבת צעד אחורה, לא צעד חדש
                         if (stack.length > 1 && stack[stack.length - 2] === tab) { stack.pop(); window.__klilIgnorePops++; try { window.history.back(); } catch (e) { window.__klilIgnorePops--; } }
@@ -46,7 +48,12 @@
         var cur = window.openProfileManager;
         if (typeof cur !== 'function' || cur.__klilBack) return;
         // כל פתיחה של מרכז הניהול מתחילה רשימת צעדים חדשה (גם אם הקודמת נסגרה בלי הכפתור, למשל ביציאה מהחשבון)
-        var w = function () { if (!ov()) { stack = []; scrolls = {}; formSnap = null; } return cur.apply(this, arguments); };
+        var w = function (tab) {
+            if (!ov()) { stack = []; scrolls = {}; formSnap = null; }
+            // 26.12 (יורם): הכניסה למרכז הניהול נוחתת על המסך הראשי, "לקוחות". רענון הדף עדיין חוזר למסך האחרון (klil-admin-nav.js)
+            if (ENTRY_TO_MAIN && tab === 'orders') return cur.call(this, MAIN_TAB);
+            return cur.apply(this, arguments);
+        };
         Object.keys(cur).forEach(function (k) { try { w[k] = cur[k]; } catch (e) {} });
         w.__klilBack = true;
         window.openProfileManager = w;
@@ -55,7 +62,7 @@
         var cur = window.closeProfileManager;
         if (typeof cur !== 'function' || cur.__klilBack) return;
         var w = function () {
-            var n = stack.length; stack = []; formSnap = null;
+            var n = stack.length - (basePushed ? 0 : 1); stack = []; formSnap = null;
             var r = cur.apply(this, arguments);
             // סגירה בכפתור: מורידים מההיסטוריה את הצעדים של מרכז הניהול, כדי שלא יהיו לחיצות "חזור" מתות אחר כך
             if (n > 0) { window.__klilIgnorePops++; try { window.history.go(-n); } catch (e) { window.__klilIgnorePops--; } }
@@ -82,6 +89,11 @@
             if (scrolls[to] != null) { var y = scrolls[to]; setTimeout(function () { var b = body(); if (b) b.scrollTop = y; }, 0); }
             return;
         }
+        // מנהל מחובר שנכנס ישר למסך הראשי: "חזור" מהמסך הראשי יוצא מהאתר כמו בכל אתר, ולא מפיל למסך הפתיחה
+        if (!basePushed && skipWelcome()) {
+            if (formDirty() && !window.confirm('יש שינויים בכרטיס הפרופיל שלא נשמרו. לצאת בלי לשמור?')) { e.stopImmediatePropagation(); push('form'); return; }
+            e.stopImmediatePropagation(); try { window.history.back(); } catch (x) {} return;
+        }
         // המסך הראשון: יוצאים ממרכז הניהול כמו היום (המאזין הכללי סוגר אותו)
         if (formDirty() && !window.confirm('יש שינויים בכרטיס הפרופיל שלא נשמרו. לצאת בלי לשמור?')) { e.stopImmediatePropagation(); push('form'); return; }
         stack = []; formSnap = null;
@@ -92,5 +104,80 @@
         // עוטפים אחרים יכולים להתווסף אחרי הטעינה, אז בודקים שוב כמה שניות
         if (++tries > 40) clearInterval(t);
     }, 250);
-    window.KlilAdminBack = { _stack: function () { return stack.slice(); } };
+    // 26.12 (יורם: "למה שלא יהיה חזור לאחור?" / "לא רוצה את הכפתור חזור למסך הראשי, אלא במקום"):
+    // הכפתור למטה "חזור אחורה" עושה מה ש"חזור" של הדפדפן עושה. כשאין לאן לחזור הוא מביא למסך הראשי של הניהול,
+    // ובמסך הראשי עצמו הוא לא מוצג. המסך הראשי, לפי יורם: מרכז הניהול כש"לקוחות" מסומן.
+    var HEADER_TO_MAIN = true; // הכפתור "🔙 מסך ראשי" בכותרת מביא למסך הראשי של הניהול, ולא יוצא ממרכז הניהול
+    function curTab() { return stack[stack.length - 1] || ''; }
+    function winOpen() { return !!(document.getElementById('klilPurDlg') || document.getElementById('klilProfStat')); }
+    function goBack() {
+        if (winOpen() || stack.length > 1) { try { window.history.back(); } catch (e) {} return; }
+        if (curTab() !== MAIN_TAB) {
+            if (formDirty() && !window.confirm('יש שינויים בכרטיס הפרופיל שלא נשמרו. לצאת בלי לשמור?')) return;
+            goMain();
+        }
+    }
+    function goMain() {
+        // המסך הראשי מחליף את המסך הנוכחי ברשימת הצעדים, בלי להוסיף צעד
+        if (winOpen()) { try { window.history.back(); } catch (e) {} setTimeout(goMain, 150); return; }
+        var n = stack.length - 1;
+        restoring = true;
+        try { window.switchMgrTab(MAIN_TAB); } finally { restoring = false; }
+        stack = [MAIN_TAB]; afterSwitch(MAIN_TAB); paintBtn();
+        if (n > 0) { window.__klilIgnorePops += 1; try { window.history.go(-n); } catch (e) { window.__klilIgnorePops--; } }
+    }
+    function footerBtn() {
+        var f = document.querySelector('#profileManagerOverlay .mgr-modal-footer'); if (!f) return null;
+        return f.querySelector('#klilAdminBackBtn') || f.querySelector('button[onclick="closeProfileManager()"]');
+    }
+    function paintBtn() {
+        var b = footerBtn(); if (!b) return;
+        if (b.id !== 'klilAdminBackBtn') {
+            b.id = 'klilAdminBackBtn'; b.removeAttribute('onclick');
+            b.onclick = function (e) { e.preventDefault(); goBack(); };
+            b.innerHTML = '🔙 חזור אחורה'; b.title = 'מסך אחד אחורה, כמו "חזור" של הדפדפן';
+        }
+        b.style.display = (!winOpen() && stack.length <= 1 && curTab() === MAIN_TAB) ? 'none' : '';
+    }
+    function fixHeader() {
+        if (!HEADER_TO_MAIN) return;
+        var o = document.getElementById('profileManagerOverlay'); if (!o) return;
+        Array.prototype.forEach.call(o.querySelectorAll('button[onclick="closeProfileManager()"]'), function (b) {
+            if (b.id === 'klilAdminBackBtn' || !/מסך ראשי/.test(b.textContent) || /חזור למסך הראשי/.test(b.textContent)) return;
+            b.removeAttribute('onclick'); b.onclick = function (e) { e.preventDefault(); goMain(); };
+        });
+    }
+    // 26.12 (יורם: "למה אני צריך את החלון הזה?"): מנהל מחובר לא רואה את מסך הפתיחה. אחרי כניסה, ואחרי רענון כשהוא מחובר,
+    // הוא מגיע ישר למסך הראשי של הניהול. מי שלא מחובר, ולקוחות, רואים את מסך הפתיחה כמו היום.
+    var SKIP_WELCOME = true;
+    function realAdmin() { return document.body.classList.contains('admin-mode'); }
+    function skipWelcome() { return SKIP_WELCOME && realAdmin(); }
+    function shown(id) { var el = document.getElementById(id); return !!(el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'); }
+    var loadedAt = Date.now();
+    function autoOpen() {
+        if (!skipWelcome() || ov() || autoOpening) return;
+        if (!shown('welcome-screen') || shown('main-app')) return;
+        if (Date.now() - loadedAt < 1500) return; // נותנים לאתר לטעון את המנהל המחובר
+        if (typeof window.openProfileManager !== 'function') return;
+        autoOpening = true;
+        try { window.openProfileManager('orders'); } catch (e) {} finally { autoOpening = false; }
+    }
+    function addHeaderButtons() {
+        if (!SKIP_WELCOME) return;
+        var h = document.querySelector('#profileManagerOverlay .mgr-modal-header'); if (!h || document.getElementById('klilAdminLogoutBtn')) return;
+        var st = 'background:rgba(255,255,255,0.10);color:#fff;border:1px solid rgba(255,255,255,0.35);padding:6px 12px;border-radius:8px;font-weight:bold;cursor:pointer;white-space:nowrap';
+        var cat = document.createElement('button'); cat.type = 'button'; cat.id = 'klilAdminCatalogBtn'; cat.style.cssText = st;
+        cat.textContent = '📘 הפקת קטלוג פרופילים (PDF)';
+        cat.onclick = function () { if (typeof window.openCatalogModal === 'function') window.openCatalogModal(); };
+        var out = document.createElement('button'); out.type = 'button'; out.id = 'klilAdminLogoutBtn'; out.style.cssText = st.replace('rgba(255,255,255,0.10)', '#c0392b');
+        out.textContent = '🚪 התנתק / החלף משתמש';
+        out.onclick = function () {
+            stack = []; formSnap = null;
+            try { if (typeof window.closeProfileManager === 'function') window.closeProfileManager(); } catch (e) {}
+            try { if (typeof window.handleCustomerLogout === 'function') window.handleCustomerLogout(); } catch (e) {}
+        };
+        var row = h.querySelector('div[style*="flex-wrap"]') || h; row.appendChild(cat); row.appendChild(out);
+    }
+    setInterval(function () { if (ov()) { paintBtn(); fixHeader(); addHeaderButtons(); } else autoOpen(); }, 400);
+    window.KlilAdminBack = { back: goBack, main: goMain, _stack: function () { return stack.slice(); } };
 })();

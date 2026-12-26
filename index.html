@@ -3515,7 +3515,7 @@ if(t){document.documentElement.classList.add('kcp-boot');setTimeout(function(){d
     
 
     <button class="btn-start" style="display: none;" onclick="startOrder()">עבור להזמנה</button>
-    <div id="klilBuildVersionBadge" style="margin-top:8px; font-size:0.75rem; color:#64748b; font-weight:bold;">גרסת מערכת: …</div>
+    <div id="klilBuildVersionBadge" data-build="" style="margin-top:8px; font-size:0.75rem; color:#64748b; font-weight:bold;">גרסת מערכת: …</div>
     <script>
     // גרסת מערכת: התאריך והשעה של העדכון האחרון שעלה ל-GitHub, מתעדכן לבד בכל העלאה
     (function () {
@@ -3527,6 +3527,9 @@ if(t){document.documentElement.classList.add('kcp-boot');setTimeout(function(){d
             var g = {}; f.forEach(function (x) { g[x.type] = x.value; });
             el.textContent = 'גרסת מערכת: ' + g.day + '.' + g.month + '.' + g.year + ' (' + g.hour + ':' + g.minute + ')';
         }
+        // 26.12: כל העלאה כותבת כאן את השעה שלה, אז התווית לא תלויה בתשובה של GitHub
+        var stamp = el.getAttribute('data-build');
+        if (stamp) { el.textContent = 'גרסת מערכת: ' + stamp; return; }
         // גיבוי: תאריך הקובץ כפי שהשרת מדווח
         try { var lm = new Date(document.lastModified); if (Date.now() - lm.getTime() > 60000) show(lm); } catch (e) {}
         // מקור מדויק: מועד הקומיט האחרון

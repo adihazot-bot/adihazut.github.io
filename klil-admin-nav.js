@@ -404,6 +404,8 @@
     function restoreLast() {
         var key = null;
         try { key = window.sessionStorage.getItem(LAST_KEY); } catch (e) {}
+        // 26.12 (יורם): רענון כשמחובר מביא למסך הראשי, "לקוחות", ולא למסך האחרון
+        key = 'customers';
         var f = key && findItem(key);
         if (!f || f.item.action) { st.restored = true; return; }
         var tries = 0;
