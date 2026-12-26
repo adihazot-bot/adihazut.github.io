@@ -11370,12 +11370,12 @@ async function deleteInactiveCustomerInAdmin(custId) {
     const c = customersList.find(x => String(x.id) === String(custId));
     if (!c || c.active !== false) return;
     if (!currentAdminCanDeleteCustomers()) { showToast('🔒 מחיקת לקוח שמורה למנהל ראשי בלבד.', 'error'); return; }
-    if (customerHasLocalHistory(c)) { showToast('ללקוח יש הזמנות או הצעות, אז הוא לא נמחק. הוא נשאר לא פעיל.', 'error'); return; }
+    if (customerHasLocalHistory(c)) { showToast('אי אפשר למחוק לקוח שיש לו הזמנות או הצעות מחיר. אפשר רק להשאיר אותו לא פעיל.', 'error'); return; }
     const D = window.KlilAuth && window.KlilAuth.deleteCustomerNow;
     if (typeof D !== 'function') { showToast('המחיקה לא זמינה כרגע, לא נמחק כלום.', 'error'); return; }
     const r = await D(c.username);
     if (!r || r.ok !== true) { showToast(r && r.reason === 'forbidden' ? '🔒 מחיקת לקוח שמורה למנהל ראשי בלבד.' : 'המחיקה לא בוצעה בשרת, לא נמחק כלום.', 'error'); return; }
-    if (!(Number(r.deleted) > 0)) { showToast('ללקוח יש היסטוריה בשרת (הזמנה, הצעה או צ\'אט), אז הוא לא נמחק. הוא נשאר לא פעיל.', 'error'); return; }
+    if (!(Number(r.deleted) > 0)) { showToast('אי אפשר למחוק לקוח שהיו לו הזמנות, הצעות מחיר או הודעות צ\'אט, גם אם הן נמחקו. אפשר רק להשאיר אותו לא פעיל.', 'error'); return; }
     customersList = customersList.filter(x => String(x.id) !== String(custId));
     recordAdminAuditLog('🗑️ מחיקת לקוח', c.businessName, `נמחק הלקוח "${c.businessName}" (לא פעיל, בלי היסטוריה).`);
     saveCustomersData();
