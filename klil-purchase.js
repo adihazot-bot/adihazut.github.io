@@ -1953,7 +1953,18 @@
     // 26.12 (יורם: "במקום אושר על ידי ספק, למה לא התקבל PI תקין?" ו"כן" ל"PI תקין"): הזמנה שאישרו לה PI מוצגת "PI תקין" (מי שמאשר זה אנחנו, לא הספק). מוצג בלבד; בשרת נשאר "אושר ע"י ספק".
     // בלי PI (ויקי, ספק מקומי) נשאר "אושר ע"י ספק"
     function poPiOk(po) { return !!po && po.status === 'אושר ע"י ספק' && !!po.pi_approved_at; }
-    function poShown(po) { return poLoaded(po) ? 'PI נקלט' : poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : poPiOk(po) ? 'PI תקין' : po.status; }
+    // 26.12 (יורם: "אולי נוסיף בדרך חלקי ובדרך מלא"): "בדרך" נשמר בשרת, ומוצג "בדרך חלקית" כל עוד יש בהזמנה שורה שחלק ממנה
+    // לא נקלט ולא סומן בים. נבדק שורה שורה, כך שעודף בשורה אחת לא מסתיר חוסר בשורה אחרת, וכמה קונטיינרים נסכמים
+    function poSeaPart(po) {
+        if (!po || po.status !== 'בדרך' || po.po_type !== 'abroad') return false;
+        var got = receivedPerLine(po);
+        return (po.items || []).some(function (it, i) {
+            var left = Math.max(0, num(it.qty) - num(got[i])); if (!(left > 0)) return false;
+            var s = 0; seaOpen(po, i, left).forEach(function (c) { s += c.qty; });
+            return s < left;
+        });
+    }
+    function poShown(po) { return poLoaded(po) ? 'PI נקלט' : poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : poPiOk(po) ? 'PI תקין' : poSeaPart(po) ? 'בדרך חלקית' : po.status; }
     // קליטת סחורה: לא בטיוטה, לא כש-PI נקלט ומחכה לאישור, ולא אצל ספק מחו"ל עם שלב PI לפני שה-PI אושר.
     // ספק מחו"ל בלי קורא PI (ויקי): הקליטה נשארת זמינה, אחרת אין דרך לקלוט את ההזמנות שלה
     // 25.12 (יורם: "מה שרלוונטי אנחנו שמים, מה שלא רלוונטי אנחנו מורידים"): ספק מחו"ל עם קריאת PI, אחרי אישור ה-PI ועד שה-PI החתום נרשם כנשלח.
@@ -1965,7 +1976,7 @@
         return true;
     }
     function badgeCls(s) {
-        return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'PI נקלט': 'b-part', 'PI תקין': 'b-sent', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
+        return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'PI נקלט': 'b-part', 'PI תקין': 'b-sent', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך חלקית': 'b-way', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
     }
     // 25.12 (יורם: "הזמנה נשלחה, כן"): שם התצוגה של "נשלח לספק". בשרת הסטטוס נשאר כמו שהוא, כך שהנעילות, הקליטה והבדיקות לא משתנות
     var ST_NAME = { 'נשלח לספק': 'הזמנה נשלחה' };
@@ -2023,7 +2034,7 @@
         wrapped.__klilPurchase = true;
         window.switchMgrTab = wrapped;
     }
-    var STATUS_ORDER = ['טיוטה', 'נשלח לספק', 'נשלח לתיקון', 'PI נקלט', 'PI תקין', 'אושר ע"י ספק', 'אושר לעבודה', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
+    var STATUS_ORDER = ['טיוטה', 'נשלח לספק', 'נשלח לתיקון', 'PI נקלט', 'PI תקין', 'אושר ע"י ספק', 'אושר לעבודה', 'בדרך חלקית', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
     function poSorter() {
         var k = st.poSort.k, dir = st.poSort.dir;
         var no = function (x) { return parseInt(String(x.po_number || '').replace(/\D/g, ''), 10) || 0; };
@@ -2065,7 +2076,7 @@
             var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0, nx = nextStep(po);
             var statusCell = (STATUS_BOX && open && !received && !poWork(po))
                 ? '<select class="st-sel ' + badgeCls(poShown(po)) + '" onchange="KlilPurchase.setStatus(\'' + jsq(po.po_number) + '\', this.value)">' +
-                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && !poReturn(po) ? stName(s) : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s === 'אושר ע"י ספק' && poPiOk(po) ? 'PI תקין' : s) + '</option>'; }).join('') + '</select>'
+                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && !poReturn(po) ? stName(s) : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s === 'אושר ע"י ספק' && poPiOk(po) ? 'PI תקין' : s === 'בדרך' && poSeaPart(po) ? 'בדרך חלקית' : s) + '</option>'; }).join('') + '</select>'
                 : badge(poShown(po));
             var perKg = po.cost_per_kg_ils != null ? '₪' + fmt(po.cost_per_kg_ils, 2) : '—';
             if (po.cost_per_kg_ils != null) perKg += po.cost_final ? '<div class="muted">סופי</div>' : '<div class="muted">זמני</div>';
@@ -2197,7 +2208,7 @@
             len: function (r) { return [fmt(num(r.it.length) || 6, 2) + ' מ׳']; },
             color: function (r) { return [r.it.color || 'גולמי']; },
             po: function (r) { return [r.po.po_number]; },
-            status: function (r) { return [r.po.status]; },
+            status: function (r) { return [stName(poShown(r.po))]; },
             sup: function (r) { return [r.po.supplier_name || '']; },
             eta: function (r) { return [dShort(r.po.expected_date) || '—']; },
             sea: function (r) { var t = 0, v = r.sea.map(function (c) { t += c.qty; return c.container; }); if (t < r.left) v.push('עוד לא יצא'); return v; },
@@ -2221,7 +2232,8 @@
         return h + '</tbody></table></div>';
     }
     function seaCell(r) {
-        if (!r.sea.length) return '—';
+        // 26.12: שורה שלא יצאה כשחלק מההזמנה כבר בים, נכתבת "עוד לא יצא" כמו יתרה של שורה שיצאה חלקית
+        if (!r.sea.length) return (r.po.sea_items || []).length ? '<span class="muted">עוד לא יצא: ' + fmt(r.left, 0) + '</span>' : '—';
         var t = r.sea.reduce(function (a, c) { return a + c.qty; }, 0);
         return r.sea.map(function (c) { return '🚢 <b>' + fmt(c.qty, 0) + '</b> <span style="direction:ltr;display:inline-block">' + esc(c.container) + '</span>' + (c.eta ? '<div class="muted">מגיע ' + esc(dShort(c.eta)) + '</div>' : ''); }).join('<br>') +
             (t < r.left ? '<div class="muted">עוד לא יצא: ' + fmt(r.left - t, 0) + '</div>' : '');
