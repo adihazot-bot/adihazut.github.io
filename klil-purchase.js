@@ -837,16 +837,20 @@
                 (!supM ? ' <span style="color:#b45309;font-weight:bold">לספק אין מייל בכרטיס. כתוב לאן לשלוח.</span>' : !sameMail(d.to, supM) ? ' <span style="color:#b45309;font-weight:bold">כתובת אחרת מכרטיס הספק.</span>' : '') +
                 '<br>נושא: <b dir="auto">' + esc(ms.subject) + '</b>' +
                 (pi.file ? '<br>ה-PI שאושר: <span dir="ltr">' + esc(pi.file) + '</span>' : '') + '</div>' + mailFromLine() +
-                '<ol style="line-height:1.8;margin:8px 0">' +
-                '<li>חתום על ה-PI של הספק וסרוק אותו. אסקור לא חותם.</li>' +
-                (SIGNED_SCAN ? '<li><b>שמור את הסריקה בהזמנה:</b> ' + (sc ? '✅ <a href="#" onclick="KlilPurchase.fileOpen(' + Number(sc.file_id) + ');return false" dir="ltr">' + esc(sc.file || 'PI חתום') + '</a> <span class="muted">(' + esc(dShort(sc.at)) + ')</span> ' : '') +
-                    '<label' + (sc ? ' style="font-size:12px;color:#1d4ed8;text-decoration:underline;cursor:pointer"' : ' class="u-btn sm"') + (d.scanBusy ? ' style="opacity:.6"' : '') + '>' + (d.scanBusy ? '⏳ שומר…' : sc ? 'החלף סריקה' : '📎 בחר קובץ סריקה') +
+                // 26.12 (יורם לא ראה איפה מצרפים את הסריקה): הסריקה היא הצעד הראשון והבולט, לפני המייל. אפשר לדלג, בשאלה אחת
+                '<div style="border:2px solid ' + (sc ? '#15803d' : '#1d4ed8') + ';border-radius:8px;padding:8px 10px;margin:8px 0">' +
+                    '<div style="font-weight:bold;margin-bottom:4px">1. ' + (sc ? '✅ הסריקה החתומה שמורה בהזמנה' : 'צרף את ה-PI החתום (סריקה)') + '</div>' +
+                    (sc ? '<a href="#" onclick="KlilPurchase.fileOpen(' + Number(sc.file_id) + ');return false" dir="ltr">' + esc(sc.file || 'PI חתום') + '</a> <span class="muted">(' + esc(dShort(sc.at)) + ')</span> · ' +
+                          '<label style="font-size:12px;color:#1d4ed8;text-decoration:underline;cursor:pointer"' + (d.scanBusy ? ' style="opacity:.6"' : '') + '>' + (d.scanBusy ? '⏳ שומר…' : 'החלף סריקה')
+                        : '<div class="muted" style="font-size:12px;margin-bottom:6px">חותמים על ה-PI של הספק, סורקים, ובוחרים כאן את הקובץ. הוא נשמר בהזמנה, רק למנהל. PDF, JPG או PNG, עד 5MB.</div>' +
+                          '<label class="u-btn go"' + (d.scanBusy ? ' style="opacity:.6"' : '') + '>' + (d.scanBusy ? '⏳ שומר…' : '📎 בחר את קובץ הסריקה')) +
                     '<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style="display:none" onchange="KlilPurchase.scanUpload(this)"' + (d.scanBusy ? ' disabled' : '') + '></label>' +
-                    (sc ? '' : ' <span class="muted" style="font-size:12px">PDF, JPG או PNG, עד 5MB. נשמר רק במערכת, למנהל.</span>') + (d.scanErr ? '<div class="warn">' + esc(d.scanErr) + '</div>' : '') + '</li>' : '') +
-                // 26.12 (יורם: "נראה שלא כתבת נמענים"): הקישור נבנה כשהחלון צויר, ואחרי מחיקה והקלדה של כתובת הוא נשאר עם כתובת ריקה.
-                // עכשיו המייל נבנה ברגע הלחיצה מהכתובת שבשדה, ולא נפתח בלי כתובת תקינה
-                '<li><button class="u-btn go" onclick="KlilPurchase.mailNow()"' + b + '>📧 פתח מייל ב-Gmail</button></li>' + // 25.12: Gmail בלבד (הכלל של יורם)
-                '<li><b>צרף למייל את ה-PI החתום</b> ולחץ שלח.</li></ol>' +
+                    (d.scanErr ? '<div class="warn">' + esc(d.scanErr) + '</div>' : '') + '</div>' +
+                '<div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin:8px 0">' +
+                    '<div style="font-weight:bold;margin-bottom:4px">2. שלח לספק</div>' +
+                    // 26.12 (יורם: "נראה שלא כתבת נמענים"): המייל נבנה ברגע הלחיצה מהכתובת שבשדה, ולא נפתח בלי כתובת תקינה
+                    '<button class="u-btn' + (sc ? ' go' : '') + '" onclick="KlilPurchase.mailNow()"' + b + '>📧 פתח מייל ב-Gmail</button>' + // Gmail בלבד (הכלל של יורם)
+                    '<div class="muted" style="font-size:12px;margin-top:4px">Gmail לא מצרף קבצים לבד: גרור למייל את אותו קובץ סריקה, ואז לחץ שלח.</div></div>' +
                 '<div class="muted">אחרי "המייל נשלח" ההזמנה עוברת ל"אושר לעבודה" וננעלת.</div>' +
                 '<div class="u-bar" style="margin-top:10px">' +
                 (SIGNED_LOG && d.opened ? '<button class="u-btn go" onclick="KlilPurchase.signedDone()"' + b + '>✅ המייל נשלח</button>' : '') +
@@ -875,7 +879,7 @@
     async function signedDone() {
         var d = st.dlg; if (!d || d.kind !== 'send' || !d.signed || st.busy) return;
         if (!validMail(d.to)) { window.alert('הכתובת לא תקינה.'); return; }
-        if (SIGNED_SCAN && !signedScan(poByNumber(d.no))) {
+        if (SIGNED_SCAN && !signedScan(poByNumber(d.no)) && !d.noScanOk) {
             if (SIGNED_SCAN_REQUIRED) { window.alert(d.no + ': קודם שומרים בהזמנה את סריקת ה-PI החתום.'); d.back = true; renderDlg(); return; }
             if (!window.confirm(d.no + ': לא נשמרה בהזמנה סריקה של ה-PI החתום. לרשום שהמייל נשלח בכל זאת?')) return;
         } else if (!d.opened && !window.confirm(d.no + ': לרשום שה-PI החתום נשלח ל-' + d.to + '?')) return;
@@ -3269,6 +3273,10 @@
             var d = st.dlg; if (!d || d.kind !== 'send') return;
             var to = String(d.to || '').trim(); if (!validMail(to)) { window.alert('צריך לכתוב בשדה "לאן לשלוח" כתובת מייל תקינה.'); return; }
             var po = poByNumber(d.no), m = d.signed ? signedMailParts(po) : mailParts(po, d.revised ? revisedInfo(po) : null);
+            if (d.signed && SIGNED_SCAN && !signedScan(po) && !d.noScanOk) {
+                if (!window.confirm(d.no + ': לא שמרת באסקור את סריקת ה-PI החתום. לפתוח את המייל בלי לשמור אותה?')) return;
+                d.noScanOk = true; // נשאל פעם אחת: גם "המייל נשלח" לא ישאל שוב
+            }
             var ok = openTab(gmailUrl(to, m)); d.to = to; d.opened = true; d.back = false; d.blocked = !ok; renderDlg();
         },
         sendBack: function () { var d = st.dlg; if (d && d.kind === 'send') { d.back = true; renderDlg(); } },
