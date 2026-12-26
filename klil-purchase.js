@@ -2845,8 +2845,8 @@
             var cs = seaConts(po);
             h += '<div style="font-weight:bold;margin:6px 0">' + (cs.length > 1 ? 'איזה חלק הגיע?' : partOf(po, cs[0].container) ? partOf(po, cs[0].container) + ' הגיע?' : 'הקונטיינר הגיע?') + '</div>';
             cs.forEach(function (c, n) {
-                h += '<div class="card" style="display:flex;align-items:center;gap:10px;justify-content:space-between;margin:6px 0"><div>' + (partOf(po, c.container) ? '<b>' + partOf(po, c.container) + '</b> · ' : '') + '🚢 <b dir="ltr">' + esc(c.container || 'בלי מספר קונטיינר') + '</b>' +
-                    (c.eta ? ' · מגיע ' + esc(dShort(c.eta)) : '') + ' · <b>' + fmt(c.bars, 0) + '</b> מוטות</div>' +
+                h += '<div class="card" style="display:flex;align-items:center;gap:10px;justify-content:space-between;margin:6px 0"><div>' + (partOf(po, c.container) ? '<b>' + partOf(po, c.container) + '</b> · ' : '') + (c.eta ? 'מגיע <b>' + esc(dShort(c.eta)) + '</b> · ' : '') + '🚢 <span dir="ltr">' + esc(c.container || 'בלי מספר קונטיינר') + '</span>' +
+                    ' · <b>' + fmt(c.bars, 0) + '</b> מוטות</div>' +
                     '<button class="u-btn go" onclick="KlilPurchase.recvCont(' + n + ')">הגיע</button></div>';
             });
             return h + '<div style="margin-top:10px;font-size:12px">' + (cs.length > 1 ? '<a href="#" onclick="KlilPurchase.recvAll();return false">כל החלקים הגיעו יחד</a> · ' : '') +
