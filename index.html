@@ -1692,6 +1692,13 @@
     .st-inreview { background: #fef3c7; color: #92400e; border: 1.5px solid #fde047; }
     .st-sentpaint { background: #fce7f3; color: #9d174d; border: 1.5px solid #f9a8d4; }
     .st-cancelled { background: #f1f5f9; color: #475569; border: 1.5px solid #cbd5e1; }
+    /* 26.12 (יורם): בכל מקום שמוצגות הזמנות - כפתורים אחד מעל השני, באותו רוחב, כחולים; סטטוס כתוב בלי צבע */
+    .klil-ord-btns { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+    .klil-ord-btns > button { width: 100% !important; text-align: center; margin: 0 !important; }
+    .klil-ord-btns-admin { width: 260px; max-width: 100%; margin-top: 10px; }
+    .klil-oc-actions.klil-ord-btns { margin-top: 6px; }
+    .klil-oc-lock { color: #334155 !important; }
+    .supplier-order-card .status-badge, #myOrdersModalOverlay .status-badge, .sidebar-order-card .sidebar-status-box { background: #ffffff !important; color: #111827 !important; border: 1px solid #cbd5e1 !important; font-weight: 600 !important; }
     /* 26.12 (יורם): בטורי הסטטוס של שורות הלקוחות המספר בשחור, בלי צבע לפי סטטוס */
     .klil-row-stages .status-badge { background: #ffffff !important; color: #111827 !important; border: 1px solid #cbd5e1 !important; font-weight: 600 !important; }
     /* 26.12: טורי הסטטוס בשורות הלקוחות - צרים במסך צר, אותו רוחב בכל השורות */

@@ -8802,11 +8802,11 @@ function buildCompactSidebarOrderCardHtml(o) {
             <span class="sidebar-status-box ${meta.css}" style="display:inline-block; margin:0;">${meta.shortLabel}</span>
             <span class="klil-oc-client">👤 ${escapeXml(clientStr)}</span>
         </div>
-        <div class="sidebar-actions-grid klil-oc-actions">
-            <button type="button" class="sidebar-btn" style="background:#0f766e;" onclick="openLargeOrderViewEditModal('${oq}')">👁️ ${locked ? 'צפה בהזמנה' : 'צפה וערוך'}</button>
-            <button type="button" class="sidebar-btn" style="background:#217346;" onclick="viewOrderInExcelDirectly('${oq}')">📊 טופס / הדפסה</button>
-            ${!locked ? `<button type="button" class="sidebar-btn" style="background:#0284c7;" onclick="loadOrderForEditing('${oq}', false)" title="מוסיף פרופילים לאותה הזמנה">🛒 הוסף להזמנה</button>` : ''}
-            <button type="button" class="sidebar-btn" style="background:#002060;${locked ? ' grid-column:span 2;' : ''}" onclick="loadOrderForEditing('${oq}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
+        <div class="klil-ord-btns klil-oc-actions">
+            <button type="button" class="sidebar-btn" style="background:#002060;" onclick="openLargeOrderViewEditModal('${oq}')">👁️ ${locked ? 'צפה בהזמנה' : 'צפה וערוך'}</button>
+            <button type="button" class="sidebar-btn" style="background:#002060;" onclick="viewOrderInExcelDirectly('${oq}')">📊 טופס / הדפסה</button>
+            ${!locked ? `<button type="button" class="sidebar-btn" style="background:#002060;" onclick="loadOrderForEditing('${oq}', false)" title="מוסיף פרופילים לאותה הזמנה">🛒 הוסף להזמנה</button>` : ''}
+            <button type="button" class="sidebar-btn" style="background:#002060;" onclick="loadOrderForEditing('${oq}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
         </div>
         ${locked ? `<div class="klil-oc-lock">🔒 בטיפול הספק, אי אפשר לשנות</div>` : ''}
         ${inlineEditorHtml}
@@ -8851,7 +8851,7 @@ function buildCustomerModalOrderCardHtml(o) {
                     ? `<button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">✏️ צפה וערוך הזמנה (מסך רחב)</button>
                        <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', false)">🛒 טען לסל להוספה</button>`
                     : `<button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">👁️ צפה בהזמנה</button>
-                       <span style="font-size:0.82rem; color:#6d28d9; font-weight:bold; padding:7px 10px; background:#f3e8ff; border:1px solid #c4b5fd; border-radius:8px; text-align:center;">🔒 בטיפול הספק - לא ניתן לשנות</span>`
+                       <span style="font-size:0.82rem; color:#334155; font-weight:bold; padding:7px 10px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; text-align:center;">🔒 בטיפול הספק - לא ניתן לשנות</span>`
                 }
                 <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
                 <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 הצג / הדפס טופס הזמנה</button>
@@ -12061,7 +12061,7 @@ function buildSupplierDetailedOrderCardElement(o) {
     div.className = 'supplier-order-card';
     div.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
-            <div style="flex:1; min-width:250px; border-right:5px solid ${meta.colorCode || '#002060'}; padding-right:12px;">
+            <div style="flex:1; min-width:250px; border-right:5px solid #002060; padding-right:12px;">
                 <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;">
                     <span style="font-size:1.45rem; font-weight:900; color:#002060; letter-spacing:0.3px;">${escapeXml(o.orderNumber)}</span>
                     <span style="font-size:1.3rem; font-weight:bold; color:#0f172a;">${escapeXml(o.businessName || '-')}</span>
@@ -12086,14 +12086,15 @@ function buildSupplierDetailedOrderCardElement(o) {
             </div>
 
         </div>
-        <div style="display:flex; flex-direction:row; flex-wrap:wrap; gap:6px; margin-top:10px; align-items:center;">
-            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#128c7e;" onclick="openAdminChatForCustomerOrder('${escapeXml(o.customerUsername || o.businessName)}', '${escapeXml(o.orderNumber)}')">💬 צ'אט עם הלקוח</button>
-            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#217346;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">🖨️ צפה בטופס הזמנה / הדפסה</button>
-            ${(window.KlilPaint && meta.id !== 'סופק' && meta.id !== 'בוטל' && (typeof window.KlilPaint.canPaint !== 'function' || window.KlilPaint.canPaint(o.orderNumber))) ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#7c3aed;" onclick="KlilPaint.send('${escapeXml(o.orderNumber)}')">🎨 שלח למצבעה</button>` : ''}
-            ${meta.id !== 'סופק' && meta.id !== 'בוטל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#d35400;" onclick="openSupplierOrderEditorModal('${escapeXml(o.orderNumber)}')">✏️ ערוך הזמנה</button>` : ''}
+        <div class="klil-ord-btns klil-ord-btns-admin">
+            <!-- 26.12 (יורם): כפתורי ההזמנה אחד מעל השני, באותו רוחב, כולם כחולים -->
+            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="openAdminChatForCustomerOrder('${escapeXml(o.customerUsername || o.businessName)}', '${escapeXml(o.orderNumber)}')">💬 צ'אט עם הלקוח</button>
+            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">🖨️ צפה בטופס הזמנה / הדפסה</button>
+            ${(window.KlilPaint && meta.id !== 'סופק' && meta.id !== 'בוטל' && (typeof window.KlilPaint.canPaint !== 'function' || window.KlilPaint.canPaint(o.orderNumber))) ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="KlilPaint.send('${escapeXml(o.orderNumber)}')">🎨 שלח למצבעה</button>` : ''}
+            ${meta.id !== 'סופק' && meta.id !== 'בוטל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="openSupplierOrderEditorModal('${escapeXml(o.orderNumber)}')">✏️ ערוך הזמנה</button>` : ''}
             ${(window.KlilPurchase && typeof window.KlilPurchase.shortPo === 'function' && meta.id !== 'סופק' && meta.id !== 'בוטל') ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="KlilPurchase.shortPo('${escapeXml(o.orderNumber)}')" title="הזמנת רכש לכל ספק, רק לכמות שחסרה">🛒 הזמנות רכש לחוסרים</button>` : ''}
             ${(meta.id === 'לא טופל' && currentAdminCanDeleteOrders()) ? `<button type="button" class="btn-mgr-del" style="padding:8px 14px; font-size:0.88rem;" onclick="deleteOrderFromAdmin('${escapeXml(o.orderNumber)}')" title="מחק הזמנה (מותר בסטטוס לא טופל)">🗑️ מחק</button>` : ''}
-            ${meta.id === 'לא טופל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#d97706;" onclick="updateOrderStatusFromAdmin('${escapeXml(o.orderNumber)}', 'בטיפול')" title="שינוי הסטטוס הידני היחיד: מ&quot;לא טופל&quot; ל&quot;בטיפול&quot;">🟡 העבר לבטיפול</button>` : ''}
+            ${meta.id === 'לא טופל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="updateOrderStatusFromAdmin('${escapeXml(o.orderNumber)}', 'בטיפול')" title="שינוי הסטטוס הידני היחיד: מ&quot;לא טופל&quot; ל&quot;בטיפול&quot;">🟡 העבר לבטיפול</button>` : ''}
         </div>
 
 
