@@ -3,7 +3,9 @@
 // ורק מהמסך הראשון יוצאים ממרכז הניהול, כמו היום. צד הלקוח לא משתנה: כל זה פועל רק כשמרכז הניהול פתוח.
 (function () {
     'use strict';
-    var stack = [], restoring = false, formSnap = null;
+    var stack = [], restoring = false, formSnap = null, scrolls = {};
+    function body() { return document.querySelector('#profileManagerOverlay > .mgr-modal > .mgr-modal-body'); }
+    function signedIn() { try { return typeof isAdminAuthenticated === 'undefined' || !!isAdminAuthenticated; } catch (e) { return true; } }
     window.__klilIgnorePops = window.__klilIgnorePops || 0;
     function ov() { var o = document.getElementById('profileManagerOverlay'); return !!(o && o.style.display && o.style.display !== 'none'); }
     function push(tag) { try { window.history.pushState({ klilAdmin: tag, ts: Date.now() }, ''); } catch (e) {} }
@@ -21,6 +23,7 @@
         if (typeof cur !== 'function' || cur.__klilBack) return;
         var w = function (tab) {
             var wasOpen = stack.length > 0 && ov();
+            try { var b0 = body(); if (wasOpen && b0) scrolls[stack[stack.length - 1]] = b0.scrollTop; } catch (e) {}
             var r = cur.apply(this, arguments);
             try {
                 if (!restoring && ov()) {
@@ -39,6 +42,15 @@
         w.__klilBack = true;
         window.switchMgrTab = w;
     }
+    function wrapOpen() {
+        var cur = window.openProfileManager;
+        if (typeof cur !== 'function' || cur.__klilBack) return;
+        // כל פתיחה של מרכז הניהול מתחילה רשימת צעדים חדשה (גם אם הקודמת נסגרה בלי הכפתור, למשל ביציאה מהחשבון)
+        var w = function () { if (!ov()) { stack = []; scrolls = {}; formSnap = null; } return cur.apply(this, arguments); };
+        Object.keys(cur).forEach(function (k) { try { w[k] = cur[k]; } catch (e) {} });
+        w.__klilBack = true;
+        window.openProfileManager = w;
+    }
     function wrapClose() {
         var cur = window.closeProfileManager;
         if (typeof cur !== 'function' || cur.__klilBack) return;
@@ -56,13 +68,18 @@
 
     window.addEventListener('popstate', function (e) {
         if (window.__klilIgnorePops > 0) { window.__klilIgnorePops--; e.stopImmediatePropagation(); return; }
-        if (!ov() || !stack.length) return;
+        if (!ov() || !stack.length) { stack = []; return; }
+        // אחרי יציאה מהחשבון "חזור" לא פותח שוב מסך של מנהל
+        if (!signedIn()) { stack = []; formSnap = null; return; }
         if (stack.length > 1) {
             e.stopImmediatePropagation();
             if (formDirty() && !window.confirm('יש שינויים בכרטיס הפרופיל שלא נשמרו. לצאת בלי לשמור?')) { push('form'); return; }
             stack.pop();
             restoring = true;
-            try { window.switchMgrTab(stack[stack.length - 1]); } finally { restoring = false; }
+            var to = stack[stack.length - 1];
+            try { window.switchMgrTab(to); } finally { restoring = false; }
+            // חוזרים לאותו מקום ברשימה
+            if (scrolls[to] != null) { var y = scrolls[to]; setTimeout(function () { var b = body(); if (b) b.scrollTop = y; }, 0); }
             return;
         }
         // המסך הראשון: יוצאים ממרכז הניהול כמו היום (המאזין הכללי סוגר אותו)
@@ -71,7 +88,7 @@
     }, true);
 
     var tries = 0, t = setInterval(function () {
-        wrapSwitch(); wrapClose();
+        wrapSwitch(); wrapClose(); wrapOpen();
         // עוטפים אחרים יכולים להתווסף אחרי הטעינה, אז בודקים שוב כמה שניות
         if (++tries > 40) clearInterval(t);
     }, 250);
