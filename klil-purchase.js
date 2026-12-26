@@ -2421,6 +2421,8 @@
             st.dlg = null; renderDlg();
         }
     }, true);
+    // 26.12 (יורם: "ליד הכפתור ערוך פרופיל, שיהיה כפתור מצב פרופיל"): הכפתור עבר לרשימת הפרופילים, וכבר לא בכרטיס העריכה
+    var PS_IN_FORM = false;
     (function hookProfileCard() {
         var tries = 0, t = setInterval(function () {
             var orig = window.editProfileById;
@@ -2431,9 +2433,9 @@
                         var title = document.getElementById('mgrFormTitle'); if (!title) return r;
                         var b = document.getElementById('klilIncomingBtn');
                         if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'klilIncomingBtn'; b.textContent = '📊 מצב פרופיל'; b.title = 'מלאי עכשיו, שמירות, ומה בדרך לפי הזמנה וקונטיינר';
-                            b.style.cssText = 'margin-inline-start:10px;background:#002060;border:1px solid #002060;color:#fff;border-radius:8px;padding:6px 12px;font-weight:bold;cursor:pointer'; // 26.12: כפתור כחול
+                            b.style.cssText = 'margin-inline-start:10px;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:6px 12px;font-weight:bold;cursor:pointer';
                             title.parentNode.insertBefore(b, title.nextSibling); }
-                        b.onclick = function () { profileStatus(id); }; b.style.display = '';
+                        b.onclick = function () { profileStatus(id); }; b.style.display = PS_IN_FORM ? '' : 'none';
                         if (!title.__klilObs) { title.__klilObs = new MutationObserver(function () { var bb = document.getElementById('klilIncomingBtn'); if (bb) bb.style.display = /^✏️/.test(title.textContent.trim()) ? '' : 'none'; }); title.__klilObs.observe(title, { childList: true, characterData: true, subtree: true }); }
                     } catch (e) {}
                     return r;
