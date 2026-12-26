@@ -4077,6 +4077,7 @@ window.toggleAttachBasePriceListToForm = function(forceCheck = true) {
     if (cb) {
         cb.checked = forceCheck ? true : !cb.checked;
         updateAttachBasePriceListBadge();
+        if (typeof custSaveBtnPaint === 'function') custSaveBtnPaint();
         if (cb.checked) {
             showToast('📋 מחירון הבסיס צורף לטופס הלקוח! לחץ על "💾 שמור פרטי לקוח ומחירון" לשמירה.', 'success');
         }
@@ -9884,7 +9885,7 @@ function injectAdminTabsForCustomersAndOrders() {
                     <input type="text" id="custFieldBusiness" placeholder="לדוגמה: אלומיניום הצפון בע״מ">
                 </div>
                 <div class="mgr-field">
-                    <label>👤 שם הלקוח / איש קשר *</label>
+                    <label>👤 איש קשר *</label>
                     <input type="text" id="custFieldContactName" placeholder="לדוגמה: ישראל ישראלי">
                 </div>
                 <div class="mgr-field">
@@ -9933,7 +9934,7 @@ function injectAdminTabsForCustomersAndOrders() {
             </div>
             <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:12px;">
                 <button type="button" onclick="resetCustomerForm()" style="background:#e9ecef; color:#333; border:none; padding:8px 16px; border-radius:8px; font-weight:bold; cursor:pointer;">נקה טופס</button>
-                <button type="button" onclick="saveCustomerFromAdmin()" style="background:#27ae60; color:#fff; border:none; padding:9px 22px; border-radius:8px; font-weight:bold; cursor:pointer;">💾 שמור פרטי לקוח ומחירון</button>
+                <button type="button" id="btnCustSaveFromAdmin" onclick="saveCustomerFromAdmin()" style="background:#27ae60; color:#fff; border:none; padding:9px 22px; border-radius:8px; font-weight:bold; cursor:pointer;">💾 שמור פרטי לקוח ומחירון</button>
             </div>
         </div>
         <div class="mgr-list-toolbar">
@@ -10671,7 +10672,10 @@ function saveAdminUserFromManager() {
         showToast('נא למלא שם מלא, שם משתמש/אימייל וסיסמה עבור משתמש המנהל.', 'error');
         return false;
     }
-    if (!isValidCustomerPassword(pass) && uName.toLowerCase() !== ADMIN_USER.toLowerCase() && pass !== ADMIN_PASS) {
+    // 26.12: כלל הסיסמה נבדק רק למשתמש חדש או כשהסיסמה שונתה (כמו בטופס הלקוח)
+    const _admOrig = editId ? (adminUsersList.find(a => String(a.id) === String(editId)) || {}).password : null;
+    const _admPassChanged = !editId || pass !== String(_admOrig == null ? '' : _admOrig).trim();
+    if (_admPassChanged && !isValidCustomerPassword(pass) && uName.toLowerCase() !== ADMIN_USER.toLowerCase() && pass !== ADMIN_PASS) {
         showToast('הסיסמה חייבת להכיל לפחות 6 תווים, לפחות אות אחת באנגלית ולפחות ספרה אחת.', 'error');
         return false;
     }
@@ -11000,18 +11004,59 @@ function renderSupplierCustomersKpiBar() {
 }
 
 function toggleCustomerFormCard(forceOpen) {
+    // 26.12 (יורם): "סגור" אחד בתוך הטופס. הכפתור למעלה רק פותח טופס ריק ללקוח חדש, ומוסתר כשהטופס פתוח.
+    // סגירה מנקה את הטופס (אחרי שאלה אם יש שינוי שלא נשמר), כדי שלקוח חדש לא יידרס על לקוח שנערך קודם
     const wrap = document.getElementById('custFormCardWrap');
     const btn = document.getElementById('btnToggleCustFormCard');
     if (!wrap) return;
-    const shouldOpen = (typeof forceOpen === 'boolean') ? forceOpen : (wrap.style.display === 'none');
+    const isOpen = wrap.style.display !== 'none';
+    const shouldOpen = (typeof forceOpen === 'boolean') ? forceOpen : !isOpen;
+    if (!shouldOpen) {
+        if (isOpen && custFormDirty() && !confirm('יש שינויים בטופס הלקוח שלא נשמרו. לסגור בלי לשמור?')) return;
+        resetCustomerForm();
+    } else if (typeof forceOpen !== 'boolean') {
+        resetCustomerForm(); // פתיחה מהכפתור למעלה: תמיד טופס ריק ללקוח חדש
+    }
     wrap.style.display = shouldOpen ? 'block' : 'none';
     if (btn) {
-        btn.innerHTML = shouldOpen ? '✖️ סגור טופס הוספה / עריכה' : '➕ הוספת לקוח ידנית / עריכת לקוח';
-        btn.style.background = shouldOpen ? '#475569' : '#002060';
+        btn.innerHTML = '➕ הוספת לקוח';
+        btn.style.background = '#002060';
+        btn.style.display = shouldOpen ? 'none' : '';
     }
+    custSaveBtnPaint();
 }
 
+let _custFormSnap = null, _custOrigPass = null;
+function custFormValues() {
+    const ids = ['custFieldBusiness', 'custFieldContactName', 'custFieldCompanyId', 'custFieldPhone', 'custFieldEmail', 'custFieldLocation', 'custFieldUsername', 'custFieldPassword', 'custFieldApprovalState'];
+    const cb = document.getElementById('custFieldAttachBasePriceList');
+    return ids.map(id => (document.getElementById(id)?.value || '').trim()).join('\u0001') + '\u0001' + (cb && cb.checked ? '1' : '0');
+}
+function custFormDirty() {
+    const editId = document.getElementById('custEditId')?.value;
+    if (!editId) {
+        // לקוח חדש: יש מה לשמור כשהשדות החובה מולאו
+        const v = id => (document.getElementById(id)?.value || '').trim();
+        return !!(v('custFieldBusiness') && (v('custFieldUsername') || v('custFieldPhone')) && v('custFieldPassword'));
+    }
+    return _custFormSnap != null && custFormValues() !== _custFormSnap;
+}
+// 26.12 (יורם): כפתור השמירה כחול כשיש שינוי, לבן ונעול כשאין מה לשמור
+function custSaveBtnPaint() {
+    const b = document.getElementById('btnCustSaveFromAdmin'); if (!b) return;
+    const on = custFormDirty();
+    b.disabled = !on;
+    b.style.background = on ? '#002060' : '#ffffff';
+    b.style.color = on ? '#ffffff' : '#94a3b8';
+    b.style.border = on ? '1px solid #001540' : '1.5px solid #cbd5e1';
+    b.style.cursor = on ? 'pointer' : 'not-allowed';
+    b.title = on ? 'יש שינוי שלא נשמר' : 'אין שינוי לשמור';
+}
+document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#custFormCardWrap')) custSaveBtnPaint(); }, true);
+document.addEventListener('change', e => { if (e.target && e.target.closest && e.target.closest('#custFormCardWrap')) custSaveBtnPaint(); }, true);
+
 function resetCustomerForm() {
+    _custFormSnap = null; _custOrigPass = null;
     document.getElementById('custEditId').value = '';
     document.getElementById('custFormHeader').textContent = '➕ הוספת לקוח ידנית / עריכת פרטי לקוח וסיסמה';
     document.getElementById('custFieldBusiness').value = '';
@@ -11050,7 +11095,9 @@ async function saveCustomerFromAdmin() {
         return;
     }
 
-    if (!isValidCustomerPassword(pass)) {
+    // 26.12 (יורם: "למה הוא נזכר עכשיו?"): כלל הסיסמה נבדק רק ללקוח חדש או כשהסיסמה שונתה
+    const passChanged = !editId || pass !== String(_custOrigPass == null ? '' : _custOrigPass).trim();
+    if (passChanged && !isValidCustomerPassword(pass)) {
         showToast('הסיסמה חייבת להכיל לפחות 6 תווים, לפחות אות אחת באנגלית (a-z / A-Z) ולפחות ספרה אחת (0-9).', 'error');
         return;
     }
@@ -11080,7 +11127,7 @@ async function saveCustomerFromAdmin() {
                 email: email,
                 deliveryLocation: loc,
                 username: uName,
-                password: pass,
+                password: passChanged ? pass : customersList[idx].password,
                 approved: approved,
                 active: active,
                 prices: (attachBase && !hasAnyDefinedPrice(curPrices)) ? basePricesObj : curPrices,
@@ -11109,8 +11156,9 @@ async function saveCustomerFromAdmin() {
     }
 
     saveCustomersData();
-    resetCustomerForm();
     renderAdminCustomersList();
+    // 26.12 (יורם): אחרי שמירה הטופס נשאר פתוח על אותו לקוח עם הערכים השמורים, והכפתור חוזר ללבן
+    if (savedCust) editCustomerInAdmin(savedCust.id, true); else resetCustomerForm();
     recordAdminAuditLog(editId ? '✏️ עדכון פרטי לקוח' : '➕ הקמת לקוח חדש ע"י מנהל', bName, `נשמרו פרטי הלקוח "${bName}" (איש קשר: ${cName || bName}, טלפון: ${phone || uName})`, 'customer');
     if (attachBase && savedCust && hasAnyDefinedPrice(savedCust.prices)) {
         pushAllPricesToFirebaseControl();
@@ -11131,7 +11179,7 @@ async function approveCustomerRegistration(custId) {
     showToast(`✅ הלקוח "${c.businessName}" אושר וכעת יכול להיכנס למערכת ולבצע הזמנות!`, 'success');
 }
 
-function editCustomerInAdmin(custId) {
+function editCustomerInAdmin(custId, noScroll) {
     const c = customersList.find(x => String(x.id) === String(custId));
     if (!c) return;
     document.getElementById('custEditId').value = c.id;
@@ -11145,6 +11193,7 @@ function editCustomerInAdmin(custId) {
     document.getElementById('custFieldLocation').value = c.deliveryLocation || '';
     document.getElementById('custFieldUsername').value = c.username || '';
     document.getElementById('custFieldPassword').value = c.password || '';
+    _custOrigPass = c.password || '';
     if (c.approved === false) {
         document.getElementById('custFieldApprovalState').value = 'pending';
     } else if (c.active === false) {
@@ -11154,12 +11203,13 @@ function editCustomerInAdmin(custId) {
     }
     const baseCb = document.getElementById('custFieldAttachBasePriceList');
     if (baseCb) {
-        baseCb.checked = !hasAnyDefinedPrice(c.prices);
+        baseCb.checked = false; // 26.12: הסימון הוא שינוי של המנהל עצמו, לא מסומן מראש
         if (typeof updateAttachBasePriceListBadge === 'function') updateAttachBasePriceListBadge();
     }
+    _custFormSnap = custFormValues();
     toggleCustomerFormCard(true);
     const formCard = document.getElementById('custFormHeader');
-    if (formCard) formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (formCard && !noScroll) formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 let _pendingDeleteCustomerId = null;
@@ -11302,7 +11352,7 @@ function renderAdminCustomersList() {
                 <div>
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:5px;">
                         <span style="font-weight:bold; color:#002060; font-size:1.06rem;">🏢 ${escapeXml(c.businessName)}</span>
-                        <span style="font-size:0.88rem; background:#e0f2fe; color:#0369a1; padding:2px 9px; border-radius:6px; font-weight:bold;">👤 שם הלקוח / איש קשר: ${escapeXml(c.contactName || c.businessName || '-')}</span>
+                        ${(c.contactName && String(c.contactName).trim() && String(c.contactName).trim() !== String(c.businessName || '').trim()) ? `<span style="font-size:0.88rem; background:#e0f2fe; color:#0369a1; padding:2px 9px; border-radius:6px; font-weight:bold;">👤 איש קשר: ${escapeXml(c.contactName)}</span>` : ''}
                         ${statusHtml}
                         ${c.companyId ? `<span style="font-size:0.84rem; background:#f1f5f9; color:#1e293b; padding:2px 8px; border-radius:6px; font-weight:bold;">🪪 ח.פ/ע.מ/ת.ז: ${escapeXml(c.companyId)}</span>` : ''}
                     </div>
@@ -11331,13 +11381,13 @@ function renderAdminCustomersList() {
                     <span style="font-size:0.71rem; font-weight:bold; color:#002060;">🪪 QR כרטיס לקוח</span>
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(2, minmax(158px, 1fr)); gap:6px; align-content:center;">
-                    <button type="button" onclick="adminEnterAsCustomer('${c.id}')" style="background:#002060; color:#ffffff; border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">👁️ כנס למשתמש (ללא סיסמה)</button>
-                    <button type="button" onclick="openMyPriceListModal('${c.id}')" style="background:#e0f2fe; color:#0369a1; border:1.5px solid #38bdf8; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">📋 צפה במחירון לקוח</button>
-                    <button type="button" onclick="copyCustomerCredentialsForWhatsApp('${c.id}')" style="background:#f0fdf4; color:#15803d; border:1.5px solid #4ade80; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">💬 העתק פרטים לוואטסאפ</button>
-                    <button type="button" onclick="openCustomerPriorityQrModal('${c.id}')" style="background:#eff6ff; color:#1e3a8a; border:1.5px solid #93c5fd; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">🪪 סרוק QR ל-Priority</button>
-                    <button type="button" onclick="editCustomerInAdmin('${c.id}')" style="background:#fff7ed; color:#c2410c; border:1.5px solid #EC8F56; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center; ${currentAdminCanDeleteCustomers() ? '' : 'grid-column:1 / -1;'}">✏️ ערוך פרטים / סיסמה</button>
+                    <button type="button" onclick="adminEnterAsCustomer('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">👁️ כנס למשתמש (ללא סיסמה)</button>
+                    <button type="button" onclick="openMyPriceListModal('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">📋 צפה במחירון לקוח</button>
+                    <button type="button" onclick="copyCustomerCredentialsForWhatsApp('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">💬 העתק פרטים לוואטסאפ</button>
+                    <button type="button" onclick="openCustomerPriorityQrModal('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">🪪 סרוק QR ל-Priority</button>
+                    <button type="button" onclick="editCustomerInAdmin('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center; ${currentAdminCanDeleteCustomers() ? '' : 'grid-column:1 / -1;'}">✏️ ערוך פרטים / סיסמה</button>
                     ${currentAdminCanDeleteCustomers()
-                        ? `<button type="button" onclick="deleteCustomerInAdmin('${c.id}')" style="background:#ffffff; color:#991b1b; border:1.5px solid #cbd5e1; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">🗑️ מחק לקוח</button>`
+                        ? `<button type="button" onclick="deleteCustomerInAdmin('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">🗑️ מחק לקוח</button>`
                         : ''
                     }
                     ${isPending

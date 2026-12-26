@@ -1493,7 +1493,9 @@
         return list.filter(function (c) { return c && u && String(c.username || '').trim().toLowerCase() === u; })[0] || null;
     }
     function poColorSet(po) {
-        if (!po || !po.customer_order_number) return 'regular';
+        // 26.12 (יורם: "ג'מבו זה רק ללקוח ג'מבו... ורק להזמנות יבוא... אצל ריינה"): קודי ג'מבו רק בהזמנה לריינה שמקושרת להזמנה של ג'מבו.
+        // כל ספק אחר, מקומי או מחו"ל, וכל הזמנת מלאי, מקבלים את הקודים הרגילים
+        if (!po || !po.customer_order_number || Number(po.supplier_id) !== 2) return 'regular';
         var c = customerOfOrder(findOrder(po.customer_order_number));
         return (c && st.scol.customers[String(c.id)]) || 'regular';
     }
@@ -1545,6 +1547,8 @@
         if (!c || c.id == null) return '';
         if (!st.scol.loaded && !st.scol.asked) { st.scol.asked = true; setTimeout(loadSupColors, 0); }
         var v = (st.scol.customers || {})[String(c.id)] || 'regular';
+        // 26.12 (יורם: "לא רלוונטי הרגיל והדבר הזה"): הבחירה לא מוצגת לכל לקוח; רק לקוח שמוגדר ג'מבו רואה את השורה
+        if (v !== 'jumbo') return '';
         return '<div style="margin-top:8px;font-size:0.82rem;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;padding:5px 9px;display:inline-flex;gap:8px;align-items:center;margin-inline-start:6px">' +
             '<span>🎨 <b style="color:#002060">קודי צבע אצל ספק:</b></span>' +
             '<select data-kpur-cset="' + esc(String(c.id)) + '" onchange="KlilPurchase.setColorSet(\'' + esc(String(c.id)) + '\', this.value)"' + (st.scol.loaded ? '' : ' disabled') + '>' +
