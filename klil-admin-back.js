@@ -32,7 +32,7 @@
                     if (!wasOpen) { stack = [tab]; basePushed = !autoOpening; if (basePushed) push(tab); }
                     else if (stack[stack.length - 1] !== tab) {
                         // חזרה למסך שהיה רגע לפני (למשל "ביטול וחזרה" מכרטיס הפרופיל) נחשבת צעד אחורה, לא צעד חדש
-                        if (stack.length > 1 && stack[stack.length - 2] === tab) { stack.pop(); window.__klilIgnorePops++; try { window.history.back(); } catch (e) { window.__klilIgnorePops--; } }
+                        if (stack.length > 1 && stack[stack.length - 2] === tab) { stack.pop(); }
                         else { stack.push(tab); push(tab); }
                     }
                 }
@@ -65,7 +65,6 @@
             var n = stack.length - (basePushed ? 0 : 1); stack = []; formSnap = null;
             var r = cur.apply(this, arguments);
             // סגירה בכפתור: מורידים מההיסטוריה את הצעדים של מרכז הניהול, כדי שלא יהיו לחיצות "חזור" מתות אחר כך
-            if (n > 0) { window.__klilIgnorePops++; try { window.history.go(-n); } catch (e) { window.__klilIgnorePops--; } }
             return r;
         };
         Object.keys(cur).forEach(function (k) { try { w[k] = cur[k]; } catch (e) {} });
@@ -89,10 +88,14 @@
             if (scrolls[to] != null) { var y = scrolls[to]; setTimeout(function () { var b = body(); if (b) b.scrollTop = y; }, 0); }
             return;
         }
-        // מנהל מחובר שנכנס ישר למסך הראשי: "חזור" מהמסך הראשי יוצא מהאתר כמו בכל אתר, ולא מפיל למסך הפתיחה
-        if (!basePushed && skipWelcome()) {
-            if (formDirty() && !window.confirm('יש שינויים בכרטיס הפרופיל שלא נשמרו. לצאת בלי לשמור?')) { e.stopImmediatePropagation(); push('form'); return; }
-            e.stopImmediatePropagation(); try { window.history.back(); } catch (x) {} return;
+        // מנהל מחובר: "חזור" של הדפדפן במסך הראשון לא יוצא ממרכז הניהול ולא מהאתר. ממסך אחר הוא מביא למסך הראשי
+        if (skipWelcome()) {
+            e.stopImmediatePropagation();
+            if (curTab() !== MAIN_TAB) {
+                if (formDirty() && !window.confirm('יש שינויים בכרטיס הפרופיל שלא נשמרו. לצאת בלי לשמור?')) return;
+                goMain();
+            }
+            return;
         }
         // המסך הראשון: יוצאים ממרכז הניהול כמו היום (המאזין הכללי סוגר אותו)
         if (formDirty() && !window.confirm('יש שינויים בכרטיס הפרופיל שלא נשמרו. לצאת בלי לשמור?')) { e.stopImmediatePropagation(); push('form'); return; }
@@ -111,16 +114,19 @@
     function curTab() { return stack[stack.length - 1] || ''; }
     function winOpen() { return !!(document.getElementById('klilPurDlg') || document.getElementById('klilProfStat')); }
     function goBack() {
-        if (winOpen()) { try { window.history.back(); } catch (e) {} return; }
-        // 26.12: הכפתור הולך לפי רשימת המסכים של המערכת עצמה, ולא סומך על ההיסטוריה של הדפדפן
+        // 26.12 (יורם: "הוא מוציא אותי החוצה לגמרי מהאתר"): הכפתור לא נוגע בהיסטוריה של הדפדפן בכלל.
+        // הוא הולך רק לפי רשימת המסכים של אסקור, וכשאין לאן לחזור הוא מביא למסך הראשי
+        var P = window.KlilPurchase;
+        if (document.getElementById('klilProfStat')) { try { P.profileStatusClose(); } catch (e) {} paintBtn(); return; }
+        if (document.getElementById('klilPurDlg')) { try { P.close(); } catch (e) {} paintBtn(); return; }
         if (stack.length > 1) {
             if (formDirty() && !window.confirm('יש שינויים בכרטיס הפרופיל שלא נשמרו. לצאת בלי לשמור?')) return;
             stack.pop();
             var to = stack[stack.length - 1];
             restoring = true;
             try { window.switchMgrTab(to); } finally { restoring = false; }
+            afterSwitch(to);
             if (scrolls[to] != null) { var y = scrolls[to]; setTimeout(function () { var bd = body(); if (bd) bd.scrollTop = y; }, 0); }
-            window.__klilIgnorePops += 1; try { window.history.back(); } catch (e) { window.__klilIgnorePops--; }
             paintBtn();
             return;
         }
@@ -130,13 +136,13 @@
         }
     }
     function goMain() {
-        // המסך הראשי מחליף את המסך הנוכחי ברשימת הצעדים, בלי להוסיף צעד
-        if (winOpen()) { try { window.history.back(); } catch (e) {} setTimeout(goMain, 150); return; }
-        var n = stack.length - 1;
+        // המסך הראשי, בלי לגעת בהיסטוריה של הדפדפן
+        var P = window.KlilPurchase;
+        try { if (document.getElementById('klilProfStat')) P.profileStatusClose(); } catch (e) {}
+        try { if (document.getElementById('klilPurDlg')) P.close(); } catch (e) {}
         restoring = true;
         try { window.switchMgrTab(MAIN_TAB); } finally { restoring = false; }
         stack = [MAIN_TAB]; afterSwitch(MAIN_TAB); paintBtn();
-        if (n > 0) { window.__klilIgnorePops += 1; try { window.history.go(-n); } catch (e) { window.__klilIgnorePops--; } }
     }
     function footerBtn() {
         var f = document.querySelector('#profileManagerOverlay .mgr-modal-footer'); if (!f) return null;
