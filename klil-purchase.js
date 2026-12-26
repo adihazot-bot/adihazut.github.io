@@ -2385,10 +2385,11 @@
                 r.sea.forEach(function (x) { seaT += x.qty; parts.push({ cls: 'sea', where: '🚢 בים · <span style="direction:ltr;display:inline-block">' + esc(x.container) + '</span>', q: x.qty, eta: x.eta ? dShort(x.eta) : '—' }); });
                 if (r.left - seaT > 0) parts.push({ cls: 'sup', where: 'אצל הספק', q: r.left - seaT, eta: (dShort(po.expected_date) || '—') + (isLate(po) ? ' · באיחור' : '') });
                 parts.forEach(function (p, k) {
-                    h += '<tr class="' + p.cls + '">' + (k === 0 ? '<td rowspan="' + parts.length + '"><a href="#" onclick="KlilPurchase.profileStatusClose();KlilPurchase.editPo(\'' + jsq(po.po_number) + '\');return false">' + esc(po.po_number) + '</a></td>' +
-                        '<td rowspan="' + parts.length + '">' + badge(poShown(po)) + '</td><td rowspan="' + parts.length + '">' + esc(po.supplier_name || '') + '</td>' +
-                        '<td rowspan="' + parts.length + '">' + (po.customer_order_number ? 'ללקוח · ' + esc(po.customer_order_number) : 'למלאי') + '</td>' +
-                        '<td rowspan="' + parts.length + '">' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td rowspan="' + parts.length + '">' + colorWithSup(po, it, 'גולמי') + '</td>' : '') +
+                    // 26.12 (יורם: "לא כתוב לי לאיזה הזמנת רכש זה שייך"): כל שורה מראה את כל הפרטים, גם כשהשורה מתחלקת לבים ולאצל הספק
+                    h += '<tr class="' + p.cls + '">' + '<td><a href="#" onclick="KlilPurchase.profileStatusClose();KlilPurchase.editPo(\'' + jsq(po.po_number) + '\');return false">' + esc(po.po_number) + '</a></td>' +
+                        '<td>' + badge(poShown(po)) + '</td><td>' + esc(po.supplier_name || '') + '</td>' +
+                        '<td>' + (po.customer_order_number ? 'ללקוח · ' + esc(po.customer_order_number) : 'למלאי') + '</td>' +
+                        '<td>' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td>' + colorWithSup(po, it, 'גולמי') + '</td>' +
                         '<td>' + p.where + '</td><td><b>' + fmt(p.q, 0) + '</b></td><td>' + (kgBar > 0 ? fmt(kgBar * p.q, 1) : '—') + '</td><td>' + esc(p.eta) + '</td></tr>';
                 });
             });
