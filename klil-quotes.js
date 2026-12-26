@@ -412,6 +412,8 @@
     function dropLocalDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
     function markDirty() {
         st.dirty = true; keepLocalDraft();
+        var sb = document.getElementById('klilQSaveBtn');
+        if (sb && !st.busy) { sb.disabled = false; sb.classList.add('klil-sr-on'); sb.classList.remove('klil-sr-off'); sb.title = 'יש שינוי שלא נשמר'; }
         clearTimeout(autoT);
         autoT = setTimeout(autoSave, 1500);
     }
@@ -881,7 +883,9 @@
         var a = '<div class="q-bar q-act">';
         var exp = !lock && q.quote_number && (q.status === 'פתוחה' || q.status === 'נשלחה') && isExpired(q);
         if (!lock) {
-            a += '<button class="q-btn pri" onclick="KlilQuotes.save()"' + b + '>💾 שמור הצעה</button>';
+            // 26.12 (יורם): כחול כשיש מה לשמור, לבן ונעול כשאין. טיוטה או הצעה שלא נשמרה עדיין תמיד אפשר לשמור (השמירה גם פותחת אותה)
+            var qOn = !!(st.dirty || !q.quote_number || q.status === 'טיוטה');
+            a += '<button id="klilQSaveBtn" class="q-btn pri ' + (qOn ? 'klil-sr-on' : 'klil-sr-off') + '" onclick="KlilQuotes.save()"' + ((st.busy || !qOn) ? ' disabled' : '') + ' title="' + (qOn ? 'יש שינוי שלא נשמר' : 'אין שינוי לשמור') + '">💾 שמור הצעה</button>';
             if (exp) a += '<button class="q-btn go" onclick="KlilQuotes.status(\'פתוחה\')"' + b + '>↩️ פתח מחדש ל-14 יום</button>';
             else a += '<button class="q-btn go" onclick="KlilQuotes.convert()"' + b + '>✅ אשר והפוך להזמנה</button>';
         }

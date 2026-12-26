@@ -2752,7 +2752,17 @@
     }
     function busyBtns(saveLabel, saveFn, cls) {
         var b = st.busy ? ' disabled' : '';
-        return '<div class="u-bar" style="margin-top:10px"><button class="u-btn ' + (cls || 'go') + '" onclick="KlilPurchase.' + saveFn + '()"' + b + '>' + saveLabel + '</button>' +
+        var extra = '';
+        // 26.12 (יורם): בהזמנת רכש קיימת הכפתור כחול רק כשיש שינוי, ולבן ונעול כשאין. הזמנה חדשה תמיד אפשר לשמור
+        if (saveFn === 'savePo' && st.dlg && st.dlg.p) {
+            var d = st.dlg;
+            if (d._base === undefined) d._base = JSON.stringify(d.p);
+            var on = !d.p.id || JSON.stringify(d.p) !== d._base;
+            extra = ' id="klilPoSaveBtn" data-sr="' + (on ? 'on' : 'off') + '" title="' + (on ? 'יש שינוי שלא נשמר' : 'אין שינוי לשמור') + '"';
+            cls = (cls || 'go') + (on ? ' klil-sr-on' : ' klil-sr-off');
+            if (!on) b = ' disabled';
+        }
+        return '<div class="u-bar" style="margin-top:10px"><button class="u-btn ' + (cls || 'go') + '"' + extra + ' onclick="KlilPurchase.' + saveFn + '()"' + b + '>' + saveLabel + '</button>' +
             '<button class="u-btn" onclick="KlilPurchase.close()"' + b + '>סגור בלי לשמור</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div>';
     }
     function field(label, inner) { return '<label' + (/class="req-star req-miss"/.test(label) ? ' class="req-miss-lbl"' : '') + '><span class="lbl">' + label + '</span>' + inner + '</label>'; }

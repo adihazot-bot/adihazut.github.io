@@ -63,8 +63,19 @@
         var s = state.get(root);
         if (!s || s.key !== keyOf(root)) arm(root);
     }
+    // הצעת מחיר והזמנת רכש מחשבות "יש שינוי" בעצמן. כאן רק פותחים את הכפתור מיד כשמקלידים, לפני שהשדה נעזב
+    function openOwnTracked(t) {
+        ['klilQSaveBtn', 'klilPoSaveBtn'].forEach(function (id) {
+            var b = document.getElementById(id);
+            if (!b || !b.classList.contains('klil-sr-off')) return;
+            var host = b.closest('#mgrTabQuotes, .u-dlg, [role=dialog], .mgr-modal-overlay, .po-save-bar') ;
+            var area = b.closest('#mgrTabQuotes') || (b.closest('.po-save-bar') ? b.closest('.po-save-bar').parentElement : host);
+            if (area && area.contains(t)) { b.disabled = false; b.classList.remove('klil-sr-off'); b.classList.add('klil-sr-on'); b.title = 'יש שינוי שלא נשמר'; }
+        });
+    }
     function onUserEdit(e) {
         var t = e.target; if (!t || !t.closest) return;
+        if (e.type === 'input' && t.matches && t.matches('input, textarea, select')) openOwnTracked(t);
         var root = t.closest(ROOT_SEL); if (!root || !root.querySelector(SEL)) return;
         var s = state.get(root); if (!s) return;
         if (t.type === 'file') s.touched = true; // תמונה חדשה היא שינוי, גם אם אין לה ערך להשוואה
