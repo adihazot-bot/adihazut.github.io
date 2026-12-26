@@ -2858,7 +2858,7 @@
         if (d.mode === 'all') h += '<div class="card" style="background:#eff6ff">🚢 כל החלקים: ' + seaConts(po).map(function (c) { return '<b dir="ltr">' + esc(c.container || 'בלי מספר') + '</b>'; }).join(', ') + '. הכמויות מהסימון בים, ואפשר לשנות אותן. ' +
             '<a href="#" onclick="KlilPurchase.recvPick();return false" style="font-size:12px">רק חלק אחד</a></div>';
         if (d.mode === 'cont') { var pn = partOf(po, d.container), many = seaConts(po).length > 1;
-            h += '<div class="card" style="background:#eff6ff">🚢 ' + (pn ? 'קליטה ' + pn + ': ' : 'קליטת קונטיינר ') + '<b dir="ltr">' + esc(d.container || 'בלי מספר') + '</b>. הכמויות מהסימון בים, ואפשר לשנות אותן. ' +
+            h += '<div class="card" style="background:#eff6ff">🚢 ' + '<b>' + (pn ? 'קליטה ' + pn + ' · ' : '') + 'קונטיינר <span dir="ltr">' + esc(d.container || 'בלי מספר') + '</span></b>. הכמויות מהסימון בים, ואפשר לשנות אותן. ' +
             (many ? '<a href="#" onclick="KlilPurchase.recvPick();return false" style="font-size:12px">חלק אחר</a>' : '') + '</div>'; }
         var split = recvSplit(po, d), hasTot = num(d.totalKg) > 0;
         h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>מק״ט ספק</th><th>צבע</th><th>הוזמן</th><th>כבר התקבל</th><th>מתקבל עכשיו</th><th>משקל בפועל</th></tr></thead><tbody>';
@@ -2880,6 +2880,9 @@
         h += '</tbody></table></div>';
         h += '<div style="margin-top:8px"><b>משקל כולל בפועל:</b> <input type="number" min="0" step="0.1" style="width:110px" value="' + esc(d.totalKg || '') + '" placeholder="' + fmt(recvTheoTotal(po, d), 1) + '" onchange="KlilPurchase.dlgTotalKg(this.value)"> ק״ג <span class="muted">מחושב: ' + fmt(recvTheoTotal(po, d), 1) + ' ק״ג</span></div>';
         // 21.12 (יורם): הזמנה שמגיעה בכמה קונטיינרים. מספר קונטיינר לכל קליטה, ורשימה של מה הגיע בכל אחד
+        // 26.12 (יורם: "צריך לרשום פה את מספר הקונטיינר"): בקליטת חלק המספר מוצג כאן מהסימון בים, לקריאה בלבד, והוא נרשם בקליטה
+        if (d.mode === 'cont') h += '<div style="margin-top:8px"><b>מספר קונטיינר:</b> <span dir="ltr" style="font-weight:bold">' + esc(d.container || 'בלי מספר') + '</span> <span class="muted">(מהסימון בים)</span></div>';
+        if (d.mode === 'all') h += '<div style="margin-top:8px"><b>מספרי קונטיינר:</b> ' + seaConts(po).map(function (c) { return '<span dir="ltr" style="font-weight:bold">' + esc(c.container || 'בלי מספר') + '</span>'; }).join(', ') + ' <span class="muted">(מהסימון בים)</span></div>';
         if (d.mode !== 'cont' && d.mode !== 'all') h += '<div style="margin-top:8px"><b>מספר קונטיינר:</b> <input type="text" maxlength="40" style="width:160px;direction:ltr" value="' + esc(d.container || '') + '" placeholder="לא חובה" onchange="KlilPurchase.dlgContainer(this.value)"></div>';
         var byCont = {}, contOrder = [];
         (po.received_items || []).forEach(function (x) { var k = x.container || (x.at ? 'קליטה ' + dShort(x.at) : 'בלי מספר קונטיינר'); if (!byCont[k]) { byCont[k] = { q: 0, kg: 0 }; contOrder.push(k); } byCont[k].q += num(x.qty); byCont[k].kg += num(x.weight); });
