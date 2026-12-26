@@ -8803,10 +8803,10 @@ function buildCompactSidebarOrderCardHtml(o) {
             <span class="klil-oc-client">👤 ${escapeXml(clientStr)}</span>
         </div>
         <div class="klil-ord-btns klil-oc-actions">
-            <button type="button" class="sidebar-btn" style="background:#002060;" onclick="openLargeOrderViewEditModal('${oq}')">👁️ ${locked ? 'צפה בהזמנה' : 'צפה וערוך'}</button>
-            <button type="button" class="sidebar-btn" style="background:#002060;" onclick="viewOrderInExcelDirectly('${oq}')">📊 טופס / הדפסה</button>
-            ${!locked ? `<button type="button" class="sidebar-btn" style="background:#002060;" onclick="loadOrderForEditing('${oq}', false)" title="מוסיף פרופילים לאותה הזמנה">🛒 הוסף להזמנה</button>` : ''}
-            <button type="button" class="sidebar-btn" style="background:#002060;" onclick="loadOrderForEditing('${oq}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
+            <button type="button" class="sidebar-btn" style="background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openLargeOrderViewEditModal('${oq}')">👁️ ${locked ? 'צפה בהזמנה' : 'צפה וערוך'}</button>
+            <button type="button" class="sidebar-btn" style="background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="viewOrderInExcelDirectly('${oq}')">📊 טופס / הדפסה</button>
+            ${!locked ? `<button type="button" class="sidebar-btn" style="background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="loadOrderForEditing('${oq}', false)" title="מוסיף פרופילים לאותה הזמנה">🛒 הוסף להזמנה</button>` : ''}
+            <button type="button" class="sidebar-btn" style="background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="loadOrderForEditing('${oq}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
         </div>
         ${locked ? `<div class="klil-oc-lock">🔒 בטיפול הספק, אי אפשר לשנות</div>` : ''}
         ${inlineEditorHtml}
@@ -8848,13 +8848,13 @@ function buildCustomerModalOrderCardHtml(o) {
             <div class="klil-ord-btns" style="display:flex; flex-direction:column; gap:6px; align-items:stretch; width:230px;">
                 <!-- 26.12 (יורם): כפתורי ההזמנה אחד מעל השני, כולם כחולים ובאותו רוחב -->
                 ${!locked
-                    ? `<button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">✏️ צפה וערוך הזמנה (מסך רחב)</button>
-                       <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', false)">🛒 טען לסל להוספה</button>`
-                    : `<button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">👁️ צפה בהזמנה</button>
+                    ? `<button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#ffffff; color:#002060; border:1.5px solid #002060; padding:8px 12px; width:100%; text-align:center;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">✏️ צפה וערוך הזמנה (מסך רחב)</button>
+                       <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#ffffff; color:#002060; border:1.5px solid #002060; padding:8px 12px; width:100%; text-align:center;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', false)">🛒 טען לסל להוספה</button>`
+                    : `<button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#ffffff; color:#002060; border:1.5px solid #002060; padding:8px 12px; width:100%; text-align:center;" onclick="openLargeOrderViewEditModal('${escapeXml(o.orderNumber)}')">👁️ צפה בהזמנה</button>
                        <span style="font-size:0.82rem; color:#334155; font-weight:bold; padding:7px 10px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; text-align:center;">🔒 בטיפול הספק - לא ניתן לשנות</span>`
                 }
-                <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
-                <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#002060; padding:8px 12px; width:100%; text-align:center;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 הצג / הדפס טופס הזמנה</button>
+                <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#ffffff; color:#002060; border:1.5px solid #002060; padding:8px 12px; width:100%; text-align:center;" onclick="loadOrderForEditing('${escapeXml(o.orderNumber)}', true)" title="מעתיק את כל השורות לסל כהזמנה חדשה. אפשר לשנות כמויות לפני השליחה">🔁 הזמן שוב</button>
+                <button type="button" class="btn-mgr-edit klil-ord-btn" style="background:#ffffff; color:#002060; border:1.5px solid #002060; padding:8px 12px; width:100%; text-align:center;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">📊 הצג / הדפס טופס הזמנה</button>
             </div>
         </div>
     `;
@@ -12088,13 +12088,13 @@ function buildSupplierDetailedOrderCardElement(o) {
         </div>
         <div class="klil-ord-btns klil-ord-btns-admin">
             <!-- 26.12 (יורם): כפתורי ההזמנה אחד מעל השני, באותו רוחב, כולם כחולים -->
-            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="openAdminChatForCustomerOrder('${escapeXml(o.customerUsername || o.businessName)}', '${escapeXml(o.orderNumber)}')">💬 צ'אט עם הלקוח</button>
-            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">🖨️ צפה בטופס הזמנה / הדפסה</button>
-            ${(window.KlilPaint && meta.id !== 'סופק' && meta.id !== 'בוטל' && (typeof window.KlilPaint.canPaint !== 'function' || window.KlilPaint.canPaint(o.orderNumber))) ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="KlilPaint.send('${escapeXml(o.orderNumber)}')">🎨 שלח למצבעה</button>` : ''}
-            ${meta.id !== 'סופק' && meta.id !== 'בוטל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="openSupplierOrderEditorModal('${escapeXml(o.orderNumber)}')">✏️ ערוך הזמנה</button>` : ''}
-            ${(window.KlilPurchase && typeof window.KlilPurchase.shortPo === 'function' && meta.id !== 'סופק' && meta.id !== 'בוטל') ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="KlilPurchase.shortPo('${escapeXml(o.orderNumber)}')" title="הזמנת רכש לכל ספק, רק לכמות שחסרה">🛒 הזמנות רכש לחוסרים</button>` : ''}
+            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openAdminChatForCustomerOrder('${escapeXml(o.customerUsername || o.businessName)}', '${escapeXml(o.orderNumber)}')">💬 צ'אט עם הלקוח</button>
+            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">🖨️ צפה בטופס הזמנה / הדפסה</button>
+            ${(window.KlilPaint && meta.id !== 'סופק' && meta.id !== 'בוטל' && (typeof window.KlilPaint.canPaint !== 'function' || window.KlilPaint.canPaint(o.orderNumber))) ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="KlilPaint.send('${escapeXml(o.orderNumber)}')">🎨 שלח למצבעה</button>` : ''}
+            ${meta.id !== 'סופק' && meta.id !== 'בוטל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openSupplierOrderEditorModal('${escapeXml(o.orderNumber)}')">✏️ ערוך הזמנה</button>` : ''}
+            ${(window.KlilPurchase && typeof window.KlilPurchase.shortPo === 'function' && meta.id !== 'סופק' && meta.id !== 'בוטל') ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="KlilPurchase.shortPo('${escapeXml(o.orderNumber)}')" title="הזמנת רכש לכל ספק, רק לכמות שחסרה">🛒 הזמנות רכש לחוסרים</button>` : ''}
             ${(meta.id === 'לא טופל' && currentAdminCanDeleteOrders()) ? `<button type="button" class="btn-mgr-del" style="padding:8px 14px; font-size:0.88rem;" onclick="deleteOrderFromAdmin('${escapeXml(o.orderNumber)}')" title="מחק הזמנה (מותר בסטטוס לא טופל)">🗑️ מחק</button>` : ''}
-            ${meta.id === 'לא טופל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#002060;" onclick="updateOrderStatusFromAdmin('${escapeXml(o.orderNumber)}', 'בטיפול')" title="שינוי הסטטוס הידני היחיד: מ&quot;לא טופל&quot; ל&quot;בטיפול&quot;">🟡 העבר לבטיפול</button>` : ''}
+            ${meta.id === 'לא טופל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="updateOrderStatusFromAdmin('${escapeXml(o.orderNumber)}', 'בטיפול')" title="שינוי הסטטוס הידני היחיד: מ&quot;לא טופל&quot; ל&quot;בטיפול&quot;">🟡 העבר לבטיפול</button>` : ''}
         </div>
 
 
