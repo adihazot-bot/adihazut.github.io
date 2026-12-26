@@ -8540,7 +8540,7 @@ function renderLargeOrderViewEditModal() {
                 <td style="padding:8px; text-align:center; font-weight:bold;">${idx + 1}</td>
                 <td style="padding:6px; text-align:center;">${itemImgSrc ? `<img src="${escapeXml(itemImgSrc)}" alt="${escapeXml(it.desc || '')}" style="width:48px; height:48px; object-fit:contain; border:1px solid #cbd5e1; border-radius:6px; background:#fff; padding:2px;">` : '-'}</td>
                 <td style="padding:8px; font-family:monospace; font-weight:bold; color:#002060;">${escapeXml(barcode)}</td>
-                <td style="padding:8px; font-weight:600;">${escapeXml(it.desc || '')}</td>
+                <td style="padding:8px; font-weight:600;">${escapeXml(it.desc || '')}${it.note ? `<div style="font-size:0.78rem; font-weight:normal; color:#334155; margin-top:2px;">הערה: ${escapeXml(it.note)}</div>` : ''}</td>
                 <td style="padding:8px; text-align:center;">
                     ${it.originalQty != null ? `<b title="הכמות שהוזמנה. היא לא משתנה">${escapeXml(String(it.originalQty))}</b>` : locked ? escapeXml(String(it.qty || 1)) : `<input type="number" min="1" step="1" value="${Number(it.qty) || 1}" oninput="updateLargeOrderDraftItem(${idx}, 'qty', this.value)" style="width:68px; padding:5px; border:1px solid #94a3b8; border-radius:6px; text-align:center; font-weight:bold;">`}
                 </td>
@@ -8557,9 +8557,6 @@ function renderLargeOrderViewEditModal() {
                     : (Number(pInfo.unitPrice) > 0 ? `${formatIlsMoney(pInfo.unitPrice)}<div style="font-size:0.7rem; color:#64748b;">${escapeXml(pInfo.unitLabel || '')}</div>` : '-')}</td>
                 <td id="largeOrdWt_${idx}" style="padding:8px; text-align:center;">${Number(it.weight || 0).toFixed(2)} ק״ג</td>
                 <td id="largeOrdSub_${idx}" style="padding:8px; text-align:center; font-weight:bold; color:#002060;">${pInfo.lineSubtotal > 0 ? formatIlsMoney(pInfo.lineSubtotal) : '-'}</td>
-                <td style="padding:8px;">
-                    ${locked ? escapeXml(it.note || '-') : `<input type="text" value="${escapeXml(it.note || '')}" placeholder="הערה..." oninput="updateLargeOrderDraftItem(${idx}, 'note', this.value)" style="width:130px; padding:5px; border:1px solid #cbd5e1; border-radius:6px;">`}
-                </td>
                 ${!locked ? `<td style="padding:8px; text-align:center;"><button type="button" onclick="removeLargeOrderDraftItem(${idx})" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:4px 8px; cursor:pointer; font-weight:bold;">🗑️</button></td>` : ''}
             </tr>
         `;
@@ -8607,7 +8604,6 @@ function renderLargeOrderViewEditModal() {
                                 <th style="padding:9px;">${priceEditable ? 'מחיר (ניתן לשינוי)' : 'מחיר'}</th>
                                 <th style="padding:9px;">משקל</th>
                                 <th style="padding:9px;">סה״כ שורה</th>
-                                <th style="padding:9px;">הערה</th>
                                 ${!locked ? '<th style="padding:9px;">הסר</th>' : ''}
                             </tr>
                         </thead>
