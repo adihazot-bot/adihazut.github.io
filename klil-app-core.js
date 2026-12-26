@@ -6026,6 +6026,21 @@ async function allocateNextUniqueOrderNumberFromServer() {
     };
 }
 
+// שורות הלקוחות ב"הזמנות": חמשת השלבים ועוד "בוטל" (בוטל לא נבלע ב"בטיפול")
+const KLIL_ROW_STAGES = [
+    { id: 'לא טופל', label: '🔴 לא טופל', css: 'st-unhandled' },
+    { id: 'בטיפול', label: '🟡 בטיפול', css: 'st-inreview' },
+    { id: 'נשלח לצבע', label: '🎨 בצבע', css: 'st-sentpaint' },
+    { id: 'מוכן לאספקה', label: '📦 מוכן', css: 'st-ready' },
+    { id: 'סופק', label: '✅ סופק', css: 'st-delivered' },
+    { id: 'בוטל', label: '⛔ בוטל', css: 'st-cancelled' }
+];
+function klilRowStageId(statusStr) {
+    const s = String(statusStr || '').trim();
+    if (/^(בוטל|מבוטל|בוטלה)/.test(s)) return 'בוטל';
+    return getStageMeta(s).id;
+}
+
 function getStageMeta(statusStr) {
     const norm = normalizeStatusToFiveStages(statusStr);
     return SUPPLIER_WORKFLOW_STAGES.find(st => st.id === norm) || SUPPLIER_WORKFLOW_STAGES[0];
@@ -12208,6 +12223,7 @@ function renderAdminOrdersRepository() {
                     unhandledCount: 0,
                     inProgressCount: 0,
                     deliveredCount: 0,
+                    byStage: {},
                     latestDate: o.updatedAt || o.createdAt || ''
                 });
             }
@@ -12215,11 +12231,16 @@ function renderAdminOrdersRepository() {
             g.orders.push(o);
             g.totalWeight += Number(o.totalWeight) || 0;
             g.totalUnits += Number(o.totalUnits) || 0;
-            const stId = getStageMeta(o.status).id;
+            const stId = klilRowStageId(o.status);
+            g.byStage[stId] = (g.byStage[stId] || 0) + 1;
             if (stId === 'לא טופל') g.unhandledCount++;
             else if (stId === 'סופק') g.deliveredCount++;
             else g.inProgressCount++;
         });
+        // 26.12 (יורם): טור קבוע לכל סטטוס, באותו סדר ובאותו רוחב בכל שורת לקוח, כדי שהעין תעקוב למטה.
+        // סטטוס שאין ללקוח הזמנות בו - מקום ריק. סטטוס שאין לאף לקוח ברשימה - הטור לא מופיע בכלל.
+        const rowCols = KLIL_ROW_STAGES.filter(st => Array.from(groupsMap.values()).some(g => g.byStage[st.id] > 0));
+        const rowGrid = `display:grid; grid-template-columns:repeat(${rowCols.length}, var(--klil-stage-w, 118px)) var(--klil-go-w, 210px); gap:8px; align-items:center; direction:rtl;`;
 
         const headerInfo = document.createElement('div');
         headerInfo.style.cssText = 'font-size:0.92rem; color:#334155; margin-bottom:10px; font-weight:bold;';
@@ -12232,7 +12253,6 @@ function renderAdminOrdersRepository() {
                 return `
                     <span style="display:inline-flex; align-items:center; gap:4px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:3px 8px; font-size:0.82rem; font-weight:bold; color:#002060;">
                         <span onclick="event.stopPropagation(); viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}');" title="לחץ לצפייה בטופס הזמנה #${escapeXml(o.orderNumber)}" style="cursor:pointer;">🖨️ #${escapeXml(o.orderNumber)} (${klilStageLabelWithDate(o)})</span>${window.KlilDivisions && window.KlilDivisions.badgeHtml ? window.KlilDivisions.badgeHtml(o.items, true) : ''}
-                        <span onclick="event.stopPropagation(); openPriorityOrderQrModal('${escapeXml(o.orderNumber)}');" title="לחץ לסריקת QR הזמנה #${escapeXml(o.orderNumber)} ל-Priority" style="background:#eef2ff; color:#4f46e5; padding:1px 6px; border-radius:4px; cursor:pointer; border:1px solid #c7d2fe;">📱 QR</span>
                     </span>
                 `;
             }).join(' ');
@@ -12251,11 +12271,11 @@ function renderAdminOrdersRepository() {
                         ${quickOrderPills}
                     </div>
                 </div>
-                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    ${g.unhandledCount > 0 ? `<span class="status-badge st-unhandled">🔴 ${g.unhandledCount} לא טופל</span>` : ''}
-                    ${g.inProgressCount > 0 ? `<span class="status-badge st-inreview">🟡 ${g.inProgressCount} בטיפול/צבע/מוכן</span>` : ''}
-                    ${g.deliveredCount > 0 ? `<span class="status-badge st-delivered">✅ ${g.deliveredCount} סופק</span>` : ''}
-                    <button type="button" class="btn-mgr-edit" style="background:#002060; padding:9px 16px; font-size:0.9rem;">📂 כנס להזמנות הלקוח (${g.orders.length}) ⬅️</button>
+                <div class="klil-row-stages" style="${rowGrid}">
+                    ${rowCols.map(st => g.byStage[st.id] > 0
+                        ? `<span class="status-badge ${st.css}" style="display:block; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeXml(st.label)}">${g.byStage[st.id]} <span class="klil-st-txt">${st.label}</span></span>`
+                        : '<span></span>').join('')}
+                    <button type="button" class="btn-mgr-edit" style="background:#002060; padding:9px 10px; font-size:0.9rem; width:var(--klil-go-w, 210px); white-space:nowrap; overflow:hidden;">📂 <span class="klil-st-txt">כנס להזמנות</span> (${g.orders.length}) ⬅️</button>
                 </div>
             `;
             listEl.appendChild(row);

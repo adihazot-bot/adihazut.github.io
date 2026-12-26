@@ -1690,6 +1690,9 @@
     .st-unhandled { background: #fee2e2; color: #991b1b; border: 1.5px solid #fca5a5; }
     .st-inreview { background: #fef3c7; color: #92400e; border: 1.5px solid #fde047; }
     .st-sentpaint { background: #fce7f3; color: #9d174d; border: 1.5px solid #f9a8d4; }
+    .st-cancelled { background: #f1f5f9; color: #475569; border: 1.5px solid #cbd5e1; }
+    /* 26.12: טורי הסטטוס בשורות הלקוחות - צרים במסך צר, אותו רוחב בכל השורות */
+    @media (max-width: 760px) { .klil-row-stages { --klil-stage-w: 54px; --klil-go-w: 92px; } .klil-row-stages .klil-st-txt { display: none; } }
     .st-ready { background: #e0f2fe; color: #075985; border: 1.5px solid #7dd3fc; }
     .st-delivered { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; }
 
