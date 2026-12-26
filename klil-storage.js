@@ -15,6 +15,8 @@
 
     const STATE_CLOUD_TOPIC = 'klil_golan_master_state_sync_v2_8a3f9d12c4';
     const SUPABASE_STATE_TABLE = 'klil_app_state';
+    // 26.12: הטבלה סגורה בשרת. אחרי הסירוב הראשון לא קוראים אותה יותר עד טעינה הבאה של הדף, מאף מקום (גם לא מקריאות של מסכים אחרים)
+    var _stateClosed = false;
     const DEVICE_ID = 'dev_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
 
     const KEYS = {
@@ -327,10 +329,10 @@
 
         // 1. משיכה מ-Supabase אם מוגדר מפתח תקין
         const client = hasValidSupabaseClient();
-        if (client) {
+        if (client && !_stateClosed) {
             try {
                 const { data: rows, error } = await client.from(SUPABASE_STATE_TABLE).select('*').in('state_key', ['orderSeq','profileEdits','favorites','auditLog','colorSkus']);
-                if (error && (error.code === '42501' || /permission denied/i.test(error.message || ''))) _stateClosed = true;
+                if (error && (error.code === '42501' || error.status === 401 || error.status === 403 || /permission denied/i.test(String(error.message || '') + ' ' + String(error.details || '')))) _stateClosed = true;
                 if (!error && Array.isArray(rows) && rows.length > 0) {
                     const bundle = {};
                     rows.forEach(r => {
@@ -414,7 +416,6 @@
     }
 
     // 26.12: הטבלה klil_app_state סגורה בשרת (כל קריאה נדחית: permission denied כל 10 שניות). אחרי דחייה כזו מפסיקים לנסות.
-    var _stateClosed = false;
     setInterval(function() { if (!document.hidden && !_stateClosed) pullAllFromCloud(false); }, 10000);
 
     window.KlilStorage = {

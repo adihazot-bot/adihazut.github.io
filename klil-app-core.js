@@ -11018,9 +11018,20 @@ function setSupplierCustomerFilter(filterKey) {
     renderAdminCustomersList();
 }
 
+// מצב רשימת הלקוחות אצל מנהל: ok / loading (עוד לא נטענה מהשרת) / signin (אין כניסת מנהל בתוקף)
+function klilCustomersListState() {
+    if (customersList.length) return 'ok';
+    const A = window.KlilAuth;
+    if (!A || typeof A.hasAdminToken !== 'function') return 'ok';
+    if (!A.hasAdminToken()) return 'signin';
+    if (typeof A.listReady === 'function' && !A.listReady()) { try { A.refresh(); } catch (e) {} return 'loading'; }
+    return 'ok';
+}
+
 function renderSupplierCustomersKpiBar() {
     const bar = document.getElementById('supplierCustomersKpiBar');
     if (!bar) return;
+    if (klilCustomersListState() !== 'ok') { bar.innerHTML = ''; return; }
 
     // 26.12 (יורם): לקוח לא פעיל לא מופיע ברשימה הרגילה, רק ב"לקוחות לא פעילים" (או בחיפוש)
     const total = customersList.filter(c => c.active !== false).length;
@@ -11513,6 +11524,14 @@ function renderAdminCustomersList() {
     if (!listEl) return;
     const q = (document.getElementById('custSearchInput')?.value || '').toLowerCase().trim();
     listEl.innerHTML = '';
+    // 26.12 (יורם: "למה לקוחות עומד על אפס?"): רשימה ריקה כי הכניסה כמנהל הסתיימה או שהרשימה עוד לא נטענה - לא מציגים "0 לקוחות"
+    const custListState = klilCustomersListState();
+    if (custListState !== 'ok') {
+        listEl.innerHTML = custListState === 'signin'
+            ? '<div style="text-align:center; padding:22px; background:#fff7ed; border:1px solid #fdba74; border-radius:10px; color:#9a3412; font-weight:bold;">הכניסה כמנהל הסתיימה, ולכן רשימת הלקוחות לא מוצגת. צריך להתחבר מחדש.<div style="margin-top:10px;"><button type="button" class="btn-mgr-edit" style="background:#002060;" onclick="handleCustomerLogout()">כניסה מחדש</button></div></div>'
+            : '<div style="text-align:center; padding:22px; color:#334155; font-weight:bold;">טוען את רשימת הלקוחות מהשרת...</div>';
+        return;
+    }
 
     const sortedCusts = [...customersList].sort((a, b) => {
         if (a.approved === false && b.approved !== false) return -1;

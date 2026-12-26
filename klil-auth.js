@@ -900,6 +900,8 @@
         refresh: function () { return refreshAdminData(true); },
         flush: flushPush,
         hasAdminToken: function () { return !!adminToken(); },
+        // 26.12: האם רשימת הלקוחות כבר נטענה מהשרת בכניסה הזו (כדי לא להציג 0 לפני שנטענה)
+        listReady: function () { return !!snapReady; },
         hasCustomerToken: function () { return !!custToken(); },
         lastError: function () { return lastError; },
         // 26.12 (יורם): פעיל / לא פעיל רק דרך השרת, עם סיבה. מחיקה רק ללקוח לא פעיל בלי היסטוריה
