@@ -30,7 +30,9 @@
         var out = [];
         fields(root).forEach(function (el) {
             if (el.type === 'file' || el.type === 'button' || el.type === 'submit') return;
-            out.push((el.id || el.name || '') + '=' + ((el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '1' : '0') : String(el.value)));
+            var v = (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '1' : '0') : String(el.value).trim();
+            if (/^-?\d+(\.\d+)?$/.test(v)) v = String(Number(v)); // 0.1 ו-0.10 זהים
+            out.push((el.id || el.name || '') + '=' + v);
         });
         return out.join('\u0001');
     }

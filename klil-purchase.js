@@ -2750,14 +2750,21 @@
         if (nb && sameDlg) nb.scrollTop = y;
         if (sameDlg && window.scrollY !== wy) try { window.scrollTo(window.scrollX, wy); } catch (e) {}
     }
+    function klilCanon(v) { // 26.12: השוואה לפי ערך: "0.1", 0.1 ו-"0.10" זהים, ריק = לא קיים
+        if (v === null || v === undefined || v === '') return null;
+        if (typeof v === 'string') { var t = v.trim(); if (t === '') return null; if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t); return t; }
+        if (Array.isArray(v)) return v.map(klilCanon);
+        if (typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { if (k.charAt(0) === '_') return; var c = klilCanon(v[k]); if (c !== null) o[k] = c; }); return o; }
+        return v;
+    }
     function busyBtns(saveLabel, saveFn, cls) {
         var b = st.busy ? ' disabled' : '';
         var extra = '';
         // 26.12 (יורם): בהזמנת רכש קיימת הכפתור כחול רק כשיש שינוי, ולבן ונעול כשאין. הזמנה חדשה תמיד אפשר לשמור
         if (saveFn === 'savePo' && st.dlg && st.dlg.p) {
             var d = st.dlg;
-            if (d._base === undefined) d._base = JSON.stringify(d.p);
-            var on = !d.p.id || JSON.stringify(d.p) !== d._base;
+            if (d._base === undefined) d._base = JSON.stringify(klilCanon(d.p));
+            var on = !d.p.id || JSON.stringify(klilCanon(d.p)) !== d._base;
             extra = ' id="klilPoSaveBtn" data-sr="' + (on ? 'on' : 'off') + '" title="' + (on ? 'יש שינוי שלא נשמר' : 'אין שינוי לשמור') + '"';
             cls = (cls || 'go') + (on ? ' klil-sr-on' : ' klil-sr-off');
             if (!on) b = ' disabled';

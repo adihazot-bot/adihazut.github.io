@@ -410,10 +410,29 @@
         try { if (st.edit && !st.edit.quote_number) localStorage.setItem(DRAFT_KEY, JSON.stringify(st.edit)); } catch (e) {}
     }
     function dropLocalDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
+    function klilCanon(v) { // 26.12: השוואה לפי ערך: "0.1", 0.1 ו-"0.10" זהים, ריק = לא קיים
+        if (v === null || v === undefined || v === '') return null;
+        if (typeof v === 'string') { var t = v.trim(); if (t === '') return null; if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t); return t; }
+        if (Array.isArray(v)) return v.map(klilCanon);
+        if (typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { if (k.charAt(0) === '_') return; var c = klilCanon(v[k]); if (c !== null) o[k] = c; }); return o; }
+        return v;
+    }
+    // 26.12: הכפתור כחול רק כשההצעה שונה ממה שנשמר (שינוי והחזרה לערך הקודם = אין שינוי)
+    function quoteSig() { try { return JSON.stringify(klilCanon(cleanForSave(recalc(st.edit)))); } catch (e) { return ''; } }
+    function quoteHasChange(q) {
+        if (!q || !q.quote_number || q.status === 'טיוטה') return true;
+        if (st._baseFor !== st.edit) { st._baseFor = st.edit; st._base = quoteSig(); return false; }
+        return quoteSig() !== st._base;
+    }
+    function paintQSave() {
+        var sb = document.getElementById('klilQSaveBtn'); if (!sb || st.busy) return;
+        var on = quoteHasChange(st.edit);
+        sb.disabled = !on; sb.classList.toggle('klil-sr-on', on); sb.classList.toggle('klil-sr-off', !on);
+        sb.title = on ? 'יש שינוי שלא נשמר' : 'אין שינוי לשמור';
+    }
     function markDirty() {
         st.dirty = true; keepLocalDraft();
-        var sb = document.getElementById('klilQSaveBtn');
-        if (sb && !st.busy) { sb.disabled = false; sb.classList.add('klil-sr-on'); sb.classList.remove('klil-sr-off'); sb.title = 'יש שינוי שלא נשמר'; }
+        paintQSave();
         clearTimeout(autoT);
         autoT = setTimeout(autoSave, 1500);
     }
@@ -432,7 +451,7 @@
         if (st.edit === ed) {
             ed.quote_number = r.row.quote_number; ed.status = r.row.status; ed.created_at = r.row.created_at;
             var again = cleanForSave(recalc(ed)); if (body.draft) again.draft = true;
-            if (JSON.stringify(again) === JSON.stringify(body)) st.dirty = false; else markDirty();
+            if (JSON.stringify(again) === JSON.stringify(body)) { st.dirty = false; st._baseFor = null; } else markDirty();
             var a = document.activeElement, typing = a && a.closest && a.closest('#mgrTabQuotes') && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
             if (!typing) render(); else { var t = document.getElementById('klilQAutoMark'); if (t) t.textContent = '✓ נשמר אוטומטית ' + r.row.quote_number; }
         }
@@ -884,7 +903,7 @@
         var exp = !lock && q.quote_number && (q.status === 'פתוחה' || q.status === 'נשלחה') && isExpired(q);
         if (!lock) {
             // 26.12 (יורם): כחול כשיש מה לשמור, לבן ונעול כשאין. טיוטה או הצעה שלא נשמרה עדיין תמיד אפשר לשמור (השמירה גם פותחת אותה)
-            var qOn = !!(st.dirty || !q.quote_number || q.status === 'טיוטה');
+            var qOn = quoteHasChange(q);
             a += '<button id="klilQSaveBtn" class="q-btn pri ' + (qOn ? 'klil-sr-on' : 'klil-sr-off') + '" onclick="KlilQuotes.save()"' + ((st.busy || !qOn) ? ' disabled' : '') + ' title="' + (qOn ? 'יש שינוי שלא נשמר' : 'אין שינוי לשמור') + '">💾 שמור הצעה</button>';
             if (exp) a += '<button class="q-btn go" onclick="KlilQuotes.status(\'פתוחה\')"' + b + '>↩️ פתח מחדש ל-14 יום</button>';
             else a += '<button class="q-btn go" onclick="KlilQuotes.convert()"' + b + '>✅ אשר והפוך להזמנה</button>';
