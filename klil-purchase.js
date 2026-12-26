@@ -2333,7 +2333,7 @@
     var psId = null;
     async function profileStatus(id) {
         // 26.12: "חזור" של הדפדפן סוגר את החלון הזה ולא את כל מרכז הניהול
-        if (psId == null) { try { window.history.pushState({ klilView: 'profstat', ts: Date.now() }, ''); } catch (e) {} }
+        if (psId == null && !psPushed) { try { window.history.pushState({ klilView: 'profstat', ts: Date.now() }, ''); psPushed = true; } catch (e) {} }
         psId = String(id); renderPs();
         var w = [];
         if (!st.loaded) w.push(refresh());
@@ -2411,12 +2411,13 @@
     // 26.12 (יורם "יצא לי החוצה"): "חזור" בדפדפן או בטלפון כשחלון רכש או "מצב פרופיל" פתוח סוגר רק אותו.
     // המאזין נרשם בשלב הלכידה, כדי לרוץ לפני המאזין הכללי שסוגר את כל מרכז הניהול
     window.addEventListener('popstate', function (e) {
-        if (psId != null) { psId = null; renderPs(); e.stopImmediatePropagation(); return; }
+        if (window.__klilIgnorePops > 0) return; // צעד שהוסר מההיסטוריה בכוונה (klil-admin-back.js סופר אותו)
+        if (psId != null) { psId = null; psPushed = false; renderPs(); e.stopImmediatePropagation(); return; }
         if (st.dlg && document.getElementById('klilPurDlg')) {
-            e.stopImmediatePropagation();
+            e.stopImmediatePropagation(); dlgPushed = false;
             // חלון שאפשר להקליד בו (הזמנה, קליטה, PI) שואל קודם, כדי שלא יאבד מה שהוקלד
             if (['po', 'recv', 'pi', 'send', 'supplier', 'gaps'].indexOf(st.dlg.kind) >= 0 && !window.confirm('לסגור את החלון? מה שלא נשמר לא יישמר.')) {
-                try { window.history.pushState({ klilView: 'purdlg', ts: Date.now() }, ''); } catch (x) {} return;
+                try { window.history.pushState({ klilView: 'purdlg', ts: Date.now() }, ''); } catch (x) {} dlgPushed = true; return;
             }
             st.dlg = null; renderDlg();
         }
@@ -2698,9 +2699,18 @@
         if (tag === 'SELECT' && !focused) { var so = b.querySelector('option[selected]'); var want = so ? so.value : (a.options[0] ? a.options[0].value : ''); if (a.value !== want) a.value = want; }
     }
     function renderSoon() { if (st._rs) return; st._rs = setTimeout(function () { st._rs = null; renderDlg(); }, 0); }
+    // 26.12: חלון רכש שנפתח מוסיף צעד להיסטוריה, וסגירה בכפתור מורידה אותו, כדי ש"חזור" אחרי X לא יהיה לחיצה מתה
+    var psPushed = false, dlgPushed = false;
+    function unwindPush(which) {
+        var on = which === 'ps' ? psPushed : dlgPushed; if (!on) return;
+        if (which === 'ps') psPushed = false; else dlgPushed = false;
+        window.__klilIgnorePops = (window.__klilIgnorePops || 0) + 1;
+        try { window.history.back(); } catch (e) { window.__klilIgnorePops--; }
+    }
     function renderDlg() {
         var el = document.getElementById('klilPurDlg');
-        if (!st.dlg) { st.pendingRender = false; if (el) el.remove(); return; }
+        if (!st.dlg) { st.pendingRender = false; if (el) el.remove(); unwindPush('dlg'); return; }
+        if (!dlgPushed) { try { window.history.pushState({ klilView: 'purdlg', ts: Date.now() }, ''); dlgPushed = true; } catch (e) {} }
         if (st.ptrDown && Date.now() - (st.ptrAt || 0) < 2000 && el && el.__dlg === st.dlg) { st.pendingRender = true; return; }
         injectCss();
         if (!el) {
@@ -3630,7 +3640,7 @@
             return out;
         },
         profileStatus: profileStatus,
-        profileStatusClose: function () { psId = null; renderPs(); },
+        profileStatusClose: function () { psId = null; renderPs(); unwindPush('ps'); },
         seaAssign: async function (no, lines, container, eta) {
             var r = await rpc('klil_po_sea', { p_token: token(), p_po: no, p_lines: lines, p_container: container, p_eta: eta || null });
             return r || { ok: false };
