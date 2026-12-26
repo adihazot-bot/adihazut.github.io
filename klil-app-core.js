@@ -11545,7 +11545,7 @@ function renderAdminCustomersList() {
                     <div style="font-size:0.88rem; color:#334155; margin-top:4px;">
                         👤 שם משתמש לכניסה: <b style="color:#002060;">${escapeXml(c.username)}</b>
                         &nbsp;|&nbsp; 🔑 סיסמה רשומה אצלנו: <b style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:5px; border:1px solid #f59e0b; font-size:0.92rem;">${escapeXml(c.password)}</b>
-                        &nbsp;|&nbsp; 📦 הזמנות במאגר: <b>${custOrdersCount}</b>
+                        &nbsp;|&nbsp; 📦 הזמנות במאגר: <b>${custOrdersCount}</b>${custOrdersCount ? ` <button type="button" onclick="openCustomerOrderHistory('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:2px 9px; border-radius:6px; font-weight:bold; font-size:0.78rem; cursor:pointer;">📜 היסטוריית הזמנות</button>` : ''}
                         ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח לקוח: <b>${escapeXml(c.accountKey)}</b>` : ''}
                     </div>
                     ${inactiveInfoHtml}${lastOrdHtml}
@@ -11618,7 +11618,34 @@ function selectSupplierSingleOrder(orderNumber) {
     renderAdminOrdersRepository();
 }
 
+// 26.12 (יורם): מכרטיס הלקוח ישר לכל ההזמנות שלו (גם שסופקו ובוטלו), כל אחת עם מסלול הסטטוסים שלה. "חזור" מחזיר לכרטיס
+let supplierHistoryMode = false;
+function openCustomerOrderHistory(custId) {
+    const c = customersList.find(x => String(x.id) === String(custId));
+    if (!c) return;
+    if (typeof switchMgrTab === 'function') switchMgrTab('orders');
+    const si = document.getElementById('adminOrdersSearchInput'); if (si) si.value = '';
+    const cf = document.getElementById('adminOrdersColorFilter'); if (cf) cf.value = '';
+    activeSupplierStatusFilter = 'all';
+    activeSuppliedPeriod = '';
+    setSupplierViewMode('by_customer');
+    supplierSelectedCustomer = c.businessName || 'לא צוין';
+    supplierHistoryMode = true;
+    renderAdminOrdersRepository();
+}
+window.openCustomerOrderHistory = openCustomerOrderHistory;
+function orderStatusTrailHtml(o) {
+    const h = Array.isArray(o.statusHistory) ? o.statusHistory : [];
+    const created = Date.parse(o.createdAt || '') ? new Date(o.createdAt).toLocaleDateString('he-IL') : '';
+    const steps = h.map(x => {
+        const st = x && (x.status || x.s || x.to) || ''; const at = x && (x.at || x.time || x.date);
+        const d = at && Date.parse(at) ? new Date(at).toLocaleDateString('he-IL') : '';
+        return st ? `${escapeXml(st)}${d ? ' (' + escapeXml(d) + ')' : ''}` : '';
+    }).filter(Boolean);
+    return `<div style="font-size:0.82rem; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; margin:-4px 0 10px 0;">📜 מסלול ${escapeXml(o.orderNumber || '')}: ${created ? 'נפתחה ' + escapeXml(created) : ''}${steps.length ? ' → ' + steps.join(' → ') : (created ? '' : 'אין רישום מעברים')}</div>`;
+}
 function clearSupplierDrilldown() {
+    supplierHistoryMode = false;
     supplierSelectedCustomer = null;
     supplierSelectedColor = null;
     supplierSelectedOrderNum = null;
@@ -11638,6 +11665,7 @@ window.klilUpdateOrdersNavBadge = klilUpdateOrdersNavBadge;
 setInterval(klilUpdateOrdersNavBadge, 3000);
 
 function setSupplierStatusFilter(stId) {
+    supplierHistoryMode = false;
     activeSupplierStatusFilter = stId;
     activeSuppliedPeriod = '';
     // לחיצה על מונה מנקה כל סינון אחר, כדי שהמונה והרשימה יתאימו תמיד (יורם 16.12)
@@ -12144,7 +12172,10 @@ function renderAdminOrdersRepository() {
             `;
             listEl.appendChild(banner);
 
-            custOrders.forEach(o => listEl.appendChild(buildSupplierDetailedOrderCardElement(o)));
+            custOrders.forEach(o => {
+                listEl.appendChild(buildSupplierDetailedOrderCardElement(o));
+                if (supplierHistoryMode) { const t = document.createElement('div'); t.innerHTML = orderStatusTrailHtml(o); listEl.appendChild(t.firstElementChild); }
+            });
             return;
         }
 
