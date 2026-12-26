@@ -11051,6 +11051,16 @@ function custSaveBtnPaint() {
     b.style.border = on ? '1px solid #001540' : '1.5px solid #cbd5e1';
     b.style.cursor = on ? 'pointer' : 'not-allowed';
     b.title = on ? 'יש שינוי שלא נשמר' : 'אין שינוי לשמור';
+    b.classList.toggle('klil-save-on', on);
+    b.classList.toggle('klil-save-off', !on);
+    if (!document.getElementById('klilSaveBtnCss')) {
+        // 26.12: עיצוב "הקלאסי" של מסך הניהול צובע כל כפתור בלבן עם !important, ולכן הצבע שנקבע בקוד לא נראה.
+        // כלל לפי מזהה הכפתור גובר עליו: כחול כשיש מה לשמור, לבן עם טקסט אפור כשנעול
+        const st = document.createElement('style'); st.id = 'klilSaveBtnCss';
+        st.textContent = '#btnCustSaveFromAdmin.klil-save-on,#profileManagerOverlay .mgr-modal-body button#btnCustSaveFromAdmin.klil-save-on{background:#002060!important;background-image:none!important;color:#ffffff!important;border:1px solid #001540!important;cursor:pointer!important;opacity:1!important}'
+            + '#btnCustSaveFromAdmin.klil-save-off,#profileManagerOverlay .mgr-modal-body button#btnCustSaveFromAdmin.klil-save-off{background:#ffffff!important;background-image:none!important;color:#94a3b8!important;border:1.5px dashed #cbd5e1!important;cursor:not-allowed!important;opacity:1!important}';
+        document.head.appendChild(st);
+    }
 }
 document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#custFormCardWrap')) custSaveBtnPaint(); }, true);
 document.addEventListener('change', e => { if (e.target && e.target.closest && e.target.closest('#custFormCardWrap')) custSaveBtnPaint(); }, true);
