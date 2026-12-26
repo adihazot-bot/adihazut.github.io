@@ -3837,7 +3837,7 @@ if(t){document.documentElement.classList.add('kcp-boot');setTimeout(function(){d
         <div class="mgr-modal-body">
             <div id="mgrTabList">
                 <div class="mgr-list-toolbar">
-                    <input type="text" id="mgrSearchInput" placeholder="🔍 חפש פרופיל לפי שם, מספר, מק״ט או ברקוד..." oninput="renderMgrProfileList()">
+                    <input type="text" id="mgrSearchInput" placeholder="🔍 חפש פרופיל לפי שם, מספר, מק״ט או ברקוד..." oninput="mgrSearchSoon()" onkeydown="if(event.key==='Enter')mgrSearchSoon(event)">
                     <button type="button" class="btn-mgr-edit" style="background:#27ae60; padding:9px 16px;" onclick="resetMgrForm(); switchMgrTab('form');">➕ הוסף פרופיל חדש</button>
                 </div>
                 <div id="mgrItemsListContainer" class="mgr-items-list"></div>
@@ -5090,7 +5090,22 @@ function renderMgrProfileList() {
         bar.addEventListener('change', ev => { if (ev.target.id !== 'mgrSerPick') return; pick.ser = ev.target.value; try { sessionStorage.setItem('klil_mgr_pick_v1', JSON.stringify(pick)); } catch (e) {} renderMgrProfileList(); });
     }
     const inSer = (r, s) => { const l = r.dataset.slist; return l ? (',' + l + ',').indexOf(',' + s + ',') !== -1 : (r.dataset.series || '') === s; };
-    const rows = q ? allRows : allRows.filter(r => pick.div && divOf(r) === pick.div && (!pick.ser || inSer(r, pick.ser)));
+    // 26.12 (יורם: "לוקח לו שתי שניות... גם כשאני מוחק"): בחיפוש בונים רק את 60 התוצאות הטובות, מק״ט או מספר מדויק ראשון, ואז מתחיל ב...
+    const MGR_MAX = 60; let mgrTotal = 0;
+    const mgrRank = r => {
+        const id = r.dataset.id || '', no = String(window.klilProfileNo ? window.klilProfileNo(id) : id).toLowerCase(), cat = String(r.dataset.cat || '').toLowerCase();
+        const bc = String(typeof window.getProfileBarcodeCode === 'function' ? window.getProfileBarcodeCode(id, r.dataset.cat || '') : (r.dataset.cat || ('KLIL-P' + id))).toLowerCase();
+        if (cat === q || no === q || bc === q) return 0;
+        if (cat.startsWith(q) || no.startsWith(q) || bc.startsWith(q)) return 1;
+        if (`${id} ${no} ${String(r.dataset.desc || '').toLowerCase()} ${cat} ${bc}`.includes(q)) return 2;
+        return -1;
+    };
+    let rows;
+    if (q) {
+        const hits = []; allRows.forEach((r, i) => { const k = mgrRank(r); if (k >= 0) hits.push({ r, k, i }); });
+        hits.sort((a, b) => a.k - b.k || a.i - b.i); mgrTotal = hits.length;
+        rows = hits.slice(0, MGR_MAX).map(h => h.r);
+    } else rows = allRows.filter(r => pick.div && divOf(r) === pick.div && (!pick.ser || inSer(r, pick.ser)));
     if (!q && !pick.div) { listEl.innerHTML = '<div style="padding:14px;color:#475569">בוחרים תחום למעלה, או מחפשים לפי מספר, מק״ט או שם בכל התחומים.</div>'; return; }
     if (!q && pick.div === 'windows' && !pick.ser) { listEl.innerHTML = '<div style="padding:14px;color:#475569">בוחרים סדרה למעלה, או מחפשים לפי מספר, מק״ט או שם בכל התחומים.</div>'; return; }
 
@@ -5125,7 +5140,12 @@ function renderMgrProfileList() {
         `;
         listEl.appendChild(itemDiv);
     });
+    if (q && mgrTotal > MGR_MAX) { const more = document.createElement('div'); more.className = 'mgr-more-note'; more.style.cssText = 'padding:10px 14px;color:#475569'; more.textContent = 'מוצגות ' + MGR_MAX + ' התוצאות הראשונות מתוך ' + mgrTotal + '. המשיכו להקליד כדי לצמצם.'; listEl.appendChild(more); }
+    if (q && !mgrTotal) { listEl.innerHTML = '<div style="padding:14px;color:#475569">לא נמצא פרופיל שמתאים לחיפוש.</div>'; }
 }
+// 26.12: החיפוש רץ כשעוצרים להקליד (150 מ״ש), לא בכל אות. Enter מחפש מיד
+let mgrSearchTimer = null;
+function mgrSearchSoon(ev) { clearTimeout(mgrSearchTimer); mgrSearchTimer = setTimeout(() => window.renderMgrProfileList(), ev && ev.key === 'Enter' ? 0 : 150); }
 
 function findProfileRowById(id) {
     const target = String(id ?? '').trim();
