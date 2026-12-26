@@ -11048,7 +11048,7 @@ function renderSupplierCustomersKpiBar() {
 
     bar.innerHTML = cards.map(c => `
         <div class="supplier-kpi-card ${activeSupplierCustomerFilter === c.key ? 'active' : ''}" onclick="setSupplierCustomerFilter('${c.key}')">
-            <div class="supplier-kpi-num" style="color:${c.color};">${c.num}</div>
+            <div class="supplier-kpi-num">${c.num}</div>
             <div class="supplier-kpi-label">${c.label}</div>
         </div>
     `).join('');
@@ -12001,7 +12001,7 @@ function renderSupplierKpiDashboard() {
 
     kpiEl.innerHTML = cards.map(c => `
         <div class="supplier-kpi-card ${activeSupplierStatusFilter === c.key ? 'active' : ''}" onclick="setSupplierStatusFilter('${escapeXml(c.key)}')">
-            <div class="supplier-kpi-num" style="color:${c.color};">${c.num}</div>
+            <div class="supplier-kpi-num">${c.num}</div>
             <div class="supplier-kpi-label">${c.label}</div>
         </div>
     `).join('');

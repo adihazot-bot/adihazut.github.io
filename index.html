@@ -1692,6 +1692,8 @@
     .st-inreview { background: #fef3c7; color: #92400e; border: 1.5px solid #fde047; }
     .st-sentpaint { background: #fce7f3; color: #9d174d; border: 1.5px solid #f9a8d4; }
     .st-cancelled { background: #f1f5f9; color: #475569; border: 1.5px solid #cbd5e1; }
+    /* 26.12 (יורם): בטורי הסטטוס של שורות הלקוחות המספר בשחור, בלי צבע לפי סטטוס */
+    .klil-row-stages .status-badge { background: #ffffff !important; color: #111827 !important; border: 1px solid #cbd5e1 !important; font-weight: 600 !important; }
     /* 26.12: טורי הסטטוס בשורות הלקוחות - צרים במסך צר, אותו רוחב בכל השורות */
     /* 26.12: בלי אימוג'י - במסך צר נשארות מילים קצרות (בשתי שורות אם צריך), לא רק מספר */
     @media (max-width: 760px) { .klil-row-stages { --klil-stage-w: 66px; --klil-go-w: 92px; } .klil-row-stages .klil-st-txt { display: none; } .klil-row-stages .status-badge { white-space: normal !important; font-size: 0.72rem; line-height: 1.15; padding: 3px 2px; } }
@@ -1744,9 +1746,11 @@
         background: #eef4ff;
         box-shadow: inset 0 0 0 1px #002060, 0 2px 6px rgba(0, 32, 96, 0.12);
     }
+    /* 26.12 (יורם): המספרים בשחור, מודגש עדין, בלי צבע לפי קטגוריה */
     .supplier-kpi-num {
-        font-size: 1rem;
-        font-weight: 800;
+        color: #111827;
+        font-size: 0.85rem;
+        font-weight: 600;
         line-height: 1;
         padding: 2px 7px;
         border-radius: 12px;
@@ -2752,7 +2756,7 @@
             padding: 5px 8px !important;
         }
         .supplier-kpi-num {
-            font-size: 1.05rem !important;
+            font-size: 0.8rem !important;
         }
         .supplier-kpi-label {
             font-size: 0.7rem !important;
