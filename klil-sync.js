@@ -78,6 +78,14 @@
                 if (t) return t;
             }
         } catch (e) {}
+        // 26.12 (KG-1025): "כנס למשתמש" - המנהל עובד בשם הלקוח בלי כניסת לקוח משלו, אז השמירה בשרת הולכת עם כניסת המנהל.
+        // בלי זה ההזמנה לא נשלחה מיד, קפצה הודעת שגיאה אדומה, ונשמרה רק בניסיון החוזר כשחזר למנהל.
+        try {
+            if (typeof currentLoggedCustomer !== 'undefined' && currentLoggedCustomer && currentLoggedCustomer._impersonatedTab) {
+                const ta = readTok('klil_auth_admin_token_v1');
+                if (ta) return ta;
+            }
+        } catch (e) {}
         return authToken();
     }
     function reasonText(err) {

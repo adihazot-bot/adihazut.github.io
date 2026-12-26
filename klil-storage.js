@@ -330,6 +330,7 @@
         if (client) {
             try {
                 const { data: rows, error } = await client.from(SUPABASE_STATE_TABLE).select('*').in('state_key', ['orderSeq','profileEdits','favorites','auditLog','colorSkus']);
+                if (error && (error.code === '42501' || /permission denied/i.test(error.message || ''))) _stateClosed = true;
                 if (!error && Array.isArray(rows) && rows.length > 0) {
                     const bundle = {};
                     rows.forEach(r => {
@@ -412,7 +413,9 @@
         return publishStatePacketToCloud(bundle);
     }
 
-    setInterval(function() { if (!document.hidden) pullAllFromCloud(false); }, 10000);
+    // 26.12: הטבלה klil_app_state סגורה בשרת (כל קריאה נדחית: permission denied כל 10 שניות). אחרי דחייה כזו מפסיקים לנסות.
+    var _stateClosed = false;
+    setInterval(function() { if (!document.hidden && !_stateClosed) pullAllFromCloud(false); }, 10000);
 
     window.KlilStorage = {
         __initialized: true,
