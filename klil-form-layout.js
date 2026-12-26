@@ -62,7 +62,7 @@
     function refreshStatus() {
         var f = statusField(); if (!f) return;
         var cs = window.KlilCatalogSync, id = curId(), title = document.getElementById('mgrFormTitle');
-        var editing = !!id && title && /^✏️/.test(title.textContent.trim());
+        var editing = !!id && title && /^(?:✏️\s*)?עריכת פרופיל/.test(title.textContent.trim());
         var ok = editing && cs && cs.setActive && cs.isInactive && (!cs.canManage || cs.canManage());
         f.style.display = ok ? '' : 'none';
         if (ok) { var sel = f.querySelector('select'); sel.value = cs.isInactive(id) ? '0' : '1'; sel.style.color = sel.value === '1' ? '#15803d' : '#b45309'; }

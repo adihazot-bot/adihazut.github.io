@@ -201,12 +201,12 @@
         var walker = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, null);
         var hits = [], n;
         while ((n = walker.nextNode())) {
-            if (/🔑\s*סיסמה( רשומה אצלנו)?:/.test(n.nodeValue) && n.nextSibling && n.nextSibling.nodeName === 'B') hits.push(n);
+            if (/(?:🔑\s*)?סיסמה( רשומה אצלנו)?:/.test(n.nodeValue) && n.nextSibling && n.nextSibling.nodeName === 'B') hits.push(n);
         }
         hits.forEach(function (t) {
             var b = t.nextSibling;
             if (b && b.parentNode) b.parentNode.removeChild(b);
-            t.nodeValue = t.nodeValue.replace(/\|?\s*🔑\s*סיסמה( רשומה אצלנו)?:\s*$/, '').replace(/[\u00a0\s]*\|[\u00a0\s]*$/, '');
+            t.nodeValue = t.nodeValue.replace(/\|?\s*(?:🔑\s*)?סיסמה( רשומה אצלנו)?:\s*$/, '').replace(/[\u00a0\s]*\|[\u00a0\s]*$/, '');
         });
     }
     // 2. העתקה לוואטסאפ: קישור ושם משתמש בלבד

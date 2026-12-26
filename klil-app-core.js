@@ -7109,7 +7109,7 @@ function enhanceProfileControlsWithLabelsAndColor() {
             if (tag && tag.textContent !== globalColor) tag.textContent = globalColor;
             if (colIn.placeholder !== globalColor) colIn.placeholder = globalColor;
         }
-        if (addBtn && !addBtn.textContent.includes('➕')) {
+        if (addBtn && !addBtn.textContent.includes('הוסף לסל')) {
             addBtn.innerHTML = '➕ הוסף לסל';
         }
     });

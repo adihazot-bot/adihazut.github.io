@@ -2445,7 +2445,7 @@
                             b.style.cssText = 'margin-inline-start:10px;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:6px 12px;font-weight:bold;cursor:pointer';
                             title.parentNode.insertBefore(b, title.nextSibling); }
                         b.onclick = function () { profileStatus(id); }; b.style.display = PS_IN_FORM ? '' : 'none';
-                        if (!title.__klilObs) { title.__klilObs = new MutationObserver(function () { var bb = document.getElementById('klilIncomingBtn'); if (bb) bb.style.display = /^✏️/.test(title.textContent.trim()) ? '' : 'none'; }); title.__klilObs.observe(title, { childList: true, characterData: true, subtree: true }); }
+                        if (!title.__klilObs) { title.__klilObs = new MutationObserver(function () { var bb = document.getElementById('klilIncomingBtn'); if (bb) bb.style.display = /^(?:✏️\s*)?עריכת פרופיל/.test(title.textContent.trim()) ? '' : 'none'; }); title.__klilObs.observe(title, { childList: true, characterData: true, subtree: true }); }
                     } catch (e) {}
                     return r;
                 };
