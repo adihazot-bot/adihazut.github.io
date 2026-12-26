@@ -1964,7 +1964,9 @@
             return s < left;
         });
     }
-    function poShown(po) { return poLoaded(po) ? 'PI נקלט' : poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : poPiOk(po) ? 'PI תקין' : poSeaPart(po) ? 'בדרך חלקית' : po.status; }
+    function poShown(po) { return poLoaded(po) ? 'PI נקלט' : poReturn(po) ? 'נשלח לתיקון' : poWork(po) ? 'אושר לעבודה' : poPiOk(po) ? 'PI תקין' : poSeaShown(po) || po.status; }
+    // 26.12 (יורם: "כתוב בדרך, ואנחנו נשנה את זה. בדרך מלא"): הזמנה מחו"ל בים מוצגת "הכול בדרך" או "בדרך חלקית". ספק מקומי נשאר "בדרך"
+    function poSeaShown(po) { return po && po.status === 'בדרך' && po.po_type === 'abroad' ? (poSeaPart(po) ? 'בדרך חלקית' : 'הכול בדרך') : ''; }
     // קליטת סחורה: לא בטיוטה, לא כש-PI נקלט ומחכה לאישור, ולא אצל ספק מחו"ל עם שלב PI לפני שה-PI אושר.
     // ספק מחו"ל בלי קורא PI (ויקי): הקליטה נשארת זמינה, אחרת אין דרך לקלוט את ההזמנות שלה
     // 25.12 (יורם: "מה שרלוונטי אנחנו שמים, מה שלא רלוונטי אנחנו מורידים"): ספק מחו"ל עם קריאת PI, אחרי אישור ה-PI ועד שה-PI החתום נרשם כנשלח.
@@ -1976,7 +1978,7 @@
         return true;
     }
     function badgeCls(s) {
-        return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'PI נקלט': 'b-part', 'PI תקין': 'b-sent', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך חלקית': 'b-way', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
+        return { 'טיוטה': 'b-draft', 'נשלח לספק': 'b-sent', 'נשלח לתיקון': 'b-fix', 'PI נקלט': 'b-part', 'PI תקין': 'b-sent', 'אושר לעבודה': 'b-ok', 'אושר ע"י ספק': 'b-sent', 'בדרך חלקית': 'b-way', 'הכול בדרך': 'b-way', 'בדרך': 'b-way', 'התקבל חלקית': 'b-part', 'התקבל': 'b-ok', 'נסגר ידנית': 'b-closed', 'בוטל': 'b-no', 'יצא': 'b-ok', 'פעיל': 'b-sent', 'נוצל': 'b-ok', 'שוחרר': 'b-no' }[s] || '';
     }
     // 25.12 (יורם: "הזמנה נשלחה, כן"): שם התצוגה של "נשלח לספק". בשרת הסטטוס נשאר כמו שהוא, כך שהנעילות, הקליטה והבדיקות לא משתנות
     var ST_NAME = { 'נשלח לספק': 'הזמנה נשלחה' };
@@ -2034,7 +2036,7 @@
         wrapped.__klilPurchase = true;
         window.switchMgrTab = wrapped;
     }
-    var STATUS_ORDER = ['טיוטה', 'נשלח לספק', 'נשלח לתיקון', 'PI נקלט', 'PI תקין', 'אושר ע"י ספק', 'אושר לעבודה', 'בדרך חלקית', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
+    var STATUS_ORDER = ['טיוטה', 'נשלח לספק', 'נשלח לתיקון', 'PI נקלט', 'PI תקין', 'אושר ע"י ספק', 'אושר לעבודה', 'בדרך חלקית', 'הכול בדרך', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
     function poSorter() {
         var k = st.poSort.k, dir = st.poSort.dir;
         var no = function (x) { return parseInt(String(x.po_number || '').replace(/\D/g, ''), 10) || 0; };
@@ -2076,7 +2078,7 @@
             var open = OPEN.indexOf(po.status) >= 0, got = poGot(po), received = got > 0, nx = nextStep(po);
             var statusCell = (STATUS_BOX && open && !received && !poWork(po))
                 ? '<select class="st-sel ' + badgeCls(poShown(po)) + '" onchange="KlilPurchase.setStatus(\'' + jsq(po.po_number) + '\', this.value)">' +
-                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && !poReturn(po) ? stName(s) : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s === 'אושר ע"י ספק' && poPiOk(po) ? 'PI תקין' : s === 'בדרך' && poSeaPart(po) ? 'בדרך חלקית' : s) + '</option>'; }).join('') + '</select>'
+                  SETTABLE.map(function (s) { return '<option value="' + esc(s) + '"' + (s === po.status ? ' selected' : '') + '>' + esc(s === 'נשלח לספק' && poLoaded(po) ? 'PI נקלט' : s === 'נשלח לספק' && !poReturn(po) ? stName(s) : s === 'נשלח לספק' && poReturn(po) ? 'נשלח לתיקון' : s === 'אושר ע"י ספק' && poWork(po) ? 'אושר לעבודה' : s === 'אושר ע"י ספק' && poPiOk(po) ? 'PI תקין' : s === 'בדרך' && poSeaShown(po) ? poSeaShown(po) : s) + '</option>'; }).join('') + '</select>'
                 : badge(poShown(po));
             var perKg = po.cost_per_kg_ils != null ? '₪' + fmt(po.cost_per_kg_ils, 2) : '—';
             if (po.cost_per_kg_ils != null) perKg += po.cost_final ? '<div class="muted">סופי</div>' : '<div class="muted">זמני</div>';
