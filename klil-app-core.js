@@ -9359,6 +9359,21 @@ function viewOrderInExcelDirectly(orderNumber) {
         return;
     }
     renderOrderFormWithQrIntoModal(ord);
+    klilRaiseExcelOverOrderWindow();
+}
+
+// 26.12 (יורם: "טופס הזמנה / הדפסה... לא פעיל"): כשחלון צפייה/עריכה בהזמנה פתוח (z-index 999990), הטופס נפתח מאחוריו.
+// הטופס עולה מעליו רק כל עוד הוא פתוח; בסגירה חוזרים לחלון ההזמנה כמו שהיה, עם השינויים שעוד לא נשמרו.
+function klilRaiseExcelOverOrderWindow() {
+    const ex = document.getElementById('excelModalOverlay');
+    const ov = document.getElementById('largeOrderViewEditOverlay');
+    if (!ex || !ov || ov.style.display === 'none') return;
+    ex.style.setProperty('z-index', '1000000', 'important');
+    if (ex._klilLowerObs) return;
+    ex._klilLowerObs = new MutationObserver(function () {
+        if (ex.style.display === 'none' || getComputedStyle(ex).display === 'none') ex.style.removeProperty('z-index');
+    });
+    ex._klilLowerObs.observe(ex, { attributes: true, attributeFilter: ['style', 'class'] });
 }
 
 // שדרוג פונקציית ההדפסה כך שתדפיס בצורה מושלמת גם את ה-QR המרכזי בצד ההזמנה וגם את ה-QR של כל פרופיל!
