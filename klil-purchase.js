@@ -2354,7 +2354,7 @@
             '#klilProfStat .muted{color:#64748b;font-size:12px}#klilProfStat .sum{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}#klilProfStat .sum span{background:#f1f5f9;border-radius:8px;padding:6px 10px}' +
             '#klilProfStat .sea td{background:#eff6ff}#klilProfStat .sup td{background:#fff7ed}#klilProfStat .dlg-x{position:absolute;top:10px;left:12px;border:0;background:none;font-size:20px;cursor:pointer;color:#475569}</style>';
         var h = css + '<div class="box"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.profileStatusClose()">✕</button>' +
-            '<h3 style="margin:0;padding-left:30px">📊 מצב פרופיל · ' + esc(no) + ' · ' + esc(c.cat || '') + '</h3><div style="display:block;font-size:1.25rem;font-weight:bold;color:#0f172a;margin:4px 0 0;padding:0;text-align:right">' + esc(c.desc || '') + '</div>';
+            '<h3 style="margin:0;padding-left:30px">📊 בדיקת מלאי · ' + esc(no) + ' · ' + esc(c.cat || '') + '</h3><div style="display:block;font-size:1.25rem;font-weight:bold;color:#0f172a;margin:4px 0 0;padding:0;text-align:right">' + esc(c.desc || '') + '</div>';
         if (!st.loaded || !st.availLoaded) { el.innerHTML = h + '<div class="muted" style="margin-top:12px">טוען…</div></div>'; return; }
         // מלאי עכשיו
         var av = st.avail.filter(function (a) { return String(a.profile_id) === id; }).sort(function (a, b) { return num(a.length_m) - num(b.length_m) || String(a.state).localeCompare(String(b.state)); });
@@ -2432,7 +2432,7 @@
                     try {
                         var title = document.getElementById('mgrFormTitle'); if (!title) return r;
                         var b = document.getElementById('klilIncomingBtn');
-                        if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'klilIncomingBtn'; b.textContent = '📊 מצב פרופיל'; b.title = 'מלאי עכשיו, שמירות, ומה בדרך לפי הזמנה וקונטיינר';
+                        if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'klilIncomingBtn'; b.textContent = '📊 בדיקת מלאי'; b.title = 'מלאי עכשיו, שמירות, ומה בדרך לפי הזמנה וקונטיינר';
                             b.style.cssText = 'margin-inline-start:10px;background:#fff;border:1px solid #002060;color:#002060;border-radius:8px;padding:6px 12px;font-weight:bold;cursor:pointer';
                             title.parentNode.insertBefore(b, title.nextSibling); }
                         b.onclick = function () { profileStatus(id); }; b.style.display = PS_IN_FORM ? '' : 'none';
