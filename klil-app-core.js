@@ -11001,7 +11001,7 @@ function renderSupplierCustomersKpiBar() {
         { key: 'all', num: total, label: '📋 כל הלקוחות', color: '#002060' },
         { key: 'pending', num: pending, label: '⏳ ממתינים לאישור הרשמה', color: '#d97706' },
         { key: 'approved', num: approved, label: '🟢 לקוחות מאושרים ופעילים', color: '#16a34a' },
-        { key: 'blocked', num: blocked, label: '⚪ לקוחות לא פעילים', color: '#64748b' }
+        { key: 'blocked', num: blocked, label: '🔴 לקוחות לא פעילים', color: '#dc2626' }
     ];
 
     bar.innerHTML = cards.map(c => `
@@ -11507,10 +11507,10 @@ function renderAdminCustomersList() {
         if (isPending) {
             statusHtml = '<span style="background:#fef3c7; color:#92400e; border:1.5px solid #f59e0b; padding:4px 10px; border-radius:8px; font-size:0.84rem; font-weight:bold;">⏳ ממתין לאישור הרשמה</span>';
         } else if (isBlocked) {
-            statusHtml = '<span style="background:#f1f5f9; color:#334155; border:1px solid #94a3b8; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">⚪ לא פעיל</span>';
+            statusHtml = '<span style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">🔴 לא פעיל</span>'; // 26.12 (יורם): לא פעיל זה אדום
         }
         const inactiveInfoHtml = isBlocked && (c.inactiveReason || c.inactiveAt)
-            ? `<div style="font-size:0.82rem; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; margin-top:4px; display:inline-block;">⚪ סיבה: <b>${escapeXml(c.inactiveReason || '-')}</b>${c.inactiveAt ? ` &nbsp;|&nbsp; סומן ב-${escapeXml(new Date(c.inactiveAt).toLocaleDateString('he-IL'))}` : ''}${c.inactiveBy ? ` ע"י ${escapeXml(c.inactiveBy)}` : ''}</div>` : '';
+            ? `<div style="font-size:0.82rem; color:#334155; background:#fef2f2; border:1px solid #fca5a5; border-radius:6px; padding:3px 9px; margin-top:4px; display:inline-block;">🔴 סיבה: <b>${escapeXml(c.inactiveReason || '-')}</b>${c.inactiveAt ? ` &nbsp;|&nbsp; סומן ב-${escapeXml(new Date(c.inactiveAt).toLocaleDateString('he-IL'))}` : ''}${c.inactiveBy ? ` ע"י ${escapeXml(c.inactiveBy)}` : ''}</div>` : '';
         const lastOrdMs = noOrdCut ? customerLastOrderMs(c) : 0;
         const lastOrdHtml = noOrdCut ? `<div style="font-size:0.82rem; color:#002060; font-weight:bold; margin-top:4px;">🕒 ${lastOrdMs ? 'הזמנה אחרונה: ' + escapeXml(new Date(lastOrdMs).toLocaleDateString('he-IL')) : 'אין הזמנות'}</div>` : '';
 

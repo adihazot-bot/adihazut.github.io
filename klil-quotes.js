@@ -178,7 +178,7 @@
         if (kind === 'cust') {
             return customers().filter(function (c) { return hit((c.businessName || '') + ' ' + (c.username || '')); }).slice(0, 200).map(function (c) {
                 // 26.12 (יורם): לקוח לא פעיל מופיע בחיפוש, מסומן, אבל אי אפשר לבחור אותו עד שיהפוך לפעיל
-                return { value: c.businessName || '', html: '<b>' + esc(c.businessName || '') + '</b> <span style="color:#94a3b8">' + esc(c.username || '') + '</span>' + (c.active === false ? ' <span style="color:#475569;background:#f1f5f9;border:1px solid #94a3b8;border-radius:6px;padding:0 6px;font-size:0.8rem">⚪ לא פעיל</span>' : '') };
+                return { value: c.businessName || '', html: '<b>' + esc(c.businessName || '') + '</b> <span style="color:#94a3b8">' + esc(c.username || '') + '</span>' + (c.active === false ? ' <span style="color:#991b1b;background:#fee2e2;border:1px solid #fca5a5;border-radius:6px;padding:0 6px;font-size:0.8rem">🔴 לא פעיל</span>' : '') };
             });
         }
         if (kind === 'prof') {
