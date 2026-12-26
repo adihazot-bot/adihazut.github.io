@@ -2978,6 +2978,39 @@ function profileDimImgUrl(item) {
 }
 window.profileDimImgUrl = profileDimImgUrl;
 
+// 26.12 (יורם): "צפה וערוך הזמנה" אצל לקוח הראה בלי תמונות - התמונה נלקחה רק משורת הקטלוג שעל המסך,
+// ואצל לקוח (או "כנס למשתמש") הקטלוג לא מוצג ולכן תמונות הפרופילים לא הוחלו עליו. עכשיו התמונה נלקחת קודם מנתוני הקטלוג עצמם.
+function klilOrderItemImg(it) {
+    if (!it) return '';
+    const def = (typeof DEFAULT_PROFILE_SVG !== 'undefined') ? DEFAULT_PROFILE_SVG : '';
+    try {
+        const edits = (getSavedProfileEditsMap() || {}).edits || {};
+        let p = (it.itemId !== undefined && it.itemId !== null) ? edits[String(it.itemId)] : null;
+        if (!p && it.cat) p = Object.values(edits).find(x => x && x.cat && String(x.cat) === String(it.cat)) || null;
+        if (p && !p.useOrigImg) {
+            if (p.customImgUrl && /^https?:\/\//i.test(p.customImgUrl)) return String(p.customImgUrl);
+            if (p.customImgData && String(p.customImgData).startsWith('data:image/')) return String(p.customImgData);
+        }
+        const rowEl = (it.itemId && document.querySelector(`.item-row[data-id="${it.itemId}"]`))
+            || Array.from(document.querySelectorAll('.item-row')).find(r => (it.desc && r.dataset.desc === it.desc) || (it.cat && r.dataset.cat === it.cat));
+        if (rowEl) {
+            if (rowEl.dataset.imgDataUri) return rowEl.dataset.imgDataUri;
+            const im = rowEl.querySelector('.item-img');
+            const src = im && im.getAttribute('src');
+            if (src && !klilIsDefaultImg(src)) return src;
+        }
+        if (it.imgSrc && !klilIsDefaultImg(it.imgSrc)) return it.imgSrc;
+        if (p && !p.useOrigImg && typeof profileDimImgUrl === 'function' && profileDimImgUrl(p)) return profileDimImgUrl(p);
+    } catch (e) {}
+    return it.imgSrc || def;
+}
+window.klilOrderItemImg = klilOrderItemImg;
+function klilIsDefaultImg(src) {
+    if (!src || typeof DEFAULT_PROFILE_SVG === 'undefined') return !src;
+    if (src === DEFAULT_PROFILE_SVG) return true;
+    try { return decodeURIComponent(src) === decodeURIComponent(DEFAULT_PROFILE_SVG); } catch (e) { return false; }
+}
+
 function applySavedProfileEdits(forceEvenIfHidden = false) {
     if (!window._klilCatalogAndAdminHydrated) {
         window._klilPendingCatalogEditsRefresh = true;
@@ -8371,6 +8404,8 @@ window.saveSidebarInlineOrderEdit = saveSidebarInlineOrderEdit;
 let _largeOrderEditDraft = null;
 
 function openLargeOrderViewEditModal(orderNumber) {
+    // 26.12: מתוך "ההזמנות שלי" של הלקוח הקטלוג עוד לא נטען, ובלעדיו אין לשורות תמונות
+    if (typeof window.ensureCatalogAndAdminUIReady === 'function') window.ensureCatalogAndAdminUIReady();
     loadOrdersRepositoryData();
     const ord = ordersRepository.find(o => o.orderNumber === orderNumber);
     if (!ord) {
@@ -8499,14 +8534,7 @@ function renderLargeOrderViewEditModal() {
         totW += Number(it.weight) || 0;
         const pInfo = calculateOrderItemPricing(it, pricingCust, o.defaultColor || 'לבן');
         const barcode = getProfileBarcodeCode(it.itemId, it.cat);
-        let itemImgSrc = it.imgSrc || '';
-        if (!itemImgSrc) {
-            const catRow = (it.itemId && document.querySelector(`.item-row[data-id="${it.itemId}"]`))
-                || Array.from(document.querySelectorAll('.item-row')).find(r => (it.desc && r.dataset.desc === it.desc) || (it.cat && r.dataset.cat === it.cat));
-            const catImg = catRow ? catRow.querySelector('.item-img') : null;
-            if (catImg && catImg.src) itemImgSrc = catImg.src;
-        }
-        if (!itemImgSrc && typeof DEFAULT_PROFILE_SVG !== 'undefined') itemImgSrc = DEFAULT_PROFILE_SVG;
+        const itemImgSrc = klilOrderItemImg(it);
         return `
             <tr style="border-bottom:1px solid #e2e8f0;">
                 <td style="padding:8px; text-align:center; font-weight:bold;">${idx + 1}</td>
@@ -9115,7 +9143,8 @@ function loadOrderForEditing(orderNumber, asDuplicateNew = false) {
             ? document.querySelector(`.item-row[data-id="${it.itemId}"]`)
             : Array.from(document.querySelectorAll('.item-row')).find(r => r.dataset.desc === it.desc);
         const imgEl = row ? row.querySelector('.item-img') : null;
-        const imgSrc = row && row.dataset.imgDataUri ? row.dataset.imgDataUri : (imgEl ? imgEl.src : '');
+        const imgSrc0 = row && row.dataset.imgDataUri ? row.dataset.imgDataUri : (imgEl ? imgEl.src : '');
+        const imgSrc = (imgSrc0 && !klilIsDefaultImg(imgSrc0)) ? imgSrc0 : klilOrderItemImg(it); // 26.12: גם כשהקטלוג עוד לא הוחל על המסך
         const itemId = it.itemId || (row ? row.dataset.id : '');
         const sku = getProfileBarcodeCode(itemId, it.cat || (row ? row.dataset.cat : ''));
         return {
@@ -9207,7 +9236,8 @@ function renderOrderFormWithQrIntoModal(ord) {
             ? document.querySelector(`.item-row[data-id="${item.itemId}"]`)
             : Array.from(document.querySelectorAll('.item-row')).find(r => r.dataset.desc === item.desc);
         const imgEl = rowEl ? rowEl.querySelector('.item-img') : null;
-        const imgSrc = (rowEl && rowEl.dataset.imgDataUri) ? rowEl.dataset.imgDataUri : (imgEl ? imgEl.src : (item.imgSrc || ''));
+        const imgSrc0 = (rowEl && rowEl.dataset.imgDataUri) ? rowEl.dataset.imgDataUri : (imgEl ? imgEl.src : (item.imgSrc || ''));
+        const imgSrc = (imgSrc0 && !klilIsDefaultImg(imgSrc0)) ? imgSrc0 : klilOrderItemImg(item); // 26.12: גם כשהקטלוג עוד לא הוחל על המסך
 
         const wNum = Number(item.weight) || 0;
         const qNum = Number(item.qty) || 0;
@@ -9368,6 +9398,7 @@ function renderOrderFormWithQrIntoModal(ord) {
 }
 
 function viewOrderInExcelDirectly(orderNumber) {
+    if (typeof window.ensureCatalogAndAdminUIReady === 'function') window.ensureCatalogAndAdminUIReady(); // 26.12: תמונות בטופס גם מתוך "ההזמנות שלי"
     loadOrdersRepositoryData();
     const ord = ordersRepository.find(o => o.orderNumber === orderNumber);
     if (!ord) {
