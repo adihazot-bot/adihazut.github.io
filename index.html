@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html dir="rtl" lang="he">
 <head>
+<script>
+// 26.12 (יורם: "זה הראה לי קודם כל את החלון שלא רצינו"): מנהל מחובר לא רואה את מסך הפתיחה מהבהב לפני המסך הראשי.
+// המסך מוסתר רק עד שמרכז הניהול נפתח, ולכל היותר 6 שניות, כך שאם הטעינה איטית או נכשלת הוא חוזר להופיע ולא נשאר מסך ריק.
+(function () { try {
+    var k = 'klil_auth_admin_token_v1', t = sessionStorage.getItem(k) || localStorage.getItem(k);
+    if (t) { document.documentElement.classList.add('klil-admin-boot'); setTimeout(function () { document.documentElement.classList.remove('klil-admin-boot'); }, 6000); }
+} catch (e) {} })();
+</script>
+<style>html.klil-admin-boot #welcome-screen { visibility: hidden; }</style>
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">

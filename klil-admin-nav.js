@@ -77,7 +77,7 @@
         analytics: 'mgrTabAnalyticsBtn', purchase: 'mgrTabPurchaseBtn', inventory: 'mgrTabInventoryBtn', paint: 'mgrTabPaintBtn',
         list: 'mgrTabListBtn', form: 'mgrTabFormBtn', chat: 'mgrTabChatBtn', admins: 'mgrTabAdminsBtn' };
 
-    var st = { current: null, open: {}, switching: false };
+    var st = { current: null, open: {}, closed: {}, switching: false };
 
     // ---------- עיצוב ----------
     var CSS = [
@@ -355,7 +355,8 @@
             var items = sec.items.filter(function (it) { return tabAvailable(it.tab); });
             if (!items.length) return;
             var hasActive = items.some(function (it) { return it.key === st.current; });
-            var open = st.open[sec.key] || hasActive;
+            // 26.12 (יורם): החץ סוגר כל קבוצה, גם כשהמסך הפתוח שייך אליה. קבוצה שלא נסגרה בחץ נפתחת לבד כשנכנסים למסך שלה
+            var open = st.closed[sec.key] ? false : (st.open[sec.key] || hasActive);
             h += '<div class="kn-sec' + (open ? ' open' : '') + (hasActive ? ' has-active' : '') + '" data-sec="' + sec.key + '">';
             if (items.length === 1) {
                 var sb = badgeText(items[0].badge);
@@ -379,7 +380,7 @@
         var f = findItem(key);
         if (!f) return;
         st.current = key;
-        st.open[f.sec.key] = true;
+        st.open[f.sec.key] = true; st.closed[f.sec.key] = false;
         st.switching = true;
         try {
             if (typeof window.switchMgrTab === 'function') window.switchMgrTab(f.item.tab);
@@ -424,7 +425,9 @@
         })();
     }
     function toggle(secKey) {
-        st.open[secKey] = !st.open[secKey];
+        var el = document.querySelector('.kn-sec[data-sec="' + secKey + '"]');
+        var isOpen = el ? el.classList.contains('open') : !!st.open[secKey];
+        st.open[secKey] = !isOpen; st.closed[secKey] = isOpen;
         render();
     }
     // כשמסך נפתח מתוך כפתור אחר (למשל "צ'אט" בכותרת), התפריט מסמן את הפריט הנכון

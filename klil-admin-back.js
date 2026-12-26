@@ -111,7 +111,19 @@
     function curTab() { return stack[stack.length - 1] || ''; }
     function winOpen() { return !!(document.getElementById('klilPurDlg') || document.getElementById('klilProfStat')); }
     function goBack() {
-        if (winOpen() || stack.length > 1) { try { window.history.back(); } catch (e) {} return; }
+        if (winOpen()) { try { window.history.back(); } catch (e) {} return; }
+        // 26.12: הכפתור הולך לפי רשימת המסכים של המערכת עצמה, ולא סומך על ההיסטוריה של הדפדפן
+        if (stack.length > 1) {
+            if (formDirty() && !window.confirm('יש שינויים בכרטיס הפרופיל שלא נשמרו. לצאת בלי לשמור?')) return;
+            stack.pop();
+            var to = stack[stack.length - 1];
+            restoring = true;
+            try { window.switchMgrTab(to); } finally { restoring = false; }
+            if (scrolls[to] != null) { var y = scrolls[to]; setTimeout(function () { var bd = body(); if (bd) bd.scrollTop = y; }, 0); }
+            window.__klilIgnorePops += 1; try { window.history.back(); } catch (e) { window.__klilIgnorePops--; }
+            paintBtn();
+            return;
+        }
         if (curTab() !== MAIN_TAB) {
             if (formDirty() && !window.confirm('יש שינויים בכרטיס הפרופיל שלא נשמרו. לצאת בלי לשמור?')) return;
             goMain();
@@ -178,6 +190,10 @@
         };
         var row = h.querySelector('div[style*="flex-wrap"]') || h; row.appendChild(cat); row.appendChild(out);
     }
-    setInterval(function () { if (ov()) { paintBtn(); fixHeader(); addHeaderButtons(); } else autoOpen(); }, 400);
+    function bootDone() { document.documentElement.classList.remove('klil-admin-boot'); }
+    setInterval(function () {
+        if (ov()) { bootDone(); paintBtn(); fixHeader(); addHeaderButtons(); }
+        else { autoOpen(); if (!skipWelcome() && Date.now() - loadedAt > 3000) bootDone(); }
+    }, 200);
     window.KlilAdminBack = { back: goBack, main: goMain, _stack: function () { return stack.slice(); } };
 })();
