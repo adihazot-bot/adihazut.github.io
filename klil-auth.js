@@ -514,7 +514,8 @@
             try { document.getElementById('adminLoginModalOverlay').style.display = 'none'; } catch (e) {}
             try { document.getElementById('profileManagerOverlay').style.display = 'flex'; } catch (e) {}
             try { updatePendingCustomersBadges(); updatePendingAdminsBadges(); renderGlobalAdminAuditLogDock(); } catch (e) {}
-            try { switchMgrTab('orders'); } catch (e) {}
+            // 26.12 (יורם: "כשאני מתחבר בפעם הראשונה הוא ישר לוקח אותי להזמנות"): אחרי כניסה מגיעים למסך הראשי, "לקוחות"
+            try { switchMgrTab('customers'); } catch (e) {}
             toast('התחברת בהצלחה לממשק ניהול ספק (' + (admin.fullName || '') + ')!', 'success');
         } else {
             try { if (typeof window.ensureCatalogAndAdminUIReady === 'function') window.ensureCatalogAndAdminUIReady(); } catch (e) {}
