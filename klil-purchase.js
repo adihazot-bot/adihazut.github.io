@@ -563,9 +563,10 @@
         if (!d.locked) {
             var rq = poRequired(p, d);
             if (rq.length) { toast('חסר: ' + rq.map(function (x) { return x.label; }).join('; '), 'error'); markMissing(rq); return; }
-            var rt = num(p.exchange_rate);
-            if (p.currency !== 'ILS' && (rt < 2 || rt > 6) && !window.confirm('שער ' + p.currency + ' הוא ' + rt + ' ₪. זה נראה לא סביר (בדרך כלל בין 2 ל-6). לשמור בכל זאת?')) { markMissing([{ sel: "'p.exchange_rate'", label: '' }]); return; }
         }
+        // 26.12: גם בהזמנה נעולה (נשלחה, אושרה) השער פתוח לעריכה, אז הבדיקה רצה תמיד ולא רק בטיוטה
+        var rt = num(p.exchange_rate);
+        if (p.currency !== 'ILS' && rt > 0 && (rt < 2 || rt > 6) && !window.confirm('שער ' + p.currency + ' הוא ' + rt + ' ₪. זה נראה לא סביר (בדרך כלל בין 2 ל-6). לשמור בכל זאת?')) { markMissing([{ sel: "'p.exchange_rate'", label: '' }]); return; }
         if (!p.supplier_id) { toast('צריך לבחור ספק', 'error'); return; }
         if (p.delivery_to === 'other' && !String(p.delivery_note || '').trim()) { toast('בחרת "אחר" באספקה: צריך לרשום את מקום האספקה', 'error'); return; }
         if (!p.items.length) { toast('צריך להוסיף לפחות פריט אחד', 'error'); return; }
