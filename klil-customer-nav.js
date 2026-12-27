@@ -264,7 +264,17 @@
             }).join('') + '</tbody></table>';
     }
 
+    // 27.12 (יורם): לקוח מוקפא - צפייה וצ'אט בלבד, בלי הסיבה
+    var FROZEN_MSG = 'החשבון מוקפא כרגע. לפרטים פנה לקליל גולן.';
+    function isFrozen() { var c = cust(); return !!(c && c.frozen && isCustomer()); }
+    function frozenToast() { if (typeof showToast === 'function') showToast(FROZEN_MSG, 'error'); }
     function mainHtml() {
+        var h = mainHtmlInner();
+        if (!isFrozen()) return h;
+        h = h.replace(/<button[^>]*data-kcp="(new|edit-order|add-order|again-order)"[^>]*>[^<]*<\/button>/g, '');
+        return '<div class="kcp-frozen" style="background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;font-weight:bold;border-radius:8px;padding:8px 12px;margin-bottom:10px;">' + FROZEN_MSG + '</div>' + h;
+    }
+    function mainHtmlInner() {
         var orders = myOrders(), openO = orders.filter(isOpenOrder), nums = myQuoteNumbers();
         if (state.section === 'home') {
             var wait = waitingQuotes(), unread = unreadCount();
@@ -354,6 +364,7 @@
         var sec = t.getAttribute('data-kcp-sec');
         if (sec) { go(sec); return; }
         var a = t.getAttribute('data-kcp');
+        if (isFrozen() && /^(new|edit-order|add-order|again-order)$/.test(a || '')) { frozenToast(); return; }
         if (a === 'logout' || a === 'switch') {
             if (typeof handleCustomerLogout === 'function') handleCustomerLogout();
             hide();
@@ -420,6 +431,7 @@
         var orig = window.klilQuoteChatAct;
         if (typeof orig !== 'function' || orig.__kcpWrapped) { if (typeof orig !== 'function') setTimeout(wrapAct, 1000); return; }
         var w = async function (qt, kind) {
+            if (isFrozen()) { frozenToast(); return { ok: false, reason: 'customer_frozen' }; }
             var r = await orig.apply(this, arguments);
             if (openQt === qt) { delete state.qt[qt]; state.qtAt = 0; loadQuotes(true); }
             if (kind === 'approve') { try { if (window.KlilSync && typeof window.KlilSync.pullOrders === 'function') await window.KlilSync.pullOrders(true); } catch (e) {} render(); }

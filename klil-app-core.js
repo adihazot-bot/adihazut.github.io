@@ -7972,6 +7972,11 @@ function handleCustomerLogout() {
 
 const originalStartOrderFn = window.startOrder;
 window.startOrder = function() {
+    // 27.12 (יורם): לקוח מוקפא לא פותח הזמנה חדשה ולא שולח הזמנה (גם השרת חוסם)
+    if (typeof currentLoggedCustomer !== 'undefined' && currentLoggedCustomer && currentLoggedCustomer.frozen && !isAdminAuthenticated) {
+        showToast('החשבון מוקפא כרגע. לפרטים פנה לקליל גולן.', 'error');
+        return;
+    }
     if (!currentLoggedCustomer && !isAdminAuthenticated) {
         showToast('נא להתחבר תחילה עם שם משתמש וסיסמה.', 'error');
         return;
@@ -9723,6 +9728,11 @@ window.resetOrderButtons = function() {
 };
 
 window.placeOrder = async function(skipIncrement = false) {
+    // 27.12 (יורם): לקוח מוקפא לא פותח הזמנה חדשה ולא שולח הזמנה (גם השרת חוסם)
+    if (typeof currentLoggedCustomer !== 'undefined' && currentLoggedCustomer && currentLoggedCustomer.frozen && !isAdminAuthenticated) {
+        showToast('החשבון מוקפא כרגע. לפרטים פנה לקליל גולן.', 'error');
+        return;
+    }
     if (orderCart.length === 0) {
         showToast('ההזמנה ריקה. אנא הוסף פריטים לסל קודם.', 'error');
         return;
@@ -11454,6 +11464,153 @@ async function deleteInactiveCustomerInAdmin(custId) {
     showToast(`הלקוח "${c.businessName}" נמחק.`, 'info');
 }
 window.openDeactivateCustomerModal = openDeactivateCustomerModal;
+
+// ===== 27.12 (יורם): הקפאת לקוח שחייב כסף =====
+// אף פעם לא בלחיצה אחת: הקפא -> סיבה (חובה) -> אישור. ביטול הקפאה באותה דרך. שתי הסיבות נשמרות ביומן הלקוח בשרת
+function custFreezeFailMsg(r) {
+    const why = r && r.reason;
+    if (why === 'forbidden') return 'רק מנהל ראשי יכול להקפיא או לבטל הקפאה.';
+    if (why === 'reason_required') return 'נא לכתוב סיבה.';
+    if (why === 'not_found') return 'הלקוח לא נמצא בשרת.';
+    return 'השינוי לא נשמר בשרת, לא שונה כלום. נסה שוב.';
+}
+function applyCustFrozenResult(id, frozen, sc, reason) {
+    const cur = custByIdNow(id);
+    if (!cur) return null;
+    cur.frozen = !!frozen;
+    cur.frozenReason = frozen ? ((sc && sc.frozenReason) || reason || '') : '';
+    cur.frozenAt = frozen ? ((sc && sc.frozenAt) || new Date().toISOString()) : null;
+    cur.frozenBy = frozen ? ((sc && sc.frozenBy) || '') : '';
+    return cur;
+}
+function openFreezeCustomerModal(custId) {
+    const c = custByIdNow(custId);
+    if (!c || c.active === false) return;
+    if (!currentAdminCanDeleteCustomers()) { showToast('רק מנהל ראשי יכול להקפיא או לבטל הקפאה.', 'error'); return; }
+    const freeze = !c.frozen;
+    const openOrders = customerOrdersOf(c).filter(o => !/סופק|בוטל/.test(String(o.status || '')));
+    const ov = klilCustDlg(
+        '<div style="font-weight:bold; color:#002060; font-size:1.05rem; margin-bottom:8px;">' + (freeze ? 'הקפאת לקוח' : 'ביטול הקפאה') + '</div>' +
+        '<div style="font-weight:bold; background:#f1f5f9; border-radius:6px; padding:6px 10px; margin-bottom:8px;">' + escapeXml(c.businessName || '') + '</div>' +
+        (freeze
+            ? '<div style="margin-bottom:8px;">בזמן ההקפאה אי אפשר לפתוח ללקוח הצעה או הזמנה חדשה, ואי אפשר לטפל בהזמנות שלו (סטטוס, צביעה, אספקה). צפייה, הדפסה וצ\'אט נשארים. אפשר לשחרר הזמנה אחת מתוך ההזמנה.' +
+              (openOrders.length ? ' יש לו ' + openOrders.length + ' הזמנות פתוחות.' : '') + '</div>'
+            : '<div style="margin-bottom:8px;">הלקוח מוקפא' + (c.frozenReason ? '. סיבה: <b>' + escapeXml(c.frozenReason) + '</b>' : '') + '. ביטול ההקפאה מחזיר את כל הפעולות.</div>') +
+        '<div style="display:flex; gap:8px;"><button type="button" class="primary" id="klilFrzNext" style="background:#002060; color:#fff; border:none; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">המשך</button>' +
+        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>');
+    ov.addEventListener('click', e => { if (e.target === ov) closeCustActiveDlg(); });
+    ov.querySelector('#klilFrzNext').onclick = () => freezeCustomerStep2(c.id, freeze);
+}
+function freezeCustomerStep2(custId, freeze) {
+    const c = custByIdNow(custId);
+    if (!c) return closeCustActiveDlg();
+    const ov = klilCustDlg(
+        '<div style="font-weight:bold; color:#002060; font-size:1.05rem; margin-bottom:8px;">' + (freeze ? 'למה להקפיא?' : 'למה לבטל את ההקפאה?') + '</div>' +
+        '<div style="font-size:0.88rem; color:#334155; margin-bottom:6px;">' + escapeXml(c.businessName || '') + '</div>' +
+        '<textarea id="klilFrzReason" rows="3" style="width:100%; box-sizing:border-box; border:1px solid #94a3b8; border-radius:7px; padding:8px; font-size:0.95rem;" placeholder="' + (freeze ? 'לדוגמה: חוב פתוח על חשבונית' : 'לדוגמה: החוב שולם') + '"></textarea>' +
+        '<div style="font-size:0.8rem; color:#64748b; margin-top:4px;">הסיבה נשמרת ביומן הלקוח. הלקוח לא רואה אותה.</div>' +
+        '<div style="display:flex; gap:8px; margin-top:10px;"><button type="button" id="klilFrzOk" disabled style="background:#ffffff; color:#94a3b8; border:1.5px dashed #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:not-allowed;">' + (freeze ? 'אשר הקפאה' : 'אשר ביטול הקפאה') + '</button>' +
+        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>');
+    const ta = ov.querySelector('#klilFrzReason'), ok = ov.querySelector('#klilFrzOk');
+    const okLabel = ok.textContent;
+    ta.addEventListener('input', () => {
+        const on = ta.value.trim().length >= 2;
+        ok.disabled = !on; ok.classList.toggle('primary', on);
+        ok.style.cssText = on ? 'background:#002060; color:#fff; border:none; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;'
+            : 'background:#ffffff; color:#94a3b8; border:1.5px dashed #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:not-allowed;';
+    });
+    try { ta.focus(); } catch (e) {}
+    ok.onclick = async () => {
+        const reason = ta.value.trim();
+        if (reason.length < 2) return;
+        const now = custByIdNow(c.id);
+        if (now && !!now.frozen === freeze) { closeCustActiveDlg(); renderAdminCustomersList(); return; }
+        const R = window.KlilAuth && window.KlilAuth.setCustomerFrozen;
+        if (typeof R !== 'function') { showToast('ההקפאה לא זמינה כרגע, לא שונה כלום.', 'error'); return; }
+        ok.disabled = true; ok.textContent = 'שומר...';
+        const r = await R(c.username, freeze, reason);
+        if (!r || r.ok !== true) { ok.disabled = false; ok.textContent = okLabel; showToast(custFreezeFailMsg(r), 'error'); return; }
+        applyCustFrozenResult(c.id, freeze, r.customer || {}, reason);
+        closeCustActiveDlg();
+        recordAdminAuditLog(freeze ? 'לקוח הוקפא' : 'בוטלה הקפאת לקוח', c.businessName, `${freeze ? 'הלקוח הוקפא' : 'ההקפאה בוטלה'}: "${c.businessName}". סיבה: ${reason}`);
+        window._klilFrozenReleases = null;
+        renderAdminCustomersList();
+        try { if (typeof renderAdminOrdersRepository === 'function') renderAdminOrdersRepository(); } catch (e) {}
+        showToast(freeze ? `הלקוח "${c.businessName}" מוקפא.` : `ההקפאה של "${c.businessName}" בוטלה.`, 'info');
+    };
+}
+window.openFreezeCustomerModal = openFreezeCustomerModal;
+
+// הזמנה של לקוח מוקפא: חסומה, אלא אם שוחררה בהקפאה הנוכחית. השחרורים נטענים מהשרת
+function klilCustomerOfOrder(o) {
+    const u = String((o && (o.customerUsername || o.customer_username)) || '').trim().toLowerCase();
+    return (customersList || []).find(c => String(c.username || '').trim().toLowerCase() === u) || null;
+}
+function klilOrderRelease(o) {
+    const rel = window._klilFrozenReleases;
+    return (Array.isArray(rel) && o) ? (rel.find(r => r && r.order === o.orderNumber) || null) : null;
+}
+function klilOrderFrozenState(o) {
+    const c = klilCustomerOfOrder(o);
+    if (!c || !c.frozen) return '';
+    return klilOrderRelease(o) ? 'released' : 'frozen';
+}
+async function klilLoadFrozenReleases(force) {
+    if (!isAdminAuthenticated || !window.KlilAuth || typeof window.KlilAuth.frozenReleases !== 'function') return;
+    if (!(customersList || []).some(c => c && c.frozen)) { window._klilFrozenReleases = []; return; }
+    if (!force && Array.isArray(window._klilFrozenReleases)) return;
+    if (window._klilFrozenReleasesLoading) return;
+    window._klilFrozenReleasesLoading = true;
+    try {
+        const r = await window.KlilAuth.frozenReleases();
+        if (r && r.ok === true) {
+            const before = JSON.stringify(window._klilFrozenReleases || null);
+            window._klilFrozenReleases = Array.isArray(r.releases) ? r.releases : [];
+            if (JSON.stringify(window._klilFrozenReleases) !== before) { try { renderAdminOrdersRepository(); } catch (e) {} }
+        }
+    } finally { window._klilFrozenReleasesLoading = false; }
+}
+function openReleaseFrozenOrderModal(orderNumber) {
+    const o = (ordersRepository || []).find(x => x.orderNumber === orderNumber);
+    if (!o) return;
+    if (!currentAdminCanDeleteCustomers()) { showToast('רק מנהל ראשי יכול לשחרר הזמנה של לקוח מוקפא.', 'error'); return; }
+    const c = klilCustomerOfOrder(o);
+    const ov = klilCustDlg(
+        '<div style="font-weight:bold; color:#002060; font-size:1.05rem; margin-bottom:8px;">שחרור הזמנה של לקוח מוקפא</div>' +
+        '<div style="font-weight:bold; background:#f1f5f9; border-radius:6px; padding:6px 10px; margin-bottom:8px;">הזמנה ' + escapeXml(o.orderNumber) + (c ? ' · ' + escapeXml(c.businessName || '') : '') + '</div>' +
+        '<div style="margin-bottom:6px;">רק ההזמנה הזאת תמשיך בטיפול. הלקוח נשאר מוקפא.</div>' +
+        '<textarea id="klilRelReason" rows="3" style="width:100%; box-sizing:border-box; border:1px solid #94a3b8; border-radius:7px; padding:8px; font-size:0.95rem;" placeholder="למה לשחרר? לדוגמה: ההזמנה הזאת שולמה מראש"></textarea>' +
+        '<div style="display:flex; gap:8px; margin-top:10px;"><button type="button" id="klilRelOk" disabled style="background:#ffffff; color:#94a3b8; border:1.5px dashed #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:not-allowed;">אשר שחרור</button>' +
+        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>');
+    ov.addEventListener('click', e => { if (e.target === ov) closeCustActiveDlg(); });
+    const ta = ov.querySelector('#klilRelReason'), ok = ov.querySelector('#klilRelOk');
+    ta.addEventListener('input', () => {
+        const on = ta.value.trim().length >= 2;
+        ok.disabled = !on;
+        ok.style.cssText = on ? 'background:#002060; color:#fff; border:none; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;'
+            : 'background:#ffffff; color:#94a3b8; border:1.5px dashed #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:not-allowed;';
+    });
+    try { ta.focus(); } catch (e) {}
+    ok.onclick = async () => {
+        const reason = ta.value.trim();
+        if (reason.length < 2) return;
+        const R = window.KlilAuth && window.KlilAuth.releaseFrozenOrder;
+        if (typeof R !== 'function') { showToast('השחרור לא זמין כרגע, לא שונה כלום.', 'error'); return; }
+        ok.disabled = true; ok.textContent = 'שומר...';
+        const r = await R(o.orderNumber, reason);
+        if (!r || r.ok !== true) {
+            ok.disabled = false; ok.textContent = 'אשר שחרור';
+            showToast(r && r.reason === 'not_frozen' ? 'הלקוח כבר לא מוקפא.' : custFreezeFailMsg(r), 'error');
+            return;
+        }
+        closeCustActiveDlg();
+        recordAdminAuditLog('שחרור הזמנה של לקוח מוקפא', o.orderNumber, `הזמנה ${o.orderNumber} שוחררה. סיבה: ${reason}`);
+        await klilLoadFrozenReleases(true);
+        try { renderAdminOrdersRepository(); } catch (e) {}
+        showToast(`הזמנה ${o.orderNumber} שוחררה. הלקוח נשאר מוקפא.`, 'info');
+    };
+}
+window.openReleaseFrozenOrderModal = openReleaseFrozenOrderModal;
 window.reactivateCustomerInAdmin = reactivateCustomerInAdmin;
 window.deleteInactiveCustomerInAdmin = deleteInactiveCustomerInAdmin;
 
@@ -11602,6 +11759,10 @@ function renderAdminCustomersList() {
         }
         const inactiveInfoHtml = isBlocked && (c.inactiveReason || c.inactiveAt)
             ? `<div style="font-size:0.82rem; color:#334155; background:#fef2f2; border:1px solid #fca5a5; border-radius:6px; padding:3px 9px; margin-top:4px; display:inline-block;">🔴 סיבה: <b>${escapeXml(c.inactiveReason || '-')}</b>${c.inactiveAt ? ` &nbsp;|&nbsp; סומן ב-${escapeXml(new Date(c.inactiveAt).toLocaleDateString('he-IL'))}` : ''}${c.inactiveBy ? ` ע"י ${escapeXml(c.inactiveBy)}` : ''}</div>` : '';
+        // 27.12 (יורם): לקוח מוקפא נשאר ברשימה הרגילה, מסומן באדום; הסיבה רק אצל המנהל
+        const frozenInfoHtml = c.frozen
+            ? `<div style="font-size:0.82rem; color:#b91c1c; background:#fef2f2; border:1px solid #fca5a5; border-radius:6px; padding:3px 9px; margin-top:4px; display:inline-block;"><b>מוקפא</b>${c.frozenReason ? ' · סיבה: <b>' + escapeXml(c.frozenReason) + '</b>' : ''}${c.frozenAt ? ' · ' + escapeXml(new Date(c.frozenAt).toLocaleDateString('he-IL')) : ''}${c.frozenBy ? ' · ' + escapeXml(c.frozenBy) : ''}</div>`
+            : '';
         const lastOrdMs = noOrdCut ? customerLastOrderMs(c) : 0;
         const lastOrdHtml = noOrdCut ? `<div style="font-size:0.82rem; color:#002060; font-weight:bold; margin-top:4px;">🕒 ${lastOrdMs ? 'הזמנה אחרונה: ' + escapeXml(new Date(lastOrdMs).toLocaleDateString('he-IL')) : 'אין הזמנות'}</div>` : '';
 
@@ -11627,7 +11788,7 @@ function renderAdminCustomersList() {
                         &nbsp;|&nbsp; 📦 הזמנות במאגר: <b>${custOrdersCount}</b>${custOrdersCount ? ` <button type="button" onclick="openCustomerOrderHistory('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:2px 9px; border-radius:6px; font-weight:bold; font-size:0.78rem; cursor:pointer;">📜 היסטוריית הזמנות</button>` : ''}
                         ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח לקוח: <b>${escapeXml(c.accountKey)}</b>` : ''}
                     </div>
-                    ${inactiveInfoHtml}${lastOrdHtml}
+                    ${inactiveInfoHtml}${frozenInfoHtml}${lastOrdHtml}
                     ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.join(', '))}</b></div>` : ''}
                     <!-- 26.12 (יורם: "יש צפה במחירון לקוח, למה אני צריך לראות את זה חשוף?"): המחירון לא מוצג פתוח בכרטיס; רואים אותו ב"צפה במחירון לקוח" -->
                     ${hasAnyDefinedPrice(c.prices) ? '' : `<div style="font-size:0.78rem; color:#002060; font-weight:bold; margin-top:6px;">🏗️ מחירון פרגולות, גדרות ושערים</div><div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
@@ -11653,6 +11814,12 @@ function renderAdminCustomersList() {
                               + ((activeSupplierCustomerFilter === 'blocked' && !customerHasLocalHistory(c))
                                 ? `<button type="button" data-name="${escapeXml(c.businessName || '')}" onclick="deleteInactiveCustomerInAdmin('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">🗑️ מחק לקוח</button>` : '')
                             : `<button type="button" onclick="openDeactivateCustomerModal('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.81rem; cursor:pointer; text-align:center;">⚪ הפוך ללא פעיל</button>`)
+                        : ''
+                    }
+                    ${(currentAdminCanDeleteCustomers() && !isBlocked)
+                        ? (c.frozen
+                            ? `<button type="button" onclick="openFreezeCustomerModal('${c.id}')" style="background:#dc2626; color:#ffffff; border:1px solid #b91c1c; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.84rem; cursor:pointer;" title="הלקוח מוקפא. לחיצה מתחילה ביטול הקפאה">מוקפא</button>`
+                            : `<button type="button" onclick="openFreezeCustomerModal('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:7px 10px; border-radius:7px; font-weight:bold; font-size:0.84rem; cursor:pointer;" title="הקפאת לקוח: אין הזמנות חדשות ואין טיפול בהזמנות עד ביטול ההקפאה">הקפא</button>`)
                         : ''
                     }
                     ${isPending
@@ -12049,6 +12216,10 @@ function renderSupplierKpiDashboard() {
 
 function buildSupplierDetailedOrderCardElement(o) {
     const meta = getStageMeta(o.status);
+    // 27.12 (יורם): לקוח מוקפא - הפעולות על ההזמנה חסומות (גם בשרת), חוץ מצפייה, הדפסה וצ'אט, עד שחרור ההזמנה או ביטול ההקפאה
+    const frz = klilOrderFrozenState(o);
+    const frozenBlocked = frz === 'frozen';
+    const rel = frz === 'released' ? klilOrderRelease(o) : null;
     const revLabel = (o.revision && o.revision > 1) ? `<span style="color:#d35400; font-weight:bold;">(עדכון #${o.revision})</span>` : '';
     const isoVal = o.deliveredDateIso || '';
     const colorsStr = getOrderColorsList(o).join(', ');
@@ -12115,15 +12286,18 @@ function buildSupplierDetailedOrderCardElement(o) {
             </div>
 
         </div>
+        ${frozenBlocked ? `<div style="margin-top:10px; font-size:0.88rem; color:#b91c1c; font-weight:bold; background:#fef2f2; border:1px solid #fca5a5; border-radius:7px; padding:6px 10px;">הלקוח מוקפא. אי אפשר לטפל בהזמנה עד שחרור ההזמנה או ביטול ההקפאה.</div>` : ''}
+        ${rel ? `<div style="margin-top:10px; font-size:0.85rem; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; border-radius:7px; padding:6px 10px;">הלקוח מוקפא, וההזמנה הזאת שוחררה${rel.reason ? ': ' + escapeXml(rel.reason) : ''}${rel.by ? ' (' + escapeXml(rel.by) + ')' : ''}</div>` : ''}
         <div class="klil-ord-btns klil-ord-btns-admin">
             <!-- 26.12 (יורם): כפתורי ההזמנה אחד מעל השני, באותו רוחב, כולם כחולים -->
+            ${(frozenBlocked && meta.id !== 'סופק' && meta.id !== 'בוטל' && currentAdminCanDeleteCustomers()) ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openReleaseFrozenOrderModal('${escapeXml(o.orderNumber)}')">שחרר הזמנה</button>` : ''}
             <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openAdminChatForCustomerOrder('${escapeXml(o.customerUsername || o.businessName)}', '${escapeXml(o.orderNumber)}')">💬 צ'אט עם הלקוח</button>
             <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">🖨️ צפה בטופס הזמנה / הדפסה</button>
-            ${(window.KlilPaint && meta.id !== 'סופק' && meta.id !== 'בוטל' && (typeof window.KlilPaint.canPaint !== 'function' || window.KlilPaint.canPaint(o.orderNumber))) ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="KlilPaint.send('${escapeXml(o.orderNumber)}')">🎨 שלח למצבעה</button>` : ''}
-            ${meta.id !== 'סופק' && meta.id !== 'בוטל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openSupplierOrderEditorModal('${escapeXml(o.orderNumber)}')">✏️ ערוך הזמנה</button>` : ''}
-            ${(window.KlilPurchase && typeof window.KlilPurchase.shortPo === 'function' && meta.id !== 'סופק' && meta.id !== 'בוטל') ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="KlilPurchase.shortPo('${escapeXml(o.orderNumber)}')" title="הזמנת רכש לכל ספק, רק לכמות שחסרה">🛒 הזמנות רכש לחוסרים</button>` : ''}
+            ${(!frozenBlocked && window.KlilPaint && meta.id !== 'סופק' && meta.id !== 'בוטל' && (typeof window.KlilPaint.canPaint !== 'function' || window.KlilPaint.canPaint(o.orderNumber))) ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="KlilPaint.send('${escapeXml(o.orderNumber)}')">🎨 שלח למצבעה</button>` : ''}
+            ${!frozenBlocked && meta.id !== 'סופק' && meta.id !== 'בוטל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openSupplierOrderEditorModal('${escapeXml(o.orderNumber)}')">✏️ ערוך הזמנה</button>` : ''}
+            ${(!frozenBlocked && window.KlilPurchase && typeof window.KlilPurchase.shortPo === 'function' && meta.id !== 'סופק' && meta.id !== 'בוטל') ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="KlilPurchase.shortPo('${escapeXml(o.orderNumber)}')" title="הזמנת רכש לכל ספק, רק לכמות שחסרה">🛒 הזמנות רכש לחוסרים</button>` : ''}
             ${(meta.id === 'לא טופל' && currentAdminCanDeleteOrders()) ? `<button type="button" class="btn-mgr-del" style="padding:8px 14px; font-size:0.88rem;" onclick="deleteOrderFromAdmin('${escapeXml(o.orderNumber)}')" title="מחק הזמנה (מותר בסטטוס לא טופל)">🗑️ מחק</button>` : ''}
-            ${meta.id === 'לא טופל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="updateOrderStatusFromAdmin('${escapeXml(o.orderNumber)}', 'בטיפול')" title="שינוי הסטטוס הידני היחיד: מ&quot;לא טופל&quot; ל&quot;בטיפול&quot;">🟡 העבר לבטיפול</button>` : ''}
+            ${!frozenBlocked && meta.id === 'לא טופל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="updateOrderStatusFromAdmin('${escapeXml(o.orderNumber)}', 'בטיפול')" title="שינוי הסטטוס הידני היחיד: מ&quot;לא טופל&quot; ל&quot;בטיפול&quot;">🟡 העבר לבטיפול</button>` : ''}
         </div>
 
 
@@ -12163,6 +12337,7 @@ function buildSupplierDetailedOrderCardElement(o) {
 }
 
 function renderAdminOrdersRepository() {
+    try { klilLoadFrozenReleases(false); } catch (e) {}
     loadOrdersRepositoryData();
     renderSupplierKpiDashboard();
     const listEl = document.getElementById('adminOrdersListContainer');

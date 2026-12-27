@@ -911,6 +911,25 @@
             if (r.error || !r.data) return { ok: false, reason: 'error' };
             return r.data;
         },
+        // 27.12 (יורם): הקפאת לקוח שחייב כסף, ושחרור הזמנה אחת שלו. רק דרך השרת, עם סיבה בשני הכיוונים
+        setCustomerFrozen: async function (username, frozen, reason) {
+            var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
+            var r = await rpc('klil_admin_set_customer_frozen', { p_token: tok, p_username: username, p_frozen: !!frozen, p_reason: reason || '' });
+            if (r.error || !r.data) return { ok: false, reason: 'error' };
+            return r.data;
+        },
+        releaseFrozenOrder: async function (orderNumber, reason) {
+            var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
+            var r = await rpc('klil_admin_release_frozen_order', { p_token: tok, p_order: orderNumber, p_reason: reason || '' });
+            if (r.error || !r.data) return { ok: false, reason: 'error' };
+            return r.data;
+        },
+        frozenReleases: async function () {
+            var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
+            var r = await rpc('klil_admin_frozen_releases', { p_token: tok });
+            if (r.error || !r.data) return { ok: false, reason: 'error' };
+            return r.data;
+        },
         deleteCustomerNow: async function (username) {
             var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
             var r = await rpc('klil_admin_delete_customers', { p_token: tok, p_usernames: [username] });
