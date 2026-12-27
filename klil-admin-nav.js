@@ -161,7 +161,12 @@
         '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header :is(#headerLoggedAdminIdentity,#supplierHeaderChatAlertBtn,#klilAdminCatalogBtn){display:none!important;}',
         '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header button{padding:6px 10px!important;font-size:0.82rem!important;min-height:36px;}',
         '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header .kn-brand img{height:26px!important;width:auto!important;}',
-        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header #knVersion{font-size:0.72rem!important;padding:2px 8px!important;}}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header :is(#knVersion,div:first-child>span:not([class]):not([id])){display:none!important;}',
+        /* המסך כולו נגלל, גם שורת החיפוש והסינון שלמעלה, כדי שהרשימה לא תצטמצם לחלון קטן בתחתית */
+        '#mgrTabOrders,#mgrTabList{overflow-y:auto!important;display:block!important;}',
+        '#mgrTabOrders .supplier-scrollable-orders-area,#mgrTabList>#mgrItemsListContainer{overflow:visible!important;flex:none!important;padding:10px 8px 24px!important;}',
+        '#mgrTabOrders .supplier-fixed-controls-top,#mgrTabList>.mgr-list-toolbar{padding:8px!important;box-shadow:none!important;}',
+        '#mgrTabCustomers,#mgrTabForm,#mgrTabPrices{padding:10px 8px 24px!important;}}',
         /* חלון אישור מחיקה */
         '#klilDelConfirm{position:fixed;inset:0;background:rgba(11,42,91,0.35);display:flex;align-items:center;justify-content:center;z-index:99999;direction:rtl;}',
         '#klilDelConfirm .kd-box{background:#fff;border-radius:10px;max-width:420px;width:92%;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,0.2);font-family:inherit;color:#1f2d3d;}',
