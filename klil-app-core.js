@@ -11788,7 +11788,9 @@ function renderAdminCustomersList() {
     });
 
     if (filtered.length === 0) {
-        listEl.innerHTML = '<div style="text-align:center; padding:25px; color:#777; background:#fff; border-radius:10px; border:1px dashed #cbd5e1;">לא נמצאו לקוחות בסינון הנוכחי.</div>';
+        // 27.12: מיד אחרי כניסה מרכז הניהול נפתח לפני שרשימת הלקוחות הגיעה מהשרת
+        const stillLoading = window.__klilCustLoading && !(customersList || []).length;
+        listEl.innerHTML = '<div style="text-align:center; padding:25px; color:#777; background:#fff; border-radius:10px; border:1px dashed #cbd5e1;">' + (stillLoading ? 'טוען את רשימת הלקוחות...' : 'לא נמצאו לקוחות בסינון הנוכחי.') + '</div>';
         return;
     }
 
