@@ -590,6 +590,8 @@
   }
   // ===== customers list speed (27.12): 703 customers; where the time goes, and that search, filters and counters cover all =====
   async function speedRun() {
+    if (!sessionStorage.getItem('speed_cleared')) { sessionStorage.removeItem('klil_cust_list_place_v1'); sessionStorage.setItem('speed_cleared', '1'); location.reload(); return; }
+    sessionStorage.removeItem('speed_cleared');
     await waitFor(function () { return adminOpen() && window.KlilNav && window.KlilAdminNav; }, 15000);
     await sleep(3000);
     await go('customers'); await sleep(800);
