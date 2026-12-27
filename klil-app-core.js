@@ -9411,6 +9411,7 @@ function viewOrderInExcelDirectly(orderNumber) {
     renderOrderFormWithQrIntoModal(ord);
     klilRaiseExcelOverOrderWindow();
     klilExcelShortPoButton(ord);
+    klilOrdWinOpened('excelModalOverlay');
 }
 
 // 27.12 (יורם: "ופה צריך להיות בעצם הכפתור של הזמנת רכש לחוסרים"): הכפתור עבר מכרטיס ההזמנה לתוך טופס ההזמנה.
@@ -9512,6 +9513,7 @@ function openSupplierOrderEditorModal(orderNumber) {
     }
     renderSupplierOrderEditorBody();
     document.getElementById('supplierOrderEditorOverlay').style.display = 'flex';
+    klilOrdWinOpened('supplierOrderEditorOverlay');
 }
 
 function closeSupplierOrderEditor() {
@@ -11922,6 +11924,72 @@ function orderStatusTrailHtml(o) {
     }).filter(Boolean);
     return `<div style="font-size:0.82rem; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; margin:-4px 0 10px 0;">📜 מסלול ${escapeXml(o.orderNumber || '')}: ${created ? 'נפתחה ' + escapeXml(created) : ''}${steps.length ? ' → ' + steps.join(' → ') : (created ? '' : 'אין רישום מעברים')}</div>`;
 }
+// 27.12 (יורם: "בדפדפן, אם אני חוזר אחורה, שזה יחזיר אותי לרשימת כל הלקוחות"): בחלון ההזמנות "חזור" הוא צעד אחד.
+// מתוך ההזמנות של לקוח חוזרים לרשימת כל הלקוחות, ומתוך טופס הזמנה או עריכת הזמנה שנפתחו שם חוזרים להזמנות של הלקוח.
+// כל כניסה פנימה רושמת צעד בהיסטוריה של הדפדפן, ויציאה בכפתור מורידה אותו, כדי שלא יישארו לחיצות "חזור" מתות.
+const klilOrdBack = { drill: false, wins: [], popping: false };
+function klilOrdAdminOpen() { const pm = document.getElementById('profileManagerOverlay'); return !!(pm && pm.style.display && pm.style.display !== 'none'); }
+function klilOrdTabVisible() { const el = document.getElementById('adminOrdersListContainer'); return !!(el && el.offsetParent !== null && klilOrdAdminOpen()); }
+function klilOrdShown(id) { const el = document.getElementById(id); return !!(el && el.style.display && el.style.display !== 'none'); }
+function klilOrdPush(tag) { try { window.history.pushState({ klilAdmin: 'orders-' + tag, ts: Date.now() }, ''); } catch (e) {} }
+function klilOrdUnpush() { window.__klilIgnorePops = (window.__klilIgnorePops || 0) + 1; try { window.history.back(); } catch (e) { window.__klilIgnorePops--; } }
+function klilOrdDrillOn() { return !!(supplierSelectedCustomer || supplierSelectedColor || supplierSelectedOrderNum); }
+function klilOrdSyncDrill() {
+    if (klilOrdBack.popping || !klilOrdTabVisible()) return;
+    const want = klilOrdDrillOn();
+    if (want && !klilOrdBack.drill) { klilOrdBack.drill = true; klilOrdPush('drill'); }
+    else if (!want && klilOrdBack.drill) { klilOrdBack.drill = false; klilOrdUnpush(); }
+}
+function klilOrdWinOpened(id) {
+    if (!klilOrdTabVisible() || klilOrdBack.wins.indexOf(id) !== -1) return;
+    klilOrdBack.wins.push(id); klilOrdPush('win');
+}
+function klilOrdWinClosed(id) {
+    const i = klilOrdBack.wins.indexOf(id);
+    if (i === -1) return;
+    klilOrdBack.wins.splice(i, 1);
+    if (!klilOrdBack.popping) klilOrdUnpush();
+}
+const KLIL_ORD_WINS = { excelModalOverlay: () => closeExcelModal(), supplierOrderEditorOverlay: () => closeSupplierOrderEditor() };
+// לפני המאזינים האחרים (נרשם ראשון, בשלב ה-capture), כדי שרק צעד אחד יקרה
+window.addEventListener('popstate', function (e) {
+    if ((window.__klilIgnorePops || 0) > 0) return;
+    const w = klilOrdBack.wins[klilOrdBack.wins.length - 1];
+    if (w && klilOrdShown(w)) {
+        e.stopImmediatePropagation();
+        klilOrdBack.popping = true;
+        try { klilOrdBack.wins.pop(); KLIL_ORD_WINS[w](); } finally { klilOrdBack.popping = false; }
+        return;
+    }
+    if (w) klilOrdBack.wins.pop();
+    if (klilOrdBack.drill && klilOrdDrillOn() && klilOrdTabVisible()) {
+        e.stopImmediatePropagation();
+        klilOrdBack.drill = false;
+        klilOrdBack.popping = true;
+        try { clearSupplierDrilldown(); } finally { klilOrdBack.popping = false; }
+        return;
+    }
+    if (klilOrdBack.drill && !klilOrdDrillOn()) klilOrdBack.drill = false;
+}, true);
+// כל סגירה של החלון (כפתור, ✕, לחיצה בחוץ) מורידה את הצעד שלו
+(function klilOrdWatchWins() {
+    const go = () => Object.keys(KLIL_ORD_WINS).forEach(id => {
+        const el = document.getElementById(id);
+        if (!el || el._klilOrdObs) return;
+        el._klilOrdObs = new MutationObserver(() => { if (!klilOrdShown(id)) klilOrdWinClosed(id); });
+        el._klilOrdObs.observe(el, { attributes: true, attributeFilter: ['style'] });
+    });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+    setTimeout(go, 2000);
+})();
+// הכפתור "חזור אחורה" למטה: גם הוא צעד אחד, מתוך ההזמנות של לקוח לרשימת כל הלקוחות
+document.addEventListener('click', function (e) {
+    const b = e.target && e.target.closest ? e.target.closest('#klilAdminBackBtn') : null;
+    if (!b || !klilOrdTabVisible() || !klilOrdDrillOn()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    clearSupplierDrilldown();
+}, true);
+
 function clearSupplierDrilldown() {
     supplierHistoryMode = false;
     supplierSelectedCustomer = null;
@@ -12369,6 +12437,7 @@ function buildSupplierDetailedOrderCardElement(o) {
 }
 
 function renderAdminOrdersRepository() {
+    setTimeout(klilOrdSyncDrill, 0);
     try { klilLoadFrozenReleases(false); } catch (e) {}
     loadOrdersRepositoryData();
     renderSupplierKpiDashboard();
