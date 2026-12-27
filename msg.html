@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>קליל גולן</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="קליל גולן">
+<meta property="og:description" content="הודעה מקליל גולן">
+<meta property="og:image" content="https://adihazot-bot.github.io/adihazut.github.io/klil-logo-full.png">
+<meta property="og:locale" content="he_IL">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f3f5f8; color: #0f172a; font-family: "Segoe UI", Arial, "Liberation Sans", sans-serif; font-size: 16px; }
+  .wrap { max-width: 860px; margin: 0 auto; background: #fff; min-height: 100vh; padding: 14px 14px 28px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 3px solid #002549; padding-bottom: 10px; }
+  .lg { position: relative; width: 150px; height: 58px; flex: 0 0 auto; direction: ltr; }
+  .lg img { position: absolute; left: 0; top: 0; width: 118px; }
+  .lg b { position: absolute; left: 112px; bottom: 2px; font-size: 17px; font-weight: 700; color: #EF935A; line-height: 1; }
+  .dl { flex: 0 0 auto; display: none; align-items: center; min-height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #c3cad3;
+        background: #fff; color: #17202b; font-weight: 600; font-size: 14px; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,.12); cursor: pointer; font-family: inherit; }
+  .dl:hover { background: #f1f4f8; }
+  h1 { color: #002549; font-size: 24px; margin: 14px 0 2px; }
+  h2 { color: #002549; font-size: 17px; margin: 0; font-weight: 400; }
+  .body { white-space: pre-wrap; line-height: 1.55; margin: 12px 0 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 15px; }
+  th { background: #002549; color: #fff; padding: 8px 4px; font-weight: 600; }
+  td { border-bottom: 1px solid #cbd5e1; padding: 6px 4px; text-align: center; vertical-align: middle; }
+  td.l { font-size: 18px; font-weight: 700; white-space: nowrap; }
+  td.d { text-align: right; font-weight: 700; }
+  td.d .c { display: block; font-weight: 400; font-size: 13px; color: #475569; direction: ltr; text-align: right; }
+  td img { width: 80px; height: 42px; object-fit: contain; display: block; margin: 0 auto; }
+  .foot { margin-top: 16px; line-height: 1.5; }
+  .att { margin-top: 14px; }
+  .att img { max-width: 100%; display: block; }
+  .att iframe { width: 100%; height: 75vh; border: 1px solid #cbd5e1; }
+  .msg { margin-top: 40px; text-align: center; color: #475569; }
+  @media (max-width: 520px) {
+    .wrap { padding: 10px 8px 24px; }
+    h1 { font-size: 21px; }
+    table { font-size: 13px; }
+    td.l { font-size: 15px; }
+    td img { width: 54px; height: 30px; }
+    th { padding: 6px 2px; font-size: 12px; }
+    td { padding: 5px 2px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="lg"><img src="klil-logo-full.png" alt="קליל"><b>גולן</b></div>
+    <button type="button" class="dl" id="dl">הורדת הקובץ</button>
+  </div>
+  <div id="main"><p class="msg">טוען...</p></div>
+</div>
+<script src="supabase-config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var key = (new URLSearchParams(location.search).get('k') || '').trim();
+  var main = document.getElementById('main'), dl = document.getElementById('dl');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function none() { main.innerHTML = '<p class="msg">ההודעה לא נמצאה, או שהיא כבר לא זמינה.</p>'; }
+  function call(fn) {
+    return fetch(window.SUPABASE_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
+      body: JSON.stringify({ p_key: key })
+    }).then(function (r) { return r.ok ? r.json() : null; });
+  }
+  function okImg(s) { return /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(String(s || '')); }
+  function toBlob(dataUrl) {
+    var m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl || ''); if (!m) return null;
+    var bin = atob(m[2]), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Blob([u], { type: m[1] });
+  }
+  var fileUrl = null, fileName = 'קובץ';
+  function loadFile() {
+    if (fileUrl) return Promise.resolve(fileUrl);
+    return call('klil_announcement_file').then(function (f) {
+      if (!f || !f.ok) return null;
+      var b = toBlob(f.data); if (!b) return null;
+      fileName = f.name || fileName; fileUrl = URL.createObjectURL(b); return fileUrl;
+    });
+  }
+  dl.addEventListener('click', function () {
+    loadFile().then(function (u) {
+      if (!u) return;
+      var a = document.createElement('a'); a.href = u; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+    });
+  });
+  if (!/^[A-Za-z0-9_-]{32,64}$/.test(key) || !window.SUPABASE_URL) { none(); return; }
+  call('klil_announcement_get').then(function (d) {
+    if (!d || !d.ok) { none(); return; }
+    document.title = 'קליל גולן - ' + d.title;
+    var rows = Array.isArray(d.rows) ? d.rows : [];
+    var h = '<h1>' + esc(d.title) + '</h1>' + (d.subtitle ? '<h2>' + esc(d.subtitle) + '</h2>' : '') +
+      (d.body ? '<p class="body">' + esc(d.body) + '</p>' : '');
+    if (rows.length) {
+      h += '<table><tr><th>אורך</th><th>תמונה</th><th>תיאור</th><th>צבע</th><th>כמות מוטות</th></tr>' + rows.map(function (r) {
+        return '<tr><td class="l">' + esc(r.len) + '</td><td>' + (okImg(r.img) ? '<img alt="" src="' + r.img + '">' : '') + '</td>' +
+          '<td class="d"><bdi>' + esc(r.desc) + '</bdi>' + (r.code ? '<span class="c">' + esc(r.code) + '</span>' : '') + '</td>' +
+          '<td>' + esc(r.color) + '</td><td>' + esc(r.bars) + '</td></tr>';
+      }).join('') + '</table>';
+    }
+    if (d.footer) h += '<p class="foot">' + esc(d.footer) + '</p>';
+    if (d.hasFile && !rows.length) h += '<div class="att" id="att"></div>';
+    main.innerHTML = h;
+    if (d.hasFile) {
+      dl.style.display = 'inline-flex';
+      dl.textContent = d.fileMime === 'application/pdf' ? 'הורדת הקובץ (PDF)' : 'הורדת התמונה';
+      if (!rows.length) {
+        loadFile().then(function (u) {
+          var att = document.getElementById('att'); if (!u || !att) return;
+          att.innerHTML = d.fileMime === 'application/pdf' ? '<iframe title="' + esc(d.title) + '"></iframe>' : '<img alt="">';
+          att.firstChild.src = u;
+        });
+      }
+    }
+  }).catch(none);
+})();
+</script>
+</body>
+</html>

@@ -27,6 +27,9 @@
             { key: 'analytics', label: 'דוחות מכירה', tab: 'analytics' },
             { key: 'banner-msgs', label: 'הודעות בבאנר ללקוחות', tab: 'customers', sub: function () {
                 setTimeout(function () { try { window.KlilBannerMsgs && window.KlilBannerMsgs.openAdmin(); } catch (e) {} }, 120);
+            }, action: true },
+            { key: 'announce', label: 'הודעות בקישור', tab: 'customers', master: true, sub: function () {
+                setTimeout(function () { try { window.KlilAnnounce && window.KlilAnnounce.openAdmin(); } catch (e) {} }, 120);
             }, action: true }
         ] },
         { key: 'purchase', icon: '🚢', title: 'רכש', items: [
@@ -352,7 +355,7 @@
         if (!nav) return;
         var h = '';
         SECTIONS.forEach(function (sec) {
-            var items = sec.items.filter(function (it) { return tabAvailable(it.tab); });
+            var items = sec.items.filter(function (it) { return tabAvailable(it.tab) && (!it.master || isMasterAdmin()); });
             if (!items.length) return;
             var hasActive = items.some(function (it) { return it.key === st.current; });
             // 26.12 (יורם): החץ סוגר כל קבוצה, גם כשהמסך הפתוח שייך אליה. קבוצה שלא נסגרה בחץ נפתחת לבד כשנכנסים למסך שלה
