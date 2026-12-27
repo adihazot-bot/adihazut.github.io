@@ -11792,13 +11792,75 @@ function renderAdminCustomersList() {
         return;
     }
 
-    filtered.forEach(c => {
-        const custOrdersCount = ordersRepository.filter(o => o.customerUsername === c.username || o.businessName === c.businessName).length;
+    // 27.12 (יורם: "לקח לו זמן... זה כי יש המון לקוחות"): מציירים קודם חלק מהרשימה, ועוד כשגוללים למטה.
+    // החיפוש, הסינונים והמונים עובדים תמיד על כל הלקוחות; רק הציור של הכרטיסים מתחלק.
+    const ordByUser = Object.create(null), ordByBiz = Object.create(null);
+    ordersRepository.forEach(o => {
+        if (o.customerUsername) ordByUser[o.customerUsername] = (ordByUser[o.customerUsername] || 0) + 1;
+        if (o.businessName && o.businessName !== o.customerUsername) ordByBiz[o.businessName] = (ordByBiz[o.businessName] || 0) + 1;
+    });
+    const ordCount = c => ordersRepository.filter(o => o.customerUsername === c.username || o.businessName === c.businessName).length;
+    const anyByBiz = Object.keys(ordByBiz).length > 0;
+    const listKey = [activeSupplierCustomerFilter, q, noOrdMonths].join('|');
+    const st = window.__klilCustList || (window.__klilCustList = { key: null, drawn: 0 });
+    const scrollBox = document.querySelector('#profileManagerOverlay > .mgr-modal > .mgr-modal-body');
+    let want = KLIL_CUST_CHUNK;
+    const saved = klilCustListTakeSaved(listKey);
+    if (saved) want = Math.max(want, saved.drawn);
+    else if (st.key === listKey && scrollBox && scrollBox.scrollTop > 0) want = Math.max(want, st.drawn); // סגירת חלון או ציור מחדש: נשארים באותו מקום
+    st.key = listKey; st.drawn = 0; st.list = filtered; st.el = listEl;
+    st.buildRow = c => klilBuildCustRow(c, (anyByBiz ? ordCount(c) : (ordByUser[c.username] || 0)), noOrdCut);
+    klilCustDrawMore(want);
+    if (saved && scrollBox) setTimeout(() => { scrollBox.scrollTop = saved.scroll; }, 0);
+}
+
+const KLIL_CUST_CHUNK = 40;
+function klilCustDrawMore(n) {
+    const st = window.__klilCustList; if (!st || !st.el || !st.list) return;
+    const old = document.getElementById('klilCustMore'); if (old) old.remove();
+    const end = Math.min(st.list.length, st.drawn + n);
+    const frag = document.createDocumentFragment();
+    for (let i = st.drawn; i < end; i++) frag.appendChild(st.buildRow(st.list[i]));
+    st.el.appendChild(frag);
+    st.drawn = end;
+    if (end >= st.list.length) return;
+    const more = document.createElement('div');
+    more.id = 'klilCustMore';
+    more.style.cssText = 'text-align:center; padding:12px; color:#334155; font-weight:bold;';
+    more.innerHTML = 'מוצגים ' + end + ' מתוך ' + st.list.length + ' לקוחות. גוללים למטה לעוד. <button type="button" class="btn-mgr-edit" style="margin-inline-start:8px;">הצג עוד</button>';
+    more.querySelector('button').onclick = () => klilCustDrawMore(KLIL_CUST_CHUNK);
+    st.el.appendChild(more);
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(es => {
+            if (es.some(e => e.isIntersecting)) { io.disconnect(); if (more.isConnected) klilCustDrawMore(KLIL_CUST_CHUNK); }
+        }, { rootMargin: '800px 0px' });
+        io.observe(more);
+    }
+}
+// רענון (F5): שומרים כמה כרטיסים צוירו ואיפה הגלילה, כדי לחזור לאותו לקוח
+const KLIL_CUST_PLACE = 'klil_cust_list_place_v1';
+window.addEventListener('pagehide', () => {
+    try {
+        const st = window.__klilCustList, b = document.querySelector('#profileManagerOverlay > .mgr-modal > .mgr-modal-body');
+        const tab = document.getElementById('mgrTabCustomers');
+        if (!st || !b || !tab || tab.offsetParent === null) { sessionStorage.removeItem(KLIL_CUST_PLACE); return; }
+        sessionStorage.setItem(KLIL_CUST_PLACE, JSON.stringify({ key: st.key, drawn: st.drawn, scroll: b.scrollTop }));
+    } catch (e) {}
+});
+function klilCustListTakeSaved(key) {
+    try {
+        const s = JSON.parse(sessionStorage.getItem(KLIL_CUST_PLACE) || 'null');
+        sessionStorage.removeItem(KLIL_CUST_PLACE);
+        return s && s.key === key && s.scroll > 0 ? s : null;
+    } catch (e) { return null; }
+}
+
+function klilBuildCustRow(c, custOrdersCount, noOrdCut) {
+    {
         const isPending = c.approved === false;
         const isBlocked = c.active === false;
 
-        const custQrPayload = buildCustomerPriorityQrPayload(c);
-        const custQrSvgUri = generateQrSvgDataUri(custQrPayload, 92);
+        const custQrSvgUri = window.KLIL_QR_OFF ? 'data:,' : generateQrSvgDataUri(buildCustomerPriorityQrPayload(c), 92);
 
         let statusHtml = '<span style="background:#dcfce7; color:#166534; border:1px solid #86efac; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">🟢 מאושר ופעיל</span>';
         if (isPending) {
@@ -11881,8 +11943,8 @@ function renderAdminCustomersList() {
                 </div>
             </div>
         `;
-        listEl.appendChild(row);
-    });
+        return row;
+    }
 }
 
 function setSupplierViewMode(mode) {
