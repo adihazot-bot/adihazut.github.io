@@ -11805,7 +11805,7 @@ function renderAdminCustomersList() {
     const anyByBiz = Object.keys(ordByBiz).length > 0;
     const listKey = [activeSupplierCustomerFilter, q, noOrdMonths].join('|');
     const st = window.__klilCustList || (window.__klilCustList = { key: null, drawn: 0 });
-    const scrollBox = klilCustScroller();
+    const scrollBox = klilCustScroller(); // נמדד לפני הציור החדש: הרשימה הקודמת עוד על המסך
     let want = KLIL_CUST_CHUNK;
     const saved = klilCustListTakeSaved(listKey);
     if (saved) want = Math.max(want, saved.drawn);
@@ -11813,7 +11813,7 @@ function renderAdminCustomersList() {
     st.key = listKey; st.drawn = 0; st.list = filtered; st.el = listEl;
     st.buildRow = c => klilBuildCustRow(c, (anyByBiz ? ordCount(c) : (ordByUser[c.username] || 0)), noOrdCut);
     klilCustDrawMore(want);
-    if (saved && scrollBox) [0, 300, 1200].forEach(t => setTimeout(() => { if (scrollBox.scrollTop < 5) scrollBox.scrollTop = saved.scroll; }, t));
+    if (saved) [0, 300, 1200].forEach(t => setTimeout(() => { const box = klilCustScroller(); if (box && box.scrollTop < 5) box.scrollTop = saved.scroll; }, t));
 }
 
 // הקופסה שגוללת את רשימת הלקוחות (במחשב גוף החלון של מרכז הניהול, בטלפון לפעמים כל הדף)
