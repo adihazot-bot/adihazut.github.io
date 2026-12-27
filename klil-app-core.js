@@ -11244,7 +11244,10 @@ async function saveCustomerFromAdmin() {
 
     if (!uName && phone) uName = phone;
 
-    if (!bName || !uName || !pass) {
+    // 27.12: a customer that was loaded without a password (like the 563 of 27.12) can be edited and saved
+    // without one; the password stays empty, so the customer still can't sign in until a password is given
+    const keepNoPass = !!editId && !pass && !String(_custOrigPass == null ? '' : _custOrigPass).trim();
+    if (!bName || !uName || (!pass && !keepNoPass)) {
         showToast('נא למלא לפחות שם עסק, שם הלקוח/איש קשר, טלפון/שם משתמש וסיסמה.', 'error');
         return;
     }
