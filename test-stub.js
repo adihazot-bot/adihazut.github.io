@@ -12,6 +12,8 @@
     { orderNumber: 'KG-9002', businessName: 'יורם בדיקה', user: 'yoram_test', status: 'בטיפול', items: [{ profileId: 1, qty: 1, length: 6, color: 'RAL 7016' }] },
     { orderNumber: 'KG-9003', businessName: 'לקוח שני', user: 'second', status: 'לא טופל', items: [{ profileId: 1, qty: 3, length: 6, color: 'RAL 9016' }] }
   ];
+  // a new test run starts on the main screen (a refresh inside the run keeps the place, that is what it tests)
+  try { if (!sessionStorage.getItem('navtest_phase')) sessionStorage.removeItem('klil_nav_place_v1'); } catch (e) {}
   try {
     if (CUST) {
       sessionStorage.removeItem('klil_auth_admin_token_v1'); localStorage.removeItem('klil_auth_admin_token_v1');

@@ -57,8 +57,8 @@
     { id: 'supplierOrderEditorOverlay', name: 'עריכת הזמנה', open: async function () { if (!await drillFirst()) return; var c = firstCard(); var b = c && byText(c, /ערוך הזמנה/); if (b) click(b); } },
     { id: 'largeOrderViewEditOverlay', name: 'צפייה ועריכת הזמנה', open: async function () { await go('orders'); openLargeOrderViewEditModal(firstOrderNo()); } },
     { id: 'klilPurDlg', name: 'חלון רכש: הזמנת רכש חדשה', open: async function () { await go('po-open'); KlilPurchase.newPo(); }, typed: true },
-    { id: 'klilPurBld', name: 'הוסף פרופילים להזמנת הרכש', open: async function () { await newPoWithSupplier(); KlilPurchase.openBuilder(); } },
-    { id: 'klilPoImp', name: 'ייבוא הזמנה מקובץ', open: async function () { await newPoWithSupplier(); await waitFor(function () { return document.getElementById('klilPoImpBtn'); }, 2000); var b = document.getElementById('klilPoImpBtn'); if (b) click(b); } },
+    { id: 'klilPurBld', name: 'הוסף פרופילים להזמנת הרכש', parent: 'klilPurDlg', open: async function () { await newPoWithSupplier(); KlilPurchase.openBuilder(); } },
+    { id: 'klilPoImp', name: 'ייבוא הזמנה מקובץ', skip: 'נפתח רק אחרי שבוחרים קובץ מהמחשב, ודף הבדיקה לא בוחר קבצים' },
     { id: 'klilProfStat', name: 'בדיקת מלאי', open: async function () { await go('profiles'); var r = document.querySelector('.item-row'); KlilPurchase.profileStatus(r ? r.dataset.id : 1); } },
     { id: 'klilImgZoom', name: 'הגדלת תמונה (מקטי ספקים)', xSelf: true, open: async function () { await go('sku'); await sleep(600); var im = document.querySelector('#mgrTabPurchase img'); if (im) click(im); } },
     { id: 'klilInvDialog', name: 'חלון מלאי: ספירה / תיקון', open: async function () { await go('stock'); KlilInventory.open('adjust'); } },
@@ -97,6 +97,10 @@
     var s0 = sig(), scr0 = screens().length, hist0 = history.length, pops0 = window.__pops;
     var inNav = steps().some(function (x) { return x.indexOf('window:' + (spec.id || spec.sel)) === 0; });
     add('window', label, 'in the list (seen when opened)', inNav ? 'PASS' : 'FAIL', inNav ? '' : 'opened but KlilNav did not record it');
+    var fields = Array.prototype.filter.call(winEl(spec).querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), textarea'), function (x) { return vis(x) && !x.readOnly && !x.disabled; }).length;
+    spec._fields = fields;
+    if (fields) { var f1 = Array.prototype.filter.call(winEl(spec).querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), textarea'), function (x) { return vis(x) && !x.readOnly && !x.disabled; })[0];
+      try { f1.focus(); f1.value = (f1.type === 'number' ? '1' : (f1.value || '') + '1'); f1.dispatchEvent(new Event('input', { bubbles: true })); f1.dispatchEvent(new Event('change', { bubbles: true })); f1.blur(); } catch (e) {} await sleep(250); }
     var el = winEl(spec), xb = spec.xSel ? el.querySelector(spec.xSel) : spec.xSelf ? el : xButton(el);
     if (!xb) add('window', label, 'X', 'NOT TESTED', 'no X / close button found in the window');
     else {
@@ -105,12 +109,14 @@
       var closed = !vis(winEl(spec)), s1 = sig();
       var okX = closed && s1 === s0 && window.__pops === pops0 && history.length === hist0 && adminOpen();
       add('window', label, 'X', okX ? 'PASS' : 'FAIL', 'pressed "' + (xb.textContent || '').trim().slice(0, 20) + '"; closed=' + closed + ' screen ' + s0 + ' -> ' + s1 + (window.__pops !== pops0 ? ' history moved' : '') + (window.__confirms.length ? ' asked: ' + window.__confirms[0] : ''));
+      if (spec._fields) add('window', label, 'typing fields: warning on X', window.__confirms.length ? 'ASKS' : 'NO WARNING', spec._fields + ' fields you can type in; typed into one, then X ' + (window.__confirms.length ? 'asks first' : 'closes without asking (same today)'));
       // Back after X: one step back, the window does not come back
       if (closed) {
         await back();
-        var scr1 = screens().length, exp = Math.max(1, scr0 - 1);
-        var okBX = !vis(winEl(spec)) && adminOpen() && scr1 === exp;
-        add('window', label, 'Back after X', okBX ? 'PASS' : 'FAIL', 'screens ' + scr0 + ' -> ' + scr1 + ' (expected ' + exp + '), now ' + sig());
+        var scr1 = screens().length, exp = spec.parent ? scr0 : Math.max(1, scr0 - 1);
+        var parentOk = !spec.parent || !vis(document.getElementById(spec.parent));
+        var okBX = !vis(winEl(spec)) && adminOpen() && scr1 === exp && parentOk;
+        add('window', label, 'Back after X', okBX ? 'PASS' : 'FAIL', (spec.parent ? 'the window under it (' + spec.parent + ') closed=' + parentOk + '; ' : '') + 'screens ' + scr0 + ' -> ' + scr1 + ' (expected ' + exp + '), now ' + sig());
       } else add('window', label, 'Back after X', 'NOT TESTED', 'window did not close on X');
     }
     // Back
@@ -206,7 +212,7 @@
     await back(); trail.push(sig());
     add('path', 'long path: orders > customer > form > X > menu רכש > new PO window, then Back x4', 'Back goes one step, in order',
       (/PO window/.test(trail[0]) && trail[1] === 'po-open/purchase//' && trail[2] === 'orders/orders/drill/' && trail[3] === 'orders/orders//' && trail[4] === 'customers/customers//') ? 'PASS' : 'FAIL', trail.join(' -> '));
-    for (var bb = 0; bb < 12 && screens().length > 1; bb++) await back();
+    for (var bb = 0; bb < 120 && screens().length > 1; bb++) await back();
     var before = sig();
     await back(); await back();
     add('path', 'Back on the main screen with nothing behind', 'stays in the admin center', adminOpen() && sig() === before ? 'PASS' : 'FAIL', 'now ' + sig());
