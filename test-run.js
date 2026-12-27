@@ -823,7 +823,7 @@
     function btnHas() { return invBtn(/ספירה \/ תיקון/); }
     await go('stock'); await sleep(600);
     add('master', 'menu row ספירה / תיקון', 'shows for the master admin', menuHas() ? 'PASS' : 'FAIL');
-    add('master', 'button ספירה / תיקון on the stock screen', 'shows for the master admin', btnHas() ? 'PASS' : 'FAIL');
+    add('master', 'stock screen buttons', 'as today: the count is in the menu, not on the screen', 'INFO', btnHas() ? 'count button on the screen' : 'count only in the menu');
     window.KlilInventory.open('adjust'); await sleep(400);
     var d = document.getElementById('klilInvDialog');
     add('master', 'count window', 'opens for the master admin', vis(d) ? 'PASS' : 'FAIL');
@@ -836,7 +836,7 @@
     window.KlilInventory.open('adjust'); window.KlilInventory.open('receipt'); await sleep(400);
     window.showToast = st0;
     add('other admin', 'opening the count or a free receipt by code', 'refused with a message', !vis(document.getElementById('klilInvDialog')) && shown.filter(function (m) { return /רק למנהל הראשי/.test(m); }).length === 2 ? 'PASS' : 'FAIL', shown.join(' | '));
-    add('other admin', 'other stock buttons', 'רכש וקליטה, מצבעות, יציאה ללקוח still shown', invBtn(/רכש וקליטה/) && invBtn(/מצבעות/) && invBtn(/יציאה ללקוח|ניפוק/) ? 'PASS' : 'FAIL');
+    add('other admin', 'other stock actions', 'יציאה ללקוח still on the screen, מצבעות and רכש still in the menu', invBtn(/יציאה ללקוח|ניפוק/) && byText('nav', /מצבעות/) && byText('nav', /רכש/) ? 'PASS' : 'FAIL');
     currentLoggedAdminUser.isMaster = keep; window.KlilAdminNav.render();
     add('errors', 'script errors', 'none', window.__testErrors.length === errs0 ? 'PASS' : 'FAIL', window.__testErrors.slice(errs0, errs0 + 4).join(' || '));
     finish();
