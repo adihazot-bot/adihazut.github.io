@@ -168,8 +168,10 @@
         '#mgrTabOrders .supplier-fixed-controls-top,#mgrTabList>.mgr-list-toolbar{padding:8px!important;box-shadow:none!important;}',
         '#mgrTabCustomers,#mgrTabForm,#mgrTabPrices{padding:10px 8px 24px!important;}',
         /* מוני הסטטוסים בהזמנות: בשורות, בלי גלילה הצידה */
-        '#mgrTabOrders :has(>.supplier-kpi-card){flex-wrap:wrap!important;overflow-x:visible!important;gap:6px!important;}',
-        '#mgrTabOrders .supplier-kpi-card{flex:1 1 30%!important;min-width:0!important;}}',
+        '#profileManagerOverlay :has(>.supplier-kpi-card){flex-wrap:wrap!important;overflow-x:visible!important;gap:6px!important;}',
+        '#profileManagerOverlay .supplier-kpi-card{flex:1 1 30%!important;min-width:0!important;}',
+        /* בלקוחות: ההסבר הארוך מתחת לכותרת לא מוצג בטלפון */
+        '#mgrTabCustomers h3+div{display:none!important;}}',
         /* חלון אישור מחיקה */
         '#klilDelConfirm{position:fixed;inset:0;background:rgba(11,42,91,0.35);display:flex;align-items:center;justify-content:center;z-index:99999;direction:rtl;}',
         '#klilDelConfirm .kd-box{background:#fff;border-radius:10px;max-width:420px;width:92%;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,0.2);font-family:inherit;color:#1f2d3d;}',
