@@ -7263,6 +7263,8 @@ window.toggleMobileCart = function() {
 function pushInAppHistoryState(viewName) {
     // 27.12: מרכז הניהול פתוח: klil-nav.js רושם את הצעדים. כאן לא נרשם צעד נוסף, כדי שלא יהיו צעדים כפולים
     try { if (window.KlilNav && window.KlilNav.owns()) return; } catch (e) {}
+    // 27.12: לקוח מחובר: klil-cust-nav.js רושם את הצעדים
+    try { if (window.KlilCustNav && window.KlilCustNav.owns()) return; } catch (e) {}
     try {
         if (window.history && typeof window.history.pushState === 'function') {
             window.history.pushState({ klilView: viewName, ts: Date.now() }, '');
@@ -7275,6 +7277,8 @@ window.addEventListener('popstate', function() {
     // 27.12 (יורם: "X... זורק אותי ללקוחות"): כשמרכז הניהול פתוח, "חזור" מטופל רק ב-klil-nav.js. המאזין הזה, שסוגר את
     // כל מרכז הניהול, פועל רק בצד הלקוח
     try { if (window.KlilNav && window.KlilNav.owns()) return; } catch (e) {}
+    // 27.12: לקוח מחובר: "חזור" מטופל רק ב-klil-cust-nav.js
+    try { if (window.KlilCustNav && window.KlilCustNav.owns()) return; } catch (e) {}
     // 1. אם פתוח מודאל כלשהו — סגור אותו במקום לצאת מהאפליקציה!
     const modalIdsAndClosers = [
         ['singleProfileQrModalOverlay', closeSingleProfileQrModal],
