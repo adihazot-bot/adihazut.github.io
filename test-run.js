@@ -306,6 +306,40 @@
     await back(); step('Back (order screen)');
     finish();
   }
-  function start() { document.body.appendChild(out); (MODE === 'cust' ? custRun() : adminRun()).catch(function (e) { log('RUN ERROR ' + e.message + ' ' + (e.stack || '').slice(0, 300)); finish(); }); }
+  // refresh on every main screen: each case is set up, the page reloads, and the place is checked after the reload
+  var RCASES = ['customers', 'quotes', 'orders', 'prices', 'analytics', 'po-open', 'po-all', 'suppliers', 'reserved', 'incoming', 'stock', 'log', 'paint-open', 'paint-all', 'profiles', 'sku', 'chat', 'admins']
+    .map(function (k) { return { name: 'F5 on ' + k, setup: async function () { await go(k); }, expect: k }; })
+    .concat([
+      { name: 'F5 inside a customer\'s orders', setup: async function () { await drillFirst(); }, expect: 'orders/orders/drill/' },
+      { name: 'F5 with the order form open (over a customer\'s orders)', setup: async function () { await drillFirst(); var c = firstCard(), b = c && byText(c, /צפה בטופס/); if (b) { click(b); await sleep(600); } }, expect: 'orders/orders/drill/', win: 'excelModalOverlay' },
+      { name: 'F5 with a new PO window open (רכש)', setup: async function () { await go('po-open'); KlilPurchase.newPo(); await sleep(600); }, expect: 'po-open/purchase//', win: 'klilPurDlg' },
+      { name: 'F5 with the inventory window open (מלאי)', setup: async function () { await go('stock'); KlilInventory.open('adjust'); await sleep(600); }, expect: 'stock/inventory//', win: 'klilInvDialog' },
+      { name: 'F5 on the profile card', setup: async function () { await go('profiles'); var r = document.querySelector('.item-row'); if (r) editProfileById(r.dataset.id); await sleep(600); }, expect: 'profiles/list//' },
+      { name: 'F5 with a quote open', setup: async function () { await go('quotes'); KlilQuotes.new(); await sleep(600); }, expect: 'quotes/quotes//' }
+    ]);
+  async function refreshRun() {
+    var i = Number(sessionStorage.getItem('navref_i') || '-1');
+    rows = JSON.parse(sessionStorage.getItem('navref_rows') || '[]'); lines = JSON.parse(sessionStorage.getItem('navref_lines') || '[]');
+    if (i < 0) for (var g0 = 0; g0 < 6; g0++) history.pushState({ testBase: g0 }, '');
+    var sawWelcome = false, t0 = Date.now();
+    await waitFor(function () { if (welcomeShown() && !document.documentElement.classList.contains('klil-admin-boot')) sawWelcome = true; return adminOpen() && window.KlilNav && window.KlilAdminNav; }, 15000);
+    if (i >= 0) {
+      var c = RCASES[i], exp = c.expect.indexOf('/') > 0 ? c.expect : null;
+      await waitFor(function () { return exp ? sig() === exp : sig().indexOf(c.expect + '/') === 0; }, 6000);
+      await sleep(1200);
+      var got = sig(), ok = exp ? got === exp : got.indexOf(c.expect + '/') === 0;
+      var winGone = !c.win || !vis(document.getElementById(c.win));
+      add('refresh', c.name, 'F5 keeps the place', ok && winGone && !sawWelcome ? 'PASS' : 'FAIL', 'expected ' + (exp || c.expect + '/...') + ' got ' + got + (c.win ? ' (window ' + c.win + (winGone ? ' not reopened, the screen under it stays' : ' still open') + ')' : '') + (sawWelcome ? ' OLD SCREEN SHOWN' : ''));
+    } else { await sleep(2500); log('START refresh ' + new Date().toISOString()); }
+    i++;
+    if (i >= RCASES.length) { sessionStorage.removeItem('navref_i'); finish(); return; }
+    await reset();
+    try { await RCASES[i].setup(); } catch (e) { add('refresh', RCASES[i].name, 'setup', 'FAIL', e.message); }
+    await sleep(500);
+    sessionStorage.setItem('navref_i', String(i)); sessionStorage.setItem('navref_rows', JSON.stringify(rows)); sessionStorage.setItem('navref_lines', JSON.stringify(lines));
+    sessionStorage.setItem('navtest_phase', 'refresh-run');
+    location.reload();
+  }
+  function start() { document.body.appendChild(out); (MODE === 'cust' ? custRun() : MODE === 'refresh' ? refreshRun() : adminRun()).catch(function (e) { log('RUN ERROR ' + e.message + ' ' + (e.stack || '').slice(0, 300)); finish(); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
