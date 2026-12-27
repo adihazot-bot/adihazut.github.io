@@ -141,6 +141,7 @@
         '#profileManagerOverlay.klil-classic .mgr-modal-body input,#profileManagerOverlay.klil-classic .mgr-modal-body select,#profileManagerOverlay.klil-classic .mgr-modal-body textarea{border:1px solid #c3cfdc!important;border-radius:6px!important;background:#fff!important;}',
         '#profileManagerOverlay.klil-classic>.mgr-modal>.mgr-modal-footer{background:#fff!important;border-top:1px solid var(--kn-line)!important;}',
         /* טלפון: התפריט עובר לשורה למעלה */
+        '#klilAdminNav .kn-morehint{display:none;}',
         '@media (max-width:760px){#profileManagerOverlay.klil-nav-on>.mgr-modal{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto minmax(0,1fr) auto!important;}',
         '#profileManagerOverlay.klil-nav-on>.mgr-modal>#klilAdminNav{grid-column:1;grid-row:2;display:flex;overflow-x:auto;overflow-y:hidden;padding:4px;white-space:nowrap;}',
         '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-body{grid-column:1;grid-row:3;}',
@@ -171,7 +172,26 @@
         '#profileManagerOverlay :has(>.supplier-kpi-card){flex-wrap:wrap!important;overflow-x:visible!important;gap:6px!important;}',
         '#profileManagerOverlay .supplier-kpi-card{flex:1 1 30%!important;min-width:0!important;}',
         /* בלקוחות: ההסבר הארוך מתחת לכותרת לא מוצג בטלפון */
-        '#mgrTabCustomers h3+div{display:none!important;}}',
+        '#mgrTabCustomers h3+div{display:none!important;}',
+        /* 27.12 תיקונים מהתמונה: קופסת הכפתורים בכרטיס לקוח בתוך הכרטיס, שתי עמודות שמתכווצות לרוחב */
+        '#mgrTabCustomers .kcc-right{min-width:0!important;}',
+        '#mgrTabCustomers .kcc-right .mgr-item-actions{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;padding:6px!important;}',
+        '#mgrTabCustomers .kcc-right .mgr-item-actions>div[style*="grid"]{grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important;min-width:0!important;}',
+        '#mgrTabCustomers .kcc-right .mgr-item-actions button{min-width:0!important;white-space:normal!important;overflow-wrap:anywhere;}',
+        /* מוני הלקוחות: שניים בשורה, והטקסט יורד שורה במקום לגעת בקצה */
+        '#supplierCustomersKpiBar .supplier-kpi-card{flex:1 1 calc(50% - 6px)!important;justify-content:flex-start!important;text-align:start!important;padding:6px 8px!important;}',
+        '#profileManagerOverlay .supplier-kpi-label{white-space:normal!important;line-height:1.25!important;min-width:0;}',
+        /* הפס העליון בשורה אחת: לוגו, התנתק, סוכן, מסך ראשי */
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header{flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header>div{flex-wrap:nowrap!important;gap:5px!important;min-width:0;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header #klilAdminLogoutBtn{font-size:0!important;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header #klilAdminLogoutBtn::after{content:"התנתק";font-size:0.82rem;}',
+        '#klilAdminNav .kn-head{min-height:34px!important;padding:5px 10px!important;}#klilAdminNav .kn-item{min-height:34px!important;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>#klilAdminNav{padding:4px 6px!important;}',
+        /* שורת המשנה: בלי פס גלילה לבן; כשיש עוד כפתורים בצד, הקצה דוהה ומופיע חץ */
+        '#klilAdminNav .kn-sec.open .kn-items{scrollbar-width:none;position:relative;}#klilAdminNav .kn-sec.open .kn-items::-webkit-scrollbar{display:none;}',
+        '#klilAdminNav .kn-morehint{display:none;}',
+        '#klilAdminNav .kn-items.kn-more>.kn-morehint{display:flex;position:sticky;left:0;flex:0 0 auto;align-self:stretch;align-items:center;justify-content:center;width:30px;margin-inline-start:auto;color:#fff;font-weight:800;font-size:1.25rem;pointer-events:none;background:linear-gradient(to left,#0b2b63 55%,rgba(11,43,99,0));}}',
         /* חלון אישור מחיקה */
         '#klilDelConfirm{position:fixed;inset:0;background:rgba(11,42,91,0.35);display:flex;align-items:center;justify-content:center;z-index:99999;direction:rtl;}',
         '#klilDelConfirm .kd-box{background:#fff;border-radius:10px;max-width:420px;width:92%;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,0.2);font-family:inherit;color:#1f2d3d;}',
@@ -399,12 +419,23 @@
                     h += '<button type="button" class="kn-item' + (it.key === st.current ? ' active' : '') + '" data-key="' + it.key + '" onclick="KlilAdminNav.go(\'' + it.key + '\')">' +
                         '<span>' + esc(it.label) + '</span>' + (b ? '<span class="kn-badge">' + esc(b) + '</span>' : '') + '</button>';
                 });
-                h += '</div>';
+                h += '<span class="kn-morehint" aria-hidden="true">‹</span></div>';
             }
             h += '</div>';
         });
         if (nav.innerHTML !== h) nav.innerHTML = h;
+        moreHint();
     }
+    // 27.12: בטלפון, כשיש עוד כפתורים בשורת המשנה שלא נראים, חץ קטן בקצה מראה שאפשר לגלול הצידה
+    function moreHint() {
+        var box = document.querySelector('#klilAdminNav .kn-sec.open .kn-items');
+        if (!box) return;
+        if (!box.__knHint) { box.__knHint = true; box.addEventListener('scroll', moreHint, { passive: true }); }
+        var left = box.scrollWidth - box.clientWidth - Math.abs(box.scrollLeft);
+        var on = isPhone() && left > 6;
+        if (box.classList.contains('kn-more') !== on) box.classList.toggle('kn-more', on);
+    }
+    try { window.addEventListener('resize', function () { try { moreHint(); } catch (e) {} }); } catch (e) {}
     function go(key) {
         var f = findItem(key);
         if (!f) return;

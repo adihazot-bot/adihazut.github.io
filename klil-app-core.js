@@ -9817,6 +9817,21 @@ window.openOrderInExcel = function() {
 // =========================================================
 // ממשק ספק על מסך מלא: קונטרול עליון קבוע + סריקת QR לכל הזמנה ל-Priority
 // =========================================================
+// 27.12: תאריך מכל צורה שנשמרה (ISO מהשרת, או "15.12.2026, 11:06" מהדפדפן) למילישניות; 0 אם לא מזוהה
+function klilAnyDateMs(v) {
+    if (!v) return 0;
+    const s = String(v).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) { const t = Date.parse(s); return isNaN(t) ? 0 : t; }
+    const m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})(?:[,\s]+(\d{1,2}):(\d{2}))?/);
+    if (m) return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime();
+    return 0;
+}
+// תאריך ושעה בשעון ישראל: 15.12.2026, 11:06
+function klilIlDateTime(ms) {
+    try { return new Date(ms).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return new Date(ms).toLocaleString('he-IL'); }
+}
+
 function injectAdminTabsForCustomersAndOrders() {
     const tabsBar = document.querySelector('#profileManagerOverlay .mgr-tabs');
     const modalBody = document.querySelector('#profileManagerOverlay .mgr-modal-body');
@@ -12512,11 +12527,19 @@ function renderAdminOrdersRepository() {
                     inProgressCount: 0,
                     deliveredCount: 0,
                     byStage: {},
-                    latestDate: o.updatedAt || o.createdAt || ''
+                    latestDate: '',
+                    latestMs: 0
                 });
             }
             const g = groupsMap.get(bName);
             g.orders.push(o);
+            // 27.12: "עדכון אחרון" = העדכון האחרון מכל ההזמנות של הלקוח, בתאריך ושעה רגילים (לא 2026-12-15T09:06:08Z)
+            {
+                const raw = o.updatedAt || o.createdAt || '';
+                const ms = klilAnyDateMs(raw);
+                if (ms > g.latestMs) { g.latestMs = ms; g.latestDate = /^\d{4}-\d{2}-\d{2}/.test(String(raw).trim()) ? klilIlDateTime(ms) : String(raw).trim(); }
+                else if (!g.latestMs && !g.latestDate && raw) g.latestDate = String(raw);
+            }
             g.totalWeight += Number(o.totalWeight) || 0;
             g.totalUnits += Number(o.totalUnits) || 0;
             const stId = klilRowStageId(o.status);
