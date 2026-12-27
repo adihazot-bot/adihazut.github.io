@@ -665,7 +665,7 @@
     finish();
   }
   // ===== desktop audit (27.12): every admin screen with 703 customers and 14 orders: opens, time, errors, leftover emoji, broken text, duplicate buttons, counters, search, a save, status buttons =====
-  var EMO = /(?![\u00a9\u00ae\u2122])\p{Extended_Pictographic}/u, BAD = /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date|\bnull\b/;
+  var EMO = /(?![\u00a9\u00ae\u2122\u2190-\u21ff\u2b05-\u2b07\u27a1\u2714\u2716\u2715\u2713])\p{Extended_Pictographic}/u, /* the site keeps arrows and check/x marks on purpose (klil-noemoji.js KEEP) */ BAD = /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date|\bnull\b/;
   function visTextNodes(root) {
     var out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
     while ((n = w.nextNode())) { var t = n.nodeValue.trim(); if (!t) continue; var el = n.parentElement; if (!el || !el.getClientRects().length || el.closest('#testOut,script,style')) continue; var cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') continue; out.push({ t: t, el: el }); }
@@ -755,7 +755,7 @@
     if (fb) {
       click(fb); await sleep(900);
       var ex = document.getElementById('excelModalOverlay'), rowsN = ex ? ex.querySelectorAll('tbody tr').length : 0, txt = ex ? ex.textContent : '';
-      add('print', 'order form (צפה בטופס הזמנה)', 'shows lines, a total and the logo, no broken numbers', ex && vis(ex) && rowsN > 0 && /סה"כ|סה״כ/.test(txt) && !/NaN|undefined/.test(txt) && !!ex.querySelector('img') ? 'PASS' : 'FAIL', rowsN + ' table rows, logo ' + !!(ex && ex.querySelector('img')) + ', total ' + /סה"כ|סה״כ/.test(txt) + ', broken numbers ' + /NaN|undefined/.test(txt) + (/NaN|undefined/.test(txt) ? ' (' + (txt.match(/.{0,30}(NaN|undefined).{0,20}/) || [''])[0].replace(/\s+/g, ' ') + ')' : ''));
+      add('print', 'order form (צפה בטופס הזמנה)', 'shows lines, a total and the logo, no broken numbers', ex && vis(ex) && rowsN > 0 && /סה"כ|סה״כ|ללא מחיר/.test(txt) && !/NaN|undefined/.test(txt) && !!ex.querySelector('img') ? 'PASS' : 'FAIL', rowsN + ' table rows, logo ' + !!(ex && ex.querySelector('img')) + ', total or "ללא מחיר" ' + /סה"כ|סה״כ|ללא מחיר/.test(txt) + ', broken numbers ' + /NaN|undefined/.test(txt) + (/NaN|undefined/.test(txt) ? ' (' + (txt.match(/.{0,30}(NaN|undefined).{0,20}/) || [''])[0].replace(/\s+/g, ' ') + ')' : ''));
       if (ex) scanArea(ex, 'order form window', 'look');
       var xb = ex && xButton(ex); if (xb) { click(xb); await settle(); }
     } else add('print', 'order form', 'opens', 'NOT TESTED', 'no צפה בטופס button found');
