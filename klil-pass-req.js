@@ -26,7 +26,7 @@
     async function load(force) {
         var a = A();
         if (!a || typeof a.passwordRequests !== 'function' || !a.hasAdminToken()) return;
-        if (loading || (!force && Date.now() - lastLoad < 30000)) return;
+        if (loading || (!force && Date.now() - lastLoad < 5000)) return;
         loading = true;
         try {
             var r = await a.passwordRequests();
@@ -162,5 +162,10 @@
 
     window.KlilPassReq = { open: open, close: close, isOpen: isOpen, reload: function () { return load(true); } };
     function boot() { if (!hookKpi()) setTimeout(boot, 300); else paintCard(); }
+    // בקשה חדשה מגיעה ממכשיר של לקוח: המונה מתעדכן כל דקה, כשמרכז הניהול פתוח
+    setInterval(function () {
+        var o = document.getElementById('profileManagerOverlay');
+        if (o && o.style.display && o.style.display !== 'none' && document.getElementById('supplierCustomersKpiBar')) load(false);
+    }, 60000);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(window, document);
