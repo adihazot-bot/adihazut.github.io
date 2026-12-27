@@ -23,6 +23,7 @@
     var events = [];     // יומן קצר לבדיקה
     var curTab = '';
     var formSnap = null;
+    var menuSeq = 0, menuSeen = 0;   // לחיצה בתפריט היא תמיד צעד חדש (גם אם המסך שלה הוא המסך שלפני)
 
     function note(s) { events.push(Date.now() % 100000 + ' ' + s); if (events.length > 60) events.shift(); }
     function ov() { return document.getElementById('profileManagerOverlay'); }
@@ -176,6 +177,14 @@
         w.__klilNavTab = true;
         window.switchMgrTab = w;
     }
+    function wrapGo() {
+        var A = window.KlilAdminNav;
+        if (!A || typeof A.go !== 'function' || A.go.__klilNavGo) return;
+        var g = A.go;
+        var w = function () { if (!busy) menuSeq++; return g.apply(this, arguments); };
+        w.__klilNavGo = true;
+        A.go = w;
+    }
     function guessTab() {
         // לפני שנלחץ משהו: הלשונית שמוצגת עכשיו
         var ids = { customers: 'mgrTabCustomers', quotes: 'mgrTabQuotes', orders: 'mgrTabOrders', prices: 'mgrTabPrices', analytics: 'mgrTabAnalytics',
@@ -195,7 +204,7 @@
             }
             return;
         }
-        wrapSwitch();
+        wrapSwitch(); wrapGo();
         if (!curTab) curTab = guessTab();
         if (!wasOn) {
             wasOn = true; onSince = Date.now();
@@ -207,10 +216,11 @@
         }
         // המסך
         var cur = scr(), top = topScr();
+        var byMenu = menuSeq !== menuSeen; menuSeen = menuSeq;
         if (top && !same(cur, top.p.sig)) {
             var below = null;
             for (var j = top.i - 1; j >= 0; j--) if (S[j].t === 'scr') { below = S[j]; break; }
-            if (below && top.i === S.length - 1 && top.i > 0 && same(cur, below.sig)) {
+            if (!byMenu && below && top.i === S.length - 1 && top.i > 0 && same(cur, below.sig)) {
                 // חזרה בתוך המסך (למשל "חזרה לרשימה", "ביטול וחזרה"): צעד אחורה, לא צעד חדש
                 S.splice(top.i, 1); note('in-page back to ' + sigText(cur));
             } else {
@@ -315,8 +325,13 @@
             if (!(window.KlilAdminNav && window.KlilAdminNav._state && typeof window.switchMgrTab === 'function') && ++tries < 40) { setTimeout(attempt, 150); return; }
             busy++;
             try { restore({ key: s.key, tab: s.tab, drill: s.drill || '', q: '' }); } catch (e) {} finally { busy--; }
-            if (S[0]) S[0].sig = scr();
-            note('refresh back to ' + sigText(S[0] && S[0].sig));
+            // "חזור" אחרי רענון ממשיך צעד אחד בכל פעם: המסך הפנימי, הרשימה שלו, והמסך הראשי
+            var here = scr(), path = [{ t: 'scr', sig: { key: 'customers', tab: 'customers', drill: '', q: '' }, n: 0 }];
+            if (here.drill) path.push({ t: 'scr', sig: { key: here.key, tab: here.tab, drill: '', q: '' }, n: 0 });
+            path.push({ t: 'scr', sig: here, n: 0 });
+            S = path.filter(function (p, i) { return i === 0 || !same(p.sig, path[i - 1].sig); });
+            menuSeen = menuSeq;
+            note('refresh back to ' + sigText(here));
         })();
     }
 
