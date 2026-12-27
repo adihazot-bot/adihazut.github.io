@@ -454,7 +454,8 @@
   async function addOne() {
     var row = Array.prototype.find.call(document.querySelectorAll('.item-row'), function (r) { return vis(r); });
     if (!row) return false;
-    var b = byText(row, /הוסף|הוספה|לסל/) || row.querySelector('button[onclick*="addToCart"]');
+    var q = row.querySelector('.qty-input'); if (q) { q.value = '2'; q.dispatchEvent(new Event('input', { bubbles: true })); }
+    var b = row.querySelector('.btn-add-cart') || byText(row, /הוסף|הוספה|לסל/);
     if (b) { click(b); await sleep(500); }
     return cartLen() > 0;
   }
