@@ -36,6 +36,23 @@
   // purchase coverage per order (27.12): KG-9001 short and no PO; KG-9002 short 1 covered by a draft PO; KG-9003 all held from stock
   var SHORT = { 'KG-9001': 2, 'KG-9002': 1, 'KG-9003': 0 };
   var OPOS = { 'KG-9002': [{ po_number: 'PO-9001', status: 'טיוטה', supplier_name: 'ספק לדוגמה', customer_order_number: 'KG-9002', items: [{ itemId: '1', cat: 'KGP2020', desc: 'מרובע', qty: 1, length: 6, color: '' }], received_items: [] }] };
+  // the browser that runs the tests kept old orders with real customer details: the test page shows sample names only
+  try {
+    var OK = 'klil_golan_orders_v5', raw = localStorage.getItem(OK);
+    if (raw) {
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        var names = {}, n = 0;
+        arr.forEach(function (o) {
+          var real = o.businessName || o.customerName || o.username || '';
+          if (!names[real]) names[real] = 'לקוח לדוגמה ' + (++n);
+          ['businessName', 'customerName', 'companyName', 'contactName'].forEach(function (k) { if (o[k]) o[k] = names[real]; });
+          ['deliveryLocation', 'address', 'city', 'projectName', 'phone', 'email', 'customerPhone', 'notes', 'supplierNotes'].forEach(function (k) { if (o[k]) o[k] = k === 'deliveryLocation' || k === 'city' ? 'עיר לדוגמה' : ''; });
+        });
+        localStorage.setItem(OK, JSON.stringify(arr));
+      }
+    }
+  } catch (e) {}
   function answer(name, args) {
     var no = args && args.p_order;
     if (name === 'klil_order_line_short' && window.__purLines && window.__purLines[no]) return { ok: true, lines: window.__purLines[no] };
