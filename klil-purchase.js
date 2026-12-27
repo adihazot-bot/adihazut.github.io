@@ -2426,7 +2426,8 @@
     // 26.12 (יורם "יצא לי החוצה"): "חזור" בדפדפן או בטלפון כשחלון רכש או "מצב פרופיל" פתוח סוגר רק אותו.
     // המאזין נרשם בשלב הלכידה, כדי לרוץ לפני המאזין הכללי שסוגר את כל מרכז הניהול
     window.addEventListener('popstate', function (e) {
-        if (window.__klilIgnorePops > 0) return; // צעד שהוסר מההיסטוריה בכוונה (klil-admin-back.js סופר אותו)
+        // 27.12: כשמרכז הניהול פתוח, "חזור" מטופל רק ב-klil-nav.js (סוגר את חלון הרכש, עם אותה שאלה לפני חלון שמקלידים בו)
+        if (window.KlilNav && window.KlilNav.owns()) return;
         // "חזור" של הדפדפן כשחלון פתוח: סוגר רק את החלון, ומחזיר להיסטוריה את הצעד שנוצל, כדי ש"חזור" הבא לא יצא מהאתר
         var keep = function () { try { window.history.pushState({ klilView: 'keep', ts: Date.now() }, ''); } catch (x) {} };
         if (psId != null) { psId = null; psPushed = false; renderPs(); e.stopImmediatePropagation(); keep(); return; }

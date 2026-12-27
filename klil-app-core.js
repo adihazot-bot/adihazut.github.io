@@ -7261,6 +7261,8 @@ window.toggleMobileCart = function() {
 };
 
 function pushInAppHistoryState(viewName) {
+    // 27.12: מרכז הניהול פתוח: klil-nav.js רושם את הצעדים. כאן לא נרשם צעד נוסף, כדי שלא יהיו צעדים כפולים
+    try { if (window.KlilNav && window.KlilNav.owns()) return; } catch (e) {}
     try {
         if (window.history && typeof window.history.pushState === 'function') {
             window.history.pushState({ klilView: viewName, ts: Date.now() }, '');
@@ -7270,6 +7272,9 @@ function pushInAppHistoryState(viewName) {
 window.pushInAppHistoryState = pushInAppHistoryState;
 
 window.addEventListener('popstate', function() {
+    // 27.12 (יורם: "X... זורק אותי ללקוחות"): כשמרכז הניהול פתוח, "חזור" מטופל רק ב-klil-nav.js. המאזין הזה, שסוגר את
+    // כל מרכז הניהול, פועל רק בצד הלקוח
+    try { if (window.KlilNav && window.KlilNav.owns()) return; } catch (e) {}
     // 1. אם פתוח מודאל כלשהו — סגור אותו במקום לצאת מהאפליקציה!
     const modalIdsAndClosers = [
         ['singleProfileQrModalOverlay', closeSingleProfileQrModal],
@@ -9411,7 +9416,6 @@ function viewOrderInExcelDirectly(orderNumber) {
     renderOrderFormWithQrIntoModal(ord);
     klilRaiseExcelOverOrderWindow();
     klilExcelShortPoButton(ord);
-    klilOrdWinOpened('excelModalOverlay');
 }
 
 // 27.12 (יורם: "ופה צריך להיות בעצם הכפתור של הזמנת רכש לחוסרים"): הכפתור עבר מכרטיס ההזמנה לתוך טופס ההזמנה.
@@ -9513,7 +9517,6 @@ function openSupplierOrderEditorModal(orderNumber) {
     }
     renderSupplierOrderEditorBody();
     document.getElementById('supplierOrderEditorOverlay').style.display = 'flex';
-    klilOrdWinOpened('supplierOrderEditorOverlay');
 }
 
 function closeSupplierOrderEditor() {
@@ -11924,76 +11927,32 @@ function orderStatusTrailHtml(o) {
     }).filter(Boolean);
     return `<div style="font-size:0.82rem; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; margin:-4px 0 10px 0;">📜 מסלול ${escapeXml(o.orderNumber || '')}: ${created ? 'נפתחה ' + escapeXml(created) : ''}${steps.length ? ' → ' + steps.join(' → ') : (created ? '' : 'אין רישום מעברים')}</div>`;
 }
-// 27.12 (יורם: "בדפדפן, אם אני חוזר אחורה, שזה יחזיר אותי לרשימת כל הלקוחות"): בחלון ההזמנות "חזור" הוא צעד אחד.
-// מתוך ההזמנות של לקוח חוזרים לרשימת כל הלקוחות, ומתוך טופס הזמנה או עריכת הזמנה שנפתחו שם חוזרים להזמנות של הלקוח.
-// כל כניסה פנימה רושמת צעד בהיסטוריה של הדפדפן, ויציאה בכפתור מורידה אותו, כדי שלא יישארו לחיצות "חזור" מתות.
-const klilOrdBack = { drill: false, wins: [], popping: false };
-function klilOrdAdminOpen() { const pm = document.getElementById('profileManagerOverlay'); return !!(pm && pm.style.display && pm.style.display !== 'none'); }
-// 27.12: לא לפי מיקום על המסך (offsetParent), שיכול להיכשל, אלא לפי הלשונית "הזמנות" עצמה
-function klilOrdTabVisible() { const t = document.getElementById('mgrTabOrders'); return !!(t && t.style.display !== 'none' && document.getElementById('adminOrdersListContainer') && klilOrdAdminOpen()); }
-function klilOrdShown(id) { const el = document.getElementById(id); return !!(el && el.style.display && el.style.display !== 'none'); }
-function klilOrdPush(tag) { try { window.history.pushState({ klilAdmin: 'orders-' + tag, ts: Date.now() }, ''); } catch (e) {} }
-function klilOrdUnpush() { window.__klilIgnorePops = (window.__klilIgnorePops || 0) + 1; try { window.history.back(); } catch (e) { window.__klilIgnorePops--; } }
-function klilOrdDrillOn() { return !!(supplierSelectedCustomer || supplierSelectedColor || supplierSelectedOrderNum); }
-function klilOrdSyncDrill() {
-    if (klilOrdBack.popping || !klilOrdTabVisible()) return;
-    const want = klilOrdDrillOn();
-    if (want && !klilOrdBack.drill) { klilOrdBack.drill = true; klilOrdPush('drill'); }
-    else if (!want && klilOrdBack.drill) { klilOrdBack.drill = false; klilOrdUnpush(); }
-}
-function klilOrdWinOpened(id) {
-    if (!klilOrdTabVisible() || klilOrdBack.wins.indexOf(id) !== -1) return;
-    klilOrdBack.wins.push(id); klilOrdPush('win');
-}
-function klilOrdWinClosed(id) {
-    const i = klilOrdBack.wins.indexOf(id);
-    if (i === -1) return;
-    klilOrdBack.wins.splice(i, 1);
-    if (!klilOrdBack.popping) klilOrdUnpush();
-}
-const KLIL_ORD_WINS = { excelModalOverlay: () => closeExcelModal(), supplierOrderEditorOverlay: () => closeSupplierOrderEditor() };
-// לפני המאזינים האחרים (נרשם ראשון, בשלב ה-capture), כדי שרק צעד אחד יקרה
-window.addEventListener('popstate', function (e) {
-    if ((window.__klilIgnorePops || 0) > 0) return;
-    const w = klilOrdBack.wins[klilOrdBack.wins.length - 1];
-    if (w && klilOrdShown(w)) {
-        e.stopImmediatePropagation();
-        klilOrdBack.popping = true;
-        try { klilOrdBack.wins.pop(); KLIL_ORD_WINS[w](); } finally { klilOrdBack.popping = false; }
-        return;
+// 27.12: "חזור" וסגירת חלונות במסך ההזמנות עברו ל-klil-nav.js (כלל אחד לכל מרכז הניהול).
+// כאן רק מה שהוא צריך: לקרוא את המסך הפנימי (ההזמנות של לקוח, צבע או הזמנה אחת) ולהחזיר אליו, ורשימה מלאה מההתחלה מהתפריט
+window.klilOrdersDrill = {
+    get: function () {
+        if (!(supplierSelectedCustomer || supplierSelectedColor || supplierSelectedOrderNum || supplierHistoryMode)) return '';
+        return JSON.stringify([supplierViewMode, supplierSelectedCustomer, supplierSelectedColor, supplierSelectedOrderNum, !!supplierHistoryMode]);
+    },
+    set: function (s) {
+        let a = null; try { a = s ? JSON.parse(s) : null; } catch (e) {}
+        if (a && a[0] && a[0] !== supplierViewMode) setSupplierViewMode(a[0]);
+        supplierSelectedCustomer = a ? a[1] : null;
+        supplierSelectedColor = a ? a[2] : null;
+        supplierSelectedOrderNum = a ? a[3] : null;
+        supplierHistoryMode = !!(a && a[4]);
+        renderAdminOrdersRepository();
+    },
+    // לחיצה על "הזמנות" בתפריט: רשימת כל ההזמנות, בלי לקוח שנבחר קודם, בלי חיפוש ובלי סינון שנשאר
+    fresh: function () {
+        supplierHistoryMode = false;
+        supplierSelectedCustomer = null; supplierSelectedColor = null; supplierSelectedOrderNum = null;
+        activeSupplierStatusFilter = 'open'; activeSuppliedPeriod = '';
+        const qIn = document.getElementById('adminOrdersSearchInput'); if (qIn) qIn.value = '';
+        const cSel = document.getElementById('adminOrdersColorFilter'); if (cSel) cSel.value = '';
+        renderAdminOrdersRepository();
     }
-    if (w) klilOrdBack.wins.pop();
-    // 27.12 (יורם: "למה קודם זה עובר לאיזה חלון ישן"): בתוך ההזמנות של לקוח "חזור" תמיד חוזר לרשימת כל הלקוחות,
-    // גם אם הצעד שלנו לא נרשם. אז מחזירים להיסטוריה את הצעד שנוצל, כדי שהצעד הבא של מרכז הניהול לא ילך לאיבוד
-    if (klilOrdDrillOn() && klilOrdTabVisible()) {
-        e.stopImmediatePropagation();
-        const own = klilOrdBack.drill;
-        klilOrdBack.drill = false;
-        klilOrdBack.popping = true;
-        try { clearSupplierDrilldown(); } finally { klilOrdBack.popping = false; }
-        if (!own) klilOrdPush('keep');
-        return;
-    }
-    if (klilOrdBack.drill && !klilOrdDrillOn()) klilOrdBack.drill = false;
-}, true);
-// כל סגירה של החלון (כפתור, ✕, לחיצה בחוץ) מורידה את הצעד שלו
-(function klilOrdWatchWins() {
-    const go = () => Object.keys(KLIL_ORD_WINS).forEach(id => {
-        const el = document.getElementById(id);
-        if (!el || el._klilOrdObs) return;
-        el._klilOrdObs = new MutationObserver(() => { if (!klilOrdShown(id)) klilOrdWinClosed(id); });
-        el._klilOrdObs.observe(el, { attributes: true, attributeFilter: ['style'] });
-    });
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
-    setTimeout(go, 2000);
-})();
-// הכפתור "חזור אחורה" למטה: גם הוא צעד אחד, מתוך ההזמנות של לקוח לרשימת כל הלקוחות
-document.addEventListener('click', function (e) {
-    const b = e.target && e.target.closest ? e.target.closest('#klilAdminBackBtn') : null;
-    if (!b || !klilOrdTabVisible() || !klilOrdDrillOn()) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    clearSupplierDrilldown();
-}, true);
+};
 
 function clearSupplierDrilldown() {
     supplierHistoryMode = false;
@@ -12442,7 +12401,6 @@ function buildSupplierDetailedOrderCardElement(o) {
 }
 
 function renderAdminOrdersRepository() {
-    setTimeout(klilOrdSyncDrill, 0);
     try { klilLoadFrozenReleases(false); } catch (e) {}
     loadOrdersRepositoryData();
     renderSupplierKpiDashboard();

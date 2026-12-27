@@ -389,12 +389,23 @@
             if (typeof window.switchMgrTab === 'function') window.switchMgrTab(f.item.tab);
         } finally { st.switching = false; }
         st.current = key;
+        // 27.12 (יורם: "כשאני לוחץ על הזמנות, הוא צריך להיכנס לרשימת כל ההזמנות"): כל לחיצה בתפריט פותחת את הרשימה המלאה,
+        // מההתחלה, ולא את המסך הפנימי שהיה פתוח בפעם הקודמת
+        try { fresh(f.item); } catch (e) {}
         if (f.item.sub) { try { f.item.sub(); } catch (e) {} }
         if (f.item.action) { // כפתור פעולה (פותח חלון): הסימון נשאר על הרשימה של אותו מסך
             for (var a = 0; a < f.sec.items.length; a++) if (!f.sec.items[a].action && f.sec.items[a].tab === f.item.tab) { st.current = f.sec.items[a].key; break; }
         }
         saveLast();
         render();
+    }
+    function fresh(item) {
+        if (item.tab === 'orders' && window.klilOrdersDrill) window.klilOrdersDrill.fresh();
+        var Q = window.KlilQuotes;
+        if (item.tab === 'quotes' && Q && Q._navSub) {
+            var q = Q._navSub();
+            if (q === 'len') Q.lenClose(); else if (q === 'gp') Q.gpClose(); else if (q === 'edit') Q.back();
+        }
     }
     // ---------- רענון הדף חוזר לאותו מסך ----------
     var LAST_KEY = 'klil_admin_nav_last_v1';
@@ -406,6 +417,8 @@
         return false;
     }
     function restoreLast() {
+        // 27.12: רענון נשאר באותו מסך, ומי שמטפל בזה הוא klil-nav.js (כלל אחד לכל מרכז הניהול)
+        if (window.KlilNav) { st.restored = true; return; }
         var key = null;
         try { key = window.sessionStorage.getItem(LAST_KEY); } catch (e) {}
         // 26.12 (יורם): רענון כשמחובר מביא למסך הראשי, "לקוחות", ולא למסך האחרון

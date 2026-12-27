@@ -1176,6 +1176,8 @@
         lenSave: lenSave,
         gpOpen: function () { st.gp = true; if (window.KlilColors) window.KlilColors.loadGeneral().then(render); render(); },
         gpClose: function () { st.gp = false; render(); },
+        // 27.12 (klil-nav.js): איזה מסך פנימי פתוח בהצעות המחיר, בשביל "חזור" צעד אחד ורשימה מלאה מהתפריט
+        _navSub: function () { return st.edit ? 'edit' : st.len ? 'len' : st.gp ? 'gp' : ''; },
         gpSave: gpSave,
         gpDel: gpDel,
         filter: function (f) { if (st.filter !== f) st.f.status = ''; st.filter = f; render(); },

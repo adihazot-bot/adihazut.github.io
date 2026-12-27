@@ -798,7 +798,10 @@
         if (!p) return;
         setTimeout(function () {
             try {
-                if (p.indexOf('mgr:') === 0 && isAdminAuthenticated && typeof window.openProfileManager === 'function') {
+                // 27.12: המסך של מרכז הניהול אחרי רענון מוחזר ב-klil-nav.js (כולל המסך הפנימי), לא כאן
+                if (p.indexOf('mgr:') === 0 && window.KlilNav) {
+                    // כלום: klil-nav.js
+                } else if (p.indexOf('mgr:') === 0 && isAdminAuthenticated && typeof window.openProfileManager === 'function') {
                     var t = p.slice(4) || 'orders'; if (t === 'form') t = 'list';
                     window.openProfileManager(t);
                     if (t !== 'orders' && typeof window.switchMgrTab === 'function') window.switchMgrTab(t);
