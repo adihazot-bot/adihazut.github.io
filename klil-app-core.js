@@ -11803,7 +11803,7 @@ function renderAdminCustomersList() {
     const anyByBiz = Object.keys(ordByBiz).length > 0;
     const listKey = [activeSupplierCustomerFilter, q, noOrdMonths].join('|');
     const st = window.__klilCustList || (window.__klilCustList = { key: null, drawn: 0 });
-    const scrollBox = document.querySelector('#profileManagerOverlay > .mgr-modal > .mgr-modal-body');
+    const scrollBox = klilCustScroller();
     let want = KLIL_CUST_CHUNK;
     const saved = klilCustListTakeSaved(listKey);
     if (saved) want = Math.max(want, saved.drawn);
@@ -11814,6 +11814,16 @@ function renderAdminCustomersList() {
     if (saved && scrollBox) [0, 300, 1200].forEach(t => setTimeout(() => { if (scrollBox.scrollTop < 5) scrollBox.scrollTop = saved.scroll; }, t));
 }
 
+// הקופסה שגוללת את רשימת הלקוחות (במחשב גוף החלון של מרכז הניהול, בטלפון לפעמים כל הדף)
+function klilCustScroller() {
+    let el = document.getElementById('adminCustomersListContainer');
+    while (el && el !== document.body && el !== document.documentElement) {
+        const oy = getComputedStyle(el).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 2) return el;
+        el = el.parentElement;
+    }
+    return document.scrollingElement || document.documentElement;
+}
 const KLIL_CUST_CHUNK = 40;
 function klilCustDrawMore(n) {
     const st = window.__klilCustList; if (!st || !st.el || !st.list) return;
@@ -11841,10 +11851,10 @@ function klilCustDrawMore(n) {
 const KLIL_CUST_PLACE = 'klil_cust_list_place_v1';
 window.addEventListener('pagehide', () => {
     try {
-        const st = window.__klilCustList, b = document.querySelector('#profileManagerOverlay > .mgr-modal > .mgr-modal-body');
+        const st = window.__klilCustList, b = klilCustScroller();
         const tab = document.getElementById('mgrTabCustomers');
         const shown = el => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
-        if (!st || !b || !shown(tab) || !shown(b)) { sessionStorage.removeItem(KLIL_CUST_PLACE); return; }
+        if (!st || !b || !shown(tab)) { sessionStorage.removeItem(KLIL_CUST_PLACE); return; }
         sessionStorage.setItem(KLIL_CUST_PLACE, JSON.stringify({ key: st.key, drawn: st.drawn, scroll: b.scrollTop }));
     } catch (e) {}
 });
