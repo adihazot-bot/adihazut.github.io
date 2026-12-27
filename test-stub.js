@@ -1,0 +1,119 @@
+// TEST PAGE ONLY. Not part of SCore. Answers every server call with sample data, nothing leaves the browser.
+// #run=1 (or anything without "cust"): signed in as a sample admin. #run=cust: signed in as a sample customer.
+(function () {
+  var CUST = /run=cust/.test(location.hash);
+  var admin = { username: 'tester', fullName: 'בודק', isMaster: true, approved: true, active: true, permissions: {} };
+  var customers = [
+    { id: 1, username: 'yoram_test', businessName: 'יורם בדיקה', contactName: 'יורם', phone: '050-0000000', approved: true, active: true },
+    { id: 2, username: 'second', businessName: 'לקוח שני', contactName: 'שני', phone: '050-0000001', approved: true, active: true }
+  ];
+  // #...many: 703 customers, like the real list after the 27.12 import (sample names only)
+  if (/many/.test(location.hash)) { for (var ci = 3; ci <= 703; ci++) customers.push({ id: ci, username: 'cust' + ci, businessName: 'לקוח לדוגמה ' + ci, contactName: 'איש קשר ' + ci, phone: '050-' + String(1000000 + ci), approved: true, active: ci % 50 !== 0, agent: "יורם א'", deliveryLocation: 'עיר לדוגמה' }); }
+  var orders = [
+    { orderNumber: 'KG-9001', businessName: 'יורם בדיקה', user: 'yoram_test', status: 'לא טופל', items: [{ itemId: '1', profileId: 1, cat: 'KGP2020', qty: 2, length: 6, color: 'RAL 9016' }] },
+    { orderNumber: 'KG-9002', businessName: 'יורם בדיקה', user: 'yoram_test', status: 'בטיפול', items: [{ itemId: '1', profileId: 1, cat: 'KGP2020', qty: 1, length: 6, color: 'RAL 7016' }] },
+    { orderNumber: 'KG-9003', businessName: 'לקוח שני', user: 'second', status: 'לא טופל', items: [{ itemId: '1', profileId: 1, cat: 'KGP2020', qty: 3, length: 6, color: 'RAL 9016' }] }
+  ];
+  // #...many: 14 orders over the statuses, like the live count (sample data only)
+  if (/many/.test(location.hash)) { var ST = ['לא טופל', 'בטיפול', 'מוכן לאספקה', 'סופק', 'בוטל']; for (var oi = 4; oi <= 14; oi++) orders.push({ orderNumber: 'KG-90' + (oi < 10 ? '0' + oi : oi), businessName: 'לקוח לדוגמה ' + (oi + 2), user: 'cust' + (oi + 2), status: ST[oi % 5], items: [{ itemId: '1', profileId: 1, cat: 'KGP2020', qty: oi, length: 6, color: 'RAL 9016' }, { itemId: '2', profileId: 1, cat: 'KGP2020', qty: 1, length: 6.5, color: 'RAL 7016' }] }); }
+  // a new test run starts on the main screen (a refresh inside the run keeps the place, that is what it tests)
+  try { if (CUST && !sessionStorage.getItem('cnav_phase')) { sessionStorage.removeItem('klil_custnav_place_v1'); sessionStorage.removeItem('stub_drafts'); sessionStorage.removeItem('klil_last_place_v1'); } } catch (e) {}
+  try { if (!sessionStorage.getItem('navtest_phase')) sessionStorage.removeItem('klil_nav_place_v1'); if (sessionStorage.getItem('navtest_phase') === 'refresh-run') sessionStorage.removeItem('navtest_phase'); } catch (e) {}
+  try {
+    if (CUST) {
+      sessionStorage.removeItem('klil_auth_admin_token_v1'); localStorage.removeItem('klil_auth_admin_token_v1');
+      localStorage.removeItem('klil_golan_current_admin_session_v1'); sessionStorage.removeItem('klil_golan_current_admin_session_v1');
+      sessionStorage.setItem('klil_auth_cust_token_v1', 'test-cust');
+      sessionStorage.setItem('klil_golan_logged_customer_session_v2', JSON.stringify(customers[0]));
+    } else {
+      sessionStorage.removeItem('klil_auth_cust_token_v1'); sessionStorage.removeItem('klil_golan_logged_customer_session_v2');
+      localStorage.removeItem('klil_golan_logged_customer_session_v2'); localStorage.removeItem('klil_golan_logged_customer_remember_v2');
+      sessionStorage.setItem('klil_auth_admin_token_v1', 'test-token');
+      sessionStorage.setItem('klil_golan_current_admin_session_v1', JSON.stringify(admin));
+      localStorage.setItem('klil_golan_current_admin_session_v1', JSON.stringify(admin));
+    }
+  } catch (e) {}
+  function row(o) {
+    return { id: o.orderNumber, order_number: o.orderNumber, customer_username: o.user, business_name: o.businessName, status: o.status, revision: 1,
+      updated_at: '2026-12-27T08:00:00Z', created_at: '2026-12-26T08:00:00Z', deleted_at: null,
+      data: { orderNumber: o.orderNumber, businessName: o.businessName, username: o.user, status: o.status, items: o.items, deliveryLocation: 'כתובת לדוגמה', dateStr: '27/12/2026', createdAt: '2026-12-26T08:00:00Z' } };
+  }
+  // purchase coverage per order (27.12): KG-9001 short and no PO; KG-9002 short 1 covered by a draft PO; KG-9003 all held from stock
+  var SHORT = { 'KG-9001': 2, 'KG-9002': 1, 'KG-9003': 0 };
+  var OPOS = { 'KG-9002': [{ po_number: 'PO-9001', status: 'טיוטה', supplier_name: 'ספק לדוגמה', customer_order_number: 'KG-9002', items: [{ itemId: '1', cat: 'KGP2020', desc: 'מרובע', qty: 1, length: 6, color: '' }], received_items: [] }] };
+  // the browser that runs the tests kept old orders with real customer details: the test page shows sample names only
+  try {
+    var OK = 'klil_golan_orders_v5', raw = localStorage.getItem(OK);
+    if (raw) {
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        var names = {}, n = 0;
+        arr.forEach(function (o) {
+          var real = o.businessName || o.customerName || o.username || '';
+          if (!names[real]) names[real] = 'לקוח לדוגמה ' + (++n);
+          ['businessName', 'customerName', 'companyName', 'contactName'].forEach(function (k) { if (o[k]) o[k] = names[real]; });
+          ['deliveryLocation', 'address', 'city', 'projectName', 'phone', 'email', 'customerPhone', 'notes', 'supplierNotes'].forEach(function (k) { if (o[k]) o[k] = k === 'deliveryLocation' || k === 'city' ? 'עיר לדוגמה' : ''; });
+        });
+        localStorage.setItem(OK, JSON.stringify(arr));
+      }
+    }
+  } catch (e) {}
+  function answer(name, args) {
+    var no = args && args.p_order;
+    if (name === 'klil_order_line_short' && window.__purLines && window.__purLines[no]) return { ok: true, lines: window.__purLines[no] };
+    if (name === 'klil_order_purchase' && window.__purPos && window.__purPos[no]) return { ok: true, reservations: [], pos: window.__purPos[no] };
+    if (name === 'klil_order_line_short') return { ok: true, lines: [{ i: 0, cat: 'KGP2020', short: SHORT[no] != null ? SHORT[no] : 0, held: 0, used: 0, ships: 0, ordered: 1, freeRaw: 0, freePainted: 0 }] };
+    if (name === 'klil_order_purchase') return { ok: true, reservations: [], pos: OPOS[no] || [] };
+    if (name === 'klil_order_shipments') return { ok: true, rows: [] };
+    if (name === 'klil_admin_whoami') return { ok: true, admin: admin };
+    if (name === 'klil_customer_me') return { ok: true, customer: customers[0] };
+    if (name === 'klil_admin_list_customers') return { ok: true, customers: customers };
+    if (name === 'klil_admin_list_admins') return { ok: true, admins: [admin] };
+    // customer side: the sync reads { ok, rows } (the admin test keeps its own stored orders, unchanged)
+    if (CUST && name === 'klil_orders_sigs') return { ok: true, rows: orders.filter(function (o) { return o.user === 'yoram_test'; }).map(function (o) { return { order_number: o.orderNumber, revision: 1, status: o.status, updated_at: '2026-12-27T08:00:00Z', deleted_at: null }; }) };
+    if (CUST && name === 'klil_orders_get') return { ok: true, rows: orders.filter(function (o) { return o.user === 'yoram_test'; }).map(row) };
+    if (name === 'klil_orders_sigs') return orders.filter(function (o) { return !CUST || o.user === 'yoram_test'; }).map(function (o) { return { order_number: o.orderNumber, revision: 1, status: o.status, updated_at: '2026-12-27T08:00:00Z', deleted_at: null }; });
+    if (name === 'klil_orders_get') return orders.filter(function (o) { return !CUST || o.user === 'yoram_test'; }).map(row);
+    // customer side (27.12): one sample quote in the chat, and open orders (drafts) kept in this tab
+    if (name === 'klil_chat_list') return CUST ? { ok: true, rows: [{ id: 1767000000001, thread_username: 'yoram_test', business_name: 'יורם בדיקה', sender_role: 'admin', sender_name: 'קליל גולן', text_content: 'הצעת מחיר QT-9001', order_number: 'QT-9001', timestamp_display: '27/12 10:00', read_by_customer: true, read_by_admin: true }] } : [];
+    if (name === 'klil_quote_customer_state') return { ok: true, rows: { 'QT-9001': { quote_number: 'QT-9001', status: 'נשלחה', open: true, valid_until: '2027-01-10', items: [{ itemId: '1', cat: 'KGP2020', desc: 'מרובע לדוגמה', color: '9016', qty: 2, length: 6, weight: 10, unitPrice: 30, unitType: 'kg', lineTotal: 300 }], total: 300 } } };
+    if (/^klil_draft3_/.test(name)) {
+      var dr = []; try { dr = JSON.parse(sessionStorage.getItem('stub_drafts') || '[]'); } catch (e) {}
+      if (name === 'klil_draft3_list') return { ok: true, drafts: dr };
+      if (name === 'klil_draft3_put') {
+        var id = args.p_id; if (id == null) id = 500 + dr.length + Math.floor(Math.random() * 1000);
+        dr = dr.filter(function (d) { return String(d.id) !== String(id); });
+        dr.unshift({ id: id, division: args.p_division, items: args.p_items, notes: args.p_notes || '', updated_at: new Date().toISOString() });
+        sessionStorage.setItem('stub_drafts', JSON.stringify(dr)); return { ok: true, id: id };
+      }
+      if (name === 'klil_draft3_delete') { dr = dr.filter(function (d) { return String(d.id) !== String(args.p_id); }); sessionStorage.setItem('stub_drafts', JSON.stringify(dr)); return { ok: true }; }
+    }
+    if (name === 'klil_purchase_list') return { ok: true, suppliers: [{ id: 1, name: 'ספק לדוגמה', po_type: 'local', currency: 'ILS', active: true }], pos: [] };
+    return { ok: true, items: [], rows: [], list: [] };
+  }
+  window.__testCalls = []; window.__testNet = [];
+  var realFetch = window.fetch;
+  window.fetch = function (url, opt) {
+    var u = String(url && url.url || url);
+    if (!/supabase\.co/.test(u)) return realFetch.apply(this, arguments);
+    var m = u.match(/\/rpc\/([a-z_0-9]+)/), name = m ? m[1] : u.replace(/^https?:\/\/[^/]+/, '').slice(0, 60);
+    window.__testCalls.push(name);
+    var args = null; try { args = opt && opt.body ? JSON.parse(opt.body) : null; } catch (e) {}
+    var body = JSON.stringify(m ? answer(name, args) : []);
+    return Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }));
+  };
+  // no real sockets to the server from the test page
+  var RealWS = window.WebSocket;
+  window.WebSocket = function (u) { if (/supabase\.co/.test(String(u))) { window.__testNet.push('ws blocked'); return { close: function () {}, send: function () {}, readyState: 3, addEventListener: function () {}, removeEventListener: function () {} }; } return new RealWS(u); };
+  window.__pops = 0;
+  window.addEventListener('popstate', function () { window.__pops++; }, true);
+  window.__testErrors = [];
+  window.addEventListener('error', function (e) { window.__testErrors.push(String(e.message || e).slice(0, 200)); });
+  window.__consoleErrors = []; (function () { var ce = console.error; console.error = function () { try { window.__consoleErrors.push(Array.prototype.map.call(arguments, function (x) { return x && x.message ? x.message : String(x); }).join(' ').slice(0, 200)); } catch (e) {} return ce.apply(console, arguments); }; })();
+  window.addEventListener('unhandledrejection', function (e) { window.__testErrors.push('promise: ' + String(e.reason && e.reason.message || e.reason).slice(0, 200)); });
+  // window.confirm / alert / prompt never block the test page; a test can set __confirmAnswer
+  window.__confirmAnswer = true; window.__confirms = [];
+  window.confirm = function (m) { window.__confirms.push(String(m).slice(0, 80)); return window.__confirmAnswer; };
+  window.alert = function () {}; window.prompt = function () { return null; };
+  try { window.open = function () { return null; }; } catch (e) {}
+})();
