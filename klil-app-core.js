@@ -9423,6 +9423,7 @@ function viewOrderInExcelDirectly(orderNumber) {
 function klilExcelShortPoButton(ord) {
     const old = document.getElementById('klilExcelShortPoBtn');
     if (old) old.remove();
+    window.__klilExcelOrderNum = '';
     try {
         const footer = document.querySelector('#excelModalOverlay .excel-modal-footer');
         const pm = document.getElementById('profileManagerOverlay');
@@ -9431,18 +9432,30 @@ function klilExcelShortPoButton(ord) {
         if (!footer || !ord || !ord.orderNumber || !isAdminAuthenticated || impersonated || !adminOpen) return;
         if (!window.KlilPurchase || typeof window.KlilPurchase.shortPo !== 'function') return;
         const st = getStageMeta(ord.status).id;
-        if (st === 'סופק' || st === 'בוטל') return;
-        if (klilOrderFrozenState(ord) === 'frozen') return;
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.id = 'klilExcelShortPoBtn';
-        b.className = 'btn-modal-action';
-        b.title = 'הזמנת רכש לכל ספק, רק לכמות שחסרה';
-        b.style.cssText = 'flex:1; background:#ffffff; color:#002060; border:1.5px solid #002060; padding:12px; border-radius:8px; font-weight:bold; font-size:1.02rem; cursor:pointer;';
-        b.textContent = 'הזמנות רכש לחוסרים';
+        if (st === 'בוטל') return;
+        const canOrder = st !== 'סופק' && klilOrderFrozenState(ord) !== 'frozen';
         const num = ord.orderNumber;
-        b.onclick = function () { window.KlilPurchase.shortPo(num); };
-        footer.appendChild(b);
+        window.__klilExcelOrderNum = num;
+        // 27.12 (יורם): כל עוד חסר משהו שלא הוזמן, בכל סטטוס, "הזמנות רכש לחוסרים" כמו היום.
+        // כשהכול הוזמן או טופל, באותו מקום "רכש להזמנה", לצפייה בלבד. ההחלטה לפי הכיסוי בפועל, לא לפי שם הסטטוס
+        const cov = typeof window.KlilPurchase.coverage === 'function' ? window.KlilPurchase.coverage(num) : Promise.resolve({ ok: false });
+        cov.then(function (cv) {
+            const ex = document.getElementById('excelModalOverlay');
+            const f2 = document.querySelector('#excelModalOverlay .excel-modal-footer');
+            if (!f2 || !ex || ex.style.display === 'none' || window.__klilExcelOrderNum !== num || document.getElementById('klilExcelShortPoBtn')) return;
+            const order = !cv || !cv.ok || cv.uncovered > 0; // אם הבדיקה נכשלה, נשאר הכפתור של היום
+            if (order && !canOrder) { if (!(cv && cv.ok && (cv.pos || []).length)) return; }
+            const view = !order || !canOrder;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.id = 'klilExcelShortPoBtn';
+            b.className = 'btn-modal-action';
+            b.title = view ? 'הזמנות הרכש שנפתחו להזמנה הזו, לצפייה' : 'הזמנת רכש לכל ספק, רק לכמות שחסרה';
+            b.style.cssText = 'flex:1; background:#ffffff; color:#002060; border:1.5px solid #002060; padding:12px; border-radius:8px; font-weight:bold; font-size:1.02rem; cursor:pointer;';
+            b.textContent = view ? 'רכש להזמנה' : 'הזמנות רכש לחוסרים';
+            b.onclick = function () { if (view) window.KlilPurchase.orderPo(num); else window.KlilPurchase.shortPo(num); };
+            f2.appendChild(b);
+        }).catch(function () {});
     } catch (e) {}
 }
 

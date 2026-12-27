@@ -422,9 +422,10 @@
             (function tick() { if (test() || Date.now() - t0 > ms) return res(test()); setTimeout(tick, 150); })();
         });
     }
-    function onPoForLine(it) { // כמה כבר בהזמנות רכש פתוחות להזמנה הזו ועוד לא התקבל
+    function onPoForLine(it) { return poOpenFor(st.ord.pos, it); }
+    function poOpenFor(pos, it) { // כמה כבר בהזמנות רכש פתוחות להזמנה הזו ועוד לא התקבל
         var t = 0;
-        (st.ord.pos || []).forEach(function (po) {
+        (pos || []).forEach(function (po) {
             if (['בוטל', 'בוטלה'].indexOf(String(po.status || '')) >= 0) return;
             var got = receivedPerLine(po);
             (po.items || []).forEach(function (x, j) {
@@ -432,6 +433,51 @@
             });
         });
         return r2(t);
+    }
+    // 27.12 (יורם): כפתור הרכש בהזמנה. כל עוד שורה כלשהי לא מכוסה (לא שמור לה מלאי ואין לה הזמנת רכש פתוחה), בכל סטטוס,
+    // הכפתור הוא "הזמנות רכש לחוסרים" כמו היום. כשהכול הוזמן או טופל, באותו מקום "רכש להזמנה", לצפייה בלבד.
+    // הכיסוי מחושב כמו בחלון החוסרים עצמו, כדי ששני המקומות יסכימו תמיד
+    async function coverage(no) {
+        var o = findOrder(no); if (!o) return { ok: false };
+        var all = await Promise.all([rpc('klil_order_purchase', { p_token: token(), p_order: o.orderNumber }), rpc('klil_order_line_short', { p_token: token(), p_order: o.orderNumber })]);
+        var a = all[0], c = all[1];
+        if (!a || !a.ok || !c || !c.ok) return { ok: false };
+        var pos = a.pos || [], uncovered = 0;
+        orderLines(o).forEach(function (it, i) {
+            var sv = (c.lines || []).filter(function (l) { return Number(l.i) === i; })[0] || {};
+            var short = sv.short != null ? num(sv.short) : num(it.qty);
+            if (r2(short - poOpenFor(pos, it)) > 0) uncovered++;
+        });
+        return { ok: true, uncovered: uncovered, pos: pos };
+    }
+    async function openOrderPo(no) {
+        st.dlg = { kind: 'orderpo', orderNo: no, loading: true, pos: [] }; renderDlg();
+        var d = st.dlg;
+        try {
+            var cv = await coverage(no);
+            if (st.dlg !== d) return; // נסגר בינתיים
+            if (!cv.ok) throw new Error('הנתונים לא נטענו');
+            d.loading = false; d.pos = cv.pos; d.uncovered = cv.uncovered;
+        } catch (e) { if (st.dlg !== d) return; d.loading = false; d.err = String(e && e.message || e); }
+        renderDlg();
+    }
+    function orderPoHtml() {
+        var d = st.dlg, h = '<h3>רכש להזמנה · ' + esc(d.orderNo) + '</h3>';
+        if (d.loading) return h + '<div class="muted">טוען את הזמנות הרכש של ההזמנה…</div>';
+        if (d.err) return h + '<div class="warn">החלון לא נטען: ' + esc(d.err) + '</div>';
+        if (d.uncovered > 0) h += '<div class="warn">בהזמנה יש ' + d.uncovered + ' שורות שעוד לא מכוסות. אפשר להזמין אותן בכפתור "הזמנות רכש לחוסרים" בטופס ההזמנה.</div>';
+        if (!d.pos.length) return h + '<div class="empty">לא נפתחו הזמנות רכש להזמנה הזו. כל השורות מכוסות במלאי ששמור לה.</div>';
+        d.pos.forEach(function (po) {
+            var got = receivedPerLine(po);
+            h += '<div style="margin:10px 0 4px;color:#002060"><b>' + esc(po.po_number || '') + '</b> · ' + esc(po.supplier_name || '') + ' · ' + esc(po.status || '') + '</div>' +
+                '<table><thead><tr><th>פרופיל</th><th>אורך</th><th>צבע</th><th>הוזמן</th><th>הגיע</th><th>חסר</th></tr></thead><tbody>';
+            (po.items || []).forEach(function (x, j) {
+                var q = num(x.qty), g = num(got[j] || 0), miss = Math.max(0, r2(q - g));
+                h += '<tr><td><b>' + esc(x.cat || '') + '</b> ' + esc(x.desc || '') + '</td><td>' + fmt(num(x.length || 6), 2) + '</td><td>' + esc(x.color || '') + '</td><td>' + fmt(q, 0) + '</td><td>' + fmt(g, 0) + '</td><td>' + (miss > 0 ? fmt(miss, 0) : '') + '</td></tr>';
+            });
+            h += '</tbody></table>';
+        });
+        return h;
     }
     async function openShort(no) {
         if (st.dlg && st.dlg.kind === 'short' && st.dlg.loading) return;
@@ -2531,11 +2577,22 @@
     }
 
     // ---------- בחלון ההזמנה ----------
+    // 27.12 (יורם): כשהכול הוזמן או טופל, "רכש להזמנה" לצפייה במקום "הזמנות רכש לחוסרים". עד שהנתונים נטענים, הכפתור של היום
+    function orderCovered() {
+        var o = st.ord; if (!o || !o.loaded || o.error || !o.lines) return false;
+        var ord = findOrder(o.no); if (!ord) return false;
+        return orderLines(ord).every(function (it, i) {
+            var sv = (o.lines || []).filter(function (l) { return Number(l.i) === i; })[0] || {};
+            var short = sv.short != null ? num(sv.short) : num(it.qty);
+            return r2(short - poOpenFor(o.pos, it)) <= 0;
+        });
+    }
     function orderPanelHtml(no) {
         var o = st.ord;
         var h = '<div class="card klil-pur" id="klilOrderPurchase" data-order="' + esc(no) + '">' +
             '<div class="u-bar" style="justify-content:space-between;margin-bottom:6px"><b style="color:#002060">📦 מלאי, רכש ויציאה להזמנה הזו</b><span>' +
-            '<button class="u-btn sm go" onclick="KlilPurchase.shortPo(\'' + jsq(no) + '\')">🛒 הזמנות רכש לחוסרים</button> ' +
+            (orderCovered() ? '<button class="u-btn sm" onclick="KlilPurchase.orderPo(\'' + jsq(no) + '\')">רכש להזמנה</button> '
+                : '<button class="u-btn sm go" onclick="KlilPurchase.shortPo(\'' + jsq(no) + '\')">🛒 הזמנות רכש לחוסרים</button> ') +
             '<button class="u-btn sm" onclick="KlilPurchase.newPo(\'' + jsq(no) + '\')">🛒 הזמנת רכש מקומית</button> ' +
             '<button class="u-btn sm" onclick="KlilPurchase.reserve(\'' + jsq(no) + '\')">📌 שמירת מלאי</button> ' +
             '<button class="u-btn sm" onclick="KlilPurchase.weights(\'' + jsq(no) + '\')">⚖️ משקל כולל בפועל</button> ' +
@@ -2739,7 +2796,7 @@
         }
         var k = st.dlg.kind;
         if (k === 'po') autoRate();
-        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : k === 'short' ? shortHtml() : k === 'pi' ? piHtml() : k === 'send' ? sendHtml() : shipHtml();
+        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : k === 'short' ? shortHtml() : k === 'orderpo' ? orderPoHtml() : k === 'pi' ? piHtml() : k === 'send' ? sendHtml() : shipHtml();
         // 21.12 (יורם: "החלון קופץ"): לא לצייר מחדש כשאין שינוי, ולשמור את מקום הגלילה בחלון
         // 21.12 (יורם): X לסגירה בראש כל חלון של רכש
         var html = '<div class="box klil-pur"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.close()">✕</button>' + inner + '</div>';
@@ -3444,6 +3501,8 @@
         supplier: openSupplier, saveSupplier: saveSupplier,
         newPo: function (orderNo) { openPo(null, orderNo || null); }, incomingFor: incomingFor,
         shortPo: function (no) { openShort(no); },
+        orderPo: function (no) { openOrderPo(no); },
+        coverage: coverage,
         bankSet: function (k, v) { var d = st.dlg; if (d && d.kind === 'supplier' && d.bank && !d.bank.err) d.bank[k] = v; },
         send: openSend, sendDone: sendDone, signedDone: signedDone, reopen: reopenPo,
         sendOne: sendOne, sendTo: function (v) { var d = st.dlg; if (d && d.kind === 'send') { var was = sameMail(d.to, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); d.to = v; var now = sameMail(v, String((supplierById(poByNumber(d.no).supplier_id) || {}).email || '')); if (was !== now) renderDlg(); } },
