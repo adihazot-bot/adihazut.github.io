@@ -9410,6 +9410,35 @@ function viewOrderInExcelDirectly(orderNumber) {
     }
     renderOrderFormWithQrIntoModal(ord);
     klilRaiseExcelOverOrderWindow();
+    klilExcelShortPoButton(ord);
+}
+
+// 27.12 (יורם: "ופה צריך להיות בעצם הכפתור של הזמנת רכש לחוסרים"): הכפתור עבר מכרטיס ההזמנה לתוך טופס ההזמנה.
+// רק למנהל בתוך מרכז הניהול (לא בצד הלקוח ולא ב"כנס למשתמש"), ובאותם כללים כמו קודם: לא בסופק, לא בבוטל, לא בלקוח מוקפא.
+function klilExcelShortPoButton(ord) {
+    const old = document.getElementById('klilExcelShortPoBtn');
+    if (old) old.remove();
+    try {
+        const footer = document.querySelector('#excelModalOverlay .excel-modal-footer');
+        const pm = document.getElementById('profileManagerOverlay');
+        const adminOpen = pm && pm.style.display && pm.style.display !== 'none';
+        const impersonated = typeof currentLoggedCustomer !== 'undefined' && currentLoggedCustomer && currentLoggedCustomer._impersonatedTab;
+        if (!footer || !ord || !ord.orderNumber || !isAdminAuthenticated || impersonated || !adminOpen) return;
+        if (!window.KlilPurchase || typeof window.KlilPurchase.shortPo !== 'function') return;
+        const st = getStageMeta(ord.status).id;
+        if (st === 'סופק' || st === 'בוטל') return;
+        if (klilOrderFrozenState(ord) === 'frozen') return;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.id = 'klilExcelShortPoBtn';
+        b.className = 'btn-modal-action';
+        b.title = 'הזמנת רכש לכל ספק, רק לכמות שחסרה';
+        b.style.cssText = 'flex:1; background:#ffffff; color:#002060; border:1.5px solid #002060; padding:12px; border-radius:8px; font-weight:bold; font-size:1.02rem; cursor:pointer;';
+        b.textContent = 'הזמנות רכש לחוסרים';
+        const num = ord.orderNumber;
+        b.onclick = function () { window.KlilPurchase.shortPo(num); };
+        footer.appendChild(b);
+    } catch (e) {}
 }
 
 // 26.12 (יורם: "טופס הזמנה / הדפסה... לא פעיל"): כשחלון צפייה/עריכה בהזמנה פתוח (z-index 999990), הטופס נפתח מאחוריו.
@@ -12261,22 +12290,37 @@ function buildSupplierDetailedOrderCardElement(o) {
     }).join('');
 
     const div = document.createElement('div');
-    div.className = 'supplier-order-card';
+    div.className = 'supplier-order-card kord-card';
+    // 27.12 (יורם): כמו כרטיס הלקוח. מימין מספר הזמנה, לקוח וסטטוס, והכפתורים מתחת, שלושה בשורה. שאר הפרטים משמאל
     div.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
-            <div style="flex:1; min-width:250px; border-right:5px solid #002060; padding-right:12px;">
-                <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;">
-                    <span style="font-size:1.45rem; font-weight:900; color:#002060; letter-spacing:0.3px;">${escapeXml(o.orderNumber)}</span>
-                    <span style="font-size:1.3rem; font-weight:bold; color:#0f172a;">${escapeXml(o.businessName || '-')}</span>
-                    <span style="font-size:0.85rem; color:#475569; font-weight:bold;">(${ordersRepository.filter(x => (x.businessName || '') === (o.businessName || '')).length} הזמנות ללקוח)</span>
-                    ${revLabel}
+        <div class="kord-row">
+            <div class="kord-right">
+                <div class="kord-head">
+                    <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;">
+                        <span style="font-size:1.25rem; font-weight:900; color:#002060; letter-spacing:0.3px;">${escapeXml(o.orderNumber)}</span>
+                        ${revLabel}
+                    </div>
+                    <div style="font-size:1.05rem; font-weight:bold; color:#0f172a;">${escapeXml(o.businessName || '-')} <span style="font-size:0.8rem; color:#64748b; font-weight:normal;">(${ordersRepository.filter(x => (x.businessName || '') === (o.businessName || '')).length} הזמנות ללקוח)</span></div>
+                    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                        <span class="status-badge ${meta.css}" style="font-size:0.9rem;">${klilStageLabelWithDate(o)}</span>
+                        ${getDeliveryDateBadgeHtml(o)}
+                    </div>
                 </div>
-                <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-top:7px;">
-                    <span class="status-badge ${meta.css}" style="font-size:0.92rem;">${klilStageLabelWithDate(o)}</span>
-                    ${getOrderColorsList(o).map(c => `<span style="background:#fffbeb; color:#002060; border:1.5px solid #c9a227; padding:3px 10px; border-radius:12px; font-size:0.88rem; font-weight:bold;">🎨 ${escapeXml(c)}</span>`).join('')}
-                    ${getDeliveryDateBadgeHtml(o)}
-                </div>
-                <div style="font-size:0.8rem; color:#64748b; margin-top:8px; display:flex; gap:14px; flex-wrap:wrap;">
+        ${frozenBlocked ? `<div style="margin-top:10px; font-size:0.88rem; color:#b91c1c; font-weight:bold; background:#fef2f2; border:1px solid #fca5a5; border-radius:7px; padding:6px 10px;">הלקוח מוקפא. אי אפשר לטפל בהזמנה עד שחרור ההזמנה או ביטול ההקפאה.</div>` : ''}
+        ${rel ? `<div style="margin-top:10px; font-size:0.85rem; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; border-radius:7px; padding:6px 10px;">הלקוח מוקפא, וההזמנה הזאת שוחררה${rel.reason ? ': ' + escapeXml(rel.reason) : ''}${rel.by ? ' (' + escapeXml(rel.by) + ')' : ''}</div>` : ''}
+                <div class="klil-ord-btns klil-ord-btns-admin kord-btns">
+            <!-- 27.12 (יורם): שלוש בשורה. "הזמנות רכש לחוסרים" עבר לתוך טופס ההזמנה -->
+            ${(frozenBlocked && meta.id !== 'סופק' && meta.id !== 'בוטל' && currentAdminCanDeleteCustomers()) ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openReleaseFrozenOrderModal('${escapeXml(o.orderNumber)}')">שחרר הזמנה</button>` : ''}
+            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openAdminChatForCustomerOrder('${escapeXml(o.customerUsername || o.businessName)}', '${escapeXml(o.orderNumber)}')">💬 צ'אט עם הלקוח</button>
+            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">🖨️ צפה בטופס הזמנה / הדפסה</button>
+            ${(!frozenBlocked && window.KlilPaint && meta.id !== 'סופק' && meta.id !== 'בוטל' && (typeof window.KlilPaint.canPaint !== 'function' || window.KlilPaint.canPaint(o.orderNumber))) ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="KlilPaint.send('${escapeXml(o.orderNumber)}')">🎨 שלח למצבעה</button>` : ''}
+            ${!frozenBlocked && meta.id !== 'סופק' && meta.id !== 'בוטל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openSupplierOrderEditorModal('${escapeXml(o.orderNumber)}')">✏️ ערוך הזמנה</button>` : ''}
+            ${(meta.id === 'לא טופל' && currentAdminCanDeleteOrders()) ? `<button type="button" class="btn-mgr-del" style="padding:8px 14px; font-size:0.88rem;" onclick="deleteOrderFromAdmin('${escapeXml(o.orderNumber)}')" title="מחק הזמנה (מותר בסטטוס לא טופל)">🗑️ מחק</button>` : ''}
+            ${!frozenBlocked && meta.id === 'לא טופל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="updateOrderStatusFromAdmin('${escapeXml(o.orderNumber)}', 'בטיפול')" title="שינוי הסטטוס הידני היחיד: מ&quot;לא טופל&quot; ל&quot;בטיפול&quot;">🟡 העבר לבטיפול</button>` : ''}
+        </div>
+            </div>
+            <div class="kord-left">
+                <div style="font-size:0.84rem; color:#334155; display:flex; flex-direction:column; gap:5px;">
                     <span>📍 ${escapeXml(o.deliveryLocation || '-')}</span>
                     <span>📞 ${escapeXml(((getPricingCustomerForActiveOrder(o) || {}).phone) || '-')}</span>
                     <span>⚖️ ${Number(o.totalWeight || 0).toFixed(1)} ק״ג</span>
@@ -12285,25 +12329,10 @@ function buildSupplierDetailedOrderCardElement(o) {
                     ${o.clientLabel ? `<span>👤 ${escapeXml(o.clientLabel)}</span>` : ''}
                     ${klilCreatedByText(o) ? `<span>🧾 ${escapeXml(klilCreatedByText(o))}</span>` : ''}
                 </div>
+                ${getOrderColorsList(o).length ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">${getOrderColorsList(o).map(c => `<span style="background:#fffbeb; color:#002060; border:1.5px solid #c9a227; padding:2px 9px; border-radius:12px; font-size:0.84rem; font-weight:bold;">🎨 ${escapeXml(c)}</span>`).join('')}</div>` : ''}
                 ${o.orderNotes ? `<div style="font-size:0.86rem; color:#92400e; background:#fffbeb; border:1px solid #fde68a; padding:6px 10px; border-radius:6px; margin-top:6px;">📝 <b>הערת לקוח להזמנה:</b> ${escapeXml(o.orderNotes)}</div>` : ''}
             </div>
-
         </div>
-        ${frozenBlocked ? `<div style="margin-top:10px; font-size:0.88rem; color:#b91c1c; font-weight:bold; background:#fef2f2; border:1px solid #fca5a5; border-radius:7px; padding:6px 10px;">הלקוח מוקפא. אי אפשר לטפל בהזמנה עד שחרור ההזמנה או ביטול ההקפאה.</div>` : ''}
-        ${rel ? `<div style="margin-top:10px; font-size:0.85rem; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; border-radius:7px; padding:6px 10px;">הלקוח מוקפא, וההזמנה הזאת שוחררה${rel.reason ? ': ' + escapeXml(rel.reason) : ''}${rel.by ? ' (' + escapeXml(rel.by) + ')' : ''}</div>` : ''}
-        <div class="klil-ord-btns klil-ord-btns-admin">
-            <!-- 26.12 (יורם): כפתורי ההזמנה אחד מעל השני, באותו רוחב, כולם כחולים -->
-            ${(frozenBlocked && meta.id !== 'סופק' && meta.id !== 'בוטל' && currentAdminCanDeleteCustomers()) ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openReleaseFrozenOrderModal('${escapeXml(o.orderNumber)}')">שחרר הזמנה</button>` : ''}
-            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openAdminChatForCustomerOrder('${escapeXml(o.customerUsername || o.businessName)}', '${escapeXml(o.orderNumber)}')">💬 צ'אט עם הלקוח</button>
-            <button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}')">🖨️ צפה בטופס הזמנה / הדפסה</button>
-            ${(!frozenBlocked && window.KlilPaint && meta.id !== 'סופק' && meta.id !== 'בוטל' && (typeof window.KlilPaint.canPaint !== 'function' || window.KlilPaint.canPaint(o.orderNumber))) ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="KlilPaint.send('${escapeXml(o.orderNumber)}')">🎨 שלח למצבעה</button>` : ''}
-            ${!frozenBlocked && meta.id !== 'סופק' && meta.id !== 'בוטל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="openSupplierOrderEditorModal('${escapeXml(o.orderNumber)}')">✏️ ערוך הזמנה</button>` : ''}
-            ${(!frozenBlocked && window.KlilPurchase && typeof window.KlilPurchase.shortPo === 'function' && meta.id !== 'סופק' && meta.id !== 'בוטל') ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="KlilPurchase.shortPo('${escapeXml(o.orderNumber)}')" title="הזמנת רכש לכל ספק, רק לכמות שחסרה">🛒 הזמנות רכש לחוסרים</button>` : ''}
-            ${(meta.id === 'לא טופל' && currentAdminCanDeleteOrders()) ? `<button type="button" class="btn-mgr-del" style="padding:8px 14px; font-size:0.88rem;" onclick="deleteOrderFromAdmin('${escapeXml(o.orderNumber)}')" title="מחק הזמנה (מותר בסטטוס לא טופל)">🗑️ מחק</button>` : ''}
-            ${!frozenBlocked && meta.id === 'לא טופל' ? `<button type="button" class="btn-mgr-edit" style="padding:8px 14px; font-size:0.88rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="updateOrderStatusFromAdmin('${escapeXml(o.orderNumber)}', 'בטיפול')" title="שינוי הסטטוס הידני היחיד: מ&quot;לא טופל&quot; ל&quot;בטיפול&quot;">🟡 העבר לבטיפול</button>` : ''}
-        </div>
-
-
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; background:#f8fafc; padding:8px 12px; border-radius:8px; border:1px solid #e2e8f0;">
             <div style="display:flex; align-items:center; gap:6px;">
                 <label style="font-size:0.84rem; font-weight:bold; color:#002060;">🚚 תאריך אספקה (מתי סופק):</label>
@@ -12467,7 +12496,7 @@ function renderAdminOrdersRepository() {
         // 26.12 (יורם): טור קבוע לכל סטטוס, באותו סדר ובאותו רוחב בכל שורת לקוח, כדי שהעין תעקוב למטה.
         // סטטוס שאין ללקוח הזמנות בו - מקום ריק. סטטוס שאין לאף לקוח ברשימה - הטור לא מופיע בכלל.
         const rowCols = KLIL_ROW_STAGES.filter(st => Array.from(groupsMap.values()).some(g => g.byStage[st.id] > 0));
-        const rowGrid = `display:grid; grid-template-columns:repeat(${rowCols.length}, var(--klil-stage-w, 118px)) var(--klil-go-w, 210px); gap:8px; align-items:center; direction:rtl;`;
+        const rowGrid = `display:grid; grid-template-columns:repeat(${rowCols.length}, var(--klil-stage-w, 118px)); gap:8px; align-items:center; direction:rtl;`;
 
         const headerInfo = document.createElement('div');
         headerInfo.style.cssText = 'font-size:0.92rem; color:#334155; margin-bottom:10px; font-weight:bold;';
@@ -12497,12 +12526,12 @@ function renderAdminOrdersRepository() {
                     <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
                         ${quickOrderPills}
                     </div>
+                    <button type="button" class="btn-mgr-edit kord-go" style="margin-top:8px; padding:7px 14px; font-size:0.88rem; white-space:nowrap;">📂 כנס להזמנות (${g.orders.length}) ⬅️</button>
                 </div>
                 <div class="klil-row-stages" style="${rowGrid}">
                     ${rowCols.map(st => g.byStage[st.id] > 0
                         ? `<span class="status-badge ${st.css}" style="display:block; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeXml(st.label)}">${g.byStage[st.id]} <span class="klil-st-lbl">${st.label}</span></span>`
                         : '<span></span>').join('')}
-                    <button type="button" class="btn-mgr-edit" style="background:#002060; padding:9px 10px; font-size:0.9rem; width:var(--klil-go-w, 210px); white-space:nowrap; overflow:hidden;">📂 <span class="klil-st-txt">כנס להזמנות</span> (${g.orders.length}) ⬅️</button>
                 </div>
             `;
             listEl.appendChild(row);

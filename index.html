@@ -1708,6 +1708,15 @@
     .klil-ord-btns > button { width: 100% !important; text-align: center; margin: 0 !important; }
     .klil-ord-btns-admin { width: 260px; max-width: 100%; margin-top: 10px; }
     .klil-oc-actions.klil-ord-btns { margin-top: 6px; }
+    /* 27.12 (יורם): כרטיס הזמנה אצל המנהל כמו כרטיס הלקוח. מימין מספר, לקוח וסטטוס והכפתורים שלושה בשורה, משמאל שאר הפרטים */
+    .kord-row { display: flex; gap: 16px; align-items: flex-start; }
+    .kord-right { flex: 0 0 auto; width: 440px; max-width: 54%; display: flex; flex-direction: column; gap: 8px; }
+    .kord-head { display: flex; flex-direction: column; gap: 5px; border-right: 5px solid #002060; padding-right: 10px; }
+    .kord-left { flex: 1 1 auto; min-width: 0; padding-inline-start: 14px; border-inline-start: 1px solid #e2e8f0; align-self: stretch; }
+    .klil-ord-btns.kord-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; margin-top: 2px; }
+    .klil-ord-btns.kord-btns > button { padding: 7px 6px !important; font-size: 0.84rem !important; white-space: normal !important; line-height: 1.25; }
+    .supplier-group-row .kord-go { width: auto !important; }
+    @media (max-width: 760px) { .kord-row { flex-direction: column; } .kord-right { width: 100%; max-width: none; } .kord-left { padding-inline-start: 0; border-inline-start: 0; border-top: 1px solid #e2e8f0; padding-top: 8px; } }
     /* 26.12 (יורם, 16:12): כפתורי ההזמנה לבנים - רקע לבן, טקסט ומסגרת כחולים; "מחק" לבן עם אדום */
     .klil-ord-btns > button, #klilCustPortal .kcp-ord-btns .kcp-btn { background: #ffffff !important; color: #002060 !important; border: 1.5px solid #002060 !important; box-shadow: none !important; }
     .klil-ord-btns > button:hover, #klilCustPortal .kcp-ord-btns .kcp-btn:hover { background: #eef4ff !important; }
