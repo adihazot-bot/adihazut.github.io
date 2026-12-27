@@ -64,6 +64,7 @@
         { id: 'priorityQrModalOverlay', name: 'קוד הזמנה', close: call('closePriorityQrModal') },
         { sel: '.kdiv-ov', name: 'בחירת תחום / המחירון שלי (סיסטמות)', close: pickerClose },
         { sel: '.kan-ov', name: 'הודעה מהמנהל' },
+        { id: 'klilSyncDiffOverlay', name: 'ההזמנות במסך עודכנו לפי השרת', close: function (el) { var b = Array.prototype.filter.call(el.querySelectorAll('button'), function (x) { return /הבנתי|סגור/.test(x.textContent || ''); })[0]; if (b) b.click(); else closeByButton(el); } },
         { mobileCart: true, name: 'הסל (בטלפון)', close: call('closeMobileCartDrawer') }
     ];
     // מסכים וחלונות של מרכז הניהול: לא שלנו
