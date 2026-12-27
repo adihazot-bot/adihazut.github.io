@@ -203,9 +203,31 @@
         var row = h.querySelector('div[style*="flex-wrap"]') || h; row.appendChild(cat); row.appendChild(out);
     }
     function bootDone() { document.documentElement.classList.remove('klil-admin-boot'); }
+    // 27.12 (יורם: "פתחתי דף נסתר... הוא קודם כל מראה לי את החלון הישן ואז את החדש"): מנהל מחובר לא רואה את מסך הפתיחה הישן
+    // אף פעם, לא בטעינה, לא מיד אחרי כניסה עם שם משתמש וסיסמה, ולא אם מרכז הניהול נסגר לרגע. עד שמרכז הניהול עולה המסך נשאר ריק,
+    // ומרכז הניהול נפתח מיד. אם הוא לא נפתח תוך 6 שניות, מסך הפתיחה חוזר, כדי שלא יישאר מסך ריק. לקוחות ומי שלא מחובר: בלי שינוי
+    var waitTimer = null, gaveUp = false;
+    function syncBoot() {
+        var want = skipWelcome() && !ov() && !shown('main-app');
+        if (!want) {
+            if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
+            gaveUp = false;
+            if (ov() || !realAdmin()) bootDone();
+            return;
+        }
+        if (gaveUp) return;
+        document.documentElement.classList.add('klil-admin-boot');
+        if (!waitTimer) waitTimer = setTimeout(function () { waitTimer = null; if (!ov()) { gaveUp = true; bootDone(); } }, 6000);
+        setTimeout(autoOpen, 0);
+    }
+    try {
+        new MutationObserver(syncBoot).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        var pmo = document.getElementById('profileManagerOverlay');
+        if (pmo) new MutationObserver(syncBoot).observe(pmo, { attributes: true, attributeFilter: ['style'] });
+    } catch (e) {}
     setInterval(function () {
         if (ov()) { bootDone(); paintBtn(); fixHeader(); addHeaderButtons(); }
-        else { autoOpen(); if (!skipWelcome() && Date.now() - loadedAt > 3000) bootDone(); }
+        else { syncBoot(); autoOpen(); if (!skipWelcome() && Date.now() - loadedAt > 3000) bootDone(); }
     }, 200);
     window.KlilAdminBack = { back: goBack, main: goMain, _stack: function () { return stack.slice(); } };
 })();
