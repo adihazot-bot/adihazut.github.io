@@ -17,12 +17,20 @@
     say('real network to supabase: ' + performance.getEntriesByType('resource').filter(function (e) { return /supabase/.test(e.name); }).map(function (e) { return e.name.replace(/^https?:\/\/[^/]+/, '').slice(0, 50); }).join(','));
     say('orders in page: ' + (typeof ordersRepository !== 'undefined' ? ordersRepository.map(function (o) { return o.orderNumber + ' ' + o.businessName; }).join(' / ') : '?'));
     window.KlilAdminNav.go('orders'); await sleep(500); say('1 menu הזמנות: ' + where());
-    click(row('יורם בדיקה') && row('יורם בדיקה').querySelector('.kord-go'), 'כנס להזמנות יורם'); await sleep(600); say('2 ' + where());
+    var r0 = d.querySelector('#adminOrdersListContainer .supplier-group-row'); click(r0 && r0.querySelector('.kord-go'), 'כנס להזמנות of the first customer'); await sleep(600); say('2 ' + where());
     var card = d.querySelector('#adminOrdersListContainer .supplier-order-card');
     click(btn(card, /צפה בטופס/), 'צפה בטופס הזמנה'); await sleep(800); say('3 ' + where());
     click(d.querySelector('#excelModalOverlay .excel-modal-close'), 'X of the form'); await sleep(1200); say('4 after X: ' + where());
     card = d.querySelector('#adminOrdersListContainer .supplier-order-card');
     click(btn(card, /ערוך הזמנה/), 'ערוך הזמנה'); await sleep(800); say('5 editor=' + vis('supplierOrderEditorOverlay') + ' ' + where());
+    // his state: menu הזמנות again after a remembered customer window, then the same path
+    window.KlilAdminNav.go('profiles'); await sleep(600); say('6 catalog: ' + where());
+    window.KlilAdminNav.go('orders'); await sleep(600); say('7 menu הזמנות again: ' + where());
+    card = d.querySelector('#adminOrdersListContainer .supplier-order-card');
+    if (!card) { var r1 = d.querySelector('#adminOrdersListContainer .supplier-group-row'); click(r1 && r1.querySelector('.kord-go'), 'כנס להזמנות'); await sleep(600); card = d.querySelector('#adminOrdersListContainer .supplier-order-card'); }
+    click(btn(card, /צפה בטופס/), 'צפה בטופס הזמנה'); await sleep(800); say('8 ' + where());
+    click(d.querySelector('#excelModalOverlay .excel-modal-close'), 'X of the form'); await sleep(1200); say('9 after X: ' + where());
+    history.back(); await sleep(800); say('10 browser Back: ' + where());
     say('log: ' + (window.__testLog || []).join(' | '));
     say('DONE');
   }
