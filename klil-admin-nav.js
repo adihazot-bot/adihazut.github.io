@@ -163,7 +163,7 @@
         '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header .kn-brand img{height:26px!important;width:auto!important;}',
         '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header :is(#knVersion,div:first-child>span:not([class]):not([id])){display:none!important;}',
         /* המסך כולו נגלל, גם שורת החיפוש והסינון שלמעלה, כדי שהרשימה לא תצטמצם לחלון קטן בתחתית */
-        '#mgrTabOrders,#mgrTabList{overflow-y:auto!important;display:block!important;}',
+        '#mgrTabOrders,#mgrTabList{overflow-y:auto!important;}',
         '#mgrTabOrders .supplier-scrollable-orders-area,#mgrTabList>#mgrItemsListContainer{overflow:visible!important;flex:none!important;padding:10px 8px 24px!important;}',
         '#mgrTabOrders .supplier-fixed-controls-top,#mgrTabList>.mgr-list-toolbar{padding:8px!important;box-shadow:none!important;}',
         '#mgrTabCustomers,#mgrTabForm,#mgrTabPrices{padding:10px 8px 24px!important;}}',
