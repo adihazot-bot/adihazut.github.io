@@ -507,9 +507,16 @@
             } catch (e) {}
             try { var btnManage = document.getElementById('btnHeaderManage'); if (btnManage) btnManage.innerHTML = '🏭 ממשק ספק (' + (admin.fullName || '') + ')'; } catch (e) {}
         }
-        await afterAdminLogin(d.token);
-        // מכאן המנהל ראשי/לא ראשי נקבע לפי הרשומה העדכנית מהשרת
-        try { syncCurrentLoggedAdminUserRef(); } catch (e) {}
+        // 27.12 (יורם: "כשאני מתחבר הוא לוקח לו זמן, הוא תקוע, ואז הוא נפתח"): קודם נפתח מרכז הניהול, ורשימות הלקוחות והמנהלים
+        // נטענות מאחוריו. לפני כן המסך חיכה לכל רשימת הלקוחות מהשרת (כ-450KB מאז הטעינה של 27.12) לפני שנפתח
+        window.__klilCustLoading = true;
+        var loaded = afterAdminLogin(d.token).then(function () {
+            // מכאן המנהל ראשי/לא ראשי נקבע לפי הרשומה העדכנית מהשרת
+            try { syncCurrentLoggedAdminUserRef(); } catch (e) {}
+        }).catch(function () {}).then(function () {
+            window.__klilCustLoading = false;
+            try { rerenderAdminViews(); } catch (e) {}
+        });
         try { recordAdminAuditLog('🔓 כניסת מנהל למערכת', admin.fullName || admin.username, 'התחברות לממשק המנהל (' + (admin.roleTitle || 'מנהל') + ')', 'admin_user'); } catch (e) {}
         if (fromAdminModal) {
             try { document.getElementById('adminLoginModalOverlay').style.display = 'none'; } catch (e) {}
@@ -522,9 +529,11 @@
             try { if (typeof window.ensureCatalogAndAdminUIReady === 'function') window.ensureCatalogAndAdminUIReady(); } catch (e) {}
             try { refreshCustomerAuthUI(); } catch (e) {}
             try { updateActiveOrderBanner(); } catch (e) {}
-            try { openProfileManager('orders'); } catch (e) {}
+            // אם מרכז הניהול כבר נפתח בינתיים (klil-admin-back.js), לא מקפיצים אותו שוב למסך הראשי
+            try { var pmo = document.getElementById('profileManagerOverlay'); if (!pmo || !pmo.style.display || pmo.style.display === 'none') openProfileManager('orders'); } catch (e) {}
             toast('התחברת בהצלחה כמנהל: ' + (admin.fullName || admin.username) + '!', 'success');
         }
+        return loaded;
     }
 
     async function completeCustomerLogin(d, rememberMe) {
