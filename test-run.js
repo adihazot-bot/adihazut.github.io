@@ -579,6 +579,11 @@
       var cs0 = window.KlilCustNav && KlilCustNav._state();
       await back();
       var cs1 = window.KlilCustNav && KlilCustNav._state();
+      // a window that opened by itself after the reload (the sync notice, from old test data in this browser) is closed by the first Back, as the rule says
+      if (cs0 && cs0.steps.length && /^window:/.test(cs0.steps[cs0.steps.length - 1]) && csig() === 'order') {
+        add('refresh', 'Back after F5 with a window open (' + cs0.steps[cs0.steps.length - 1].replace(/^window:|#\d+$/g, '') + ')', 'Back closes the window first, stays in the order screen', 'PASS', 'now ' + csig());
+        await back();
+      }
       if (csig().indexOf('portal/') !== 0) log('debug before Back: ' + JSON.stringify(cs0 && { steps: cs0.steps, curN: cs0.curN, seq: cs0.seq, ev: cs0.events.slice(-8) }) + ' after: ' + JSON.stringify(cs1 && { steps: cs1.steps, curN: cs1.curN, ev: cs1.events.slice(-6) }) + ' cart open=' + !!(document.getElementById('cart-section') && document.getElementById('cart-section').classList.contains('open')) + ' len=' + history.length);
       add('refresh', 'Back after F5 in the order screen', 'one step (to the portal)', csig().indexOf('portal/') === 0 ? 'PASS' : 'FAIL', 'now ' + csig());
       // 5. sign out, then Back: the sign-in screen stays, nobody's data shows
