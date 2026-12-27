@@ -13,6 +13,9 @@
     var p = d.createElement('pre'); p.id = 'testOut'; p.setAttribute('role', 'log'); p.style.cssText = 'position:fixed;bottom:0;left:0;z-index:2147483647;background:#fff;color:#000;font:11px monospace;max-height:40vh;overflow:auto;margin:0;padding:4px;border:1px solid #000;white-space:pre-wrap;max-width:60vw;pointer-events:none';
     d.body.appendChild(p);
     await sleep(6000); say('0 loaded: ' + where());
+    say('stubbed calls: ' + (window.__testCalls || []).join(','));
+    say('real network to supabase: ' + performance.getEntriesByType('resource').filter(function (e) { return /supabase/.test(e.name); }).map(function (e) { return e.name.replace(/^https?:\/\/[^/]+/, '').slice(0, 50); }).join(','));
+    say('orders in page: ' + (typeof ordersRepository !== 'undefined' ? ordersRepository.map(function (o) { return o.orderNumber + ' ' + o.businessName; }).join(' / ') : '?'));
     window.KlilAdminNav.go('orders'); await sleep(500); say('1 menu הזמנות: ' + where());
     click(row('יורם בדיקה') && row('יורם בדיקה').querySelector('.kord-go'), 'כנס להזמנות יורם'); await sleep(600); say('2 ' + where());
     var card = d.querySelector('#adminOrdersListContainer .supplier-order-card');
