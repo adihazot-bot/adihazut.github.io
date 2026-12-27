@@ -1,7 +1,7 @@
 // TEST PAGE ONLY. Not part of SCore. Answers every server call with sample data, nothing leaves the browser.
 // #run=1 (or anything without "cust"): signed in as a sample admin. #run=cust: signed in as a sample customer.
 (function () {
-  var CUST = /cust/.test(location.hash);
+  var CUST = /run=cust/.test(location.hash);
   var admin = { username: 'tester', fullName: 'בודק', isMaster: true, approved: true, active: true, permissions: {} };
   var customers = [
     { id: 1, username: 'yoram_test', businessName: 'יורם בדיקה', contactName: 'יורם', phone: '050-0000000', approved: true, active: true },
