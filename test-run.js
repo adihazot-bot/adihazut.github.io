@@ -1,0 +1,27 @@
+// TEST PAGE ONLY. Runs Yoram's click paths in this real browser and writes what happened into the page.
+(function () {
+  var out = [], d = document;
+  function vis(id) { var e = d.getElementById(id); return !!(e && e.style.display && e.style.display !== 'none'); }
+  function g(s) { try { return eval(s); } catch (e) { return 'ERR ' + e.message; } }
+  function where() { return 'tab=' + (window.KlilAdminBack ? JSON.stringify(window.KlilAdminBack._stack()) : '?') + ' admin=' + vis('profileManagerOverlay') + ' orders=' + (d.getElementById('mgrTabOrders') || {style:{}}).style.display + ' drill=' + g('supplierSelectedCustomer') + ' form=' + vis('excelModalOverlay') + ' welcomeVisible=' + (getComputedStyle(d.getElementById('welcome-screen')).visibility) + ' pops=' + (window.__testLog || []).length; }
+  function say(s) { out.push(s); var p = d.getElementById('testOut'); if (p) p.textContent = out.join('\n'); }
+  function click(el, what) { if (!el) { say('  MISSING ' + what); return; } var r = el.getBoundingClientRect(); var top = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); say('  click ' + what + (top === el || el.contains(top) ? '' : ' (covered by ' + (top ? top.tagName + '#' + top.id + '.' + top.className : 'nothing') + ')')); el.click(); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function row(name) { return Array.prototype.find.call(d.querySelectorAll('#adminOrdersListContainer .supplier-group-row'), function (r) { return r.textContent.indexOf(name) >= 0; }); }
+  function btn(root, rx) { return root && Array.prototype.find.call(root.querySelectorAll('button'), function (b) { return rx.test(b.textContent); }); }
+  async function run() {
+    var p = d.createElement('pre'); p.id = 'testOut'; p.setAttribute('role', 'log'); p.style.cssText = 'position:fixed;bottom:0;left:0;z-index:2147483647;background:#fff;color:#000;font:11px monospace;max-height:40vh;overflow:auto;margin:0;padding:4px;border:1px solid #000;white-space:pre-wrap;max-width:60vw;pointer-events:none';
+    d.body.appendChild(p);
+    await sleep(6000); say('0 loaded: ' + where());
+    window.KlilAdminNav.go('orders'); await sleep(500); say('1 menu הזמנות: ' + where());
+    click(row('יורם בדיקה') && row('יורם בדיקה').querySelector('.kord-go'), 'כנס להזמנות יורם'); await sleep(600); say('2 ' + where());
+    var card = d.querySelector('#adminOrdersListContainer .supplier-order-card');
+    click(btn(card, /צפה בטופס/), 'צפה בטופס הזמנה'); await sleep(800); say('3 ' + where());
+    click(d.querySelector('#excelModalOverlay .excel-modal-close'), 'X of the form'); await sleep(1200); say('4 after X: ' + where());
+    card = d.querySelector('#adminOrdersListContainer .supplier-order-card');
+    click(btn(card, /ערוך הזמנה/), 'ערוך הזמנה'); await sleep(800); say('5 editor=' + vis('supplierOrderEditorOverlay') + ' ' + where());
+    say('log: ' + (window.__testLog || []).join(' | '));
+    say('DONE');
+  }
+  if (/run=1/.test(location.hash)) { if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', run); else run(); }
+})();

@@ -36,6 +36,6 @@
   };
   // a log line on the page for each Back and each history step, so the test can read what happened
   window.__testLog = [];
-  window.addEventListener('popstate', function () { window.__testLog.push('popstate'); }, true);
+  window.addEventListener('popstate', function (e) { window.__testLog.push('pop ' + JSON.stringify(e.state)); }, true);
   window.addEventListener('error', function (e) { window.__testLog.push('error: ' + (e.message || e)); });
 })();
