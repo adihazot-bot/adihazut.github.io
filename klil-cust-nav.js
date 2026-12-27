@@ -304,11 +304,19 @@
                     finishRestore();
                     return;
                 }
+                if (s.draft && !D && ++tries < 50) { setTimeout(attempt, 200); return; }
                 if (s.draft && D) {
+                    // החלון "הזמנות פתוחות" לא קופץ: הסל חוזר ישר מההזמנה הפתוחה שהייתה בסל
+                    try { if (D._st) D._st.prompted = true; } catch (e) {}
                     if (!(D._st && D._st.loaded) && ++tries < 50) { setTimeout(attempt, 200); return; }
                     var found = false;
                     try { ['pergola', 'windows', 'curtain'].forEach(function (d) { (D._st.drafts[d] || []).forEach(function (x) { if (String(x.id) === String(s.draft)) found = true; }); }); } catch (e) {}
-                    if (found) { if (p && p.hide) p.hide(); try { D.resume(s.draft); } catch (e) {} finishRestore(); return; }
+                    if (found) {
+                        var ask = byId('klilDraftAsk'); if (ask) ask.remove();
+                        if (p && p.hide) p.hide();
+                        try { D.resume(s.draft); } catch (e) {}
+                        finishRestore(); return;
+                    }
                 }
                 if (typeof window.startOrder === 'function') { try { window.startOrder(); } catch (e) {} }
                 finishRestore();
