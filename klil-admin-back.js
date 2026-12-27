@@ -74,7 +74,13 @@
 
     window.addEventListener('popstate', function (e) {
         if (window.__klilIgnorePops > 0) { window.__klilIgnorePops--; e.stopImmediatePropagation(); return; }
-        if (!ov() || !stack.length) { stack = []; return; }
+        if (!ov()) { stack = []; return; }
+        // 27.12 (יורם: "עובר לאיזה חלון ישן ואז קופץ חזרה ללקוחות"): מנהל מחובר עם מרכז הניהול פתוח, בלי רשימת מסכים:
+        // לא נותנים ל"חזור" להגיע למאזין הכללי, שסוגר את מרכז הניהול ומראה לרגע את מסך הפתיחה. מביאים למסך הראשי
+        if (!stack.length) {
+            if (signedIn() && skipWelcome()) { e.stopImmediatePropagation(); goMain(); }
+            return;
+        }
         // אחרי יציאה מהחשבון "חזור" לא פותח שוב מסך של מנהל
         if (!signedIn()) { stack = []; formSnap = null; return; }
         if (stack.length > 1) {

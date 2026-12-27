@@ -11929,7 +11929,8 @@ function orderStatusTrailHtml(o) {
 // כל כניסה פנימה רושמת צעד בהיסטוריה של הדפדפן, ויציאה בכפתור מורידה אותו, כדי שלא יישארו לחיצות "חזור" מתות.
 const klilOrdBack = { drill: false, wins: [], popping: false };
 function klilOrdAdminOpen() { const pm = document.getElementById('profileManagerOverlay'); return !!(pm && pm.style.display && pm.style.display !== 'none'); }
-function klilOrdTabVisible() { const el = document.getElementById('adminOrdersListContainer'); return !!(el && el.offsetParent !== null && klilOrdAdminOpen()); }
+// 27.12: לא לפי מיקום על המסך (offsetParent), שיכול להיכשל, אלא לפי הלשונית "הזמנות" עצמה
+function klilOrdTabVisible() { const t = document.getElementById('mgrTabOrders'); return !!(t && t.style.display !== 'none' && document.getElementById('adminOrdersListContainer') && klilOrdAdminOpen()); }
 function klilOrdShown(id) { const el = document.getElementById(id); return !!(el && el.style.display && el.style.display !== 'none'); }
 function klilOrdPush(tag) { try { window.history.pushState({ klilAdmin: 'orders-' + tag, ts: Date.now() }, ''); } catch (e) {} }
 function klilOrdUnpush() { window.__klilIgnorePops = (window.__klilIgnorePops || 0) + 1; try { window.history.back(); } catch (e) { window.__klilIgnorePops--; } }
@@ -11962,11 +11963,15 @@ window.addEventListener('popstate', function (e) {
         return;
     }
     if (w) klilOrdBack.wins.pop();
-    if (klilOrdBack.drill && klilOrdDrillOn() && klilOrdTabVisible()) {
+    // 27.12 (יורם: "למה קודם זה עובר לאיזה חלון ישן"): בתוך ההזמנות של לקוח "חזור" תמיד חוזר לרשימת כל הלקוחות,
+    // גם אם הצעד שלנו לא נרשם. אז מחזירים להיסטוריה את הצעד שנוצל, כדי שהצעד הבא של מרכז הניהול לא ילך לאיבוד
+    if (klilOrdDrillOn() && klilOrdTabVisible()) {
         e.stopImmediatePropagation();
+        const own = klilOrdBack.drill;
         klilOrdBack.drill = false;
         klilOrdBack.popping = true;
         try { clearSupplierDrilldown(); } finally { klilOrdBack.popping = false; }
+        if (!own) klilOrdPush('keep');
         return;
     }
     if (klilOrdBack.drill && !klilOrdDrillOn()) klilOrdBack.drill = false;
