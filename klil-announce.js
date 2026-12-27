@@ -23,7 +23,9 @@
     function toast(msg, kind) { try { if (typeof showToast === 'function') return showToast(msg, kind || 'success'); } catch (e) {} }
     function audit(action, detail) { try { if (typeof recordAdminAuditLog === 'function') recordAdminAuditLog(action, 'הודעות בקישור', detail); } catch (e) {} }
     function okImg(s) { return /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(String(s || '')); }
-    function linkOf(key) {
+    // קישור קצר בכתובת של קליל גולן; הודעה בלי קוד קצר מקבלת את הקישור הישן
+    function linkOf(key, code) {
+        if (code && /^[A-Za-z0-9]{10}$/.test(code)) return 'https://klil-golan.github.io/?' + code;
         var base = location.origin + location.pathname.replace(/[^\/]*$/, '');
         return base + 'msg.html?k=' + encodeURIComponent(key);
     }
@@ -112,7 +114,7 @@
         function draw() {
             var list = all.map(function (n) {
                 return '<tr><td><b>' + esc(n.title) + '</b>' + (n.subtitle ? '<div class="kan-muted">' + esc(n.subtitle) + '</div>' : '') +
-                    '<div class="kan-link">' + esc(linkOf(n.key)) + '</div></td>' +
+                    '<div class="kan-link">' + esc(linkOf(n.key, n.code)) + '</div></td>' +
                     '<td>' + (n.active ? 'הקישור פעיל' : 'הקישור כבוי') + '</td>' +
                     '<td class="kan-hide-m">' + esc(fmt(n.updatedAt)) + '</td>' +
                     '<td style="white-space:nowrap"><button type="button" data-a="edit" data-id="' + n.id + '">עריכה</button>' +
@@ -221,13 +223,13 @@
             }
             if (a === 'save' && ed) return save();
             if (a === 'copy' && n) {
-                copyText(linkOf(n.key)).then(function (ok) {
+                copyText(linkOf(n.key, n.code)).then(function (ok) {
                     if (ok) toast('הקישור הועתק');
-                    else window.prompt('העתק את הקישור:', linkOf(n.key));
+                    else window.prompt('העתק את הקישור:', linkOf(n.key, n.code));
                 });
                 return;
             }
-            if (a === 'open' && n) { window.open(linkOf(n.key), '_blank', 'noopener'); return; }
+            if (a === 'open' && n) { window.open(linkOf(n.key, n.code), '_blank', 'noopener'); return; }
             if (a === 'toggle' && n) {
                 if (n.active && !window.confirm('לכבות את הקישור של ההודעה?\n\n"' + n.title + '"\n\nמי שיפתח אותו לא יראה כלום, עד שתפעיל אותו שוב.')) return;
                 if (ed) readForm();
