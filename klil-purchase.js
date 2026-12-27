@@ -2242,6 +2242,9 @@
     function suppliersHtml() {
         var h = '<div class="u-bar"><button class="u-btn go" onclick="KlilPurchase.supplier()">➕ ספק חדש</button></div>';
         if (!st.suppliers.length) return h + '<div class="empty">אין ספקים</div>';
+        // 27.12 (יורם): מספר הספקים למעלה בדף, בשחור כמו שאר המונים
+        var nInactive = st.suppliers.filter(function (s) { return s.active === false; }).length;
+        h += '<div class="sku-count" style="color:#111827;margin:4px 0 8px">ספקים: <b>' + fmt(st.suppliers.length, 0) + '</b>' + (nInactive ? ' (מתוכם <b>' + fmt(nInactive, 0) + '</b> לא פעילים)' : '') + '</div>';
         h += '<div class="wrap"><table><thead><tr><th>ספק</th><th>מקור</th><th>ארץ</th><th>מטבע</th><th>איש קשר</th><th>טלפון</th><th>מייל</th><th>פעיל</th><th></th></tr></thead><tbody>';
         st.suppliers.forEach(function (s) {
             h += '<tr' + (s.active === false ? ' style="opacity:.55"' : '') + '><td><b>' + esc(s.name) + '</b></td><td>' + originLabel(s.origin) + '</td><td>' + esc(s.country || '') + '</td>' +
