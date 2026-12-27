@@ -292,7 +292,10 @@
     nav(/^.{0,3}הזמנות/); await sleep(500); step('portal: הזמנות');
     await back(); step('Back');
     await back(); step('Back');
-    try { startOrder(); } catch (e) {} await sleep(800); step('order screen');
+    try { startOrder(); } catch (e) {} await sleep(800);
+    var dv = byText(document.body, /^פרגולות, גדרות ושערים/); if (dv) { click(dv); await sleep(1200); }
+    var cont = byText(document.body, /^(המשך|הזמנה חדשה)/); if (cont && !vis(document.getElementById('main-app'))) { click(cont); await sleep(1000); }
+    step('order screen');
     var si = document.getElementById('searchInput'); if (si) { si.value = 'KGP'; try { filterItems(); } catch (e) {} } await sleep(300); step('search typed');
     try { pushInAppHistoryState('search'); } catch (e) {}
     await back(); step('Back (clears search)');
