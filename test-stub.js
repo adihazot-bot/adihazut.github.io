@@ -38,6 +38,8 @@
   var OPOS = { 'KG-9002': [{ po_number: 'PO-9001', status: 'טיוטה', supplier_name: 'ספק לדוגמה', customer_order_number: 'KG-9002', items: [{ itemId: '1', cat: 'KGP2020', desc: 'מרובע', qty: 1, length: 6, color: '' }], received_items: [] }] };
   function answer(name, args) {
     var no = args && args.p_order;
+    if (name === 'klil_order_line_short' && window.__purLines && window.__purLines[no]) return { ok: true, lines: window.__purLines[no] };
+    if (name === 'klil_order_purchase' && window.__purPos && window.__purPos[no]) return { ok: true, reservations: [], pos: window.__purPos[no] };
     if (name === 'klil_order_line_short') return { ok: true, lines: [{ i: 0, cat: 'KGP2020', short: SHORT[no] != null ? SHORT[no] : 0, held: 0, used: 0, ships: 0, ordered: 1, freeRaw: 0, freePainted: 0 }] };
     if (name === 'klil_order_purchase') return { ok: true, reservations: [], pos: OPOS[no] || [] };
     if (name === 'klil_order_shipments') return { ok: true, rows: [] };

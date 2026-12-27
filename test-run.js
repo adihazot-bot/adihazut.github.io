@@ -345,7 +345,17 @@
     log('START pur ' + new Date().toISOString());
     await waitFor(function () { return adminOpen() && window.KlilNav && window.KlilPurchase && window.KlilPurchase.coverage; }, 15000);
     await sleep(2500);
-    var exp = { 'KG-9001': 'הזמנות רכש לחוסרים', 'KG-9002': 'רכש להזמנה', 'KG-9003': 'רכש להזמנה' };
+    // three orders that the page has, each given one case: A short with no PO, B short but all on a draft PO, C all held from stock
+    var open = (ordersRepository || []).filter(function (o) { return o && o.orderNumber && ['סופק', 'בוטל'].indexOf(getStageMeta(o.status).id) < 0 && klilOrderFrozenState(o) !== 'frozen'; }).slice(0, 3);
+    if (open.length < 3) { add('purchase', 'sample orders', 'setup', 'NOT TESTED', 'only ' + open.length + ' open orders on the page'); finish(); return; }
+    var exp = {}, P = window.__purPos = {}, L = window.__purLines = {};
+    open.forEach(function (o, k) {
+      var its = (o.items || []).map(function (it) { return { itemId: String(it.itemId || ''), qty: Number(it.qty) || 0, length: Number(it.length) || 6, cat: it.cat || '' }; });
+      L[o.orderNumber] = its.map(function (it, i) { return { i: i, cat: it.cat, short: k === 2 ? 0 : it.qty, held: k === 2 ? it.qty : 0, used: 0, ships: 0, ordered: it.qty, freeRaw: 0, freePainted: 0 }; });
+      if (k === 1) P[o.orderNumber] = [{ po_number: 'PO-9001', status: 'טיוטה', supplier_name: 'ספק לדוגמה', customer_order_number: o.orderNumber, items: its.map(function (it) { return { itemId: it.itemId, cat: it.cat, desc: '', qty: it.qty, length: it.length, color: '' }; }), received_items: [] }];
+      exp[o.orderNumber] = k === 0 ? 'הזמנות רכש לחוסרים' : 'רכש להזמנה';
+    });
+    var caseB = open[1].orderNumber;
     for (var no in exp) {
       await go('orders'); await sleep(400);
       viewOrderInExcelDirectly(no);
@@ -357,7 +367,7 @@
         var d = document.getElementById('klilPurDlg'), txt = d ? d.textContent : '';
         var hasPo = /PO-9001/.test(txt), editable = d ? d.querySelectorAll('input, select, textarea').length : -1;
         var btns = d ? Array.prototype.filter.call(d.querySelectorAll('button'), function (x) { return !x.classList.contains('dlg-x'); }).length : -1;
-        var ok = d && editable === 0 && btns === 0 && (no === 'KG-9002' ? hasPo && /טיוטה/.test(txt) : /כל השורות מכוסות במלאי/.test(txt));
+        var ok = d && editable === 0 && btns === 0 && (no === caseB ? hasPo && /טיוטה/.test(txt) : /כל השורות מכוסות במלאי/.test(txt));
         add('purchase', no + ' view window', 'view only, right content', ok ? 'PASS' : 'FAIL', 'fields ' + editable + ', buttons ' + btns + (hasPo ? ', shows PO-9001' : ''));
         var x = d && d.querySelector('.dlg-x'); if (x) click(x); await sleep(500);
         add('purchase', no + ' view window', 'X returns to the order form', !document.getElementById('klilPurDlg') && vis(document.getElementById('excelModalOverlay')) ? 'PASS' : 'FAIL', '');
