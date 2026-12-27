@@ -805,6 +805,8 @@
                     var t = p.slice(4) || 'orders'; if (t === 'form') t = 'list';
                     window.openProfileManager(t);
                     if (t !== 'orders' && typeof window.switchMgrTab === 'function') window.switchMgrTab(t);
+                } else if (p === 'order' && window.KlilCustNav && !isAdminAuthenticated) {
+                    // 27.12: לקוח במסך ההזמנה: klil-cust-nav.js מחזיר את המסך ואת הסל
                 } else if (p === 'order' && (currentLoggedCustomer || isAdminAuthenticated) && typeof window.startOrder === 'function') {
                     window.startOrder();
                 }

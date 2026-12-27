@@ -344,7 +344,9 @@
 
     // 26.12 (יורם): "חזור" בדפדפן ובטלפון חוזר צעד אחד בין המסכים של הלקוח
     function go(sec, fromBack) {
-        if (!fromBack && sec !== state.section) { try { history.pushState({ kcp: sec }, ''); } catch (e) {} }
+        // 27.12: הלקוח מחובר: klil-cust-nav.js רושם את הצעדים של "חזור" (כלל אחד לכל צד הלקוח)
+        var navOwns = false; try { navOwns = !!(window.KlilCustNav && window.KlilCustNav.owns()); } catch (e) {}
+        if (!fromBack && !navOwns && sec !== state.section) { try { history.pushState({ kcp: sec }, ''); } catch (e) {} }
         state.section = sec;
         if (sec === 'quotes' || sec === 'home') loadQuotes(false);
         render();
@@ -443,7 +445,7 @@
 
     function show() {
         var p = build();
-        if (!state.shown) { try { if (!(history.state && history.state.kcp)) history.replaceState(Object.assign({}, history.state || {}, { kcp: state.section }), ''); } catch (e) {} }
+        if (!state.shown && !window.KlilCustNav) { try { if (!(history.state && history.state.kcp)) history.replaceState(Object.assign({}, history.state || {}, { kcp: state.section }), ''); } catch (e) {} }
         state.shown = true;
         p.classList.add('kcp-on');
         document.documentElement.classList.remove('kcp-boot');
@@ -472,9 +474,16 @@
         } catch (e) {}
     }
     window.klilCustPortalRefresh = function () { loadQuotes(true); render(); };
+    // 27.12: למודול הניווט של הלקוח (klil-cust-nav.js)
+    window.KlilCustPortal = {
+        state: function () { return { section: state.section, ordersTab: state.ordersTab, shown: state.shown }; },
+        go: go, show: show, hide: hide, closeQuote: closeQuote,
+        setOrdersTab: function (t) { if (t !== 'open' && t !== 'hist') return; if (state.ordersTab !== t) { state.ordersTab = t; render(); } }
+    };
     setInterval(tick, 500);
     if (document.readyState !== 'loading') tick(); else document.addEventListener('DOMContentLoaded', tick);
     window.addEventListener('popstate', function (ev) {
+        try { if (window.KlilCustNav && window.KlilCustNav.owns()) return; } catch (e) {}
         var st = ev.state;
         if (!state.shown || !st || !st.kcp || st.kcp === state.section) return;   // חלון שנסגר באותו מסך: לא זזים
         go(st.kcp, true);
