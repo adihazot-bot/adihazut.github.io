@@ -11767,35 +11767,15 @@ function renderAdminCustomersList() {
         const lastOrdHtml = noOrdCut ? `<div style="font-size:0.82rem; color:#002060; font-weight:bold; margin-top:4px;">🕒 ${lastOrdMs ? 'הזמנה אחרונה: ' + escapeXml(new Date(lastOrdMs).toLocaleDateString('he-IL')) : 'אין הזמנות'}</div>` : '';
 
         const row = document.createElement('div');
-        row.className = 'mgr-item-row' + (isPending ? ' pending-approval-row' : '');
+        row.className = 'mgr-item-row' + (isPending ? ' pending-approval-row' : '') + ' kcc-row';
         row.innerHTML = `
-            <div class="mgr-item-info" style="flex:1;">
-                <div>
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:5px;">
+            <!-- 27.12 (יורם): בצד ימין רק שם הלקוח, הסטטוס ואיש הקשר, ומתחתם כל הכפתורים; שאר הפרטים בצד השני -->
+            <div class="kcc-right">
+                <div class="kcc-head">
                         <span style="font-weight:bold; color:#002060; font-size:1.06rem;">🏢 ${escapeXml(c.businessName)}</span>
-                        ${(c.contactName && String(c.contactName).trim() && String(c.contactName).trim() !== String(c.businessName || '').trim()) ? `<span style="font-size:0.88rem; background:#e0f2fe; color:#0369a1; padding:2px 9px; border-radius:6px; font-weight:bold;">👤 איש קשר: ${escapeXml(c.contactName)}</span>` : ''}
                         ${statusHtml}
-                        ${c.companyId ? `<span style="font-size:0.84rem; background:#f1f5f9; color:#1e293b; padding:2px 8px; border-radius:6px; font-weight:bold;">🪪 ח.פ/ע.מ/ת.ז: ${escapeXml(c.companyId)}</span>` : ''}
-                    </div>
-                    <div style="font-size:0.88rem; color:#1e293b; line-height:1.5;">
-                        📞 טלפון: <b>${escapeXml(c.phone || '-')}</b>
-                        &nbsp;|&nbsp; ✉️ אימייל: <b>${escapeXml(c.email || '-')}</b>
-                        &nbsp;|&nbsp; 📍 כתובת אספקה: <b>${escapeXml(c.deliveryLocation || '-')}</b>
-                    </div>
-                    <div style="font-size:0.88rem; color:#334155; margin-top:4px;">
-                        👤 שם משתמש לכניסה: <b style="color:#002060;">${escapeXml(c.username)}</b>
-                        &nbsp;|&nbsp; 🔑 סיסמה רשומה אצלנו: <b style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:5px; border:1px solid #f59e0b; font-size:0.92rem;">${escapeXml(c.password)}</b>
-                        &nbsp;|&nbsp; 📦 הזמנות במאגר: <b>${custOrdersCount}</b>${custOrdersCount ? ` <button type="button" onclick="openCustomerOrderHistory('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:2px 9px; border-radius:6px; font-weight:bold; font-size:0.78rem; cursor:pointer;">📜 היסטוריית הזמנות</button>` : ''}
-                        ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח לקוח: <b>${escapeXml(c.accountKey)}</b>` : ''}
-                    </div>
-                    ${inactiveInfoHtml}${frozenInfoHtml}${lastOrdHtml}
-                    ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.join(', '))}</b></div>` : ''}
-                    <!-- 26.12 (יורם: "יש צפה במחירון לקוח, למה אני צריך לראות את זה חשוף?"): המחירון לא מוצג פתוח בכרטיס; רואים אותו ב"צפה במחירון לקוח" -->
-                    ${hasAnyDefinedPrice(c.prices) ? '' : `<div style="font-size:0.78rem; color:#002060; font-weight:bold; margin-top:6px;">🏗️ מחירון פרגולות, גדרות ושערים</div><div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
-                    ${(window.KlilDivisions && KlilDivisions.winCardHtml) ? KlilDivisions.winCardHtml(c) : ''}
-                    ${(window.KlilPurchase && KlilPurchase.colorSetCardHtml) ? KlilPurchase.colorSetCardHtml(c) : ''}
+                        ${(c.contactName && String(c.contactName).trim() && String(c.contactName).trim() !== String(c.businessName || '').trim()) ? `<span style="font-size:0.88rem; background:#e0f2fe; color:#0369a1; padding:2px 9px; border-radius:6px; font-weight:bold;">👤 איש קשר: ${escapeXml(c.contactName)}</span>` : ''}
                 </div>
-            </div>
             <div class="mgr-item-actions" style="display:flex; gap:10px; align-items:stretch; flex-wrap:wrap; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:8px;">
                 <!-- קוד QR לפתיחת כרטיס לקוח ב-Priority (מופיע גם לפני אישור וגם אחרי אישור!) -->
                 <div class="supplier-card-side-qr" style="border-color:#002060; background:#ffffff; justify-content:center;" onclick="openCustomerPriorityQrModal('${c.id}')" title="לחץ להגדלת QR להקמת כרטיס לקוח ב-Priority">
@@ -11826,6 +11806,29 @@ function renderAdminCustomersList() {
                         ? `<button type="button" onclick="approveCustomerRegistration('${c.id}')" style="grid-column:1 / -1; background:#15803d; color:#ffffff; border:1px solid #166534; padding:8px 12px; border-radius:7px; font-weight:bold; font-size:0.86rem; cursor:pointer; text-align:center;">✅ אשר רישום לקוח לכניסה</button>`
                         : ''
                     }
+                </div>
+            </div>
+            </div>
+            <div class="mgr-item-info kcc-left">
+                <div>
+                    <div style="margin-bottom:5px;">${c.companyId ? `<span style="font-size:0.84rem; background:#f1f5f9; color:#1e293b; padding:2px 8px; border-radius:6px; font-weight:bold;">🪪 ח.פ/ע.מ/ת.ז: ${escapeXml(c.companyId)}</span>` : ''}</div>
+                    <div style="font-size:0.88rem; color:#1e293b; line-height:1.5;">
+                        📞 טלפון: <b>${escapeXml(c.phone || '-')}</b>
+                        &nbsp;|&nbsp; ✉️ אימייל: <b>${escapeXml(c.email || '-')}</b>
+                        &nbsp;|&nbsp; 📍 כתובת אספקה: <b>${escapeXml(c.deliveryLocation || '-')}</b>
+                    </div>
+                    <div style="font-size:0.88rem; color:#334155; margin-top:4px;">
+                        👤 שם משתמש לכניסה: <b style="color:#002060;">${escapeXml(c.username)}</b>
+                        &nbsp;|&nbsp; 🔑 סיסמה רשומה אצלנו: <b style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:5px; border:1px solid #f59e0b; font-size:0.92rem;">${escapeXml(c.password)}</b>
+                        &nbsp;|&nbsp; 📦 הזמנות במאגר: <b>${custOrdersCount}</b>${custOrdersCount ? ` <button type="button" onclick="openCustomerOrderHistory('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:2px 9px; border-radius:6px; font-weight:bold; font-size:0.78rem; cursor:pointer;">📜 היסטוריית הזמנות</button>` : ''}
+                        ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח לקוח: <b>${escapeXml(c.accountKey)}</b>` : ''}
+                    </div>
+                    ${inactiveInfoHtml}${frozenInfoHtml}${lastOrdHtml}
+                    ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.join(', '))}</b></div>` : ''}
+                    <!-- 26.12 (יורם: "יש צפה במחירון לקוח, למה אני צריך לראות את זה חשוף?"): המחירון לא מוצג פתוח בכרטיס; רואים אותו ב"צפה במחירון לקוח" -->
+                    ${hasAnyDefinedPrice(c.prices) ? '' : `<div style="font-size:0.78rem; color:#002060; font-weight:bold; margin-top:6px;">🏗️ מחירון פרגולות, גדרות ושערים</div><div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
+                    ${(window.KlilDivisions && KlilDivisions.winCardHtml) ? KlilDivisions.winCardHtml(c) : ''}
+                    ${(window.KlilPurchase && KlilPurchase.colorSetCardHtml) ? KlilPurchase.colorSetCardHtml(c) : ''}
                 </div>
             </div>
         `;
