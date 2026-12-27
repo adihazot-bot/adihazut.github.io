@@ -1720,7 +1720,11 @@
         if (!k.loaded) return h + '<div class="empty">טוען מקטי ספקים…</div>';
         var allSups = st.suppliers.filter(function (s) { return !s.item_codes_from && (s.active !== false || k.rows.some(function (r) { return Number(r.supplier_id) === Number(s.id); })); });
         var alsoFor = function (s) { return st.suppliers.filter(function (x) { return Number(x.item_codes_from) === Number(s.id); }).map(function (x) { return x.name; }); };
-        var sups = k.sup ? allSups.filter(function (s) { return String(s.id) === String(k.sup); }) : allSups;
+        // 27.12 (יורם): טור רק לספק שיש לו לפחות מק״ט אחד. ספק בלי מק״טים נבחר ברשימה למעלה, ושם מוסיפים לו מק״ט ראשון
+        var hasCodes = function (s) { return k.rows.some(function (r) { return Number(r.supplier_id) === Number(s.id); }); };
+        var noCodeSups = allSups.filter(function (s) { return !hasCodes(s); });
+        var sups = k.sup ? allSups.filter(function (s) { return String(s.id) === String(k.sup); }) : allSups.filter(hasCodes);
+        var supEmpty = !!k.sup && sups.length === 1 && !hasCodes(sups[0]);
         var byKey = {}, rowsByCode = {};
         k.rows.forEach(function (r) {
             var c = normCode(r.our_code);
@@ -1736,7 +1740,7 @@
         var q = normCode(k.q);
         var list = Object.keys(rowsByCode).sort().map(function (c) { return rowsByCode[c]; }).filter(function (r) {
             if (k.onlyNoCat && r.inCat) return false;
-            if (k.sup && !k.showAll && !byKey[normCode(r.code) + '|' + Number(k.sup)]) return false;
+            if (k.sup && !k.showAll && !supEmpty && !byKey[normCode(r.code) + '|' + Number(k.sup)]) return false;
             if (!q) return true;
             var codes = allSups.map(function (s) { var m = byKey[normCode(r.code) + '|' + Number(s.id)]; return m ? m.supplier_code : ''; }).join(' ');
             return normCode([r.code, r.desc, codes].join(' ')).indexOf(q) >= 0;
@@ -1749,7 +1753,9 @@
         var countTxt = k.sup
             ? 'מוצגים <b>' + fmt(withCode.length, 0) + '</b> מק״טים של ' + esc(supName) + ': <b>' + fmt(cIn, 0) + '</b> בקטלוג' + (cOut ? ', <b>' + fmt(cOut, 0) + '</b> לא בקטלוג' : '') +
               (list.length > withCode.length ? ' · ועוד <b>' + fmt(list.length - withCode.length, 0) + '</b> פרופילים בלי קוד' : '')
-            : 'מוצגות <b>' + fmt(list.length, 0) + '</b> שורות';
+            : 'מוצגות <b>' + fmt(list.length, 0) + '</b> שורות' +
+              (noCodeSups.length ? ' · <b>' + fmt(noCodeSups.length, 0) + '</b> ספקים בלי מק״טים לא מוצגים כטור. כדי להוסיף מק״ט ראשון, בוחרים את הספק ברשימה' : '');
+        if (supEmpty) countTxt = 'לספק ' + esc(supName) + ' עוד אין מק״טים. לוחצים על תא בשורה של פרופיל כדי להוסיף מק״ט ראשון';
         h += '<div class="sku-top klil-stk-own"><div class="u-bar" style="margin:8px 0"><select onchange="KlilPurchase.skuFilter(\'sup\', this.value)"><option value="">כל הספקים</option>' +
             allSups.map(function (s) { return '<option value="' + Number(s.id) + '"' + (String(s.id) === String(k.sup) ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>' +
             '<input id="klilSkuQ" type="text" placeholder="חיפוש מק״ט, תיאור או מק״ט ספק" value="' + esc(k.q) + '" oninput="KlilPurchase.skuFilter(\'q\', this.value)" style="min-width:220px">' +
