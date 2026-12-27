@@ -36,6 +36,9 @@
   };
   // a log line on the page for each Back and each history step, so the test can read what happened
   window.__testLog = [];
-  window.addEventListener('popstate', function (e) { window.__testLog.push('pop ' + JSON.stringify(e.state)); }, true);
+  window.addEventListener('popstate', function (e) { window.__testLog.push('pop ' + JSON.stringify(e.state) + ' ign=' + window.__klilIgnorePops); }, true);
+  var hb = history.back.bind(history), hp = history.pushState.bind(history);
+  history.back = function () { window.__testLog.push('back() ign=' + window.__klilIgnorePops + ' from ' + ((new Error().stack || '').split('\n')[2] || '').trim().slice(0, 90)); return hb(); };
+  history.pushState = function (st) { window.__testLog.push('push ' + JSON.stringify(st)); return hp.apply(null, arguments); };
   window.addEventListener('error', function (e) { window.__testLog.push('error: ' + (e.message || e)); });
 })();
