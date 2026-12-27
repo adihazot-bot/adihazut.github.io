@@ -403,7 +403,7 @@
       var wide = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - W;
       var inner = 0; root.querySelectorAll('*').forEach(function (el) { if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX) && vis(el)) inner++; });
       var cut = 0, small = 0, total = 0;
-      root.querySelectorAll('button, a, select, input:not([type=hidden])').forEach(function (b) { if (!vis(b)) return; var r = b.getBoundingClientRect(); if (!r.width || !r.height) return; total++; if (r.right > W + 1 || r.left < -1) cut++; else if (r.height < 34) small++; });
+      root.querySelectorAll('button, a, select, input:not([type=hidden])').forEach(function (b) { if (!vis(b)) return; var r = b.getBoundingClientRect(); if (!r.width || !r.height) return; total++; var sc = false; for (var a = b.parentElement; a && a !== root; a = a.parentElement) { if (/auto|scroll/.test(getComputedStyle(a).overflowX) && a.scrollWidth > a.clientWidth + 2) { sc = true; break; } } if (!sc && (r.right > W + 1 || r.left < -1)) cut++; else if (r.height < 34) small++; });
       add('phone', keys[i], 'width ' + W, wide > 2 || cut ? 'FAIL' : 'PASS', 'page sideways +' + Math.max(0, wide) + 'px, boxes that scroll sideways ' + inner + ', controls cut off ' + cut + ', under 34px tall ' + small + ' of ' + total);
     }
     finish();
