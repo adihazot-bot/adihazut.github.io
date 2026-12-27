@@ -610,7 +610,8 @@
     add('speed', 'menu tidy-up, runs every 1.5 to 2 s', 'time', 'INFO', ms(tr) + ' each time');
     // search, filters and counters cover all customers
     var kpi = document.querySelector('#supplierCustomersKpiBar .supplier-kpi-card .supplier-kpi-num');
-    add('all', 'counter "כל הלקוחות"', 'counts all customers', kpi && Number(kpi.textContent) === n ? 'PASS' : 'FAIL', 'shows ' + (kpi && kpi.textContent) + ' of ' + n);
+    var activeN = customersList.filter(function (c) { return c.active !== false; }).length;
+    add('all', 'counter "כל הלקוחות" (as today: all but the inactive)', 'counts all customers, not only those drawn', kpi && Number(kpi.textContent) === activeN ? 'PASS' : 'FAIL', 'shows ' + (kpi && kpi.textContent) + ', active in all ' + activeN + ', cards drawn ' + cards);
     var si = document.getElementById('custSearchInput');
     if (si) { si.value = 'לקוח לדוגמה 700'; si.dispatchEvent(new Event('input', { bubbles: true })); await sleep(700); }
     var hit = Array.prototype.some.call(document.querySelectorAll('#adminCustomersListContainer .mgr-item-row'), function (r) { return /לקוח לדוגמה 700/.test(r.textContent); });
@@ -626,20 +627,20 @@
     var last = Array.prototype.some.call(document.querySelectorAll('#adminCustomersListContainer .mgr-item-row'), function (r) { return /לקוח לדוגמה 703/.test(r.textContent); });
     add('all', 'scroll down to the end', 'the last customer is reached', last ? 'PASS' : 'FAIL', document.querySelectorAll('#adminCustomersListContainer .mgr-item-row').length + ' cards after scrolling');
     // a window from a card far down, closed with X: the same customer is still on screen
-    var row = Array.prototype.find.call(document.querySelectorAll('#adminCustomersListContainer .mgr-item-row'), function (r) { return /לקוח לדוגמה 650/.test(r.textContent); });
+    var row = Array.prototype.find.call(document.querySelectorAll('#adminCustomersListContainer .mgr-item-row'), function (r) { return /לקוח לדוגמה 651/.test(r.textContent); });
     if (row) {
       row.scrollIntoView(); await sleep(300);
       var y0 = row.getBoundingClientRect().top;
       var pb = byText(row, /צפה במחירון/); if (pb) { click(pb); await sleep(800); }
       var ov = document.getElementById('myPriceListModalOverlay'), x = ov && xButton(ov); if (x) { click(x); await sleep(600); }
-      var row2 = Array.prototype.find.call(document.querySelectorAll('#adminCustomersListContainer .mgr-item-row'), function (r) { return /לקוח לדוגמה 650/.test(r.textContent); });
+      var row2 = Array.prototype.find.call(document.querySelectorAll('#adminCustomersListContainer .mgr-item-row'), function (r) { return /לקוח לדוגמה 651/.test(r.textContent); });
       var y1 = row2 ? row2.getBoundingClientRect().top : null;
-      add('place', 'price list window from customer 650, closed with X', 'back at the same customer', row2 && Math.abs(y1 - y0) < 40 ? 'PASS' : 'FAIL', 'card top ' + Math.round(y0) + ' -> ' + (y1 == null ? 'gone' : Math.round(y1)));
+      add('place', 'price list window from customer 651, closed with X', 'back at the same customer', row2 && Math.abs(y1 - y0) < 40 ? 'PASS' : 'FAIL', 'card top ' + Math.round(y0) + ' -> ' + (y1 == null ? 'gone' : Math.round(y1)));
       if (pb) { click(pb); await sleep(800); await back(); }
-      row2 = Array.prototype.find.call(document.querySelectorAll('#adminCustomersListContainer .mgr-item-row'), function (r) { return /לקוח לדוגמה 650/.test(r.textContent); });
+      row2 = Array.prototype.find.call(document.querySelectorAll('#adminCustomersListContainer .mgr-item-row'), function (r) { return /לקוח לדוגמה 651/.test(r.textContent); });
       y1 = row2 ? row2.getBoundingClientRect().top : null;
-      add('place', 'price list window from customer 650, closed with Back', 'back at the same customer', row2 && Math.abs(y1 - y0) < 40 ? 'PASS' : 'FAIL', 'card top ' + Math.round(y0) + ' -> ' + (y1 == null ? 'gone' : Math.round(y1)));
-    } else add('place', 'window from a customer far down', 'back at the same customer', 'NOT TESTED', 'customer 650 not drawn');
+      add('place', 'price list window from customer 651, closed with Back', 'back at the same customer', row2 && Math.abs(y1 - y0) < 40 ? 'PASS' : 'FAIL', 'card top ' + Math.round(y0) + ' -> ' + (y1 == null ? 'gone' : Math.round(y1)));
+    } else add('place', 'window from a customer far down', 'back at the same customer', 'NOT TESTED', 'customer 651 not drawn');
     if (/ref/.test(location.hash) && row) { sessionStorage.setItem('speed_rows', JSON.stringify(rows)); sessionStorage.setItem('speed_lines', JSON.stringify(lines)); sessionStorage.setItem('speed_phase', '1'); location.reload(); return; }
     finish();
   }
@@ -647,9 +648,9 @@
     rows = JSON.parse(sessionStorage.getItem('speed_rows') || '[]'); lines = JSON.parse(sessionStorage.getItem('speed_lines') || '[]'); out.textContent = lines.join('\n');
     sessionStorage.removeItem('speed_phase');
     await waitFor(function () { return adminOpen() && window.KlilNav; }, 15000); await sleep(4000);
-    var row = Array.prototype.find.call(document.querySelectorAll('#adminCustomersListContainer .mgr-item-row'), function (r) { return /לקוח לדוגמה 650/.test(r.textContent); });
+    var row = Array.prototype.find.call(document.querySelectorAll('#adminCustomersListContainer .mgr-item-row'), function (r) { return /לקוח לדוגמה 651/.test(r.textContent); });
     var r = row && row.getBoundingClientRect();
-    add('place', 'F5 while at customer 650', 'refresh comes back to the same customer', r && r.top > -80 && r.top < window.innerHeight ? 'PASS' : 'FAIL', row ? 'card top ' + Math.round(r.top) : 'not drawn');
+    add('place', 'F5 while at customer 651', 'refresh comes back to the same customer', r && r.top > -80 && r.top < window.innerHeight ? 'PASS' : 'FAIL', row ? 'card top ' + Math.round(r.top) : 'not drawn');
     finish();
   }
   function start() { document.body.appendChild(out); (MODE === 'speed' ? (sessionStorage.getItem('speed_phase') ? speedAfterRefresh() : speedRun()) : MODE === 'custnav' ? (sessionStorage.getItem('cnav_phase') ? custNavRefresh(sessionStorage.getItem('cnav_phase')) : custNavRun()) : MODE === 'cust' ? custRun() : MODE === 'refresh' ? refreshRun() : MODE === 'pur' ? purRun() : MODE === 'phone' ? phoneRun() : adminRun()).catch(function (e) { log('RUN ERROR ' + e.message + ' ' + (e.stack || '').slice(0, 300)); finish(); }); }
