@@ -6349,17 +6349,15 @@ function injectCustomerAuthUI() {
 
                 <div id="custResetPasswordView" style="display:none;">
                     <div class="cust-auth-title">
-                        <span>🔑 בניית סיסמה חדשה</span>
+                        <span>שכחתי סיסמה</span>
                         <button type="button" onclick="switchCustomerAuthMode('login')" style="background:#e2e8f0; color:#002060; border:none; padding:4px 10px; border-radius:6px; font-size:0.78rem; font-weight:bold; cursor:pointer;">🔙 חזור לכניסה</button>
                     </div>
                     <div style="font-size:0.8rem; color:#475569; background:#fffbeb; padding:7px 9px; border-radius:7px; border:1px solid #fde68a; margin-bottom:8px;">
-                        הזן את הטלפון (או האימייל) ואת מספר הח.פ / ע.מ / ת.ז שאיתם נרשמת ובחר סיסמה חדשה (<b>לפחות 6 תווים, כולל אות באנגלית ומספרים</b>). <br><b>💡 לידיעתך:</b> הסיסמה שלך שמורה גם אצלנו במערכת הספק, כך שתמיד ניתן גם לבקש אותה מאיתנו.
+                        הזן את הטלפון, האימייל או שם המשתמש שאיתם נרשמת. הבקשה תגיע לקליל גולן, ותקבל סיסמה חדשה בוואטסאפ.
                     </div>
                     <div style="display:flex; flex-direction:column; gap:8px;">
-                        <input type="text" id="resetIdentifier" class="cust-auth-input" placeholder="📞 מספר טלפון / אימייל / שם משתמש רשום *">
-                        <input type="text" id="resetCompanyId" class="cust-auth-input" placeholder="🪪 ח.פ / עוסק מורשה / תעודת זהות (לאימות) *">
-                        <input type="text" id="resetNewPassword" class="cust-auth-input" placeholder="🔑 סיסמה חדשה (לפחות 6 תווים, אות באנגלית ומספרים) *">
-                        <button type="button" onclick="handleCustomerPasswordReset()" style="width:100%; background:#d35400; color:#fff; border:none; padding:11px; border-radius:9px; font-size:1rem; font-weight:bold; cursor:pointer;">🔄 בנה ועדכן סיסמה חדשה</button>
+                        <input type="text" id="resetIdentifier" class="cust-auth-input" placeholder="מספר טלפון / אימייל / שם משתמש רשום *">
+                        <button type="button" onclick="handleCustomerPasswordReset()" style="width:100%; background:#d35400; color:#fff; border:none; padding:11px; border-radius:9px; font-size:1rem; font-weight:bold; cursor:pointer;">שלח בקשה לסיסמה חדשה</button>
                     </div>
                 </div>
             </div>

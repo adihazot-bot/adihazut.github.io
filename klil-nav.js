@@ -71,6 +71,7 @@
         { id: 'myPriceListModalOverlay', name: 'צפייה במחירון לקוח' },
         { id: 'klilBackupVaultModalOverlay', name: 'גיבוי נתונים' },
         { id: 'klilCustActiveDlg', name: 'הפיכת לקוח ללא פעיל', close: call('closeCustActiveDlg') },
+        { id: 'klilPassReqDlg', name: 'בקשות סיסמה', close: function () { if (window.KlilPassReq) window.KlilPassReq.close(); } },
         { id: 'klilSyncDiffOverlay', name: 'הבדלים בסנכרון' },
         { id: 'klilAgentBox', name: 'עוזר AI' },
         { id: 'klilCfPop', name: 'סינון עמודה', close: function () { escape(); } },

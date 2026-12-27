@@ -3497,17 +3497,15 @@ if(t){document.documentElement.classList.add('kcp-boot');setTimeout(function(){d
 
                 <div id="custResetPasswordView" style="display:none;">
                     <div class="cust-auth-title">
-                        <span>🔑 בניית סיסמה חדשה</span>
+                        <span>שכחתי סיסמה</span>
                         <button type="button" onclick="switchCustomerAuthMode('login')" style="background:#e2e8f0; color:#002060; border:none; padding:4px 10px; border-radius:6px; font-size:0.78rem; font-weight:bold; cursor:pointer;">🔙 חזור לכניסה</button>
                     </div>
                     <div style="font-size:0.8rem; color:#475569; background:#fffbeb; padding:7px 9px; border-radius:7px; border:1px solid #fde68a; margin-bottom:8px;">
-                        הזן את הטלפון (או האימייל) ואת מספר הח.פ / ע.מ / ת.ז שאיתם נרשמת ובחר סיסמה חדשה (<b>לפחות 6 תווים, כולל אות באנגלית ומספרים</b>). <br><b>💡 לידיעתך:</b> הסיסמה שלך שמורה גם אצלנו במערכת הספק, כך שתמיד ניתן גם לבקש אותה מאיתנו.
+                        הזן את הטלפון, האימייל או שם המשתמש שאיתם נרשמת. הבקשה תגיע לקליל גולן, ותקבל סיסמה חדשה בוואטסאפ.
                     </div>
                     <div style="display:flex; flex-direction:column; gap:8px;">
-                        <input type="text" id="resetIdentifier" class="cust-auth-input" placeholder="📞 מספר טלפון / אימייל / שם משתמש רשום *">
-                        <input type="text" id="resetCompanyId" class="cust-auth-input" placeholder="🪪 ח.פ / עוסק מורשה / תעודת זהות (לאימות) *">
-                        <input type="text" id="resetNewPassword" class="cust-auth-input" placeholder="🔑 סיסמה חדשה (לפחות 6 תווים, אות באנגלית ומספרים) *">
-                        <button type="button" onclick="handleCustomerPasswordReset()" style="width:100%; background:#d35400; color:#fff; border:none; padding:11px; border-radius:9px; font-size:1rem; font-weight:bold; cursor:pointer;">🔄 בנה ועדכן סיסמה חדשה</button>
+                        <input type="text" id="resetIdentifier" class="cust-auth-input" placeholder="מספר טלפון / אימייל / שם משתמש רשום *">
+                        <button type="button" onclick="handleCustomerPasswordReset()" style="width:100%; background:#d35400; color:#fff; border:none; padding:11px; border-radius:9px; font-size:1rem; font-weight:bold; cursor:pointer;">שלח בקשה לסיסמה חדשה</button>
                     </div>
                 </div>
             </div>
@@ -5393,13 +5391,13 @@ document.addEventListener('focusin', function (ev) {
 });
 </script>
 <script src="klil-colors.js?v=pc1" defer></script>
-<script src="klil-app-core.js?v=20261227_cb1" defer></script>
+<script src="klil-app-core.js?v=20261227_pr1" defer></script>
     <script src="klil-keep-scroll.js?v=20261221_ks1" defer></script>
 <script src="klil-score-logo.js?v=20261220_lg1" defer></script>
 <script src="klil-order-print.js?v=20261222_rm1" defer></script>
 <!-- KLIL_AUTH_JS_END -->
 <script src="klil-sync.js?v=20261226_pf1" defer></script>
-<script src="klil-auth.js?v=20261227_cb1" defer></script>
+<script src="klil-auth.js?v=20261227_pr1" defer></script>
 <script src="klil-inventory.js?v=20261214_1" defer></script>
 <script src="klil-analytics.js?v=20261217_ser7" defer></script>
 <script src="klil-quotes.js?v=nv1" defer></script>
@@ -5410,8 +5408,9 @@ document.addEventListener('focusin', function (ev) {
 <script src="klil-catalog-sync.js?v=lockpo1" defer></script>
 <script src="klil-live.js?v=lv1" defer></script>
 <script src="klil-agent.js?v=ag8" defer></script>
-<script src="klil-nav.js?v=20261227_nv1" defer></script>
-<script src="klil-admin-nav.js?v=20261227_ph1" defer></script>
+<script src="klil-nav.js?v=20261227_pr1" defer></script>
+<script src="klil-admin-nav.js?v=20261227_pr1" defer></script>
+<script src="klil-pass-req.js?v=20261227_pr1" defer></script>
 <script src="klil-admin-back.js?v=ab6" defer></script>
 <script src="klil-savebtn.js?v=sr2" defer></script>
 <script src="klil-prices-view.js?v=20261220_cur1" defer></script>

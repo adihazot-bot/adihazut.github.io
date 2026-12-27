@@ -651,30 +651,24 @@
         toast('✅ בקשת ההרשמה נשלחה וממתינה לאישור הספק!', 'success');
     }
 
+    // 27.12 (יורם): "שכחתי סיסמה" לא מאפס כלום לבד. הלקוח שולח בקשה, המנהל מאשר באסקור,
+    // המערכת יוצרת סיסמה חדשה, והמנהל שולח אותה ללקוח בוואטסאפ
     async function handleCustomerPasswordResetRpc() {
-        function val(id) { var el = document.getElementById(id); return el ? (el.value || '').trim() : ''; }
-        var ident = val('resetIdentifier'), compId = val('resetCompanyId'), newPass = val('resetNewPassword');
-        if (!ident || !compId || !newPass) { toast('נא להזין טלפון/אימייל, מספר ח.פ/ע.מ/ת.ז וסיסמה חדשה.', 'error'); return; }
-        if (!isValidCustomerPassword(newPass)) {
-            toast('הסיסמה החדשה חייבת להכיל לפחות 6 תווים, לפחות אות אחת באנגלית (a-z / A-Z) ולפחות ספרה אחת (0-9).', 'error');
-            return;
-        }
-        var res = await rpc('klil_customer_reset_password', { p_ident: ident, p_company_id: compId, p_new_password: newPass });
-        if (res.error || !res.data) { toast('לא ניתן לעדכן סיסמה כרגע (אין חיבור לשרת). נסה שוב.', 'error'); return; }
+        var el = document.getElementById('resetIdentifier');
+        var ident = el ? (el.value || '').trim() : '';
+        if (!ident) { toast('נא להזין טלפון, אימייל או שם משתמש.', 'error'); return; }
+        var res = await rpc('klil_customer_request_password', { p_ident: ident });
+        if (res.error || !res.data) { toast('לא ניתן לשלוח את הבקשה כרגע (אין חיבור לשרת). נסה שוב.', 'error'); return; }
         var d = res.data;
         if (d.ok !== true) {
             if (d.reason === 'locked') toast('יותר מדי ניסיונות. נסה שוב בעוד כ-15 דקות.', 'error');
-            else toast('לא נמצא לקוח התואם לפרטי הטלפון/אימייל ומספר הח.פ/ע.מ/ת.ז שהוזנו. ניתן גם לפנות לספק לבירור הסיסמה הרשומה.', 'error');
+            else toast('נא להזין טלפון, אימייל או שם משתמש.', 'error');
             return;
         }
-        ['resetIdentifier', 'resetCompanyId', 'resetNewPassword'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
+        if (el) el.value = '';
         switchCustomerAuthMode('login');
-        var c = d.customer || {};
-        var u = document.getElementById('custLoginUsername'), p = document.getElementById('custLoginPassword');
-        if (u) u.value = c.phone || c.username || ident;
-        if (p) p.value = newPass;
-        showCustAuthBannerMessage('✅ <b>הסיסמה החדשה של "' + esc(c.businessName || '') + '" עודכנה בהצלחה!</b><br>כעת תוכל ללחוץ על "התחבר למערכת" כדי להיכנס.', true);
-        toast('✅ הסיסמה החדשה עודכנה ונשמרה במערכת!', 'success');
+        showCustAuthBannerMessage('<b>הבקשה לסיסמה חדשה נשלחה.</b><br>קליל גולן ישלחו לך סיסמה חדשה בוואטסאפ.', true);
+        toast('הבקשה לסיסמה חדשה נשלחה.', 'success');
     }
 
     async function handleAdminUserSelfRegistrationRpc() {
@@ -911,6 +905,25 @@
     wrapLogout();
 
     window.KlilAuth = {
+        // 27.12 (יורם): בקשות "שכחתי סיסמה" שמחכות לאישור המנהל
+        passwordRequests: async function () {
+            var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
+            var r = await rpc('klil_admin_password_requests', { p_token: tok });
+            if (r.error || !r.data) return { ok: false, reason: 'error' };
+            return r.data;
+        },
+        approvePasswordRequest: async function (id) {
+            var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
+            var r = await rpc('klil_admin_password_request_approve', { p_token: tok, p_id: id });
+            if (r.error || !r.data) return { ok: false, reason: 'error' };
+            return r.data;
+        },
+        rejectPasswordRequest: async function (id) {
+            var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
+            var r = await rpc('klil_admin_password_request_reject', { p_token: tok, p_id: id });
+            if (r.error || !r.data) return { ok: false, reason: 'error' };
+            return r.data;
+        },
         refresh: function () { return refreshAdminData(true); },
         flush: flushPush,
         hasAdminToken: function () { return !!adminToken(); },
