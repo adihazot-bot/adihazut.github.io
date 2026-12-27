@@ -576,7 +576,10 @@
     if (phase === 'ref2') {
       var nb = sessionStorage.getItem('cnav_basket');
       add('refresh', 'F5 in the order screen with a basket', 'refresh keeps the place and the basket', csig() === 'order' && String(cartLen()) === nb ? 'PASS' : 'FAIL', 'expected order with ' + nb + ' lines, got ' + csig() + ' with ' + cartLen() + (vis(ask) ? ' (open-orders list shown instead)' : '') + (vis(document.querySelector('.kdiv-ov')) ? ' (division choice shown)' : ''));
+      var cs0 = window.KlilCustNav && KlilCustNav._state();
       await back();
+      var cs1 = window.KlilCustNav && KlilCustNav._state();
+      if (csig().indexOf('portal/') !== 0) log('debug before Back: ' + JSON.stringify(cs0 && { steps: cs0.steps, curN: cs0.curN, seq: cs0.seq, ev: cs0.events.slice(-8) }) + ' after: ' + JSON.stringify(cs1 && { steps: cs1.steps, curN: cs1.curN, ev: cs1.events.slice(-6) }) + ' cart open=' + !!(document.getElementById('cart-section') && document.getElementById('cart-section').classList.contains('open')) + ' len=' + history.length);
       add('refresh', 'Back after F5 in the order screen', 'one step (to the portal)', csig().indexOf('portal/') === 0 ? 'PASS' : 'FAIL', 'now ' + csig());
       // 5. sign out, then Back: the sign-in screen stays, nobody's data shows
       await creset();
