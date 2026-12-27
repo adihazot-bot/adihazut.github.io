@@ -11813,7 +11813,7 @@ function renderAdminCustomersList() {
     st.key = listKey; st.drawn = 0; st.list = filtered; st.el = listEl;
     st.buildRow = c => klilBuildCustRow(c, (anyByBiz ? ordCount(c) : (ordByUser[c.username] || 0)), noOrdCut);
     klilCustDrawMore(want);
-    if (saved && scrollBox) setTimeout(() => { scrollBox.scrollTop = saved.scroll; }, 0);
+    if (saved && scrollBox) [0, 300, 1200].forEach(t => setTimeout(() => { if (scrollBox.scrollTop < 5) scrollBox.scrollTop = saved.scroll; }, t));
 }
 
 const KLIL_CUST_CHUNK = 40;
@@ -11845,15 +11845,19 @@ window.addEventListener('pagehide', () => {
     try {
         const st = window.__klilCustList, b = document.querySelector('#profileManagerOverlay > .mgr-modal > .mgr-modal-body');
         const tab = document.getElementById('mgrTabCustomers');
-        if (!st || !b || !tab || tab.offsetParent === null) { sessionStorage.removeItem(KLIL_CUST_PLACE); return; }
+        const shown = el => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+        if (!st || !b || !shown(tab) || !shown(b)) { sessionStorage.removeItem(KLIL_CUST_PLACE); return; }
         sessionStorage.setItem(KLIL_CUST_PLACE, JSON.stringify({ key: st.key, drawn: st.drawn, scroll: b.scrollTop }));
     } catch (e) {}
 });
 function klilCustListTakeSaved(key) {
     try {
         const s = JSON.parse(sessionStorage.getItem(KLIL_CUST_PLACE) || 'null');
+        if (!s) return null;
+        const tab = document.getElementById('mgrTabCustomers');
+        if (!tab || !tab.getClientRects().length) return null; // המסך עוד לא מוצג: מחכים לציור הבא
         sessionStorage.removeItem(KLIL_CUST_PLACE);
-        return s && s.key === key && s.scroll > 0 ? s : null;
+        return s.key === key && s.scroll > 0 ? s : null;
     } catch (e) { return null; }
 }
 
