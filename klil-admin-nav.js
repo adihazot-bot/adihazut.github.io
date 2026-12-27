@@ -147,7 +147,21 @@
         '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-footer{grid-row:4;}',
         '#klilAdminNav .kn-sec{display:flex;align-items:center;margin:0;}#klilAdminNav .kn-head{padding:7px 10px;width:auto;}#klilAdminNav .kn-arrow{display:none;}',
         '#klilAdminNav .kn-items{display:none!important;}#klilAdminNav .kn-sec.open .kn-items{display:flex!important;padding:0;}',
-        '#klilAdminNav .kn-item{width:auto;padding:6px 10px;border-right:none;border-bottom:3px solid transparent;}#klilAdminNav .kn-item.active{border-bottom-color:#5aa0e6;}}',
+        '#klilAdminNav .kn-item{width:auto;padding:6px 10px;border-right:none;border-bottom:3px solid transparent;}#klilAdminNav .kn-item.active{border-bottom-color:#5aa0e6;}',
+        /* 27.12 (יורם: "עמדת מנהל חייב להיות לה פורמט של הטלפון"): כל הקבוצות גלויות בשורה אחת או שתיים, בלי גלילה הצידה,
+           והכפתורים של הקבוצה הפתוחה בשורה מתחתיהן. הכותרת העליונה מצומצמת, כדי שיישאר מקום לתוכן */
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>#klilAdminNav{flex-wrap:wrap;overflow:visible;white-space:normal;gap:3px;padding:5px 6px;}',
+        '#klilAdminNav .kn-sec{display:contents;}',
+        '#klilAdminNav .kn-head{order:1;flex:0 0 auto;min-height:38px;padding:6px 11px;font-size:0.9rem;border-radius:7px;gap:5px;}',
+        '#klilAdminNav .kn-sec.open>.kn-head:not(.kn-solo){background:rgba(255,255,255,0.16);}',
+        '#klilAdminNav .kn-head.kn-solo.active{box-shadow:none;}',
+        '#klilAdminNav .kn-sec.open .kn-items{order:2;flex:1 0 100%;overflow-x:auto;white-space:nowrap;background:rgba(255,255,255,0.07);border-radius:7px;margin-top:2px;}',
+        '#klilAdminNav .kn-item{min-height:38px;font-size:0.88rem;flex:0 0 auto;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header{padding:6px 8px!important;gap:6px!important;row-gap:4px!important;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header :is(#headerLoggedAdminIdentity,#supplierHeaderChatAlertBtn,#klilAdminCatalogBtn){display:none!important;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header button{padding:6px 10px!important;font-size:0.82rem!important;min-height:36px;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header .kn-brand img{height:26px!important;width:auto!important;}',
+        '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header #knVersion{font-size:0.72rem!important;padding:2px 8px!important;}}',
         /* חלון אישור מחיקה */
         '#klilDelConfirm{position:fixed;inset:0;background:rgba(11,42,91,0.35);display:flex;align-items:center;justify-content:center;z-index:99999;direction:rtl;}',
         '#klilDelConfirm .kd-box{background:#fff;border-radius:10px;max-width:420px;width:92%;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,0.2);font-family:inherit;color:#1f2d3d;}',
@@ -360,6 +374,8 @@
             var hasActive = items.some(function (it) { return it.key === st.current; });
             // 26.12 (יורם): החץ סוגר כל קבוצה, גם כשהמסך הפתוח שייך אליה. קבוצה שלא נסגרה בחץ נפתחת לבד כשנכנסים למסך שלה
             var open = st.closed[sec.key] ? false : (st.open[sec.key] || hasActive);
+            // 27.12 (יורם: "להתאים את זה לפלאפון"): בטלפון פתוחה קבוצה אחת בלבד, זו שנלחצה או זו של המסך הפתוח
+            if (isPhone()) open = st.phoneOpen ? st.phoneOpen === sec.key : hasActive;
             h += '<div class="kn-sec' + (open ? ' open' : '') + (hasActive ? ' has-active' : '') + '" data-sec="' + sec.key + '">';
             if (items.length === 1) {
                 var sb = badgeText(items[0].badge);
@@ -384,6 +400,7 @@
         if (!f) return;
         st.current = key;
         st.open[f.sec.key] = true; st.closed[f.sec.key] = false;
+        st.phoneOpen = '';
         st.switching = true;
         try {
             if (typeof window.switchMgrTab === 'function') window.switchMgrTab(f.item.tab);
@@ -440,8 +457,11 @@
             if (++tries < 60) setTimeout(attempt, 250); else st.restored = true;
         })();
     }
+    function isPhone() { try { return window.matchMedia('(max-width:760px)').matches; } catch (e) { return false; } }
+    try { window.matchMedia('(max-width:760px)').addEventListener('change', function () { st.phoneOpen = ''; try { render(); } catch (e) {} }); } catch (e) {}
     function toggle(secKey) {
         var el = document.querySelector('.kn-sec[data-sec="' + secKey + '"]');
+        if (isPhone()) { st.phoneOpen = el && el.classList.contains('open') ? '' : secKey; render(); return; }
         var isOpen = el ? el.classList.contains('open') : !!st.open[secKey];
         st.open[secKey] = !isOpen; st.closed[secKey] = isOpen;
         render();
