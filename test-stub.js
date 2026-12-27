@@ -21,6 +21,8 @@
       sessionStorage.setItem('klil_auth_cust_token_v1', 'test-cust');
       sessionStorage.setItem('klil_golan_logged_customer_session_v2', JSON.stringify(customers[0]));
     } else {
+      sessionStorage.removeItem('klil_auth_cust_token_v1'); sessionStorage.removeItem('klil_golan_logged_customer_session_v2');
+      localStorage.removeItem('klil_golan_logged_customer_session_v2'); localStorage.removeItem('klil_golan_logged_customer_remember_v2');
       sessionStorage.setItem('klil_auth_admin_token_v1', 'test-token');
       sessionStorage.setItem('klil_golan_current_admin_session_v1', JSON.stringify(admin));
       localStorage.setItem('klil_golan_current_admin_session_v1', JSON.stringify(admin));
