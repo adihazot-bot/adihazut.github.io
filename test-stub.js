@@ -1,0 +1,65 @@
+// TEST PAGE ONLY. Not part of SCore. Answers every server call with sample data, nothing leaves the browser.
+// #run=1 (or anything without "cust"): signed in as a sample admin. #run=cust: signed in as a sample customer.
+(function () {
+  var CUST = /cust/.test(location.hash);
+  var admin = { username: 'tester', fullName: 'בודק', isMaster: true, approved: true, active: true, permissions: {} };
+  var customers = [
+    { id: 1, username: 'yoram_test', businessName: 'יורם בדיקה', contactName: 'יורם', phone: '050-0000000', approved: true, active: true },
+    { id: 2, username: 'second', businessName: 'לקוח שני', contactName: 'שני', phone: '050-0000001', approved: true, active: true }
+  ];
+  var orders = [
+    { orderNumber: 'KG-9001', businessName: 'יורם בדיקה', user: 'yoram_test', status: 'לא טופל', items: [{ profileId: 1, qty: 2, length: 6, color: 'RAL 9016' }] },
+    { orderNumber: 'KG-9002', businessName: 'יורם בדיקה', user: 'yoram_test', status: 'בטיפול', items: [{ profileId: 1, qty: 1, length: 6, color: 'RAL 7016' }] },
+    { orderNumber: 'KG-9003', businessName: 'לקוח שני', user: 'second', status: 'לא טופל', items: [{ profileId: 1, qty: 3, length: 6, color: 'RAL 9016' }] }
+  ];
+  try {
+    if (CUST) {
+      sessionStorage.removeItem('klil_auth_admin_token_v1'); localStorage.removeItem('klil_auth_admin_token_v1');
+      localStorage.removeItem('klil_golan_current_admin_session_v1'); sessionStorage.removeItem('klil_golan_current_admin_session_v1');
+      sessionStorage.setItem('klil_auth_cust_token_v1', 'test-cust');
+      sessionStorage.setItem('klil_golan_logged_customer_session_v2', JSON.stringify(customers[0]));
+    } else {
+      sessionStorage.setItem('klil_auth_admin_token_v1', 'test-token');
+      sessionStorage.setItem('klil_golan_current_admin_session_v1', JSON.stringify(admin));
+      localStorage.setItem('klil_golan_current_admin_session_v1', JSON.stringify(admin));
+    }
+  } catch (e) {}
+  function row(o) {
+    return { id: o.orderNumber, order_number: o.orderNumber, customer_username: o.user, business_name: o.businessName, status: o.status, revision: 1,
+      updated_at: '2026-12-27T08:00:00Z', created_at: '2026-12-26T08:00:00Z', deleted_at: null,
+      data: { orderNumber: o.orderNumber, businessName: o.businessName, username: o.user, status: o.status, items: o.items, deliveryLocation: 'כתובת לדוגמה', dateStr: '27/12/2026', createdAt: '2026-12-26T08:00:00Z' } };
+  }
+  function answer(name) {
+    if (name === 'klil_admin_whoami') return { ok: true, admin: admin };
+    if (name === 'klil_customer_me') return { ok: true, customer: customers[0] };
+    if (name === 'klil_admin_list_customers') return { ok: true, customers: customers };
+    if (name === 'klil_admin_list_admins') return { ok: true, admins: [admin] };
+    if (name === 'klil_orders_sigs') return orders.filter(function (o) { return !CUST || o.user === 'yoram_test'; }).map(function (o) { return { order_number: o.orderNumber, revision: 1, status: o.status, updated_at: '2026-12-27T08:00:00Z', deleted_at: null }; });
+    if (name === 'klil_orders_get') return orders.filter(function (o) { return !CUST || o.user === 'yoram_test'; }).map(row);
+    if (name === 'klil_chat_list') return [];
+    if (name === 'klil_purchase_list') return { ok: true, suppliers: [{ id: 1, name: 'ספק לדוגמה', po_type: 'local', currency: 'ILS', active: true }], pos: [] };
+    return { ok: true, items: [], rows: [], list: [] };
+  }
+  window.__testCalls = []; window.__testNet = [];
+  var realFetch = window.fetch;
+  window.fetch = function (url, opt) {
+    var u = String(url && url.url || url);
+    if (!/supabase\.co/.test(u)) return realFetch.apply(this, arguments);
+    var m = u.match(/\/rpc\/([a-z_0-9]+)/), name = m ? m[1] : u.replace(/^https?:\/\/[^/]+/, '').slice(0, 60);
+    window.__testCalls.push(name);
+    var body = JSON.stringify(m ? answer(name) : []);
+    return Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }));
+  };
+  // no real sockets to the server from the test page
+  var RealWS = window.WebSocket;
+  window.WebSocket = function (u) { if (/supabase\.co/.test(String(u))) { window.__testNet.push('ws blocked'); return { close: function () {}, send: function () {}, readyState: 3, addEventListener: function () {}, removeEventListener: function () {} }; } return new RealWS(u); };
+  window.__pops = 0;
+  window.addEventListener('popstate', function () { window.__pops++; }, true);
+  window.__testErrors = [];
+  window.addEventListener('error', function (e) { window.__testErrors.push(String(e.message || e).slice(0, 200)); });
+  // window.confirm / alert / prompt never block the test page; a test can set __confirmAnswer
+  window.__confirmAnswer = true; window.__confirms = [];
+  window.confirm = function (m) { window.__confirms.push(String(m).slice(0, 80)); return window.__confirmAnswer; };
+  window.alert = function () {}; window.prompt = function () { return null; };
+  try { window.open = function () { return null; }; } catch (e) {}
+})();
