@@ -207,17 +207,21 @@
     // אף פעם, לא בטעינה, לא מיד אחרי כניסה עם שם משתמש וסיסמה, ולא אם מרכז הניהול נסגר לרגע. עד שמרכז הניהול עולה המסך נשאר ריק,
     // ומרכז הניהול נפתח מיד. אם הוא לא נפתח תוך 6 שניות, מסך הפתיחה חוזר, כדי שלא יישאר מסך ריק. לקוחות ומי שלא מחובר: בלי שינוי
     var waitTimer = null, gaveUp = false;
+    // 27.12: מנהל שנשמר בדפדפן ועוד נטען לאט: לא חושפים את מסך הפתיחה אחרי 3 שניות (הסקריפט שבראש הדף מחליט אחרי 6)
+    function savedAdmin() { try { var k = 'klil_auth_admin_token_v1'; return !!(window.sessionStorage.getItem(k) || window.localStorage.getItem(k)); } catch (e) { return false; } }
     function syncBoot() {
         var want = skipWelcome() && !ov() && !shown('main-app');
         if (!want) {
             if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
             gaveUp = false;
-            if (ov() || !realAdmin()) bootDone();
+            // נחשף רק כשמרכז הניהול פתוח. בזמן טעינה (עוד לא סומן כמנהל) מחליט הסקריפט שבראש הדף
+            if (ov()) bootDone();
             return;
         }
         if (gaveUp) return;
         document.documentElement.classList.add('klil-admin-boot');
-        if (!waitTimer) waitTimer = setTimeout(function () { waitTimer = null; if (!ov()) { gaveUp = true; bootDone(); } }, 6000);
+        // טעינה איטית: מחכים עד 20 שניות עם שורת "טוען". רק אם מרכז הניהול לא עלה עד אז, מסך הפתיחה חוזר
+        if (!waitTimer) waitTimer = setTimeout(function () { waitTimer = null; if (!ov()) { gaveUp = true; bootDone(); } }, 20000);
         setTimeout(autoOpen, 0);
     }
     try {
@@ -227,7 +231,7 @@
     } catch (e) {}
     setInterval(function () {
         if (ov()) { bootDone(); paintBtn(); fixHeader(); addHeaderButtons(); }
-        else { syncBoot(); autoOpen(); if (!skipWelcome() && Date.now() - loadedAt > 3000) bootDone(); }
+        else { syncBoot(); autoOpen(); if (!skipWelcome() && !savedAdmin() && Date.now() - loadedAt > 3000) bootDone(); }
     }, 200);
     window.KlilAdminBack = { back: goBack, main: goMain, _stack: function () { return stack.slice(); } };
 })();

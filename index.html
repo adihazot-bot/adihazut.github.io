@@ -7,10 +7,12 @@
 // המסך מוסתר רק עד שמרכז הניהול נפתח, ולכל היותר 6 שניות, כך שאם הטעינה איטית או נכשלת הוא חוזר להופיע ולא נשאר מסך ריק.
 (function () { try {
     var k = 'klil_auth_admin_token_v1', t = sessionStorage.getItem(k) || localStorage.getItem(k);
-    if (t) { document.documentElement.classList.add('klil-admin-boot'); setTimeout(function () { document.documentElement.classList.remove('klil-admin-boot'); }, 6000); }
+    // 27.12: אחרי 6 שניות נחשף רק אם לא זוהה מנהל. מנהל שעוד נטען נשאר עם שורת "טוען" (klil-admin-back.js, עד 20 שניות)
+    if (t) { document.documentElement.classList.add('klil-admin-boot'); setTimeout(function () { var b = document.body; if (b && b.classList.contains('admin-mode')) return; document.documentElement.classList.remove('klil-admin-boot'); }, 6000); }
 } catch (e) {} })();
 </script>
-<style>html.klil-admin-boot #welcome-screen { visibility: hidden; }</style>
+<style>html.klil-admin-boot #welcome-screen { visibility: hidden; }
+html.klil-admin-boot body::after { content: 'טוען את מרכז הניהול...'; position: fixed; top: 45%; left: 0; right: 0; text-align: center; font: 600 1.1rem Segoe UI, Arial, sans-serif; color: #334155; pointer-events: none; z-index: 1; }</style>
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
