@@ -700,13 +700,14 @@
       await reset();
       var e0 = window.__testErrors.length, t0 = performance.now(), okGo = true;
       try { window.KlilAdminNav.go(k); } catch (e) { okGo = false; add('open', k, 'menu opens it', 'FAIL', e.message); continue; }
-      await settle(); var ms = Math.round(performance.now() - t0 - 350);
+      await new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }); var ms = Math.round(performance.now() - t0);
+      await settle();
       var win = null; ['klilPurDlg', 'klilInvDialog', 'klilPaintDlg'].forEach(function (id) { var el = document.getElementById(id); if (vis(el)) win = el; });
       var ov = document.querySelector('.kdiv-ov, .kan-ov'); if (!win && ov && vis(ov)) win = ov;
       var area = win || document.querySelector('#profileManagerOverlay > .mgr-modal > .mgr-modal-body') || body;
       var newErr = window.__testErrors.slice(e0);
       add('open', k + (win ? ' (window ' + (win.id || win.className) + ')' : ''), 'opens with no script error', okGo && !newErr.length ? 'PASS' : 'FAIL', newErr.slice(0, 2).join(' || '));
-      add('speed', k, 'opens within 1 second (703 customers)', ms < 1000 ? 'PASS' : 'FAIL', ms + ' ms');
+      add('speed', k, 'drawn on screen within 1 second (703 customers)', ms < 1000 ? 'PASS' : 'FAIL', ms + ' ms until painted');
       scanArea(area, k, 'look');
     }
     await reset();
@@ -754,7 +755,7 @@
     if (fb) {
       click(fb); await sleep(900);
       var ex = document.getElementById('excelModalOverlay'), rowsN = ex ? ex.querySelectorAll('tbody tr').length : 0, txt = ex ? ex.textContent : '';
-      add('print', 'order form (צפה בטופס הזמנה)', 'shows lines, a total and the logo, no broken numbers', ex && vis(ex) && rowsN > 0 && /סה"כ|סה״כ/.test(txt) && !/NaN|undefined/.test(txt) && !!ex.querySelector('img') ? 'PASS' : 'FAIL', rowsN + ' table rows, logo ' + !!(ex && ex.querySelector('img')));
+      add('print', 'order form (צפה בטופס הזמנה)', 'shows lines, a total and the logo, no broken numbers', ex && vis(ex) && rowsN > 0 && /סה"כ|סה״כ/.test(txt) && !/NaN|undefined/.test(txt) && !!ex.querySelector('img') ? 'PASS' : 'FAIL', rowsN + ' table rows, logo ' + !!(ex && ex.querySelector('img')) + ', total ' + /סה"כ|סה״כ/.test(txt) + ', broken numbers ' + /NaN|undefined/.test(txt) + (/NaN|undefined/.test(txt) ? ' (' + (txt.match(/.{0,30}(NaN|undefined).{0,20}/) || [''])[0].replace(/\s+/g, ' ') + ')' : ''));
       if (ex) scanArea(ex, 'order form window', 'look');
       var xb = ex && xButton(ex); if (xb) { click(xb); await settle(); }
     } else add('print', 'order form', 'opens', 'NOT TESTED', 'no צפה בטופס button found');
