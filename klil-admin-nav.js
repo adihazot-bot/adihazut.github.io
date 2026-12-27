@@ -179,7 +179,7 @@
         '#mgrTabCustomers .kcc-right .mgr-item-actions>div[style*="grid"]{grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important;min-width:0!important;}',
         '#mgrTabCustomers .kcc-right .mgr-item-actions button{min-width:0!important;white-space:normal!important;overflow-wrap:anywhere;}',
         /* מוני הלקוחות: שניים בשורה, והטקסט יורד שורה במקום לגעת בקצה */
-        '#supplierCustomersKpiBar .supplier-kpi-card{flex:1 1 calc(50% - 6px)!important;justify-content:flex-start!important;text-align:start!important;padding:6px 8px!important;}',
+        '#supplierCustomersKpiBar .supplier-kpi-card{box-sizing:border-box!important;flex:1 1 calc(50% - 6px)!important;justify-content:flex-start!important;text-align:start!important;padding:6px 8px!important;}',
         '#profileManagerOverlay .supplier-kpi-label{white-space:normal!important;line-height:1.25!important;min-width:0;}',
         /* הפס העליון בשורה אחת: לוגו, התנתק, סוכן, מסך ראשי */
         '#profileManagerOverlay.klil-nav-on>.mgr-modal>.mgr-modal-header{flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;}',
