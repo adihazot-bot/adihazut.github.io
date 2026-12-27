@@ -166,8 +166,13 @@
             return { ok: false, reason: String(e && e.message || e) };
         }
     }
+    // 27.12 (יורם): ספירה / תיקון, וקבלת סחורה בלי הזמנת רכש, רק למנהל הראשי (גם בשרת)
+    function isMaster() {
+        try { return !!(currentLoggedAdminUser && (currentLoggedAdminUser.isMaster || currentLoggedAdminUser.is_master)); } catch (e) { return false; }
+    }
     function reasonText(r) {
         if (!r) return 'שגיאה לא ידועה';
+        if (r === 'master_only') return 'ספירה ותיקון מלאי רק למנהל הראשי.';
         if (r === 'auth') return 'החיבור כמנהל פג. צא והיכנס שוב לממשק הניהול.';
         if (r === 'no-client') return 'אין חיבור לשרת. בדוק את האינטרנט ונסה שוב.';
         if (r === 'no-sql') return 'מודול המלאי עוד לא הותקן בשרת (supabase-inventory.sql + supabase-inventory-lengths.sql).';
@@ -450,10 +455,10 @@
             '<div class="inv-kpi' + (lowCount ? ' warn' : '') + '"><b>' + lowCount + '</b><span>מתחת למינימום</span></div>' +
             '</div>';
         html += '<div class="inv-actions">' +
-            (hasRes ? '<button type="button" class="inv-btn green" onclick="window.switchMgrTab(\'purchase\')" title="סחורה נכנסת רק דרך קליטה של הזמנת רכש">🛒 רכש וקליטה</button>' : '<button type="button" class="inv-btn green" onclick="KlilInventory.open(\'receipt\')">📥 קבלת סחורה</button>') +
+            (hasRes ? '<button type="button" class="inv-btn green" onclick="window.switchMgrTab(\'purchase\')" title="סחורה נכנסת רק דרך קליטה של הזמנת רכש">🛒 רכש וקליטה</button>' : (isMaster() ? '<button type="button" class="inv-btn green" onclick="KlilInventory.open(\'receipt\')">📥 קבלת סחורה</button>' : '')) +
             '<button type="button" class="inv-btn purple" onclick="KlilInventory.open(\'to_painter\')" title="שליחה וקליטה מהמצבעה נעשות רק דרך תעודה, כדי שהמלאי לא ייספר פעמיים">🎨 מצבעות (תעודות)</button>' +
             '<button type="button" class="inv-btn orange" onclick="KlilInventory.openIssue()">' + (hasRes ? '🚚 יציאה ללקוח' : '📤 ניפוק לפי הזמנה') + '</button>' +
-            '<button type="button" class="inv-btn" onclick="KlilInventory.open(\'adjust\')">🔢 ספירה / תיקון</button>' +
+            (isMaster() ? '<button type="button" class="inv-btn" onclick="KlilInventory.open(\'adjust\')">🔢 ספירה / תיקון</button>' : '') +
             '<button type="button" class="inv-btn gray' + (st.view === 'stock' ? ' active' : '') + '" onclick="KlilInventory.setView(\'stock\')">📋 מצב מלאי</button>' +
             '<button type="button" class="inv-btn gray' + (st.view === 'log' ? ' active' : '') + '" onclick="KlilInventory.setView(\'log\')">📜 יומן תנועות</button>' +
             '<button type="button" class="inv-btn gray" onclick="KlilInventory.refresh(true)">🔄 רענן</button>' +
@@ -631,6 +636,7 @@
         }
         var cfg = DLG[type];
         if (!cfg) return;
+        if ((type === 'adjust' || type === 'receipt') && !isMaster()) { toast(reasonText('master_only'), 'error'); return; }
         if (!token()) { toast('⚠️ ' + reasonText('auth'), 'error'); return; }
         closeDialog();
         profileDatalist();

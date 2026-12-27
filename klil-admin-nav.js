@@ -50,7 +50,7 @@
                 if (!window.KlilInventory) return;
                 window.KlilInventory.setView('stock');
                 if (typeof window.KlilInventory.open === 'function') window.KlilInventory.open('adjust');
-            }, action: true }
+            }, action: true, master: true }
         ] },
         { key: 'paint', icon: '🎨', title: 'מצבעות', items: [
             { key: 'paint-new', label: 'שליחה חדשה למצבעה', tab: 'paint', sub: function () {
