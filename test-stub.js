@@ -42,6 +42,8 @@
   var SHORT = { 'KG-9001': 2, 'KG-9002': 1, 'KG-9003': 0 };
   var OPOS = { 'KG-9002': [{ po_number: 'PO-9001', status: 'טיוטה', supplier_name: 'ספק לדוגמה', customer_order_number: 'KG-9002', items: [{ itemId: '1', cat: 'KGP2020', desc: 'מרובע', qty: 1, length: 6, color: '' }], received_items: [] }] };
   // the browser that runs the tests kept old orders with real customer details: the test page shows sample names only
+  // the audit run uses the sample orders only (with lines), not what the browser kept from earlier runs
+  try { if (/run=audit/.test(location.hash)) localStorage.setItem('klil_golan_orders_v5', JSON.stringify(orders.map(function (o) { var d = row(o).data; d.customerUsername = o.user; return d; }))); } catch (e) {}
   try {
     var OK = 'klil_golan_orders_v5', raw = localStorage.getItem(OK);
     if (raw) {
