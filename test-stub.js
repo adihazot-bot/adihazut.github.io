@@ -65,10 +65,13 @@
     if (name === 'klil_customer_me') return { ok: true, customer: customers[0] };
     if (name === 'klil_admin_list_customers') return { ok: true, customers: customers };
     if (name === 'klil_admin_list_admins') return { ok: true, admins: [admin] };
+    // customer side: the sync reads { ok, rows } (the admin test keeps its own stored orders, unchanged)
+    if (CUST && name === 'klil_orders_sigs') return { ok: true, rows: orders.filter(function (o) { return o.user === 'yoram_test'; }).map(function (o) { return { order_number: o.orderNumber, revision: 1, status: o.status, updated_at: '2026-12-27T08:00:00Z', deleted_at: null }; }) };
+    if (CUST && name === 'klil_orders_get') return { ok: true, rows: orders.filter(function (o) { return o.user === 'yoram_test'; }).map(row) };
     if (name === 'klil_orders_sigs') return orders.filter(function (o) { return !CUST || o.user === 'yoram_test'; }).map(function (o) { return { order_number: o.orderNumber, revision: 1, status: o.status, updated_at: '2026-12-27T08:00:00Z', deleted_at: null }; });
     if (name === 'klil_orders_get') return orders.filter(function (o) { return !CUST || o.user === 'yoram_test'; }).map(row);
     // customer side (27.12): one sample quote in the chat, and open orders (drafts) kept in this tab
-    if (name === 'klil_chat_list') return CUST ? [{ id: 1767000000001, thread_username: 'yoram_test', business_name: 'יורם בדיקה', sender_role: 'admin', sender_name: 'קליל גולן', text_content: 'הצעת מחיר QT-9001', order_number: 'QT-9001', timestamp_display: '27/12 10:00', read_by_customer: true, read_by_admin: true }] : [];
+    if (name === 'klil_chat_list') return CUST ? { ok: true, rows: [{ id: 1767000000001, thread_username: 'yoram_test', business_name: 'יורם בדיקה', sender_role: 'admin', sender_name: 'קליל גולן', text_content: 'הצעת מחיר QT-9001', order_number: 'QT-9001', timestamp_display: '27/12 10:00', read_by_customer: true, read_by_admin: true }] } : [];
     if (name === 'klil_quote_customer_state') return { ok: true, rows: { 'QT-9001': { quote_number: 'QT-9001', status: 'נשלחה', open: true, valid_until: '2027-01-10', items: [{ itemId: '1', cat: 'KGP2020', desc: 'מרובע לדוגמה', color: '9016', qty: 2, length: 6, weight: 10, unitPrice: 30, unitType: 'kg', lineTotal: 300 }], total: 300 } } };
     if (/^klil_draft3_/.test(name)) {
       var dr = []; try { dr = JSON.parse(sessionStorage.getItem('stub_drafts') || '[]'); } catch (e) {}
