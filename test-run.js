@@ -754,8 +754,8 @@
     var fb = byText('#mgrTabOrders', /צפה בטופס/);
     if (fb) {
       click(fb); await sleep(900);
-      var ex = document.getElementById('excelModalOverlay'), rowsN = ex ? ex.querySelectorAll('tbody tr').length : 0, txt = ex ? ex.textContent : '';
-      add('print', 'order form (צפה בטופס הזמנה)', 'shows lines, a total and the logo, no broken numbers', ex && vis(ex) && rowsN > 0 && /סה"כ|סה״כ|ללא מחיר/.test(txt) && !/NaN|undefined/.test(txt) && !!ex.querySelector('img') ? 'PASS' : 'FAIL', rowsN + ' table rows, logo ' + !!(ex && ex.querySelector('img')) + ', total or "ללא מחיר" ' + /סה"כ|סה״כ|ללא מחיר/.test(txt) + ', broken numbers ' + /NaN|undefined/.test(txt) + (/NaN|undefined/.test(txt) ? ' (' + (txt.match(/.{0,30}(NaN|undefined).{0,20}/) || [''])[0].replace(/\s+/g, ' ') + ')' : ''));
+      var ex = document.getElementById('excelModalOverlay'), ov = document.getElementById('klilOrderView'), sr = ov && ov.shadowRoot, rowsN = ex ? ex.querySelectorAll('tbody tr').length + (sr ? sr.querySelectorAll('tbody tr').length : 0) : 0, txt = (ex ? ex.textContent : '') + (sr ? sr.textContent : ''), logoOk = !!((ex && ex.querySelector('img')) || (sr && sr.querySelector('img')));
+      add('print', 'order form (צפה בטופס הזמנה)', 'shows lines, a total and the logo, no broken numbers', ex && vis(ex) && rowsN > 0 && /סה"כ|סה״כ|ללא מחיר/.test(txt) && !/NaN|undefined/.test(txt) && logoOk ? 'PASS' : 'FAIL', rowsN + ' table rows, logo ' + logoOk + ', total or "ללא מחיר" ' + /סה"כ|סה״כ|ללא מחיר/.test(txt) + ', broken numbers ' + /NaN|undefined/.test(txt) + (/NaN|undefined/.test(txt) ? ' (' + (txt.match(/.{0,30}(NaN|undefined).{0,20}/) || [''])[0].replace(/\s+/g, ' ') + ')' : ''));
       if (ex) scanArea(ex, 'order form window', 'look');
       var xb = ex && xButton(ex); if (xb) { click(xb); await settle(); }
     } else add('print', 'order form', 'opens', 'NOT TESTED', 'no צפה בטופס button found');
