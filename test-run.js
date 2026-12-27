@@ -381,6 +381,7 @@
       if (typeof closeExcelModal === 'function') closeExcelModal(); await sleep(400);
     }
     finish();
+    if (/keep/.test(location.search)) { viewOrderInExcelDirectly(caseB); await sleep(1500); var kb = document.getElementById('klilExcelShortPoBtn'); if (kb) click(kb); }
   }
   function start() { document.body.appendChild(out); (MODE === 'cust' ? custRun() : MODE === 'refresh' ? refreshRun() : MODE === 'pur' ? purRun() : adminRun()).catch(function (e) { log('RUN ERROR ' + e.message + ' ' + (e.stack || '').slice(0, 300)); finish(); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
