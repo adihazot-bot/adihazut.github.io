@@ -178,10 +178,10 @@
         <button id="btn-cloud-refresh" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
           ↻ רענן מהענן
         </button>
-        <button id="btn-open-cloud-modal" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition flex items-center gap-1.5">
+        <div id="cloud-status-box" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-amber-300 border border-slate-700 transition flex items-center gap-1.5">
           <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span>
-          <span id="cloud-status-label">חבר ענן לסנכרון</span>
-        </button>
+          <span id="cloud-status-label">מסנכרן</span>
+        </div>
       </div>
     </div>
   </header>
@@ -597,47 +597,6 @@
             </div>
 
           </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Cloud Sync Modal -->
-  <div id="modal-cloud-sync" class="no-print hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-        <div>
-          <h3 class="text-lg font-extrabold text-slate-900">סנכרון ענן בין טלפון למחשב</h3>
-          <p class="text-xs text-slate-500">שמירה משותפת של לקוחות חדשים, מחירים והיסטוריה</p>
-        </div>
-        <button id="btn-close-cloud-modal" type="button" class="text-slate-400 hover:text-slate-700 p-1.5 text-lg leading-none">✕</button>
-      </div>
-
-      <div class="p-5 space-y-4 text-sm">
-        <div class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-xs text-sky-950 space-y-1.5 leading-relaxed">
-          <div class="font-bold text-sm">חיבור חינמי ב-2 דקות (Firebase Realtime Database):</div>
-          <ol class="list-decimal list-inside space-y-1">
-            <li>היכנס ל-<strong>console.firebase.google.com</strong> וצור פרויקט חדש בחינם.</li>
-            <li>בתפריט הצד בחר <strong>Build → Realtime Database → Create Database</strong> (בחר מיקום אירופה ובמצב <em>Test mode</em>).</li>
-            <li>העתק את כתובת ה-URL שמופיעה בראש המסד והדבק אותה כאן למטה.</li>
-          </ol>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1.5" for="input-cloud-url">כתובת מסד הנתונים בענן (HTTPS URL)</label>
-          <input id="input-cloud-url" type="url" placeholder="https://your-project-default-rtdb.europe-west1.firebasedatabase.app" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-500" dir="ltr" />
-        </div>
-
-        <div id="cloud-modal-status" class="hidden text-xs font-bold px-3 py-2 rounded-lg"></div>
-      </div>
-
-      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
-        <button id="btn-disconnect-cloud" type="button" class="hidden px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50">
-          נתק ענן
-        </button>
-        <div class="flex items-center gap-2 mr-auto">
-          <button id="btn-cancel-cloud-modal" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-white border border-slate-300 hover:bg-slate-100 text-slate-700">סגור</button>
-          <button id="btn-save-cloud-url" type="button" class="px-4 py-2 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white">שמור וסנכרן</button>
         </div>
       </div>
     </div>
@@ -1375,7 +1334,7 @@
         return true;
       } catch (err) {
         updateCloudBadge("שגיאת חיבור לענן", false);
-        if (!silent) showToast("לא ניתן למשוך נתונים מהענן — בדוק את כתובת ה-URL.");
+        if (!silent) showToast("לא ניתן למשוך נתונים מהענן. נסה שוב.");
         return false;
       }
     }
@@ -1756,7 +1715,7 @@
         startPriceNtfyRealtimeStream();
         pullStateFromCloud(true);
       } else {
-        updateCloudBadge("חבר ענן לסנכרון", false);
+        updateCloudBadge(klilAdminToken() ? "מסנכרן" : "נדרשת כניסת מנהל באתר", false);
       }
 
       const searchInput = document.getElementById("search-input");
@@ -2237,23 +2196,6 @@
         window.print();
       });
 
-      // Cloud Sync Modal handlers
-      const cloudModal = document.getElementById("modal-cloud-sync");
-      const cloudUrlInput = document.getElementById("input-cloud-url");
-      const cloudStatusBox = document.getElementById("cloud-modal-status");
-      const disconnectBtn = document.getElementById("btn-disconnect-cloud");
-
-      document.getElementById("btn-open-cloud-modal").addEventListener("click", () => {
-        cloudUrlInput.value = state.cloudUrl || "";
-        cloudStatusBox.classList.add("hidden");
-        disconnectBtn.classList.toggle("hidden", !getCleanCloudEndpoint());
-        cloudModal.classList.remove("hidden");
-      });
-
-      const closeCloudModal = () => cloudModal.classList.add("hidden");
-      document.getElementById("btn-close-cloud-modal").addEventListener("click", closeCloudModal);
-      document.getElementById("btn-cancel-cloud-modal").addEventListener("click", closeCloudModal);
-
       document.getElementById("btn-cloud-refresh").addEventListener("click", () => {
         pullStateFromCloud(false);
       });
@@ -2277,34 +2219,6 @@
       document.getElementById("price-log-search-input")?.addEventListener("input", renderPriceAuditLogModal);
 
 
-
-      disconnectBtn.addEventListener("click", () => {
-        state.cloudUrl = "";
-        try { localStorage.removeItem(STORAGE_KEY_CLOUD_URL); } catch (e) {}
-        updateCloudBadge("חבר ענן לסנכרון", false);
-        closeCloudModal();
-        showToast("הסנכרון לענן נותק.");
-      });
-
-      document.getElementById("btn-save-cloud-url").addEventListener("click", async () => {
-        const url = cloudUrlInput.value.trim().replace(/\/+$/, "");
-        if (!url.startsWith("https://")) {
-          cloudStatusBox.textContent = "יש להזין כתובת HTTPS תקינה.";
-          cloudStatusBox.className = "text-xs font-bold px-3 py-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200";
-          cloudStatusBox.classList.remove("hidden");
-          return;
-        }
-        state.cloudUrl = url;
-        try { localStorage.setItem(STORAGE_KEY_CLOUD_URL, url); } catch (e) {}
-        const ok = await pullStateFromCloud(false);
-        if (ok) {
-          closeCloudModal();
-        } else {
-          cloudStatusBox.textContent = "לא הצלחתי להתחבר לכתובת זו. ודא שהמסד ב-Test mode ושהכתובת נכונה.";
-          cloudStatusBox.className = "text-xs font-bold px-3 py-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200";
-          cloudStatusBox.classList.remove("hidden");
-        }
-      });
 
       // סנכרון אוטומטי מהיר (כל 2.5 שניות בדיקת חותמת זמן קלה ומשיכה מיידית בעת שינוי)
       let _cloudPollBusy = false;
