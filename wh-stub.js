@@ -31,6 +31,7 @@
   function mk(par, kind, name, z) { D.n++; var p = Object.assign({ id: D.n, code: 'M' + ('00000' + D.n).slice(-6), parentId: par, kind: kind, name: name, sort: kids(par).length + 1, noAdvice: false, note: '', updatedAt: 't' + D.n + '.0' }, z); D.places.push(p); return p; }
   function dup(par, kind, name, id) { return kids(par).some(function (p) { return p.id !== id && p.kind === kind && p.name === name; }); }
   window.__whCalls = [];
+  window.__whReset = function () { D = null; sessionStorage.removeItem(K); load(); };
   window.__whAdd = function (r) { load(); D.stock.push(r); save(); };
   window.__wh = function (name, a) {
     load(); var p = a.p || {}, r; if (name !== 'klil_wh_get' && name !== 'klil_wh_rules_get' && name !== 'klil_wh_paint') window.__whCalls.push([name, JSON.parse(JSON.stringify(a))]);

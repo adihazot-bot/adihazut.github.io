@@ -217,9 +217,9 @@
   }
   // the arrangement rules: the form, and what the recommendation does with the answers. Start on an empty page: #run=wh&fresh is not needed, everything is made here
   async function rulesT(v) {
-    if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; W.confirm = function () { return true; };
+    if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; W.confirm = function () { return true; }; W.__whReset();
     var K = W.KlilWarehouse, go = W.KlilAdminNav.go, S = K._state, A = function (x) { return W.__wh('klil_wh_build', { p: x }); }, Z = { lengthCm: 800, depthCm: 80, heightCm: 100, liftCm: 20, maxKg: 1500 }, n8 = ['1', '2', '3', '4', '5', '6', '7', '8'];
-    if (!W.__wh('klil_wh_get', {}).places.length) [['ראשי', ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'T']], ['גלריה', ['GL1', 'GL2']], ['חצר', ['X1']]].forEach(function (m) { var q = W.__wh('klil_wh_place_save', { p: { kind: 'מחסן', name: m[0] } }).place; A({ parentId: q.id, levels: [{ kind: 'קנטיליבר', names: m[1] }, { kind: 'מדף', names: n8 }], leaf: Z }); });
+    [['ראשי', ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'T']], ['גלריה', ['GL1', 'GL2']], ['חצר', ['X1']]].forEach(function (m) { var q = W.__wh('klil_wh_place_save', { p: { kind: 'מחסן', name: m[0] } }).place; A({ parentId: q.id, levels: [{ kind: 'קנטיליבר', names: m[1] }, { kind: 'מדף', names: n8 }], leaf: Z }); });
     var rows = Array.prototype.filter.call(document.querySelectorAll('.item-row'), function (r) { return r.dataset.cat && parseFloat(r.dataset.weight) > 0; }), perg = rows.filter(function (r) { return (r.dataset.division || 'pergola') === 'pergola' && /^KGP/.test(r.dataset.cat); }).sort(function (a, b) { return a.dataset.weight - b.dataset.weight; }), rail = rows.filter(function (r) { return /^KGG/.test(r.dataset.cat); });
     var id = function (r) { return String(r.dataset.id); }, light = perg.slice(0, 12).map(id), heavy = perg.slice(-3).map(id), mid = id(perg[Math.floor(perg.length / 2)]), sysR = rows.filter(function (r) { return (r.dataset.division || 'pergola') !== 'pergola'; })[0];
     W.__whOrdered = {}; W.__whOrdered[light[0]] = [5, 50]; W.__whOrdered[light[1]] = [1, 2]; W.__whOrdered[mid] = [1, 3]; W.__whOrdered[id(rail[0])] = [1, 1]; W.__whOrdered[heavy[0]] = [1, 1]; if (sysR) W.__whOrdered[id(sysR)] = [1, 1];
