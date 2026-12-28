@@ -611,11 +611,15 @@
         });
         if (space === 0) say('החבילה גדולה מהמדף הזה.', true);
         else {
-            var one = R.every(function (x) { return x.n === R[0].n; }), heavy = R.filter(function (x) { return x.heavy; });
-            if (R.length && one && !heavy.length) say('לפי הנפח נכנסות ' + many(space) + '.', true);
-            else R.forEach(function (x) { say((R.length > 1 ? 'ב-' + fmt(x.len) + ' מטר: ' : '') + (x.n > 0 ? many(x.n) : 'חבילה שלמה כבדה מהמותר') + (x.heavy ? ' - מקסימום משקל מדף ' + fmt(s.maxKg, 0) + ' ק״ג' : ', לפי הנפח'), true); });
+            // נוסח של יורם: מודגש "נכנסות 37 חבילות, 74 מוטות". מתחת, רק כשהמשקל נגמר קודם: הנפח, המשקל שלו, מקף והמקסימום של המדף
+            var heavy = R.filter(function (x) { return x.heavy; }), one = R.every(function (x) { return x.n === R[0].n; }) && !heavy.length;
+            if (!R.length && space != null && !no.length) say('נכנסות ' + many(space), true);
+            (one ? R.slice(0, 1) : R).forEach(function (x) {
+                var L1 = R.length > 1 && !one ? 'ב-' + fmt(x.len) + ' מטר: ' : '';
+                say(L1 + (x.n > 0 ? (x.n === 1 ? 'נכנסת ' : 'נכנסות ') + many(x.n) : 'חבילה שלמה כבדה מהמותר'), true);
+                if (x.heavy && space != null) say('לפי הנפח ' + many(space) + ', ' + fmt(space * v.bars * barKg(p, x.len), 0) + ' ק״ג - מקסימום משקל מדף ' + fmt(s.maxKg, 0) + ' ק״ג');
+            });
             if (space == null) say('אין לעומק ולגובה של המדף הזה מידה, ולכן חושב רק המשקל.');
-            else if (heavy.length) say('לפי הנפח היו נכנסות ' + many(space) + '.');
         }
         no.forEach(function (len) { say('מוט של ' + fmt(len) + ' מטר ארוך מהמדף הזה.', !R.length); });
         if (s.maxKg && !(p.w6 > 0)) say('אין לפרופיל משקל בקטלוג, ולכן המשקל לא נבדק.');
