@@ -352,18 +352,18 @@
             '<label class="ck"><input type="checkbox" id="whEm" ' + (S.emptyOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'emptyOnly\',this.checked)">רק ריקים</label></div>';
         if (shutN) h += '<div class="sub">' + fmt(shutN) + ' מקומות ריקים לא מוצעים: ' + esc(Object.keys(shut).map(function (k) { return label(shut[k]) + (shut[k].note ? ' (' + shut[k].note + ')' : ''); }).join(', ')) + '.</div>';
         if (!list.length) return h + '<div class="box">לא נמצאו מקומות.</div>';
-        h += '<table class="t"><thead><tr>' + X.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '<th>מה יש</th><th>משקל</th><th>מקום</th><th></th></tr></thead><tbody id="whBody"></tbody></table>';
+        h += '<table class="t"><thead><tr>' + X.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '<th>מה יש</th><th>משקל</th><th>נפח</th><th></th></tr></thead><tbody id="whBody"></tbody></table>';
         S.list = { items: list, cols: X.cols.length + 4, row: function (p) {
             var o = load(p), ids = {}; o.rows.forEach(function (r) { ids[r.b.pid] = 1; });
             var names = Object.keys(ids).map(function (k) { return pName(prof(k)); });
             var what = !names.length ? 'ריק' : fmt(o.qty) + ' מוטות: ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' ועוד ' + (names.length - 3) : '');
-            return '<tr>' + placeCells(p) + '<td data-l="יש">' + esc(what) + '</td><td data-l="משקל">' + esc(weightText(p, o)) + '</td><td data-l="מקום"' + (o.rows.length ? '' : ' class="e"') + '>' + esc(o.rows.length ? spaceText(p, o) : '') + '</td>' +
+            return '<tr>' + placeCells(p) + '<td data-l="יש">' + esc(what) + '</td><td data-l="משקל">' + esc(weightText(p, o)) + '</td><td data-l="נפח">' + esc(o.rows.length ? spaceText(p, o) : 'פנוי') + '</td>' +
                 '<td class="act"><button type="button" class="sm" onclick="KlilWarehouse.shelf(' + p.id + ')">פתח</button></td></tr>';
         } };
         return h;
     }
     function shelfHtml(p) {
-        var o = load(p), h = '<div class="big">' + esc(pathText(p)) + '</div><div class="box"><div><b>משקל:</b> ' + esc(weightText(p, o)) + '</div><div><b>מקום:</b> ' + esc(spaceText(p, o)) + '</div>';
+        var o = load(p), h = '<div class="big">' + esc(pathText(p)) + '</div><div class="box"><div><b>משקל:</b> ' + esc(weightText(p, o)) + '</div><div><b>נפח:</b> ' + esc(spaceText(p, o)) + '</div>';
         if (o.noKg.length) h += '<div class="d">אין משקל בקטלוג: ' + esc(o.noKg.join(', ')) + '. המשקל האמיתי גבוה יותר.</div>';
         if (o.noBundle.length && num(p.depthCm) > 0) h += '<div class="d">כדי לדעת כמה מקום נשאר צריך גודל חבילה: ' + o.noBundle.map(function (id) { return '<button type="button" class="sm" onclick="KlilWarehouse.calcFor(\'' + jsq(id) + '\')">' + esc(pName(prof(id))) + '</button>'; }).join(' ') + '</div>';
         if (p.shut) h += '<div class="d">לא מוצע כמקום ריק: ' + esc(p.shut.note || label(p.shut)) + '</div>';
@@ -419,7 +419,7 @@
             o.space = o.deep * o.high * o.rows;
         }
         if (p.maxKg && kgBar > 0) { o.bundleKg = kgBar * b.bars; o.weight = Math.floor(num(p.maxKg) / o.bundleKg + 1e-9); }
-        if (o.space != null && o.weight != null) { o.best = Math.min(o.space, o.weight); o.first = o.space < o.weight ? 'המקום' : o.weight < o.space ? 'המשקל' : 'שניהם יחד'; }
+        if (o.space != null && o.weight != null) { o.best = Math.min(o.space, o.weight); o.first = o.space < o.weight ? 'הנפח' : o.weight < o.space ? 'המשקל' : 'שניהם יחד'; }
         else o.best = o.space != null ? o.space : o.weight;
         return o;
     }
@@ -451,7 +451,7 @@
         var t = shelfTypes().filter(function (x) { return x.k === S.calc.type; })[0], p = t.p, kg = barKg(v.p, v.len), o = fit(p, v.len, b, kg), h = '<div class="box">';
         h += '<div class="big">' + (o.best > 0 ? 'נכנסות ' + fmt(o.best) + ' חבילות במדף, שהן ' + fmt(o.best * b.bars) + ' מוטות.' : 'חבילה כזאת לא נכנסת במדף.') + '</div>';
         if (o.first && o.best > 0) h += '<div><b>מה נגמר קודם:</b> ' + o.first + '</div>';
-        h += '<div><b>לפי מקום:</b> ' + (o.space == null ? 'חסרות מידות למדף' : fmt(o.space) + ' חבילות: ' + o.deep + ' לעומק, ' + o.high + ' לגובה, ' + o.rows + ' לאורך') + '</div>';
+        h += '<div><b>לפי נפח:</b> ' + (o.space == null ? 'חסרות מידות למדף' : fmt(o.space) + ' חבילות: ' + o.deep + ' לעומק, ' + o.high + ' לגובה, ' + o.rows + ' לאורך') + '</div>';
         h += '<div><b>לפי משקל:</b> ' + (o.weight == null ? (kg > 0 ? 'לא הוגדר משקל מרבי למדף' : 'אין משקל בקטלוג לפרופיל הזה') : fmt(o.weight) + ' חבילות. חבילה שוקלת ' + fmt(o.bundleKg, 1) + ' ק״ג') + '</div>';
         if (p.lengthCm && o.rows > 0 && o.rows < (p.barsInLength || 1)) h += '<div class="d">מוט של ' + fmt(v.len) + ' מטר נכנס כאן ' + (o.rows === 1 ? 'פעם אחת' : o.rows + ' פעמים') + ' לאורך. נשארים ' + fmt(num(p.lengthCm) / 100 - o.rows * v.len) + ' מטר למוט קצר יותר.</div>';
         out.innerHTML = h + '</div>';
@@ -597,7 +597,7 @@
         var t = d.to && X.by[d.to], q = num(d.qty), n = t ? (t.barsInLength > 1 ? d.toSide : 1) : 0, w = [], h = '';
         if (d.b && t && q > 0) {
             var x = [{ b: d.b, place: t.id, side: n || 1, qty: q }]; if (d.from === t.id) x.push({ b: d.b, place: t.id, side: d.side, qty: -q });
-            var o = load(t, x); h = '<div class="box"><b>אחרי זה יהיו שם:</b> ' + esc(weightText(t, o)) + '. ' + esc(o.sides ? spaceText(t, o) : 'אין גודל חבילה, לכן המקום לא מחושב') + '.</div>';
+            var o = load(t, x); h = '<div class="box"><b>אחרי זה יהיו שם:</b> ' + esc(weightText(t, o)) + '. ' + esc(o.sides ? spaceText(t, o) : 'אין גודל חבילה, לכן הנפח לא מחושב') + '.</div>';
             if (t.maxKg && o.kg > t.maxKg) w.push('זה מעל המשקל המרבי של המדף.');
             t.path.slice(0, -1).forEach(function (a) { if (!a.maxKg) return; var k = kgOf(stockIn(a)) + (d.from && X.by[d.from].path.indexOf(a) >= 0 ? 0 : q * barKg(prof(d.b.pid), d.b.len)); if (k > a.maxKg) w.push('זה מעל המשקל המרבי של ' + label(a) + '.'); });
             if (o.sides && n && o.sides[n - 1] < 0) w.push('לפי גודל החבילות אין שם מספיק מקום.');
