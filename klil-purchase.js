@@ -1018,6 +1018,7 @@
             lines = out2;
         }
         st.busy = true; renderDlg();
+        var wh = window.KlilWarehouse && window.KlilWarehouse.before ? await window.KlilWarehouse.before() : null; // 28.12: אחרי הקליטה, המלצה איפה לשים
         var r = await rpc('klil_po_receive', { p_token: token(), p_po: d.no, p_lines: lines });
         st.busy = false;
         if (!r || !r.ok) { toast('הקליטה לא נשמרה: ' + reasonText(r), 'error'); renderDlg(); return; }
@@ -1025,6 +1026,7 @@
         toast(d.no + ': ' + r.status + '. הסחורה נכנסה למלאי' + (poByNumber(d.no) && poByNumber(d.no).customer_order_number ? ' ונשמרה להזמנה ' + poByNumber(d.no).customer_order_number : '') + (r.paint_dispatch ? '. נרשמה תעודת מצבעה ' + r.paint_dispatch + ' (סופק ישירות למצבעה)' : '') + '.', 'success');
         await refresh();
         if (st.ord.no) loadOrder(st.ord.no);
+        if (wh) window.KlilWarehouse.landed(wh, d.container ? 'קונטיינר ' + d.container : d.no);
     }
 
     // ---------- שמירת מלאי ויציאה ללקוח (מחלון ההזמנה) ----------
@@ -3638,7 +3640,7 @@
             var pos = st.pos.filter(function (po) { return OPEN.indexOf(po.status) >= 0 && po.status !== 'טיוטה'; }).map(function (po) {
                 var got = receivedPerLine(po);
                 return { poNumber: po.po_number, supplierId: Number(po.supplier_id), supplierName: po.supplier_name || '', poType: po.po_type, status: po.status,
-                    forStock: !po.customer_order_number, customerOrder: po.customer_order_number || '', currency: po.currency || 'ILS',
+                    forStock: !po.customer_order_number, customerOrder: po.customer_order_number || '', delivery: po.delivery_to || '', currency: po.currency || 'ILS',
                     items: (po.items || []).map(function (it, i) {
                         var skr = skuFor(po.supplier_id, it);
                         return { i: i, itemId: String(it.itemId), cat: it.cat || '', desc: it.desc || '', length: num(it.length) || 6, color: it.color || '',
