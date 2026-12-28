@@ -1,0 +1,66 @@
+// TEST PAGE ONLY. Sample server for the warehouse screens, in memory (kept in this tab). Same answers as sql/warehouse_places_2026-12-28.sql.
+(function () {
+  if (!/run=wh/.test(location.hash)) return;
+  var K = 'stub_wh', D = null;
+  if (/fresh/.test(location.hash) && !sessionStorage.getItem('wh_phase')) sessionStorage.removeItem(K);
+  function load() {
+    if (D) return D;
+    try { D = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) {}
+    if (!D) D = { n: 0, places: [], placed: [], bundles: {}, stock: null };
+    if (!D.stock) {
+      var rows = Array.prototype.filter.call(document.querySelectorAll('.item-row'), function (r) { return r.dataset.id && r.dataset.cat; }), st = [];
+      rows.slice(0, 120).forEach(function (r, i) {
+        var f = { profileId: r.dataset.id, desc: r.dataset.desc || '' };
+        st.push(Object.assign({ lengthM: 6, state: 'raw', color: '', qty: i === 5 ? -15 : 40 + i }, f));
+        if (i % 3 === 0) st.push(Object.assign({ lengthM: 7, state: 'raw', color: '', qty: 30 + i }, f));
+        if (i % 5 === 0) st.push(Object.assign({ lengthM: 6, state: 'painted', color: 'RAL 9016', qty: 12 + i }, f));
+      });
+      if (!rows.length) return D; D.stock = st;
+    }
+    return D;
+  }
+  function save() { sessionStorage.setItem(K, JSON.stringify(D)); }
+  function n(p, k) { var v = p[k]; return v == null || String(v).trim() === '' ? null : Number(v); }
+  function kids(id) { return D.places.filter(function (p) { return p.parentId === id; }); }
+  function tree(id) { var o = [id]; kids(id).forEach(function (k) { o = o.concat(tree(k.id)); }); return o; }
+  function has(ids) { return D.placed.some(function (r) { return ids.indexOf(r.placeId) >= 0 && r.qty; }); }
+  function no(r, x) { return Object.assign({ ok: false, reason: r }, x || {}); }
+  function sizes(p) { return { lengthCm: n(p, 'lengthCm'), depthCm: n(p, 'depthCm'), heightCm: n(p, 'heightCm'), liftCm: n(p, 'liftCm'), maxKg: n(p, 'maxKg'), barsInLength: n(p, 'barsInLength') || 1 }; }
+  function mk(par, kind, name, z) { D.n++; var p = Object.assign({ id: D.n, code: 'M' + ('00000' + D.n).slice(-6), parentId: par, kind: kind, name: name, sort: kids(par).length + 1, noAdvice: false, note: '', updatedAt: 't' + D.n + '.0' }, z); D.places.push(p); return p; }
+  function dup(par, kind, name, id) { return kids(par).some(function (p) { return p.id !== id && p.kind === kind && p.name === name; }); }
+  window.__whCalls = [];
+  window.__wh = function (name, a) {
+    load(); var p = a.p || {}, r; if (name !== 'klil_wh_get') window.__whCalls.push([name, JSON.parse(JSON.stringify(a))]);
+    if (name === 'klil_wh_get') return { ok: true, places: D.places, placed: D.placed.filter(function (x) { return x.qty; }), stock: D.stock || [], bundles: D.bundles };
+    if (name === 'klil_wh_place_save') {
+      if (!String(p.kind || '').trim() || !String(p.name || '').trim()) return no('name_required');
+      var par = n(p, 'parentId'), id = n(p, 'id'), q = D.places.filter(function (x) { return x.id === id; })[0];
+      if (id && !q) return no('not_found'); if (q && p.updatedAt !== q.updatedAt) return no('changed');
+      if (dup(par, p.kind, p.name, id)) return no('dup_name');
+      if (par && has([par]) && (!q || q.parentId !== par)) return no('parent_has_stock');
+      if (q) Object.assign(q, sizes(p), { kind: p.kind, name: p.name, parentId: par, noAdvice: !!p.noAdvice, note: p.note || '', updatedAt: q.updatedAt + '1' });
+      else { q = mk(par, p.kind, p.name, sizes(p)); q.noAdvice = !!p.noAdvice; q.note = p.note || ''; }
+      save(); return { ok: true, place: q };
+    }
+    if (name === 'klil_wh_build') {
+      var ps = [p.parentId || null], made = 0, bad = false; if (ps[0] && has(ps)) return no('parent_has_stock');
+      p.levels[0].names.forEach(function (x) { if (dup(ps[0], p.levels[0].kind, x)) bad = true; }); if (bad) return no('dup_name');
+      p.levels.forEach(function (l, i) { var nx = []; ps.forEach(function (par) { l.names.forEach(function (x) { nx.push(mk(par, l.kind, x, i === p.levels.length - 1 ? sizes(p.leaf) : sizes({})).id); }); }); made += nx.length; ps = nx; });
+      save(); return { ok: true, made: made };
+    }
+    if (name === 'klil_wh_leaves_save') { var L = tree(a.p_id).filter(function (i) { return i !== a.p_id && !kids(i).length; }); D.places.forEach(function (x) { if (L.indexOf(x.id) >= 0) Object.keys(p).forEach(function (k) { x[k] = n(p, k); }); }); save(); return { ok: true, changed: L.length }; }
+    if (name === 'klil_wh_place_delete') { var t = tree(a.p_id); if (has(t)) return no('has_stock'); D.places = D.places.filter(function (x) { return t.indexOf(x.id) < 0; }); save(); return { ok: true, deleted: t.length }; }
+    if (name === 'klil_wh_bundle_save') { D.bundles[a.p_profile] = { w: Number(p.w), h: Number(p.h), bars: Number(p.bars) }; save(); return { ok: true }; }
+    if (name === 'klil_wh_move') {
+      var same = function (x) { return x.profileId === p.profileId && x.lengthM === p.lengthM && x.state === p.state && (x.color || '') === (p.color || ''); }, sum = function (l) { return l.reduce(function (s, x) { return s + x.qty; }, 0); };
+      var src = p.fromPlace ? D.placed.filter(function (x) { return same(x) && x.placeId === p.fromPlace && x.side === p.fromSide; }) : null;
+      var have = src ? sum(src) : sum(D.stock.filter(same)) - sum(D.placed.filter(same)); if (p.qty > have) return no('not_enough', { have: have });
+      if (src) src[0].qty -= p.qty;
+      if (p.toPlace) { var sd = p.toSide || 1, d = D.placed.filter(function (x) { return same(x) && x.placeId === p.toPlace && x.side === sd; })[0]; if (d) d.qty += p.qty; else D.placed.push({ placeId: p.toPlace, side: sd, profileId: p.profileId, lengthM: p.lengthM, state: p.state, color: p.color || '', qty: p.qty }); }
+      save(); return { ok: true, id: 1 };
+    }
+    return no('?');
+  };
+  // stock leaves with no place recorded (what happens today when an order ships)
+  window.__whShip = function (pid, len, q) { load(); D.stock.forEach(function (x) { if (x.profileId === pid && x.lengthM === len && x.state === 'raw') x.qty -= q; }); save(); };
+})();

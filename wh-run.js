@@ -1,0 +1,80 @@
+// TEST PAGE ONLY. #run=wh&fresh : walks through the warehouse screens like a person: types, presses, checks what is written on the screen.
+(function () {
+  if (!/run=wh\b/.test(location.hash)) return;
+  var out = document.createElement('pre'); out.id = 'whOut'; out.style.cssText = 'position:fixed;bottom:0;left:0;z-index:999999;background:#fff;font-size:11px;max-height:30vh;max-width:50vw;overflow:auto;direction:rtl;margin:0;border:1px solid #000;pointer-events:none';
+  var pass = 0, fail = 0, W = window, wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  function log(t) { out.textContent += t + '\n'; } function ok(w, c, x) { if (c) pass++; else fail++; log((c ? 'PASS ' : 'FAIL ') + w + (c ? '' : ' :: ' + String(x == null ? '' : x).slice(0, 300))); }
+  function $(s) { return document.querySelector(s); } function tab() { return $('#mgrTabWarehouse'); } function T() { return (tab().innerText || '').replace(/\s+/g, ' '); }
+  function btn(root, t, i) { return Array.prototype.filter.call(root.querySelectorAll('button,a[role=button]'), function (b) { return b.textContent.trim() === t; })[i || 0]; }
+  async function press(root, t, i) { var b = btn(root, t, i); if (!b) { ok('button "' + t + '" exists', false, root.innerText); return; } b.click(); await wait(250); }
+  async function type(id, v) { var e = $('#' + id); e.value = v; e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); await wait(60); }
+  function dlg() { return $('#klilWhDlg'); } function on() { var b = $('#whSave'); return !!b && !b.disabled && b.classList.contains('klil-sr-on'); }
+  function row(t) { return Array.prototype.filter.call(tab().querySelectorAll('tbody tr'), function (r) { return r.innerText.replace(/\s+/g, ' ').indexOf(t) >= 0; })[0]; }
+  function optOf(sel, t) { return Array.prototype.filter.call($(sel).options, function (o) { return o.textContent.trim() === t; })[0].value; }
+  async function run() {
+    document.body.appendChild(out);
+    var go = W.KlilAdminNav.go;
+    if (sessionStorage.getItem('wh_phase') === 'reload') { sessionStorage.removeItem('wh_phase'); await wait(1500);
+      ok('F5 stays on the same shelf', /מחסן ראשי · קנטיליבר 2 · מדף 3/.test(T()), T()); history.back(); await wait(500); ok('Back after F5: one step, to the list', /לפי מדף/.test(T()) && !/שים כאן סחורה/.test(T()), T()); return done(); }
+    // 1. empty system
+    go('wh-stock'); await wait(700);
+    ok('menu: first in the group is the real-place screen', $('#klilAdminNav .kn-item.active').textContent === 'מלאי לפי מיקום');
+    ok('before a warehouse is defined: everything is "ללא מיקום", link to build', /ללא מיקום/.test(T()) && /לבניית המחסן/.test(T()) && !btn(tab(), 'שים במקום'), T().slice(0, 300));
+    ok('the old screen is still there as "מצב מלאי"', Array.prototype.some.call(document.querySelectorAll('#klilAdminNav .kn-item'), function (b) { return b.textContent === 'מצב מלאי'; }));
+    // 2. build
+    go('wh-build'); await wait(400); ok('builder: empty message', /עוד לא הוגדר מחסן/.test(T()));
+    await press(tab(), 'הוסף מחסן'); ok('save is locked before a change', !on()); await type('whName', 'ראשי'); ok('save turns blue after a change', on());
+    await press(dlg(), 'שמור'); ok('warehouse added, window closed', !dlg() && !!row('מחסן ראשי'), T());
+    await press(row('מחסן ראשי'), 'פתח'); await press(tab(), 'יצירה מהירה'); ok('quick: locked until a number', !on());
+    await type('whN1', 3); await type('whN2', 4); await type('whL', 1300); await type('whD', 80); await type('whH', 100); await type('whKg', 1000); await type('whBars', '2');
+    ok('quick: says what will be created', /קנטיליבר: 3, מדף: 12\. מ-קנטיליבר 1, מדף 1 עד קנטיליבר 3, מדף 4/.test($('#whPrev').textContent), $('#whPrev').textContent);
+    await press(dlg(), 'צור'); ok('3 cantilevers x 4 shelves', /קנטיליבר: 3, מדף: 12\. ביחד עד 12 טון/.test(T()), T());
+    await press(tab(), 'יצירה מהירה'); await type('whN1', 1); await press(dlg(), 'צור'); ok('a taken name is refused in words', /כבר יש שם כזה/.test($('#whMsg').textContent), $('#whMsg').textContent);
+    W.__confirmAnswer = false; await press(dlg(), '✕'); ok('X with typed text asks first', !!dlg()); W.__confirmAnswer = true; await press(dlg(), '✕'); ok('X closes after yes', !dlg());
+    await press(tab(), 'כל המקומות'); await press(tab(), 'הוסף מחסן'); await type('whKind', 'גלריה'); await type('whName', 'עליונה'); $('#whNo').click(); await type('whNote', 'העומס עוד לא נבדק'); await press(dlg(), 'שמור');
+    await press(row('גלריה עליונה'), 'פתח'); await press(tab(), 'יצירה מהירה'); await type('whN1', 2); await type('whF1', 'A'); await type('whN2', 2); await type('whF2', '01'); await type('whL', 700); await type('whD', 80); await type('whH', 100); await type('whKg', 1000); await press(dlg(), 'צור');
+    ok('letters and 01 names', !!row('קנטיליבר A') && !!row('קנטיליבר B'), T()); await press(row('קנטיליבר B'), 'פתח'); ok('drill two levels', !!row('מדף 02') && /גלריה עליונה/.test(T()), T());
+    history.back(); await wait(450); ok('Back: one level up', !!row('קנטיליבר B') && !row('מדף 02'), T()); history.back(); await wait(450); ok('Back: again one level', !!row('מחסן ראשי') && !!row('גלריה עליונה'), T());
+    await press(row('מחסן ראשי'), 'פתח'); await press(row('קנטיליבר 3'), 'ערוך'); ok('permanent code is shown', /M00000\d/.test(dlg().innerText)); var code = dlg().innerText.match(/M\d{6}/)[0]; ok('a place with shelves: no shelf-only fields', !$('#whLift'));
+    await type('whName', '3B'); await press(dlg(), 'שמור'); await press(row('קנטיליבר 3B'), 'ערוך'); ok('renamed, same code', dlg().innerText.indexOf(code) >= 0); await press(dlg(), 'ביטול');
+    await press(row('קנטיליבר 3B'), 'פתח'); await press(tab(), 'מידות לכל 4 המקומות שכאן'); ok('sizes: shows the common values', $('#whKg').value === '1000' && !on()); await type('whKg', 800); await press(dlg(), 'עדכן את כולם'); ok('all 4 shelves updated', (T().match(/800/g) || []).length === 4, T());
+    ok('only the changed size was sent', JSON.stringify(W.__whCalls[W.__whCalls.length - 1][1].p) === '{"maxKg":"800"}', JSON.stringify(W.__whCalls[W.__whCalls.length - 1]));
+    // 3. put in place
+    go('wh-stock'); await wait(400); ok('columns come from the definition', /גלריה/.test(tab().querySelector('thead').textContent) && /מחסן/.test(tab().querySelector('thead').textContent) && /קנטיליבר/.test(tab().querySelector('thead').textContent) && /מדף/.test(tab().querySelector('thead').textContent), tab().querySelector('thead').textContent);
+    var b0 = W.KlilWarehouse._index().bucket, k0 = Object.keys(b0).filter(function (k) { return b0[k].len === 7 && b0[k].total > 0; })[0], B = b0[k0], total0 = T().match(/([\d,]+) מוטות במחסן/)[1];
+    var pr = document.querySelector('.item-row[data-id="' + B.pid + '"]'), name = W.getProfileBarcodeCode ? W.getProfileBarcodeCode(B.pid, pr.dataset.cat) : pr.dataset.cat;
+    await type('whPq', name); ok('search by code', tab().querySelectorAll('#whBody tr').length > 0 && tab().querySelectorAll('#whBody tr').length < 10, tab().querySelectorAll('#whBody tr').length);
+    var r7 = Array.prototype.filter.call(tab().querySelectorAll('#whBody tr'), function (r) { return /7 מ/.test(r.innerText) && btn(r, 'שים במקום'); })[0]; btn(r7, 'שים במקום').click(); await wait(200);
+    ok('move: locked until a shelf is picked', !on()); await type('whLv0', optOf('#whLv0', 'מחסן ראשי')); await type('whLv1', optOf('#whLv1', 'קנטיליבר 2')); await type('whLv2', optOf('#whLv2', 'מדף 3')); ok('side is asked', !on() && !!btn(dlg(), 'צד ב')); await press(dlg(), 'צד ב');
+    ok('after a side: blue, and says what will be there', on() && /אחרי זה יהיו שם/.test(dlg().innerText)); await type('whQty', B.total + 1); ok('more than there is: locked, in words', !on() && /יש שם רק/.test(dlg().innerText)); await type('whQty', 10); await press(dlg(), 'שמור במקום');
+    ok('split: 10 on the shelf, the rest with no place', !dlg() && Array.prototype.some.call(tab().querySelectorAll('#whBody tr'), function (r) { return /2/.test(r.innerText) && btn(r, 'לכל המדף'); }), T());
+    await type('whPq', ''); ok('total in the warehouse unchanged', T().match(/([\d,]+) מוטות במחסן/)[1] === total0, T().slice(0, 120));
+    // 4. shelf
+    await press(tab(), 'לפי מדף'); ok('counts of places', /16 מקומות אחסון, 1 עם סחורה, 15 ריקים/.test(T()), T().slice(0, 200));
+    await type('whQ', 'קנטיליבר 2 מדף 3'); ok('search "קנטיליבר 2 מדף 3" finds one', tab().querySelectorAll('#whBody tr').length === 1, tab().querySelectorAll('#whBody tr').length); await type('whQ', 'קנטיליבר 1'); ok('"קנטיליבר 1" finds its 4 shelves only', tab().querySelectorAll('#whBody tr').length === 4, tab().querySelectorAll('#whBody tr').length); await type('whQ', '');
+    $('#whEm').click(); await wait(100); ok('empty shelves: 11, the unchecked gallery is not offered, with the reason', tab().querySelectorAll('#whBody tr').length === 11 && /4 מקומות ריקים לא מוצעים: גלריה עליונה \(העומס עוד לא נבדק\)/.test(T()), T().slice(0, 400)); $('#whEm').click(); await wait(100);
+    await press(row('10 מוטות'), 'פתח'); ok('shelf: weight left', /מתוך 1,000 ק״ג, נשארו/.test(T()), T()); ok('shelf: asks for a bundle size', /חסר גודל חבילה/.test(T())); ok('shelf: missing bundle opens the calculator', !!btn(tab(), name)); await press(tab(), name);
+    // 5. calculator: 20x20, depth 80, usable 80, 2 in length for 6 m = 32; 7 m on 13 m = once = 16
+    ok('calculator opens on that profile', $('#whCt').value.indexOf(name) === 0); ok('calculator save locked at first', $('#whCsave').disabled); await type('whCw', 20); await type('whCh', 20); await type('whCb', 1); await type('whCl', 6);
+    var sel = $('#whCs'); await type('whCs', Array.prototype.filter.call(sel.options, function (o) { return /1,300.*1,000/.test(o.textContent); })[0].value);
+    ok('by space 32 (4 deep, 4 high, 2 long)', /32 חבילות: 4 לעומק, 4 לגובה, 2 לאורך/.test($('#whCout').innerText), $('#whCout').innerText); await type('whCl', 7); ok('7 m goes in once: 16, room left for 6 m', /16 חבילות: 4 לעומק, 4 לגובה, 1 לאורך/.test($('#whCout').innerText) && /נשארים 6 מטר/.test($('#whCout').innerText), $('#whCout').innerText);
+    await type('whCb', 400); ok('weight runs out first', /מה נגמר קודם: המשקל/.test($('#whCout').innerText) || /לא נכנסת/.test($('#whCout').innerText), $('#whCout').innerText); await type('whCb', 8); ok('save is blue', !$('#whCsave').disabled); $('#whCsave').click(); await wait(200); ok('after saving: white and locked', $('#whCsave').disabled && $('#whCsave').classList.contains('klil-sr-off'));
+    history.back(); await wait(450); ok('Back from the calculator: the shelf, now with room left', /צד א: נשארו כ-100%, צד ב: נשארו כ-/.test(T()), T().slice(0, 400));
+    // 6. move, take off, delete
+    await press(tab(), 'שים כאן סחורה'); var o6 = Array.prototype.filter.call($('#whWhat').options, function (o) { return o.value && / 6 מ/.test(o.textContent); })[0]; await type('whWhat', o6.value); await press(dlg(), 'צד א'); ok('put from the shelf: quantity filled in', Number($('#whQty').value) > 0 && on()); await type('whQty', 5); await press(dlg(), 'שמור במקום'); ok('6 m on side א, 7 m on side ב', tab().querySelectorAll('tbody tr').length === 2, T());
+    var rB = row('7 מ'); await press(rB, 'העבר'); await type('whLv0', 'off'); await type('whQty', 4); ok('take off the shelf is possible', on()); await press(dlg(), 'העבר'); ok('6 left on the shelf', /7 מ׳ גולמי ב 6 /.test(row('7 מ').innerText.replace(/\s+/g, ' ')) || / 6 /.test(row('7 מ').innerText.replace(/\s+/g, ' ')), row('7 מ').innerText);
+    history.back(); await wait(400); go('wh-build'); await wait(300); await press(row('מחסן ראשי'), 'פתח'); ok('a cantilever with stock has no delete button', !btn(row('קנטיליבר 2'), 'מחק')); await press(row('קנטיליבר 1'), 'מחק'); ok('delete asks again and names it', /קנטיליבר 1, יחד עם 4 המקומות שבתוכו/.test(($('#klilDelConfirm') || {}).innerText || ''), ($('#klilDelConfirm') || {}).innerText); await press($('#klilDelConfirm'), 'ביטול'); ok('cancel keeps it', !!row('קנטיליבר 1')); await press(row('קנטיליבר 1'), 'מחק'); await press($('#klilDelConfirm'), 'כן, למחוק'); await wait(200); ok('deleted after yes', !row('קנטיליבר 1'), T());
+    // 7. shipped with no place recorded
+    W.__whShip(B.pid, 7, B.total - 2); go('wh-stock'); await wait(400); await type('whPq', name); ok('left without a place: said in words, no button to place', /במקומות רשומים 4 יותר ממה שיש במלאי/.test(T()), T().slice(0, 600)); await type('whPq', '');
+    ok('minus stock: said in words', /יתרה שלילית במלאי/.test(T()));
+    // general
+    ok('no emoji, no undefined / NaN', !/undefined|NaN|null|\p{Extended_Pictographic}/u.test(T()), T().match(/.{20}(undefined|NaN|null).{20}/)); ok('no script errors', !W.__testErrors.length, W.__testErrors.join(' | ')); ok('no window missing from the Back list', !W.KlilNav._state().unknown.length, W.KlilNav._state().unknown.join());
+    ok('nothing wider than the screen', tab().scrollWidth <= tab().clientWidth + 1, tab().scrollWidth + ' > ' + tab().clientWidth);
+    await press(tab(), 'לפי מדף'); ok('nothing wider than the screen (shelves)', tab().scrollWidth <= tab().clientWidth + 1, tab().scrollWidth + ' > ' + tab().clientWidth);
+    go('stock'); await wait(500); ok('the old stock screen opens as before', getComputedStyle($('#mgrTabInventory')).display !== 'none' && getComputedStyle(tab()).display === 'none'); go('wh-stock'); await wait(300);
+    sessionStorage.setItem('wh_calls', JSON.stringify(W.__whCalls)); await press(tab(), 'לפי מדף'); await press(row('קנטיליבר') && Array.prototype.filter.call(tab().querySelectorAll('tbody tr'), function (r) { return /מוטות/.test(r.innerText); })[0], 'פתח');
+    sessionStorage.setItem('wh_phase', 'reload'); sessionStorage.setItem('wh_log', out.textContent + '\u0001' + pass + '\u0001' + fail); location.reload();
+  }
+  function done() { var l = (sessionStorage.getItem('wh_log') || '\u00010\u00010').split('\u0001'); out.textContent = l[0] + out.textContent; pass += Number(l[1]); fail += Number(l[2]); log('SUMMARY ' + pass + ' pass, ' + fail + ' fail DONE'); }
+  var t = setInterval(function () { if (W.KlilAdminNav && W.KlilWarehouse && document.body.classList.contains('admin-mode') && document.getElementById('klilAdminNav') && document.querySelectorAll('.item-row').length > 100) { clearInterval(t); setTimeout(function () { run().catch(function (e) { log('CRASH ' + e.stack); }); }, 1200); } }, 200);
+})();
