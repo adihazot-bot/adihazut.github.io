@@ -949,8 +949,9 @@
     var want = { customers: 'customers', purchase: 'po-open', stock: 'stock', paint: 'paint-open', catalog: 'profiles', chat: 'chat', settings: 'admins' };
     var active = function () { var a = document.querySelector('#klilAdminNav .kn-item.active, #klilAdminNav .kn-solo.active'); return a ? a.getAttribute('data-key') : ''; };
     var sec = function (k) { return document.querySelector('#klilAdminNav .kn-sec[data-sec="' + k + '"]'); };
+    await go('log'); await sleep(400); await go('customers'); await sleep(400);
     for (var k in want) {
-      await go(k === 'stock' ? 'po-all' : 'log'); await sleep(300);
+      await go(k === 'stock' ? 'po-all' : 'log'); await sleep(500);
       var before = active();
       var h = sec(k) && sec(k).querySelector('.kn-head');
       if (!h) { add('title', k, 'shown in the menu', 'FAIL'); continue; }
@@ -971,6 +972,10 @@
         add('arrow', k, 'arrow opens them again, screen stays', sec(k).classList.contains('open') && active() === want[k] ? 'PASS' : 'FAIL');
       }
     }
+    await go('log'); await sleep(500);
+    click(document.querySelector('#klilAdminNav .kn-item[data-key="customers"]')); await sleep(600);
+    await back();
+    add('control', 'row לקוחות (as today)', 'Back after the row press', active() === 'log' ? 'PASS' : 'FAIL', 'log -> ' + active());
     var seen = Array.prototype.map.call(document.querySelectorAll('#klilAdminNav .kn-sec'), function (e) { return e.getAttribute('data-sec'); }).join(',');
     add('menu', 'sections shown', 'all 7, same order', seen === 'customers,purchase,stock,paint,catalog,chat,settings' ? 'PASS' : 'FAIL', seen);
     add('errors', 'script errors', 'none', window.__testErrors.length === errs0 ? 'PASS' : 'FAIL', window.__testErrors.slice(errs0, errs0 + 4).join(' || '));
