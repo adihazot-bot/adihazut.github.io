@@ -4289,7 +4289,7 @@ window.renderAdminPricesControlTable = function() {
 
     const rowsHtml = filtered.map(c => {
         const p = normalizePriceKeysObj(c.prices || {});
-        const rowNum = c.priceListRow || (Number(c.id) >= 1000 && Number(c.id) < 2000 ? (Number(c.id) - 1000) : null);
+        const rowNum = klilPriceRowKey(c);
         const effDate = formatEffectiveDateClean(c.priceEffectiveDate || ((rowNum && priceControlEffectiveDates && priceControlEffectiveDates[String(rowNum)]) ? priceControlEffectiveDates[String(rowNum)] : ''));
         const tdPrices = cols.map(m => {
             const v = p[m.key];
@@ -4334,7 +4334,7 @@ window.renderAdminPricesControlTable = function() {
 
 function buildCustomerPriceListShareText(cust) {
     const prices = normalizePriceKeysObj(cust.prices || {});
-    const rowNum = cust.priceListRow || (Number(cust.id) >= 1000 && Number(cust.id) < 2000 ? (Number(cust.id) - 1000) : null);
+    const rowNum = klilPriceRowKey(cust);
     const effDate = formatEffectiveDateClean(cust.priceEffectiveDate || ((rowNum && priceControlEffectiveDates && priceControlEffectiveDates[String(rowNum)]) ? priceControlEffectiveDates[String(rowNum)] : '')) || getTodayDisplayDateStr();
     const lines = [
         `*קליל גולן בע״מ | מחירון לקוח רשמי*`,
@@ -4410,7 +4410,7 @@ window.openMyPriceListModal = function(explicitCustId = null) {
 
     const prices = normalizePriceKeysObj(cust.prices || {});
     const hasPrices = hasAnyDefinedPrice(prices);
-    const rowNum = cust.priceListRow || (Number(cust.id) >= 1000 && Number(cust.id) < 2000 ? (Number(cust.id) - 1000) : null);
+    const rowNum = klilPriceRowKey(cust);
     const effDate = cust.priceEffectiveDate || ((rowNum && priceControlEffectiveDates && priceControlEffectiveDates[String(rowNum)]) ? priceControlEffectiveDates[String(rowNum)] : '');
 
     let overlay = document.getElementById('myPriceListModalOverlay');
@@ -4496,7 +4496,7 @@ window.applyPriceListFromCatalogToCustomer = function(custId, catalogRow) {
     const catItem = PRICE_CONTROL_CATALOG_137.find(x => String(x.row) === String(catalogRow));
     if (!cust || !catItem) return;
     cust.prices = normalizePriceKeysObj(catItem.prices || {});
-    cust.priceListRow = Number(catItem.row);
+    // 28.12: copies prices only; the customer keeps its own price key, so it is never tied to another customer's row
     cust.priceEffectiveDate = getTodayDisplayDateStr();
     if (!cust.accountKey && catItem.accountKey) cust.accountKey = catItem.accountKey;
     if (!cust.companyId && catItem.taxId) cust.companyId = catItem.taxId;
@@ -4513,7 +4513,7 @@ window.openCustomerPriceEditorModal = function(custId) {
     const cust = customersList.find(c => String(c.id) === String(custId));
     if (!cust) return;
     const prices = normalizePriceKeysObj(cust.prices || {});
-    const rowNum = cust.priceListRow || (Number(cust.id) >= 1000 && Number(cust.id) < 2000 ? (Number(cust.id) - 1000) : null);
+    const rowNum = klilPriceRowKey(cust);
     const existingEff = cust.priceEffectiveDate || ((rowNum && priceControlEffectiveDates && priceControlEffectiveDates[String(rowNum)]) ? priceControlEffectiveDates[String(rowNum)] : '') || getTodayDisplayDateStr();
 
     let overlay = document.getElementById('customerPriceEditorModal');
@@ -4577,7 +4577,7 @@ window.saveCustomerPricesFromModal = async function(custId) {
     cust._updatedAtMs = nowPriceMs;
     cust._pricesUpdatedAtMs = nowPriceMs;
     recordPriceChangeEntriesForCustomer(cust, oldPricesSnapshot, newPrices, effDateStr, 'ממשק ניהול באתר');
-    const rowNum = cust.priceListRow || (Number(cust.id) >= 1000 && Number(cust.id) < 2000 ? (Number(cust.id) - 1000) : null);
+    const rowNum = klilPriceRowKey(cust);
     if (rowNum) {
         priceControlEffectiveDates[String(rowNum)] = effDateStr;
         _localDirtyPriceRows.add(String(rowNum));
@@ -4712,10 +4712,10 @@ window.applyBulkPercentageIncreaseToAllCustomers = async function(pctOverride = 
             c.priceEffectiveDate = effDate;
             c._updatedAtMs = bulkNowMs;
             c._pricesUpdatedAtMs = bulkNowMs;
-            const rowNum = c.priceListRow || (Number(c.id) >= 1000 && Number(c.id) < 2000 ? (Number(c.id) - 1000) : null);
+            const rowNum = klilPriceRowKey(c);
             if (rowNum) {
                 priceControlEffectiveDates[String(rowNum)] = effDate;
-                touchedBulkRows.push(Number(rowNum));
+                touchedBulkRows.push(rowNum);
                 _localDirtyPriceRows.add(String(rowNum));
             }
             recordPriceChangeEntriesForCustomer(c, oldSnap, p, effDate, `עדכון גורף באתר (${pct > 0 ? '+' : ''}${pct}%)`);
@@ -4911,7 +4911,7 @@ function recordPriceChangeEntriesForCustomer(cust, oldPrices, newPrices, effDate
     loadPriceAuditLogData();
     const actor = getActiveAdminActorLabel();
     const nowTs = new Date().toLocaleString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const rowNum = cust.priceListRow || (Number(cust.id) >= 1000 && Number(cust.id) < 2000 ? (Number(cust.id) - 1000) : cust.id);
+    const rowNum = (klilPriceRowKey(cust) || cust.id);
     const oldNorm = normalizePriceKeysObj(oldPrices || {});
     const newNorm = normalizePriceKeysObj(newPrices || {});
     let count = 0;
@@ -5103,6 +5103,26 @@ async function upsertMainPriceControlToSupabase(payload) {
     return false;
 }
 
+// 28.12 (יורם): קשר מלא בין דף בקרת המחירים לאסקור, רק ללקוחות פרגולות.
+// מפתח המחיר של לקוח: מספר שורה ללקוח 1001-1999 (כמו תמיד), "id:" ומספר הלקוח ללקוח פרגולות אחר.
+// התאמה רק לפי המפתח הזה, בלי ניחוש לפי מפתח חשבון, ח"פ או שם (נמצאו מפתחות כפולים).
+function klilIsPergolaCustomer(c) { return !!(c && Array.isArray(c.divisions) && c.divisions.indexOf('pergola') >= 0); }
+function klilPriceRowKey(c) {
+    if (!c) return null;
+    if (c.priceListRow) return String(c.priceListRow);
+    const n = Number(c.id);
+    if (Number.isInteger(n) && n >= 1001 && n <= 1999) return String(n - 1000);
+    if (klilIsPergolaCustomer(c)) return 'id:' + String(c.id);
+    return null;
+}
+function klilFindCustomerByPriceRowKey(rowKey) {
+    const k = String(rowKey == null ? '' : rowKey);
+    if (k.indexOf('id:') === 0) { const id = k.slice(3); return customersList.find(c => String(c.id) === id) || null; }
+    if (!/^\d+$/.test(k)) return null;
+    const n = Number(k);
+    return customersList.find(c => Number(c.id) === 1000 + n || Number(c.priceListRow) === n) || null;
+}
+
 const PRICE_NTFY_TOPIC_MAIN = 'klil_golan_price_control_sync_v3_9c4e1b7a';
 const PRICE_DEVICE_ID_MAIN = 'main_' + Math.random().toString(36).slice(2, 9) + '_' + Date.now().toString(36);
 const _seenMainPricePktIds = new Set();
@@ -5129,26 +5149,7 @@ function applyIncomingMainPricePacket(pkt) {
         if (!item || item.row === undefined || item.row === null) return;
         const rowKey = String(item.row);
         if (_localDirtyPriceRows.has(rowKey)) return;
-        const targetRowId = 1000 + Number(rowKey);
-        let cust = customersList.find(c => Number(c.id) === targetRowId || Number(c.priceListRow) === Number(rowKey));
-        if (!cust && item.accountKey) {
-            cust = customersList.find(c => c.accountKey && String(c.accountKey).trim() === String(item.accountKey).trim());
-        }
-        if (!cust && item.businessName) {
-            const bLow = normBizMatch(item.businessName);
-            cust = customersList.find(c => normBizMatch(c.businessName) === bLow);
-        }
-        if (!cust && typeof PRICE_CONTROL_CATALOG_137 !== 'undefined') {
-            const catCust = PRICE_CONTROL_CATALOG_137.find(dc => Number(dc.row) === Number(rowKey));
-            if (catCust) {
-                const bLow = normBizMatch(catCust.name);
-                cust = customersList.find(c =>
-                    (catCust.accountKey && c.accountKey && String(c.accountKey).trim() === String(catCust.accountKey).trim()) ||
-                    (catCust.taxId && c.companyId && String(c.companyId).trim() === String(catCust.taxId).trim()) ||
-                    (bLow && normBizMatch(c.businessName) === bLow)
-                );
-            }
-        }
+        const cust = klilFindCustomerByPriceRowKey(rowKey);
         if (cust) {
             const incTs = Number(item.ts) || Number(pkt.ts) || 0;
             const lastSynced = Number(cust._lastSyncedNtfyPriceTs) || 0;
@@ -5375,20 +5376,7 @@ async function syncPricesFromFirebaseControl(forceRefresh = false) {
         Object.keys(edits).forEach(rowKey => {
             const rowEdits = edits[rowKey];
             if (!rowEdits || typeof rowEdits !== 'object') return;
-            const targetRowId = 1000 + Number(rowKey);
-            const normBizMatch = (s) => String(s || '').replace(/[״"']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-            let cust = customersList.find(c => Number(c.id) === targetRowId || Number(c.priceListRow) === Number(rowKey));
-            if (!cust && typeof PRICE_CONTROL_CATALOG_137 !== 'undefined') {
-                const catCust = PRICE_CONTROL_CATALOG_137.find(dc => Number(dc.row) === Number(rowKey));
-                if (catCust) {
-                    const bLow = normBizMatch(catCust.name);
-                    cust = customersList.find(c =>
-                        (catCust.accountKey && c.accountKey && String(c.accountKey).trim() === String(catCust.accountKey).trim()) ||
-                        (catCust.taxId && c.companyId && String(c.companyId).trim() === String(catCust.taxId).trim()) ||
-                        (bLow && normBizMatch(c.businessName) === bLow)
-                    );
-                }
-            }
+            const cust = klilFindCustomerByPriceRowKey(rowKey);
             if (cust) {
                 if (_localDirtyPriceRows.has(String(rowKey))) return;
                 const fbRowTs = Number(cloudEditsTsMap[String(rowKey)]) || cloudGlobalTs || 0;
@@ -5525,11 +5513,11 @@ async function pushAllPricesToFirebaseControl(touchedRowNums = null) {
         const touchedSetNtfy = Array.isArray(touchedRowNums) ? new Set(touchedRowNums.map(r => String(r))) : null;
         const rowsForNtfy = [];
         customersList.forEach(c => {
-            if (c && c.prices && (c.priceListRow || (Number(c.id) >= 1000 && Number(c.id) < 2000))) {
-                const rn = String(c.priceListRow || (Number(c.id) - 1000));
+            const rn = c && c.prices ? klilPriceRowKey(c) : null;
+            if (rn) {
                 if ((touchedSetNtfy && touchedSetNtfy.has(rn)) || _localDirtyPriceRows.has(rn)) {
                     rowsForNtfy.push({
-                        row: Number(rn),
+                        row: /^\d+$/.test(rn) ? Number(rn) : rn,
                         accountKey: c.accountKey || '',
                         businessName: c.businessName || '',
                         ts: Number(c._pricesUpdatedAtMs) || Date.now(),
@@ -5550,8 +5538,8 @@ async function pushAllPricesToFirebaseControl(touchedRowNums = null) {
         const touchedSet = Array.isArray(touchedRowNums) ? new Set(touchedRowNums.map(r => String(r))) : null;
         const pushNowMs = Date.now();
         customersList.forEach(c => {
-            if (c && c.prices && (c.priceListRow || (Number(c.id) >= 1000 && Number(c.id) < 2000))) {
-                const rowNum = String(c.priceListRow || (Number(c.id) - 1000));
+            const rowNum = c && c.prices ? klilPriceRowKey(c) : null;
+            if (rowNum) {
                 const localTs = Number(c._pricesUpdatedAtMs) || 0;
                 const cloudTs = Number(editsUpdatedAt[rowNum]) || 0;
                 if ((touchedSet && touchedSet.has(rowNum)) || _localDirtyPriceRows.has(rowNum) || localTs > cloudTs || !edits[rowNum]) {
@@ -10046,6 +10034,15 @@ function injectAdminTabsForCustomersAndOrders() {
                         <option value="blocked" hidden>⚪ לא פעיל (משנים רק בכרטיס הלקוח)</option>
                     </select>
                 </div>
+                <div class="mgr-field">
+                    <label>תחום הלקוח</label>
+                    <select id="custFieldDivision">
+                        <option value="">בחר תחום</option>
+                        <option value="pergola">פרגולות, גדרות ושערים</option>
+                        <option value="windows">סיסטמות</option>
+                        <option value="both">שניהם</option>
+                    </select>
+                </div>
             </div>
             <div style="margin-top:12px; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:10px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -11172,7 +11169,7 @@ function toggleCustomerFormCard(forceOpen) {
 
 let _custFormSnap = null, _custOrigPass = null;
 function custFormValues() {
-    const ids = ['custFieldBusiness', 'custFieldContactName', 'custFieldCompanyId', 'custFieldPhone', 'custFieldEmail', 'custFieldLocation', 'custFieldUsername', 'custFieldPassword', 'custFieldApprovalState'];
+    const ids = ['custFieldBusiness', 'custFieldContactName', 'custFieldCompanyId', 'custFieldPhone', 'custFieldEmail', 'custFieldLocation', 'custFieldUsername', 'custFieldPassword', 'custFieldApprovalState', 'custFieldDivision'];
     const cb = document.getElementById('custFieldAttachBasePriceList');
     return ids.map(id => (document.getElementById(id)?.value || '').trim()).join('\u0001') + '\u0001' + (cb && cb.checked ? '1' : '0');
 }
@@ -11224,6 +11221,8 @@ function resetCustomerForm() {
     document.getElementById('custFieldPassword').value = '';
     document.getElementById('custFieldApprovalState').value = 'approved';
     document.getElementById('custFieldApprovalState').disabled = false;
+    const divEl0 = document.getElementById('custFieldDivision');
+    if (divEl0) divEl0.value = '';
     const baseCb = document.getElementById('custFieldAttachBasePriceList');
     if (baseCb) {
         baseCb.checked = false;
@@ -11231,6 +11230,14 @@ function resetCustomerForm() {
     }
 }
 
+// 28.12 (יורם): לקוח חדש באסקור נשאל אם הוא פרגולות, סיסטמות או שניהם. הסימון קובע רק מי מופיע
+// בדף בקרת המחירים (פרגולות ושניהם), ולא מגביל מה הלקוח רואה או מזמין
+function custDivisionsFromChoice(v) { return v === 'pergola' ? ['pergola'] : v === 'windows' ? ['windows'] : v === 'both' ? ['pergola', 'windows'] : null; }
+function custChoiceFromDivisions(d) {
+    if (!Array.isArray(d)) return '';
+    const p = d.indexOf('pergola') >= 0, w = d.indexOf('windows') >= 0;
+    return p && w ? 'both' : p ? 'pergola' : w ? 'windows' : '';
+}
 async function saveCustomerFromAdmin() {
     const editId = document.getElementById('custEditId').value;
     const bName = document.getElementById('custFieldBusiness').value.trim();
@@ -11242,8 +11249,14 @@ async function saveCustomerFromAdmin() {
     let uName = normalizePhoneNoHyphen(document.getElementById('custFieldUsername').value.trim());
     const pass = document.getElementById('custFieldPassword').value.trim();
     const stateVal = document.getElementById('custFieldApprovalState').value;
+    const divChoice = document.getElementById('custFieldDivision')?.value || '';
+    const divList = custDivisionsFromChoice(divChoice);
 
     if (!uName && phone) uName = phone;
+    if (!editId && !divList) {
+        showToast('נא לבחור את תחום הלקוח: פרגולות, סיסטמות או שניהם.', 'error');
+        return;
+    }
 
     if (!bName || !uName || !pass) {
         showToast('נא למלא לפחות שם עסק, שם הלקוח/איש קשר, טלפון/שם משתמש וסיסמה.', 'error');
@@ -11286,7 +11299,8 @@ async function saveCustomerFromAdmin() {
                 approved: approved,
                 active: active,
                 prices: (attachBase && !hasAnyDefinedPrice(curPrices)) ? basePricesObj : curPrices,
-                priceEffectiveDate: (attachBase && !hasAnyDefinedPrice(curPrices)) ? getTodayDisplayDateStr() : customersList[idx].priceEffectiveDate
+                priceEffectiveDate: (attachBase && !hasAnyDefinedPrice(curPrices)) ? getTodayDisplayDateStr() : customersList[idx].priceEffectiveDate,
+                ...(divList ? { divisions: divList } : {})
             };
             savedCust = customersList[idx];
         }
@@ -11305,7 +11319,8 @@ async function saveCustomerFromAdmin() {
             active: active,
             prices: basePricesObj || {},
             priceEffectiveDate: basePricesObj ? getTodayDisplayDateStr() : '',
-            registeredAt: new Date().toLocaleDateString('he-IL')
+            registeredAt: new Date().toLocaleDateString('he-IL'),
+            divisions: divList
         };
         customersList.unshift(savedCust);
     }
@@ -11349,6 +11364,8 @@ function editCustomerInAdmin(custId, noScroll) {
     document.getElementById('custFieldUsername').value = c.username || '';
     document.getElementById('custFieldPassword').value = c.password || '';
     _custOrigPass = c.password || '';
+    const divEl1 = document.getElementById('custFieldDivision');
+    if (divEl1) divEl1.value = custChoiceFromDivisions(c.divisions);
     if (c.approved === false) {
         document.getElementById('custFieldApprovalState').value = 'pending';
     } else if (c.active === false) {

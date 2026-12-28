@@ -197,9 +197,6 @@
             <h2 class="text-base font-bold text-slate-900">איתור לקוח</h2>
             <span id="customer-counter" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">0 לקוחות</span>
           </div>
-          <button id="btn-open-add-customer" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-sm shrink-0">
-            + לקוח חדש
-          </button>
         </div>
 
         <!-- Search Input -->
@@ -261,9 +258,6 @@
             </button>
             <button id="btn-reset-customer" type="button" class="hidden min-h-[42px] sm:min-h-0 px-3 py-2 rounded-xl text-sm font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
               אפס למחיר מקורי
-            </button>
-            <button id="btn-delete-custom-customer" type="button" class="hidden min-h-[42px] sm:min-h-0 px-3 py-2 rounded-xl text-sm font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
-              מחק לקוח
             </button>
           </div>
 
@@ -397,73 +391,6 @@
       </section>
     </div>
   </main>
-
-  <!-- Add Customer Modal -->
-  <div id="modal-add-customer" class="no-print hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-        <div>
-          <h3 class="text-lg font-extrabold text-slate-900">הוספת לקוח חדש</h3>
-          <p class="text-xs text-slate-500">מלא את פרטי הלקוח והמחירים הרלוונטיים</p>
-        </div>
-        <button id="btn-close-add-modal" type="button" class="text-slate-400 hover:text-slate-700 p-1.5 text-lg leading-none">✕</button>
-      </div>
-
-      <form id="form-add-customer" class="overflow-y-auto p-5 space-y-5 custom-scroll">
-        <div>
-          <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">פרטי הלקוח והעסק</h4>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold text-slate-700 mb-1" for="new-name">שם החשבון / שם העסק *</label>
-              <input id="new-name" type="text" required placeholder="לדוגמה: א.ב. אלומיניום בע&quot;מ" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-base lg:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1" for="new-shortName">כינוי / איש קשר</label>
-              <input id="new-shortName" type="text" placeholder="לדוגמה: יוסי" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-base lg:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1" for="new-phone">טלפון</label>
-              <input id="new-phone" type="text" placeholder="050-0000000" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-base lg:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1" for="new-accountKey">מפתח חשבון</label>
-              <input id="new-accountKey" type="text" placeholder="לדוגמה: 100510" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-base lg:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" dir="ltr" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1" for="new-taxId">מס' ע.מורשה / ח.פ</label>
-              <input id="new-taxId" type="text" placeholder="לדוגמה: 515000000" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-base lg:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" dir="ltr" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1" for="new-address">כתובת</label>
-              <input id="new-address" type="text" placeholder="רחוב ומספר" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-base lg:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1" for="new-city">עיר</label>
-              <input id="new-city" type="text" placeholder="עיר / יישוב" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-base lg:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1" for="new-sortCode">קוד מיון</label>
-              <input id="new-sortCode" type="text" value="108" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-base lg:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" dir="ltr" />
-            </div>
-          </div>
-        </div>
-
-        <div class="pt-3 border-t border-slate-200">
-          <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">מחירון לקוח (בש"ח, אופציונלי)</h4>
-          <div id="new-customer-prices-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            <!-- Populated by JS -->
-          </div>
-        </div>
-
-        <div id="add-customer-error" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
-      </form>
-
-      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
-        <button id="btn-cancel-add-modal" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-white border border-slate-300 hover:bg-slate-100 text-slate-700">ביטול</button>
-        <button id="btn-submit-add-customer" type="button" class="px-5 py-2 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm">שמור לקוח חדש</button>
-      </div>
-    </div>
-  </div>
 
   <!-- Official PDF Preview Modal (Matches Klil Golan Official Template) -->
   <div id="modal-pdf-preview" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
@@ -745,8 +672,54 @@
       return `${parts[2]}/${parts[1]}/${parts[0]}`;
     }
 
+    // 28.12 (יורם): "אני צריך שיהיה קשר מלא בין קונטרול מחירונים לבין אסקור". הלקוחות באים מאסקור עצמה
+    // (רק לקוחות שמסומנים פרגולות), וכל לקוח קשור למספר שלו באסקור בלבד. לקוח 1001-1999 שומר על
+    // מספר השורה הישן (1000 + שורה), כדי שמחירים, היסטוריה ותאריכי תוקף שכבר שמורים יישארו בדיוק כמו שהם.
+    // לקוח אחר מקבל מפתח "id:" ומספר הלקוח, שלא יכול להתבלבל עם שורה.
+    // אם הרשימה מאסקור לא נטענה (אין כניסת מנהל), הדף מציג את הרשימה הקבועה כמו קודם.
+    let _scoreCustomers = null;
+    function parseRowKey(v) { const t = String(v == null ? "" : v); return /^\d+$/.test(t) ? Number(t) : t; }
+    function scoreRowKey(c) { const n = Number(c.id); return (Number.isInteger(n) && n >= 1001 && n <= 1999) ? n - 1000 : "id:" + String(c.id); }
+    function scoreIdOf(pc) {
+      if (pc && pc.scoreId) return String(pc.scoreId);
+      if (pc && typeof pc.row === "number") return String(1000 + pc.row);
+      if (pc && typeof pc.row === "string" && pc.row.indexOf("id:") === 0) return pc.row.slice(3);
+      return "";
+    }
+    function isPergolaCustomer(c) { const d = c && c.divisions; return Array.isArray(d) && d.indexOf("pergola") >= 0; }
+    function mapScoreCustomer(c) {
+      const biz = String(c.businessName || "");
+      const contact = String(c.contactName || "");
+      return {
+        row: scoreRowKey(c), scoreId: String(c.id), name: biz,
+        inactive: c.active === false, accountKey: String(c.accountKey || ""), sortCode: String(c.sortCode || ""),
+        shortName: contact && contact !== biz ? contact : "", phone: String(c.phone || ""), taxId: String(c.companyId || ""),
+        address: String(c.deliveryLocation || ""), city: "",
+        prices: (c.prices && typeof c.prices === "object") ? normalizeLegacyPriceKeys(c.prices) : {}
+      };
+    }
+    let _scoreLoading = false;
+    async function loadCustomersFromScore() {
+      const tok = klilAdminToken();
+      if (!tok || _scoreLoading) return false;
+      _scoreLoading = true;
+      try {
+        const r = await klilPriceRpc("klil_admin_list_customers", { p_token: tok });
+        if (!r || r.ok !== true || !Array.isArray(r.customers)) return false;
+        _scoreCustomers = r.customers.filter(isPergolaCustomer).map(mapScoreCustomer)
+          .sort((a, b) => (a.inactive === b.inactive ? a.name.localeCompare(b.name, "he") : (a.inactive ? 1 : -1)));
+        const all = getAllCustomers();
+        if (!all.some(c => c.row === state.selectedRow)) {
+          const first = all.find(c => !c.inactive) || all[0];
+          state.selectedRow = first ? first.row : null;
+        }
+        renderCustomerList();
+        if (!state.editMode) renderPriceCard();
+        return true;
+      } finally { _scoreLoading = false; }
+    }
     function getAllCustomers() {
-      return [...state.customCustomers, ...ORIGINAL_CUSTOMERS];
+      return _scoreCustomers ? _scoreCustomers : ORIGINAL_CUSTOMERS;
     }
 
     function loadFromStorage() {
@@ -865,16 +838,10 @@
         let touched = false;
         allCusts.forEach(pc => {
           const eff = getEffectivePrices(pc);
-          const pcNameNorm = normBizForSync(pc.name);
-          const pcAcc = String(pc.accountKey || "").trim();
-          const pcTax = String(pc.taxId || "").trim();
-          const match = list.find(c =>
-            Number(c.priceListRow) === Number(pc.row) ||
-            Number(c.id) === (1000 + Number(pc.row)) ||
-            (pcAcc && c.accountKey && String(c.accountKey).trim() === pcAcc) ||
-            (pcTax && c.companyId && String(c.companyId).trim() === pcTax) ||
-            (pcNameNorm && normBizForSync(c.businessName) === pcNameNorm)
-          );
+          // 28.12: רק לפי מספר הלקוח באסקור, בלי ניחוש לפי מפתח חשבון, ח"פ או שם (שם נמצאו כפילויות)
+          const sid = scoreIdOf(pc);
+          const match = sid ? list.find(c => String(c.id) === sid ||
+            (typeof pc.row === "number" && Number(c.priceListRow) === pc.row)) : null;
           if (match) {
             match.prices = { ...(match.prices || {}), ...eff };
             match._updatedAtMs = nowMs;
@@ -1480,7 +1447,6 @@
 
       document.getElementById("card-modified-badge").classList.toggle("hidden", !modified);
       document.getElementById("btn-reset-customer").classList.toggle("hidden", !modified);
-      document.getElementById("btn-delete-custom-customer").classList.toggle("hidden", !customer.isCustom);
       document.getElementById("edit-banner").classList.toggle("hidden", !state.editMode);
       document.getElementById("edit-mode-label").textContent = state.editMode ? "צא ממצב עריכה" : "ערוך מחירים";
 
@@ -1706,8 +1672,12 @@
 
     document.addEventListener("DOMContentLoaded", () => {
       loadFromStorage();
+      state.customCustomers = []; // 28.12: לקוח נפתח רק באסקור
       const firstActive = ORIGINAL_CUSTOMERS.find(c => !c.inactive) || ORIGINAL_CUSTOMERS[0];
       if (firstActive) state.selectedRow = firstActive.row;
+      loadCustomersFromScore();
+      setInterval(() => { if (!state.editMode && document.visibilityState === "visible") loadCustomersFromScore(); }, 60000);
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !state.editMode) loadCustomersFromScore(); });
 
       renderCustomerList();
       renderPriceCard();
@@ -1752,7 +1722,7 @@
       document.getElementById("customer-list").addEventListener("click", (e) => {
         const btn = e.target.closest(".customer-item");
         if (!btn) return;
-        state.selectedRow = Number(btn.dataset.row);
+        state.selectedRow = parseRowKey(btn.dataset.row);
         renderCustomerList();
         renderPriceCard();
         if (window.innerWidth < 1024) {
@@ -1930,114 +1900,6 @@
           document.body.removeChild(ta);
           showToast("המחירון הועתק ללוח — מוכן להדבקה בוואטסאפ.");
         }
-      });
-
-      const DEFAULT_NEW_CUSTOMER_PRICES = {
-        A40: 24,
-        A50_A70: 25,
-        A01: 20.3,
-        A60: 34,
-        V60: 28,
-        PASS_IMPORT: null,
-        RAW_IMPORT: null,
-        A00: 19.8,
-        BA00: 24,
-        BA40: 32,
-        M40: 340,
-        MT40: 210
-      };
-
-      // Populate Add Customer price inputs
-      const newPricesGrid = document.getElementById("new-customer-prices-grid");
-      newPricesGrid.innerHTML = PRICE_FIELDS.map(f => {
-        const defVal = DEFAULT_NEW_CUSTOMER_PRICES[f.key];
-        return `
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
-          <label class="block text-[11px] font-bold text-slate-700 mb-1 truncate" title="${escapeHtml(f.label)}">${escapeHtml(f.label)}</label>
-          <input type="number" step="0.1" data-new-price-key="${f.key}" value="${defVal ?? ""}" placeholder="—" class="new-price-input w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-base lg:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500" dir="ltr" />
-        </div>
-      `;
-      }).join("");
-
-      const addModal = document.getElementById("modal-add-customer");
-      const addErr = document.getElementById("add-customer-error");
-      const openAddModal = () => {
-        document.getElementById("form-add-customer").reset();
-        document.querySelectorAll(".new-price-input").forEach(inp => {
-          const defVal = DEFAULT_NEW_CUSTOMER_PRICES[inp.dataset.newPriceKey];
-          inp.value = (defVal !== null && defVal !== undefined) ? defVal : "";
-        });
-        addErr.classList.add("hidden");
-        addModal.classList.remove("hidden");
-        document.getElementById("new-name").focus();
-      };
-      const closeAddModal = () => addModal.classList.add("hidden");
-
-      document.getElementById("btn-open-add-customer").addEventListener("click", openAddModal);
-      document.getElementById("btn-close-add-modal").addEventListener("click", closeAddModal);
-      document.getElementById("btn-cancel-add-modal").addEventListener("click", closeAddModal);
-
-      document.getElementById("btn-submit-add-customer").addEventListener("click", () => {
-        const name = document.getElementById("new-name").value.trim();
-        if (!name) {
-          addErr.textContent = "יש להזין שם חשבון / שם עסק.";
-          addErr.classList.remove("hidden");
-          return;
-        }
-        const prices = {};
-        document.querySelectorAll(".new-price-input").forEach(inp => {
-          const key = inp.dataset.newPriceKey;
-          const raw = inp.value.trim();
-          const num = raw === "" ? null : Number(raw);
-          prices[key] = (num !== null && !Number.isNaN(num)) ? num : null;
-        });
-
-        const newRowId = Date.now();
-        const newCustomer = {
-          row: newRowId,
-          isCustom: true,
-          inactive: false,
-          name,
-          shortName: document.getElementById("new-shortName").value.trim(),
-          phone: document.getElementById("new-phone").value.trim(),
-          accountKey: document.getElementById("new-accountKey").value.trim(),
-          taxId: document.getElementById("new-taxId").value.trim(),
-          address: document.getElementById("new-address").value.trim(),
-          city: document.getElementById("new-city").value.trim(),
-          sortCode: document.getElementById("new-sortCode").value.trim() || "108",
-          prices
-        };
-
-        state.customCustomers.unshift(newCustomer);
-        saveCustomCustomersToStorage();
-        state.selectedRow = newRowId;
-        state.searchQuery = "";
-        document.getElementById("search-input").value = "";
-        document.getElementById("btn-clear-search").classList.add("hidden");
-        closeAddModal();
-        renderCustomerList();
-        renderPriceCard();
-        showToast(`הלקוח "${name}" נוסף בהצלחה!`);
-        pushStateToCloud(true);
-        if (window.innerWidth < 1024) {
-          document.getElementById("price-card-section").scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      });
-
-      document.getElementById("btn-delete-custom-customer").addEventListener("click", () => {
-        const idx = state.customCustomers.findIndex(c => c.row === state.selectedRow);
-        if (idx === -1) return;
-        const removed = state.customCustomers[idx];
-        state.customCustomers.splice(idx, 1);
-        delete state.edits[removed.row];
-        saveCustomCustomersToStorage();
-        saveEditsToStorage();
-        const next = getAllCustomers().find(c => !c.inactive) || getAllCustomers()[0];
-        state.selectedRow = next ? next.row : null;
-        renderCustomerList();
-        renderPriceCard();
-        showToast(`הלקוח "${removed.name}" נמחק.`);
-        pushStateToCloud(true);
       });
 
       function formatPdfPrice(val) {
