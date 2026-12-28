@@ -9,7 +9,7 @@
   ];
   // #run=plink (28.12): the price page link. Sample customers only: an old row customer, pergola customers with no row,
   // a systems-only customer, and two that share one account key (the duplicate found in the real data)
-  var PLINK = /run=plink/.test(location.hash);
+  var PLINK = /run=(plink|taxln)/.test(location.hash);
   var priceState = { edits: {}, editsUpdatedAt: {}, effectiveDates: {}, priceHistory: {}, priceAuditLog: [] };
   if (PLINK) {
     customers.push(

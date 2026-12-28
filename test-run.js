@@ -895,6 +895,22 @@
     add('errors', 'script errors', 'none', window.__testErrors.length === errs0 ? 'PASS' : 'FAIL', window.__testErrors.slice(errs0, errs0 + 4).join(' || '));
     finish();
   }
-  function start() { document.body.appendChild(out); (MODE === 'plink' ? plinkRun() : MODE === 'stockm' ? stockMasterRun() : MODE === 'passreq' ? passReqRun() : MODE === 'audit' ? auditRun() : MODE === 'speed' ? (sessionStorage.getItem('speed_phase') ? speedAfterRefresh() : speedRun()) : MODE === 'custnav' ? (sessionStorage.getItem('cnav_phase') ? custNavRefresh(sessionStorage.getItem('cnav_phase')) : custNavRun()) : MODE === 'cust' ? custRun() : MODE === 'refresh' ? refreshRun() : MODE === 'pur' ? purRun() : MODE === 'phone' ? phoneRun() : adminRun()).catch(function (e) { log('RUN ERROR ' + e.message + ' ' + (e.stack || '').slice(0, 300)); finish(); }); }
+  async function taxLineRun() {
+    await waitFor(function () { return adminOpen() && window.KlilAdminNav; }, 15000);
+    await sleep(2500);
+    var errs0 = window.__testErrors.length;
+    log('START taxline version ' + ((document.getElementById('klilBuildVersionBadge') || {}).textContent || ''));
+    await go('prices'); await sleep(800);
+    var rows = Array.prototype.slice.call(document.querySelectorAll('tr')).filter(function (tr) { return /לדוגמה|בדיקה|לקוח שני/.test(tr.textContent); });
+    var t = function (rx) { var r = rows.find(function (tr) { return rx.test(tr.textContent); }); return r ? r.textContent.replace(/\s+/g, ' ').trim() : ''; };
+    var a = t(/לקוח שורה 7 לדוגמה/), b = t(/פרגולות חדש לדוגמה/), c = t(/לקוח שורה 37 לדוגמה/), d = t(/שני התחומים לדוגמה/);
+    add('table', 'customer with key and ח"פ', 'shows מפתח | ח.פ', /מפתח: 900007 \| ח\.פ: 510000007/.test(a) ? 'PASS' : 'FAIL', a.slice(0, 90));
+    add('table', 'second customer with ח"פ', 'shows its own ח"פ', /ח\.פ: 515000001/.test(b) ? 'PASS' : 'FAIL', b.slice(0, 90));
+    add('table', 'customer with key, no ח"פ', 'key only, no empty ח.פ', /מפתח: 900099/.test(c) && !/ח\.פ/.test(c) ? 'PASS' : 'FAIL', c.slice(0, 90));
+    add('table', 'customer with neither', 'nothing extra, no stray separator', d && !/ח\.פ|מפתח/.test(d) ? 'PASS' : 'FAIL', d.slice(0, 90));
+    add('errors', 'script errors', 'none', window.__testErrors.length === errs0 ? 'PASS' : 'FAIL', window.__testErrors.slice(errs0, errs0 + 4).join(' || '));
+    finish();
+  }
+  function start() { document.body.appendChild(out); (MODE === 'taxln' ? taxLineRun() : MODE === 'plink' ? plinkRun() : MODE === 'stockm' ? stockMasterRun() : MODE === 'passreq' ? passReqRun() : MODE === 'audit' ? auditRun() : MODE === 'speed' ? (sessionStorage.getItem('speed_phase') ? speedAfterRefresh() : speedRun()) : MODE === 'custnav' ? (sessionStorage.getItem('cnav_phase') ? custNavRefresh(sessionStorage.getItem('cnav_phase')) : custNavRun()) : MODE === 'cust' ? custRun() : MODE === 'refresh' ? refreshRun() : MODE === 'pur' ? purRun() : MODE === 'phone' ? phoneRun() : adminRun()).catch(function (e) { log('RUN ERROR ' + e.message + ' ' + (e.stack || '').slice(0, 300)); finish(); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
