@@ -139,6 +139,7 @@
         return o;
     }
     function weightText(p, o) {
+        if (!o.rows.length) return p.maxKg ? 'עד ' + fmt(p.maxKg, 0) + ' ק״ג' : '';
         var t = fmt(o.kg, 0) + (p.maxKg ? ' מתוך ' + fmt(p.maxKg, 0) + ' ק״ג' : ' ק״ג');
         if (p.maxKg) t += o.kg > p.maxKg ? ', מעל המותר ב-' + fmt(o.kg - p.maxKg, 0) : ', נשארו ' + fmt(p.maxKg - o.kg, 0);
         return t;
