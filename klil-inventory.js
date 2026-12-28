@@ -60,6 +60,24 @@
     function fmtLen(l) { return fmt(lenOf(l)) + ' מ׳'; }
     function bucketKey(pid, len, state, color) { return String(pid) + '|' + lenOf(len) + '|' + state + '|' + (state === 'raw' ? '' : normColor(color)); }
     // אורכים של פרופיל: מה שהוגדר + כל אורך שיש/היה לו מלאי
+    // 28.12 (יורם: "מלאי לפי מיקום לוקח לו זמן להיפתח"): האורכים של כל הפרופילים נאספים במעבר אחד על היתרות,
+    // במקום לעבור על כל היתרות פעם לכל פרופיל
+    function lengthsFromBal(bal) {
+        var m = {};
+        if (bal) Object.keys(bal).forEach(function (k) {
+            if (!r2(bal[k])) return;
+            var parts = k.split('|');
+            (m[parts[0]] || (m[parts[0]] = {}))[lenOf(parts[1])] = 1;
+        });
+        return m;
+    }
+    function profileLengthsFast(pid, balLens) {
+        var set = {};
+        (st.lengths[pid] || [6]).forEach(function (l) { set[lenOf(l)] = 1; });
+        var b = balLens[String(pid)];
+        if (b) Object.keys(b).forEach(function (L) { set[L] = 1; });
+        return Object.keys(set).map(Number).sort(function (a, b) { return a - b; });
+    }
     function profileLengths(pid, bal) {
         var set = {};
         (st.lengths[pid] || [6]).forEach(function (l) { set[lenOf(l)] = 1; });
@@ -394,9 +412,11 @@
         var root = document.getElementById('mgrTabInventory');
         if (!root) return;
         var sm = summary();
-        var pm = profileMap();
+        var profs = getProfiles(), pm = {};
+        profs.forEach(function (p) { pm[p.id] = p; });
+        var balLens = lengthsFromBal(sm.bal);
         var pids = {};
-        getProfiles().forEach(function (p) { pids[p.id] = 1; });
+        profs.forEach(function (p) { pids[p.id] = 1; });
         Object.keys(sm.per).forEach(function (k) { pids[k] = 1; });
         Object.keys(st.settings).forEach(function (k) { pids[k] = 1; });
 
@@ -405,7 +425,7 @@
         Object.keys(pids).forEach(function (pid) {
             var p = pm[pid] || { id: pid, desc: '(פרופיל שנמחק מהקטלוג)', sku: '', weight6: 0 };
             var byLen = sm.per[pid] || {};
-            var lens = profileLengths(pid, sm.bal);
+            var lens = profileLengthsFast(pid, balLens);
             var lines = lens.map(function (L) {
                 var s = byLen[L] || { raw: 0, painter: {}, painted: {} };
                 var painted = sumObj(s.painted), painter = sumObj(s.painter);
@@ -441,6 +461,25 @@
 
         var KP = window.KlilPurchase, hasRes = !!(KP && typeof KP.reservedFor === 'function');
         if (hasRes && !KP._state.availLoaded && !st.__resReq) { st.__resReq = true; try { KP.loadAvail(); } catch (e) {} }
+        // "שמור" לכל פרופיל ואורך, במעבר אחד (אותו חישוב כמו KlilPurchase.reservedFor)
+        var resMap = null;
+        if (hasRes) {
+            try {
+                var av = KP._state && Array.isArray(KP._state.avail) ? KP._state.avail : null;
+                if (av) {
+                    resMap = {};
+                    av.forEach(function (a) {
+                        if (a.state === 'painter') return;
+                        var k = String(a.profile_id) + '|' + num(a.length_m || 6);
+                        resMap[k] = (resMap[k] || 0) + num(a.reserved);
+                    });
+                }
+            } catch (e) { resMap = null; }
+        }
+        var reservedOf = function (pid, len) {
+            if (resMap) return r2(resMap[String(pid) + '|' + num(len || 6)] || 0);
+            return num(window.KlilPurchase.reservedFor(pid, len));
+        };
         var html = '';
         html += '<div class="inv-kpis">' +
             '<div class="inv-kpi"><b>' + fmt(totAvail) + '</b><span>מוטות זמינים במחסן (כל האורכים)</span></div>' +
@@ -482,7 +521,8 @@
                     return '<span class="chip' + cls + (v < 0 ? ' neg' : '') + '">' + esc(c || 'ללא צבע') + ': ' + fmt(v) + '</span>';
                 }).join(' ');
             }
-            shown.forEach(function (r) {
+            var rowHtml = function (r) {
+                var html = '';
                 var n = r.lines.length, span = n > 1 ? ' rowspan="' + n + '"' : '';
                 r.lines.forEach(function (ln, i) {
                     var chips = chipsOf(ln.s.painted, ''), pchips = chipsOf(ln.s.painter, ' p');
@@ -497,7 +537,7 @@
                         '<td>' + (chips || '–') + '</td>' +
                         '<td>' + (pchips || '–') + '</td>' +
                         '<td class="' + (ln.avail < 0 ? 'neg' : '') + '"><b>' + fmt(ln.avail) + '</b></td>' +
-                        (hasRes ? (function () { var rv = num(window.KlilPurchase.reservedFor(r.p.id, ln.len)), fr = r2(ln.avail - rv);
+                        (hasRes ? (function () { var rv = reservedOf(r.p.id, ln.len), fr = r2(ln.avail - rv);
                             return '<td style="color:#9a3412;font-weight:bold;">' + (rv ? fmt(rv) : '–') + '</td><td class="' + (fr < 0 ? 'neg' : '') + '" style="color:#166534;font-weight:bold;">' + fmt(fr) + '</td>'; })() : '') +
                         '<td>' + (r.p.weight6 ? fmt(ln.kg) : '–') + '</td>';
                     if (!i) {
@@ -507,17 +547,57 @@
                     }
                     html += '</tr>';
                 });
-            });
+                return html;
+            };
+            // 28.12: מציירים קודם חלק מהטבלה ואת השאר בגלילה. המונים, החיפוש והסינון עובדים על כל הפרופילים
+            var drawN = Math.min(shown.length, Math.max(INV_CHUNK, st.__drawn || 0));
+            for (var di = 0; di < drawN; di++) html += rowHtml(shown[di]);
             html += '</tbody></table></div>';
+            st.__list = { shown: shown, rowHtml: rowHtml, drawn: drawN, cols: hasRes ? 12 : 10 };
         }
         var hadFocus = document.activeElement && document.activeElement.id === 'invSearch';
         var caret = hadFocus ? document.activeElement.selectionStart : null;
         root.innerHTML = html;
+        st.__drawn = st.__list && st.view !== 'log' ? st.__list.drawn : 0;
+        if (st.view !== 'log') moreRow();
         if (hadFocus) {
             var si = document.getElementById('invSearch');
             if (si) { si.focus(); try { si.setSelectionRange(caret, caret); } catch (e) {} }
         }
         renderStatus();
+    }
+
+    var INV_CHUNK = 80;
+    function moreRow() {
+        var L = st.__list, root = document.getElementById('mgrTabInventory');
+        if (!L || !root) return;
+        var tb = root.querySelector('.inv-table-wrap tbody');
+        if (!tb) return;
+        var old = document.getElementById('invMoreRow'); if (old) old.remove();
+        if (L.drawn >= L.shown.length) return;
+        var tr = document.createElement('tr');
+        tr.id = 'invMoreRow';
+        tr.innerHTML = '<td colspan="' + L.cols + '" style="text-align:center;padding:12px;color:#334155;font-weight:bold;">מוצגים ' + L.drawn + ' מתוך ' + L.shown.length + ' פרופילים. גוללים למטה לעוד. <button type="button" class="inv-btn gray" style="margin-inline-start:8px;">הצג עוד</button></td>';
+        tr.querySelector('button').onclick = function () { drawMore(INV_CHUNK); };
+        tb.appendChild(tr);
+        if ('IntersectionObserver' in window) {
+            var io = new IntersectionObserver(function (es) {
+                if (es.some(function (e) { return e.isIntersecting; })) { io.disconnect(); if (tr.isConnected) drawMore(INV_CHUNK); }
+            }, { rootMargin: '800px 0px' });
+            io.observe(tr);
+        }
+    }
+    function drawMore(n) {
+        var L = st.__list, root = document.getElementById('mgrTabInventory');
+        if (!L || !root) return;
+        var tb = root.querySelector('.inv-table-wrap tbody');
+        if (!tb) return;
+        var old = document.getElementById('invMoreRow'); if (old) old.remove();
+        var end = Math.min(L.shown.length, L.drawn + n), h = '';
+        for (var i = L.drawn; i < end; i++) h += L.rowHtml(L.shown[i]);
+        tb.insertAdjacentHTML('beforeend', h);
+        L.drawn = end; st.__drawn = end;
+        moreRow();
     }
 
     function bucketText(state, color) {
@@ -869,8 +949,9 @@
             var td = tr.querySelector('.i-have'); td.textContent = fmt(have);
             td.style.color = have < u ? '#dc2626' : ''; td.style.fontWeight = have < u ? 'bold' : '';
         },
-        setView: function (v) { st.view = v; st.filter.q = ''; render(); },
-        setFilter: function (k, v) { st.filter[k] = v; render(); },
+        setView: function (v) { st.view = v; st.filter.q = ''; st.__drawn = 0; render(); },
+        setFilter: function (k, v) { st.filter[k] = v; st.__drawn = 0; render(); },
+        _drawMore: function (n) { drawMore(n || INV_CHUNK); },
         balances: balances,
         summary: summary,
         _close: closeDialog,
