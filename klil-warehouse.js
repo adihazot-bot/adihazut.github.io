@@ -100,9 +100,10 @@
         if (!a) return (p.dm = null);
         return (p.dm = { a: a, b: b, sure: (/מלבן|ריבוע|מרובע|אטום|FG/.test(t) || /^\d/.test(t)) && !/מעוין|משופע|תאורה|מנוקב/.test(t) });
     }
-    // 8 = 2 שורות של 4. בלי סידור ברור (7, 11) לא מנחשים
+    // יורם 28.12: הצד הרחב תמיד על הצד הרחב. מוטות זה על זה הם ערימה, והערימות זו ליד זו: [ערימות, מוטות בערימה].
+    // 8 = 2 ערימות של 4. בלי סידור ברור (7, 11) לא מנחשים
     function arrange(n) {
-        if (n === 1 || n === 2) return [1, n];
+        if (n >= 1 && n <= 3) return [1, n];
         for (var i = Math.floor(Math.sqrt(n)); i >= 2; i--) if (n % i === 0 && n / i / i <= 2.5) return [i, n / i];
         return null;
     }
@@ -118,12 +119,12 @@
         a = a.map(slotLen);
         a = LENS.filter(function (l) { return a.indexOf(l) >= 0; }); return a.length ? a : [6];
     }
-    var EXTRA = 1; // ס״מ לאריזה ולרווחים, ברוחב ובגובה. אפשר לשנות לכל פרופיל
-    // הצעה: הצד שנותן חבילה קרובה לריבוע
+    var EXTRA = 1; // ס״מ לאריזה ולרווחים, ברוחב ובגובה
+    // הצעה: המידה הגדולה לרוחב, הקטנה לגובה. חבילה לא עומדת על הצד הצר: אם יצאה גבוהה מרחבה, מחליפים בין הערימות לגובה
     function suggest(p, bars) {
         var d = dims(p), a = bars > 0 && arrange(bars); if (!d || !d.sure || !a) return null;
-        var o = [[d.a, d.b], [d.b, d.a]].map(function (x) { var q = { bars: bars, rows: a[0], perRow: a[1], per: a[1], lie: x[0], stand: x[1], extra: EXTRA }, z = sizeOf(q); q.w = z.w; q.h = z.h; q.k = Math.max(z.w, z.h) / Math.min(z.w, z.h); return q; });
-        return o[1].k < o[0].k ? o[1] : o[0];
+        var W = Math.max(d.a, d.b), H = Math.min(d.a, d.b); if (a[1] * H > a[0] * W) { if (bars === 3) return null; a = [a[1], a[0]]; }
+        var q = { bars: bars, rows: a[1], perRow: a[0], per: a[0], lie: W, stand: H, extra: EXTRA }, z = sizeOf(q); q.w = z.w; q.h = z.h; return q;
     }
     function saved(pid, bars) { var L = S.bundles[pid] || []; return bars ? L.filter(function (b) { return b.bars === bars; })[0] || null : L[0] || null; }
     function planState(p) { if (saved(p.id)) return 'ok'; var d = dims(p); return d && d.sure ? 'sug' : 'ask'; }
@@ -266,6 +267,7 @@
             '.kwh .err{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin:0 0 10px;font-weight:bold}',
             '.kwh .big{font-size:1.1rem;font-weight:bold;color:#002060;margin:0 0 6px}',
             '.kwh .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin-bottom:10px;align-items:end}.kwh .grid label{display:flex;flex-direction:column;gap:3px;font-size:0.82rem;color:#334155;min-width:0}',
+            '.kwh input[type=number]{appearance:textfield;-moz-appearance:textfield}.kwh input[type=number]::-webkit-inner-spin-button,.kwh input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}',
             '.kwh .grid input,.kwh .grid select{width:100%}.kwh .wide{grid-column:1/-1}.kwh [hidden]{display:none!important}',
             '#klilWhDlg{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:100000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px 14px;overflow:auto}',
             '#klilWhDlg .dlg{background:#f8fafc;border-radius:12px;max-width:620px;width:100%;padding:16px;position:relative;box-sizing:border-box;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
@@ -327,7 +329,8 @@
         var h = '<h3>בניית מחסן</h3>' + (p ? crumb(p) : '');
         if (p && all.length) h += '<div class="sub">' + esc(countKinds(all)) + (cap ? '. ביחד עד ' + fmt(cap / 1000, 1) + ' טון' : '') + '.</div>';
         h += '<div class="bar">';
-        if (!stock) h += '<button type="button" class="' + (p ? '' : 'primary') + '" onclick="KlilWarehouse.edit(0)">' + (p ? 'הוסף מקום' : 'הוסף מחסן') + '</button>' + (p ? '<button type="button" class="' + (all.length ? '' : 'primary') + '" onclick="KlilWarehouse.quick()">יצירה מהירה</button>' : '');
+        if (!stock) h += '<button type="button" class="' + (p ? '' : 'primary') + '" onclick="KlilWarehouse.edit(0)">' + (p ? 'הוסף מקום' : 'הוסף מחסן') + '</button>' + (p && (!list.length || list.some(function (q) { return BOX[q.kind]; })) ? '<button type="button" class="' + (all.length ? '' : 'primary') + '" onclick="KlilWarehouse.quick()">יצירה מהירה</button>' : ''); // בקנטיליבר שכבר יש בו מדפים אין מה ליצור מהר
+        if (p && sets(p).length) h += '<button type="button" onclick="KlilWarehouse.rename()">שנה את כל השמות</button>';
         if (sh.length > 1) h += '<button type="button" onclick="KlilWarehouse.sizes()">מידות לכל ' + fmt(sh.length) + ' ' + esc(many(sh)) + '</button><button type="button" onclick="KlilWarehouse.placeSticker(' + p.id + ')">הדפס מדבקות ל-' + fmt(sh.length) + ' ' + esc(many(sh)) + '</button>';
         h += '</div>';
         if (!list.length) return h + '<div class="box">' + (!p ? 'עוד לא הוגדר מחסן.' : stock ? 'יש כאן ' + fmt(qtyOf(X.at[p.id])) + ' מוטות.' : 'עוד אין כאן מקומות.') + '</div>';
@@ -581,10 +584,16 @@
     function qtyByProfile() { var q = {}; buckets().forEach(function (b) { q[b.pid] = (q[b.pid] || 0) + Math.max(0, b.total); }); return q; }
     function planText(p) {
         var b = saved(p.id), st = planState(p);
-        if (b) return (S.bundles[p.id] || []).map(function (x) { return fmt(x.bars) + ' מוטות: ' + (x.rows && x.perRow && !x.measured ? rowsText(x.rows, x.perRow) + ', ' : '') + fmt(x.w) + ' על ' + fmt(x.h) + ' ס״מ, אורך ' + (x.lengths || []).map(function (l) { return fmt(l); }).join(', ') + ' מ׳'; }).join('. ');
+        if (b) return (S.bundles[p.id] || []).map(function (x) { return fmt(x.bars) + ' מוטות: ' + fmt(x.w) + ' על ' + fmt(x.h) + ' ס״מ'; }).join('. ');
         return st === 'sug' ? 'צריך רק לכתוב כמה מוטות בחבילה' : 'למדוד פעם אחת רוחב וגובה של חבילה';
     }
-    function rowsText(r, per) { return r === 1 ? 'שורה אחת של ' + fmt(per) : fmt(r) + ' שורות של ' + fmt(per); }
+    // high = מוטות זה על זה, side = ערימות זו ליד זו
+    function rowsText(high, side) {
+        if (high * side === 1) return 'מוט אחד';
+        if (side === 1) return high === 2 ? 'אחד על השני' : 'זה על זה';
+        if (high === 1) return side === 2 ? 'אחד ליד השני' : 'זה ליד זה';
+        return fmt(side) + ' ערימות של ' + fmt(high) + ', זו ליד זו';
+    }
     function prodsHtml() {
         var all = profs().list, divs = {}, qty = qtyByProfile(), n = { ok: 0, sug: 0, ask: 0 }, waitStock = 0; all.forEach(function (p) { divs[p.div] = 1; });
         var dk = Object.keys(divs).sort(function (a, b) { return (a === 'pergola' ? 0 : 1) - (b === 'pergola' ? 0 : 1) || nat(a, b); });
@@ -607,17 +616,14 @@
     }
     // דף של פרופיל אחד: איפה הוא, איך החבילה בנויה, וכמה נכנס במדף
     function prodHtml(p) {
-        var c = S.pl, d = dims(p), types = shelfTypes(), L = S.bundles[p.id] || [], known = !!(d && d.sure);
+        var c = S.pl, types = shelfTypes(), L = S.bundles[p.id] || [];
         var g = { p: p, b: buckets().filter(function (b) { return b.pid === p.id; }), paint: S.paint.rows.filter(function (x) { return String(x.profileId) === p.id; }) };
         function f(id, k, l, v, step) { return '<label>' + l + '<input id="' + id + '" type="number" inputmode="' + (step ? 'numeric' : 'decimal') + '" min="0" step="' + (step || 'any') + '" value="' + esc(v) + '" oninput="KlilWarehouse.plan(\'' + k + '\',this.value)"></label>'; }
         var h = '<div class="big">' + esc(pName(p)) + ' <span style="font-weight:400">' + esc(p.desc) + '</span></div>' + (p.code ? '<div class="bar">' + barcode(p, '34px', '1.4px') + '<button type="button" class="sm" onclick="KlilWarehouse.sticker(\'' + jsq(p.id) + '\')">הדפס מדבקה</button></div>' : '<div class="d">אין מק״ט בקטלוג, ולכן אין ברקוד.</div>') + '<h4>החבילה</h4><div class="box">';
         if (L.length > 1) h += '<div class="bar seg">' + L.map(function (b) { return '<button type="button" class="sm" onclick="KlilWarehouse.planPick(' + b.bars + ')">' + fmt(b.bars) + ' מוטות</button>'; }).join('') + '</div>';
         h += '<div id="whPst"></div><div class="grid">' + f('whCb', 'bars', 'מוטות בחבילה', c.bars, '1');
-        if (known) h += f('whCr', 'rows', 'שורות', c.rows, '1') + f('whCp', 'per', 'מוטות בכל שורה', c.per, '1') + f('whCx', 'extra', 'תוספת לאריזה (ס״מ)', c.extra);
         h += f('whCw', 'w', 'רוחב חבילה (ס״מ)', c.w) + f('whCh', 'h', 'גובה חבילה (ס״מ)', c.h) + '</div>' +
-            '<div class="bar" id="whLens"><span>אורך (מטר):</span>' + LENS.map(function (l) { return '<label class="ck"><input type="checkbox" value="' + l + '"' + (c.lens.indexOf(l) >= 0 ? ' checked' : '') + ' onchange="KlilWarehouse.plan(\'lens\',this)">' + l + '</label>'; }).join('') + '</div>' +
-            (known && !d.round && d.a !== d.b ? '<div class="bar"><span id="whLie"></span><button type="button" class="sm" onclick="KlilWarehouse.flip()">הפוך צד</button></div>' : '') +
-            '<div class="bar"><button type="button" id="whCsave" onclick="KlilWarehouse.planSave()">שמור</button><button type="button" id="whCauto" style="display:none" onclick="KlilWarehouse.planAuto()">חזור לחישוב</button></div></div>';
+            '<div class="bar"><button type="button" id="whCsave" onclick="KlilWarehouse.planSave()">שמור</button><button type="button" class="sm" id="whCed" onclick="KlilWarehouse.planEdit()">שנה מידה</button><button type="button" id="whCauto" class="sm" onclick="KlilWarehouse.planAuto()">חזור לחישוב</button></div></div>';
         h += '<h4>כמה נכנס במדף</h4>';
         if (!types.length) h += '<div class="box">כדי לחשב צריך מידות או משקל מרבי של מדף. <button type="button" class="sm" onclick="KlilAdminNav.go(\'wh-build\')">לבניית המחסן</button></div>';
         else {
@@ -632,38 +638,45 @@
         return h + table(placeHead()) + groupRows(g) + '</tbody></table>';
     }
     function planVals() {
-        var c = S.pl, v = { bars: Math.floor(num(c.bars)), w: num(c.w), h: num(c.h), measured: !!c.measured, lengths: c.lens.slice() };
+        var c = S.pl, v = { bars: Math.floor(num(c.bars)), w: num(c.w), h: num(c.h), measured: !!c.measured, lengths: LENS.slice() };
         if (num(c.rows) > 0 && num(c.per) > 0 && c.lie) { v.rows = Math.floor(num(c.rows)); v.perRow = Math.floor(num(c.per)); v.lie = c.lie; v.stand = c.stand; v.extra = num(c.extra); }
         return v;
     }
     function planPaint() {
         var c = S.pl, st = document.getElementById('whPst'); if (!c || !st) return;
-        var p = prof(S.prod), d = dims(p), v = planVals(), old = saved(p.id, v.bars), ok = v.bars > 0 && v.w > 0 && v.h > 0, bad = '';
-        // אסקור רק ממליץ: סידור שלא מסתדר עם מספר המוטות מקבל הערה, ולא נחסם
-        // שורה אחרונה יכולה להיות חלקית, אבל לא פחות מדי ולא יותר מדי מקום
-        if (v.rows && !v.measured && v.bars > 0 && (v.rows * v.perRow < v.bars || (v.rows - 1) * v.perRow >= v.bars)) bad = 'שים לב: ' + rowsText(v.rows, v.perRow) + ' הם ' + fmt(v.rows * v.perRow) + ' מוטות, לא ' + fmt(v.bars) + '.';
-        var same = old && String(old.lengths || []) === String(v.lengths) && ['w', 'h'].every(function (k) { return old[k] === v[k]; }) && !!old.measured === v.measured && (v.measured || !v.rows || ['rows', 'perRow', 'lie', 'stand', 'extra'].every(function (k) { return num(old[k]) === num(v[k]); }));
-        saveBtn(document.getElementById('whCsave'), ok && v.lengths.length > 0 && !same);
-        var t;
-        if (!v.bars) t = d && d.sure ? 'כמה מוטות יש בחבילה? את הסידור והמידות אסקור יחשב לבד.' : 'אסקור לא יודע לבד איך החבילה הזאת בנויה. כתוב כמה מוטות בחבילה, ומדוד פעם אחת את הרוחב והגובה שלה.';
+        var p = prof(S.prod), d = dims(p), v = planVals(), old = saved(p.id, v.bars), ok = v.bars > 0 && v.w > 0 && v.h > 0, auto = !!suggest(p, v.bars);
+        // רוחב וגובה נשאלים רק כשאסקור לא יודע לבד, או כשמנהל המחסן רוצה לשנות
+        var ask = v.bars > 0 ? !auto || v.measured || !!c.edit : !(d && d.sure);
+        ['whCw', 'whCh'].forEach(function (k) { var e = document.getElementById(k); if (e) e.parentNode.hidden = !ask; });
+        hide('whCed', !(auto && !ask)); hide('whCauto', !(auto && ask));
+        var same = old && ['w', 'h'].every(function (k) { return num(old[k]) === num(v[k]); }) && !!old.measured === v.measured;
+        saveBtn(document.getElementById('whCsave'), ok && !same);
+        var t, size = fmt(v.w) + ' על ' + fmt(v.h) + ' ס״מ', n = v.bars === 1 ? '' : fmt(v.bars) + ' מוטות, ', how = v.rows && !v.measured ? n + rowsText(v.rows, v.perRow) + '. ' + size + ', כולל אריזה.' : size + '.';
+        if (!v.bars) t = d && d.sure ? 'כמה מוטות יש בחבילה? את הגודל אסקור יחשב לבד.' : 'אסקור לא יודע לבד מה גודל החבילה הזאת. כתוב כמה מוטות יש בה, ומדוד פעם אחת את הרוחב והגובה שלה.';
         else if (!ok) t = 'אסקור לא בטוח איך מסודרת חבילה של ' + fmt(v.bars) + '. מדוד פעם אחת את הרוחב והגובה שלה. זה יישמר, ולא יישאל שוב.';
-        else if (same) t = 'מאושר' + (old.by ? ' על ידי ' + old.by : '') + ': ' + (v.rows && !v.measured ? rowsText(v.rows, v.perRow) + ', ' : v.measured ? 'נמדד, ' : '') + fmt(v.w) + ' על ' + fmt(v.h) + ' ס״מ.';
-        else t = (v.measured ? 'מידה שנמדדה, עוד לא נשמרה: ' : 'הצעה, עוד לא אושרה: ' + (v.rows ? rowsText(v.rows, v.perRow) + ', ' : '')) + fmt(v.w) + ' על ' + fmt(v.h) + ' ס״מ.';
-        if (!v.lengths.length) t += ' צריך לסמן לפחות אורך אחד.';
-        st.innerHTML = '<div style="font-weight:700;margin:0 0 8px">' + esc(t) + '</div>' + (bad ? '<div style="margin:0 0 8px">' + esc(bad) + '</div>' : '');
-        var lie = document.getElementById('whLie'); if (lie) lie.textContent = c.lie ? 'המוט מונח: ' + fmt(c.lie) + ' מ״מ לרוחב, ' + fmt(c.stand) + ' מ״מ לגובה.' : '';
-        var au = document.getElementById('whCauto'); if (au) au.style.display = v.measured && v.rows ? '' : 'none';
+        else if (same) t = 'מאושר' + (old.by ? ' על ידי ' + old.by : '') + ': ' + how;
+        else t = (v.measured ? 'מידה שנמדדה, עוד לא נשמרה: ' : 'הצעה, עוד לא נשמרה: ') + how;
+        st.innerHTML = '<div style="font-weight:700;margin:0 0 8px">' + esc(t) + '</div>';
         var out = document.getElementById('whCout'); if (!out) return;
-        if (!ok || !v.lengths.length) { out.innerHTML = '<div class="d">התשובה תופיע כשהחבילה ידועה.</div>'; return; }
-        var s = shelfTypes().filter(function (x) { return x.k === S.planType; })[0].p;
-        var h = table([['אורך', 60], ['נכנסות במדף', 170], ['מה נגמר קודם', 190], ['נפח חבילה', 100], ['משקל חבילה', 110]]);
-        v.lengths.forEach(function (len) {
-            var kg = barKg(p, len), o = fit(s, len, v, kg), left = s.lengthCm && o.rows > 0 && o.rows < (s.barsInLength || 1) ? r2(num(s.lengthCm) / 100 - o.rows * len) : 0;
-            h += '<tr><td data-l="אורך"><b>' + lenText(len) + '</b></td><td data-l="נכנסות במדף"><b>' + (o.best > 0 ? fmt(o.best) + ' חבילות, ' + fmt(o.best * v.bars) + ' מוטות' : 'לא נכנסת') + '</b></td><td data-l="מה נגמר קודם">' + (o.space == null ? 'חושב רק לפי משקל' : o.weight == null ? 'חושב רק לפי נפח' : o.best > 0 ? o.first : '') + (left > 0 ? '<div class="d">נשארים ' + fmt(left) + ' מ׳ לאורך</div>' : '') + '</td>' +
-                '<td data-l="נפח חבילה">' + fmt(v.w * v.h * len / 10000, 3) + ' מ״ק</td><td data-l="משקל חבילה">' + (kg > 0 ? fmt(kg * v.bars, 1) + ' ק״ג' : 'אין משקל') + '</td></tr>';
+        if (!ok) { out.innerHTML = '<div class="d">התשובה תופיע כשגודל החבילה ידוע.</div>'; return; }
+        out.innerHTML = fitText(p, v, shelfTypes().filter(function (x) { return x.k === S.planType; })[0].p).map(function (x, i) { return '<div' + (i ? ' style="margin-top:6px"' : ' style="font-weight:700"') + '>' + esc(x) + '</div>'; }).join('');
+    }
+    // קודם הנפח: רוחב וגובה החבילה מול העומק והגובה של המדף, בלי קשר לאורך. אורך ומשקל נאמרים רק כשהם מגבילים
+    function fitText(p, v, s) {
+        function many(n) { return n === 1 ? 'חבילה אחת, ' + fmt(v.bars) + ' מוטות' : fmt(n) + ' חבילות, ' + fmt(n * v.bars) + ' מוטות'; }
+        var space = fit(s, 0, v, 0).space, L = {}, out = [], no = [], heavy = [];
+        S.stock.forEach(function (r) { if (String(r.profileId) === String(p.id) && num(r.qty) > 0) L[num(r.lengthM)] = 1; });
+        L = Object.keys(L).map(Number); if (!L.length) L = lensOf(p.id); L.sort(function (a, b) { return a - b; });
+        L.forEach(function (len) {
+            if (s.lengthCm && slotLen(len) * 100 > num(s.lengthCm)) { no.push(len); return; }
+            var o = fit(s, len, v, barKg(p, len)); if (o.weight != null && (space == null || o.weight < space)) heavy.push([len, o.weight]);
         });
-        h += '</tbody></table>';
-        out.innerHTML = h;
+        if (space != null) out.push(space > 0 ? 'לפי הנפח נכנסות ' + many(space) + '.' : 'החבילה גדולה מהמדף הזה.');
+        else out.push('אין לעומק ולגובה של המדף הזה מידה, ולכן חושב רק המשקל.');
+        if (space !== 0) heavy.forEach(function (x) { out.push('ב-' + fmt(x[0]) + ' מטר ' + (space == null ? 'נכנסות לפי המשקל: ' : 'נגמר קודם המשקל: ') + (x[1] > 0 ? many(x[1]) + '.' : 'חבילה שלמה כבדה מהמותר.')); });
+        no.forEach(function (len) { out.push('מוט של ' + fmt(len) + ' מטר ארוך מהמדף הזה.'); });
+        if (s.maxKg && !(p.w6 > 0)) out.push('אין לפרופיל משקל בקטלוג, ולכן המשקל לא נבדק.');
+        return out;
     }
     function saveBtn(b, on) {
         if (!b) return;
@@ -685,7 +698,7 @@
     function dirty() { return !!(S.dlg && S.dlg.snap !== snap()); }
     function dirtyPaint() { var b = document.getElementById('whSave'); if (b && !(S.dlg && S.dlg.busy)) saveBtn(b, S.dlg && S.dlg.always ? !S.dlg.block : dirty()); if (S.dlg && S.dlg.live) S.dlg.live(); }
     function shut() { var el = dlgEl(); if (el) el.remove(); S.dlg = null; }
-    function close() { if (S.dlg && !S.dlg.always && dirty() && !window.confirm('יש שינוי שלא נשמר. לסגור בלי לשמור?')) return; shut(); }
+    function close() { if (S.dlg && S.dlg.kind === 'rename' && S.dlg.busy) return; if (S.dlg && !S.dlg.always && dirty() && !window.confirm('יש שינוי שלא נשמר. לסגור בלי לשמור?')) return; shut(); }
     function val(id) { var e = document.getElementById(id); return e ? (e.type === 'checkbox' ? e.checked : e.value.trim()) : ''; }
     function msg(t) { var e = document.getElementById('whMsg'); if (e) e.textContent = t || ''; }
     async function send(name, args, done) {
@@ -778,6 +791,47 @@
         var a = v.lv[0], b = v.lv[1], T = function (l, last) { return l.kind + ' ' + l.names[last ? l.names.length - 1 : 0]; };
         e.textContent = 'ייווצרו ' + a.kind + ': ' + fmt(v.n1) + (b ? ', ' + b.kind + ': ' + fmt(v.n1 * v.n2) : '') + '. מ-' + T(a) + (b ? ', ' + T(b) : '') + ' עד ' + T(a, 1) + (b ? ', ' + T(b, 1) : '') + '.';
     }
+    // ---------- שינוי כל השמות שבתוך מקום במכה אחת (יורם 28.12). רק השם משתנה: הקוד, המדבקה, המידות והסחורה נשארים ----------
+    function sets(p) {
+        var m = {}; kidsOf(p.id).forEach(function (q) { (m[q.kind] || (m[q.kind] = [])).push(q); });
+        return Object.keys(m).map(function (k) { return m[k]; }).filter(function (l) { return l.length > 1; }).sort(function (a, b) { return b.length - a.length; });
+    }
+    function rename() {
+        var p = X.by[S.cur], L = sets(p); if (!L.length) return;
+        openDlg({ kind: 'rename', p: p, sets: L, set: L[0], live: renameLive }, '<h3>שינוי שמות ב' + esc(pathText(p)) + '</h3><div class="grid">' +
+            (L.length > 1 ? '<label>של מה<select id="whSet">' + L.map(function (l, i) { return '<option value="' + i + '">' + esc(l[0].kind) + '</option>'; }).join('') + '</select></label>' : '') +
+            f('whF1', 'השם הראשון', L[0][0].name, 'type="text" maxlength="50" autocomplete="off"') + '</div><div id="whPrev"></div>' + foot());
+    }
+    function span(l) { return String(names(l[0], l.length)) === String(l) ? l[0] + ' עד ' + l[l.length - 1] : l.join(', '); }
+    function renameLive() {
+        var d = S.dlg, i = document.getElementById('whSet'), set = d.sets[i ? Number(i.value) : 0], e = document.getElementById('whF1');
+        if (set !== d.set) { d.set = set; e.value = set[0].name; }
+        var now = set.map(function (q) { return q.name; }), to = d.to = names(e.value, set.length), others = kidsOf(d.p.id).filter(function (q) { return set.indexOf(q) < 0; });
+        var hit = others.filter(function (q) { return to.some(function (n) { return norm(n) === norm(q.name) || norm(label({ kind: set[0].kind, name: n })) === norm(label(q)); }); })[0];
+        document.getElementById('whPrev').innerHTML = '<div>' + esc(set[0].kind + ', ' + fmt(set.length) + '. היום: ') + '<bdi>' + esc(span(now)) + '</bdi></div>' + (to.length ? '<div><b>אחרי השמירה: <bdi>' + esc(span(to)) + '</bdi></b></div>' : '');
+        saveBtn(document.getElementById('whSave'), to.length > 0 && String(to) !== String(now)); takenMsg(hit);
+    }
+    // שומרים אחד אחד בסדר ששום שם לא נרשם פעמיים בדרך. אם משהו נכשל, השמות חוזרים למה שהיו
+    async function renameRun(d) {
+        var L = d.set.map(function (q) { return { q: q, name: q.name, at: q.updatedAt }; }), old = L.map(function (x) { return x.name; }), n = 0, r;
+        d.busy = true; saveBtn(document.getElementById('whSave'), false);
+        async function put(x, name) {
+            var a = {}; ['id', 'kind', 'parentId', 'lengthCm', 'depthCm', 'heightCm', 'maxKg', 'liftCm', 'barsInLength', 'noAdvice', 'note'].forEach(function (k) { a[k] = x.q[k] == null ? '' : x.q[k]; });
+            a.noAdvice = !!x.q.noAdvice; a.name = name; a.updatedAt = x.at; var z = await rpc('klil_wh_place_save', { p: a });
+            if (z && z.ok) { x.name = name; x.at = z.place.updatedAt; } return z || { ok: false, reason: 'empty' };
+        }
+        async function run(goal) {
+            while (true) {
+                var left = L.filter(function (x, i) { x.goal = goal[i]; return x.name !== x.goal; }); if (!left.length) return { ok: true };
+                var free = left.filter(function (x) { return !L.some(function (y) { return y !== x && norm(y.name) === norm(x.goal); }); })[0];
+                var z = await put(free || left[0], free ? free.goal : left[0].goal + ' זמני'); if (!z.ok) return z;
+                if (S.dlg === d) msg('שומר ' + fmt(++n) + ' מתוך ' + fmt(L.length) + '...');
+            }
+        }
+        r = await run(d.to); var back = r.ok || (await run(old)).ok; if (S.dlg === d) shut();
+        toast(r.ok ? 'השמות שונו: ' + span(d.to) + '.' : reason(r) + (back ? ' השמות נשארו כמו שהיו.' : ' חלק מהשמות כבר שונו. אפשר לפתוח שוב את "שנה את כל השמות" ולשמור, וזה ישלים את השאר.'), r.ok ? 'success' : 'error');
+        await refresh();
+    }
     function sizes() {
         var p = X.by[S.cur], L = shelves(p), same = function (k) { var v = L[0][k]; return L.every(function (q) { return q[k] === v; }) ? v : null; };
         var v = {}, mixed = false; ['lengthCm', 'depthCm', 'heightCm', 'liftCm', 'maxKg'].forEach(function (k) { v[k] = same(k); if (v[k] === null && L.some(function (q) { return q[k] != null; })) mixed = true; });
@@ -831,6 +885,13 @@
         if (fid) { var e2 = document.getElementById(fid); if (e2) { e2.focus(); try { e2.setSelectionRange(c, c); } catch (e) {} } }
         moveInfo();
     }
+    // יורם 28.12: כששמים סחורה בגלריה קופצת הערה על העומס על הרצפה. הערה בלבד. גלריה = לפי הסוג או לפי השם
+    function floorNote(d, t, q) {
+        var a = t && t.path.filter(function (x) { return /גלריה|קומה עליונה/.test(x.kind + ' ' + x.name); })[0]; if (!a) return '';
+        var rows = stockIn(a), kg = kgOf(rows), inside = d.from && X.by[d.from].path.indexOf(a) >= 0, add = d.b && q > 0 && !inside ? q * barKg(prof(d.b.pid), d.b.len) : 0;
+        var part = rows.concat(d.b ? [{ b: d.b }] : []).some(function (r) { return !prof(r.b.pid).w6; });
+        return '<div class="box"><b>עומס על הרצפה, ' + esc(pathText(a)) + ':</b> עכשיו יש שם ' + fmt(kg, 0) + ' ק״ג' + (d.b && q > 0 ? (inside ? ', וזה לא משתנה בהעברה הזאת' : ', ואחרי זה יהיו ' + fmt(kg + add, 0) + ' ק״ג') : '') + '. כדאי לוודא שהרצפה עומדת בזה.' + (part ? ' הסכום חלקי, כי יש פרופילים בלי משקל בקטלוג.' : '') + '</div>';
+    }
     // מה יהיה במדף אחרי ההעברה. אזהרות בלבד: רושמים מה שקורה באמת
     function moveInfo() {
         var d = S.dlg, e = document.getElementById('whInfo'); if (!e || !d) return;
@@ -847,7 +908,7 @@
             }
             if (t.shut) w.push(pathText(t.shut) + ': ' + (t.shut.note || 'סומן שלא להציע שם מקום') + '.');
         }
-        e.innerHTML = h + (w.length ? '<div class="box"><b>שים לב:</b> ' + esc(w.join(' ')) + '</div>' : '');
+        e.innerHTML = h + floorNote(d, t, q) + (w.length ? '<div class="box"><b>שים לב:</b> ' + esc(w.join(' ')) + '</div>' : '');
         d.block = !(d.b && q > 0 && q <= d.have && (d.off || (t && n)));
         saveBtn(document.getElementById('whSave'), !d.block);
         msg(d.b && q > d.have ? 'יש שם רק ' + fmt(d.have) + ' מוטות.' : '');
@@ -877,6 +938,7 @@
             if (num(a.liftCm) && num(a.heightCm) && num(a.liftCm) >= num(a.heightCm)) return msg('הגובה להרמה צריך להיות קטן מהגובה.');
             return send('klil_wh_place_save', { p: a }, function (r) { return (d.p ? 'נשמר: ' : 'נוסף: ') + (d.up && !d.p ? pathText(d.up) + ' · ' : '') + label(r.place); });
         }
+        if (d.kind === 'rename') return renameRun(d);
         if (d.kind === 'quick') {
             var v = quickVals(), leaf = { lengthCm: val('whL'), depthCm: val('whD'), heightCm: val('whH'), liftCm: val('whLift'), maxKg: val('whKg'), barsInLength: 1 };
             if (!v.lv.length) return msg('כתוב כמה ליצור.');
@@ -905,26 +967,25 @@
     }
     // ---------- תכנון חבילה: מצב העריכה ----------
     function planLoad(bars) {
-        var p = prof(S.prod), b = saved(p.id, bars), d = dims(p), c = S.pl = { bars: bars || '', rows: '', per: '', lie: 0, stand: 0, extra: EXTRA, w: '', h: '', measured: !(d && d.sure), lens: lensOf(p.id) };
+        var p = prof(S.prod), b = saved(p.id, bars), d = dims(p), c = S.pl = { bars: bars || '', rows: '', per: '', lie: 0, stand: 0, extra: EXTRA, w: '', h: '', measured: !(d && d.sure), edit: false };
         if (d && d.sure) { c.lie = d.a; c.stand = d.b; }
-        if (b) { c.bars = b.bars; c.w = b.w; c.h = b.h; c.measured = !!b.measured; if ((b.lengths || []).length) c.lens = b.lengths.slice(); if (b.rows) { c.rows = b.rows; c.per = b.perRow; c.lie = num(b.lie) || c.lie; c.stand = num(b.stand) || c.stand; c.extra = num(b.extra); } }
+        if (b) { c.bars = b.bars; c.w = b.w; c.h = b.h; c.measured = !!b.measured; if (b.rows) { c.rows = b.rows; c.per = b.perRow; c.lie = num(b.lie) || c.lie; c.stand = num(b.stand) || c.stand; c.extra = num(b.extra); } }
         else if (bars) { var s = suggest(p, bars); if (s) { c.rows = s.rows; c.per = s.per; c.lie = s.lie; c.stand = s.stand; c.w = s.w; c.h = s.h; } }
     }
-    var FIELDS = { bars: 'whCb', rows: 'whCr', per: 'whCp', extra: 'whCx', w: 'whCw', h: 'whCh' };
+    var FIELDS = { bars: 'whCb', w: 'whCw', h: 'whCh' };
     function planFill(skip) { Object.keys(FIELDS).forEach(function (k) { var e = document.getElementById(FIELDS[k]); if (e && k !== skip) e.value = S.pl[k]; }); }
-    function recalc() { var c = S.pl; if (c.measured) return; if (num(c.rows) > 0 && num(c.per) > 0 && c.lie) { var z = sizeOf(c); c.w = z.w; c.h = z.h; } else c.w = c.h = ''; }
     function plan(k, v) {
         var c = S.pl;
         if (k === 'type') S.planType = v; 
-        else if (k === 'lens') c.lens = LENS.filter(function (l) { return Number(v.value) === l ? v.checked : c.lens.indexOf(l) >= 0; });
-        else if (k === 'bars') { var n = Math.floor(num(v)), w = c.w, h = c.h, m = !(dims(prof(S.prod)) || {}).sure, ls = c.lens; planLoad(n > 0 ? n : 0); if (m && !saved(S.prod, n)) { S.pl.w = w; S.pl.h = h; }
-            if (saved(S.prod, n)) lensPaint(); else S.pl.lens = ls; S.pl.bars = v; planFill('bars'); }
-        else { c[k] = v; if (k === 'w' || k === 'h') c.measured = true; else { recalc(); } planFill(k); }
+        else if (k === 'bars') {
+            var n = Math.floor(num(v)), w = c.w, h = c.h; planLoad(n > 0 ? n : 0);
+            if (n > 0 && !saved(S.prod, n) && !suggest(prof(S.prod), n)) { S.pl.measured = true; if (c.measured) { S.pl.w = w; S.pl.h = h; } }
+            S.pl.bars = v; planFill('bars');
+        } else { c[k] = v; c.measured = true; planFill(k); }
         planPaint();
     }
-    function lensPaint() { document.querySelectorAll('#whLens input').forEach(function (e) { e.checked = S.pl.lens.indexOf(Number(e.value)) >= 0; }); }
-    function flip() { var c = S.pl, x = c.lie; c.lie = c.stand; c.stand = x; recalc(); planFill(); planPaint(); }
-    function planAuto() { S.pl.measured = false; recalc(); planFill(); planPaint(); }
+    function planEdit() { S.pl.edit = true; planPaint(); var e = document.getElementById('whCw'); if (e) e.focus(); }
+    function planAuto() { var c = S.pl, g = suggest(prof(S.prod), Math.floor(num(c.bars))); c.edit = c.measured = false; if (g) { c.rows = g.rows; c.per = g.per; c.lie = g.lie; c.stand = g.stand; c.extra = g.extra; c.w = g.w; c.h = g.h; } planFill(); planPaint(); }
     function planPick(bars) { planLoad(bars); render(); }
     async function planSave() {
         var id = S.prod, v = planVals();
@@ -987,10 +1048,14 @@
         menu: menu, refresh: refresh, open: function (id) { go(function () { S.cur = id || null; }); }, mode: function (m) { go(function () { S.mode = m; S.shelf = S.shop = null; S.prod = null; }); },
         shop: function (id) { go(function () { S.shop = id; S.shelf = null; S.prod = null; }); }, outHtml: outHtml, outPicks: outPicks, outCall: outCall, load: loadNow,
         shelf: function (id) { go(function () { S.shelf = id; S.shop = null; S.prod = null; }); }, set: function (k, v) { S[k] = v; S.drawn = 0; render(); },
-        edit: edit, quick: quick, sizes: sizes, del: del, move: move, put: put, mv: mv, save: save, close: close,
-        prod: function (id) { go(function () { S.prod = String(id); planLoad(); }); }, sticker: sticker, placeSticker: placeSticker, plan: plan, flip: flip, planSave: planSave, planPick: planPick, planAuto: planAuto,
-        navGet: navGet, navSet: navSet, _state: S, _fit: fit, _dims: dims, _barcode: barcode, _arrange: arrange, _suggest: suggest, _names: names, _index: function () { return X; }
+        edit: edit, quick: quick, rename: rename, sizes: sizes, del: del, move: move, put: put, mv: mv, save: save, close: close,
+        prod: function (id) { go(function () { S.prod = String(id); planLoad(); }); }, sticker: sticker, placeSticker: placeSticker, plan: plan, planEdit: planEdit, planSave: planSave, planPick: planPick, planAuto: planAuto,
+        navGet: navGet, navSet: navSet, _state: S, _fit: fit, _dims: dims, _barcode: barcode, _arrange: arrange, _suggest: suggest, _fitText: fitText, _names: names, _index: function () { return X; }
     };
+    // גלגלת או חץ מעל שדה מספר שינו אותו בלי לשים לב (80 נשמר כ-79, 28.12). כאן מספר משתנה רק בהקלדה
+    function numField(e) { var t = e.target; return t && t.type === 'number' && t.closest && t.closest('.kwh') ? t : null; }
+    document.addEventListener('wheel', function (e) { var t = numField(e); if (t && t === document.activeElement) t.blur(); }, { capture: true, passive: true });
+    document.addEventListener('keydown', function (e) { if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && numField(e)) e.preventDefault(); }, true);
     function boot() { wrap(); ensure(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
     window.addEventListener('load', boot);
