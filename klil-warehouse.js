@@ -263,6 +263,7 @@
             '.kwh .err{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin:0 0 10px;font-weight:bold}',
             '.kwh .big{font-size:1.1rem;font-weight:bold;color:#002060;margin:0 0 6px}',
             '.kwh .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin-bottom:10px;align-items:end}.kwh .grid label{display:flex;flex-direction:column;gap:3px;font-size:0.82rem;color:#334155;min-width:0}',
+            '.kwh input[type=number]{appearance:textfield;-moz-appearance:textfield}.kwh input[type=number]::-webkit-inner-spin-button,.kwh input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}',
             '.kwh .grid input,.kwh .grid select{width:100%}.kwh .wide{grid-column:1/-1}.kwh [hidden]{display:none!important}',
             '#klilWhDlg{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:100000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px 14px;overflow:auto}',
             '#klilWhDlg .dlg{background:#f8fafc;border-radius:12px;max-width:620px;width:100%;padding:16px;position:relative;box-sizing:border-box;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
@@ -970,6 +971,10 @@
         prod: function (id) { go(function () { S.prod = String(id); planLoad(); }); }, sticker: sticker, placeSticker: placeSticker, plan: plan, flip: flip, planSave: planSave, planPick: planPick, planAuto: planAuto,
         navGet: navGet, navSet: navSet, _state: S, _fit: fit, _dims: dims, _barcode: barcode, _arrange: arrange, _suggest: suggest, _names: names, _index: function () { return X; }
     };
+    // גלגלת או חץ מעל שדה מספר שינו אותו בלי לשים לב (80 נשמר כ-79, 28.12). כאן מספר משתנה רק בהקלדה
+    function numField(e) { var t = e.target; return t && t.type === 'number' && t.closest && t.closest('.kwh') ? t : null; }
+    document.addEventListener('wheel', function (e) { var t = numField(e); if (t && t === document.activeElement) t.blur(); }, { capture: true, passive: true });
+    document.addEventListener('keydown', function (e) { if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && numField(e)) e.preventDefault(); }, true);
     function boot() { wrap(); ensure(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
     window.addEventListener('load', boot);
