@@ -1706,7 +1706,8 @@
       loadCustomersFromScore();
       window.__afterPricesLogin = function () {
         loadCustomersFromScore();
-        try { if (typeof refreshFromCloud === "function") refreshFromCloud(); } catch (e) {}
+        try { pullStateFromCloud(true); } catch (e) {}
+        try { updateOperatorBadgeUI(); } catch (e) {}
       };
       setInterval(() => { if (!state.editMode && document.visibilityState === "visible") loadCustomersFromScore(); }, 60000);
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !state.editMode) loadCustomersFromScore(); });
