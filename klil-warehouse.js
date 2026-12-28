@@ -381,12 +381,12 @@
         h += find('whPq', 'pq', 'מק״ט, תיאור או צבע', '<label class="ck"><input type="checkbox" id="whUn" ' + (S.unplacedOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'unplacedOnly\',this.checked)">רק ללא מיקום</label>');
         if (!list.length) return h + '<div class="box">לא נמצאו פרופילים.</div>';
         var cols = X.cols;
-        h += table([['פרופיל', 200], ['ברקוד', 136]].concat(placeHead()), 'whBody') + '</tbody></table>';
+        h += table([['פרופיל', 186], ['ברקוד', 132]].concat(placeHead()), 'whBody') + '</tbody></table>';
         S.list = { items: list, cols: cols.length + 6 + (X.sided ? 1 : 0), row: groupRows };
         return h;
     }
     // כל המקומות של פרופיל אחד
-    function placeHead() { return [['אורך', 52], ['מצב', 112]].concat(X.cols.length || X.sided ? X.cols.map(function (c) { return [c, 68]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', 54], ['', 172]]); }
+    function placeHead() { return [['אורך', 52], ['מצב', 108]].concat(X.cols.length || X.sided ? X.cols.map(function (c) { return [c, 68]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', 54], ['', 158]]); }
     function groupRows(g) {
         var out = '', first = true, cols = X.cols, one = S.prod === g.p.id;
         g.b.sort(function (a, b) { return a.len - b.len || nat(a.state, b.state) * -1 || nat(a.color, b.color); }).forEach(function (b) {
@@ -442,7 +442,7 @@
             find('whQ', 'q', 'קנטיליבר 3 מדף 12, או מק״ט', '<label class="ck"><input type="checkbox" id="whEm" ' + (S.emptyOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'emptyOnly\',this.checked)">רק ריקים</label>');
         if (shutN) h += '<div class="sub">' + fmt(shutN) + ' מקומות ריקים לא מוצעים: ' + esc(Object.keys(shut).map(function (k) { return label(shut[k]) + (shut[k].note ? ' (' + shut[k].note + ')' : ''); }).join(', ')) + '.</div>';
         if (!list.length) return h + '<div class="box">לא נמצאו מקומות.</div>';
-        h += table(X.cols.map(function (c) { return [c, 80]; }).concat([['מה יש', 250], ['משקל', 210], ['נפח', 210], ['', 65]]), 'whBody') + '</tbody></table>';
+        h += table(X.cols.map(function (c) { return [c, 72]; }).concat([['מה יש', 230], ['משקל', 205], ['נפח', 200], ['', 62]]), 'whBody') + '</tbody></table>';
         S.list = { items: list, cols: X.cols.length + 4, row: function (p) {
             var o = load(p), ids = {}; o.rows.forEach(function (r) { ids[r.b.pid] = 1; });
             var names = Object.keys(ids).map(function (k) { return pName(prof(k)); });
