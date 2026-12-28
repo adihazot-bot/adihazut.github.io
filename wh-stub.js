@@ -33,8 +33,12 @@
   window.__whCalls = [];
   window.__whAdd = function (r) { load(); D.stock.push(r); save(); };
   window.__wh = function (name, a) {
-    load(); var p = a.p || {}, r; if (name !== 'klil_wh_get' && name !== 'klil_wh_paint') window.__whCalls.push([name, JSON.parse(JSON.stringify(a))]);
+    load(); var p = a.p || {}, r; if (name !== 'klil_wh_get' && name !== 'klil_wh_rules_get' && name !== 'klil_wh_paint') window.__whCalls.push([name, JSON.parse(JSON.stringify(a))]);
     if (name === 'klil_wh_get') return { ok: true, places: D.places, placed: D.placed.filter(function (x) { return x.qty; }), stock: D.stock || [], bundles: D.bundles };
+    // sql/warehouse_rules_2026-12-28.sql
+    if (window.__noRules && /klil_wh_rules/.test(name)) return no('Could not find the function public.' + name);
+    if (name === 'klil_wh_rules_get') return { ok: true, id: (D.rules || []).length, rules: (D.rules || []).slice(-1)[0] || null, ordered: window.__whOrdered || {} };
+    if (name === 'klil_wh_rules_save') { D.rules = D.rules || []; if (a.p_id !== D.rules.length) return no('rules_changed'); D.rules.push(JSON.parse(JSON.stringify(p))); save(); return { ok: true, id: D.rules.length, rules: p }; }
     if (name === 'klil_wh_place_save') {
       if (!String(p.kind || '').trim() || !String(p.name || '').trim()) return no('name_required');
       var par = n(p, 'parentId'), id = n(p, 'id'), q = D.places.filter(function (x) { return x.id === id; })[0];
