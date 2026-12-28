@@ -596,23 +596,29 @@
         st.innerHTML = '<div style="font-weight:700;margin:0 0 8px">' + esc(t) + '</div>';
         var out = document.getElementById('whCout'); if (!out) return;
         if (!ok) { out.innerHTML = '<div class="d">התשובה תופיע כשגודל החבילה ידוע.</div>'; return; }
-        out.innerHTML = fitText(p, v, shelfTypes().filter(function (x) { return x.k === S.planType; })[0].p).map(function (x, i) { return '<div' + (i ? ' style="margin-top:6px"' : ' style="font-weight:700"') + '>' + esc(x) + '</div>'; }).join('');
+        out.innerHTML = fitText(p, v, shelfTypes().filter(function (x) { return x.k === S.planType; })[0].p).map(function (x, i) { return '<div style="' + (i ? 'margin-top:6px;' : '') + (x.b ? 'font-weight:700' : '') + '">' + esc(x.t) + '</div>'; }).join('');
     }
-    // קודם הנפח: רוחב וגובה החבילה מול העומק והגובה של המדף, בלי קשר לאורך. אורך ומשקל נאמרים רק כשהם מגבילים
+    // יורם 28.12: מודגש מה שנכנס באמת, הקטן מבין הנפח והמשקל. מה שלא מגביל נאמר מתחת, לא מודגש
     function fitText(p, v, s) {
         function many(n) { return n === 1 ? 'חבילה אחת, ' + fmt(v.bars) + ' מוטות' : fmt(n) + ' חבילות, ' + fmt(n * v.bars) + ' מוטות'; }
-        var space = fit(s, 0, v, 0).space, L = {}, out = [], no = [], heavy = [];
+        var space = fit(s, 0, v, 0).space, L = {}, out = [], no = [], R = [];
+        function say(t, b) { out.push({ t: t, b: !!b }); }
         S.stock.forEach(function (r) { if (String(r.profileId) === String(p.id) && num(r.qty) > 0) L[num(r.lengthM)] = 1; });
         L = Object.keys(L).map(Number); if (!L.length) L = lensOf(p.id); L.sort(function (a, b) { return a - b; });
         L.forEach(function (len) {
             if (s.lengthCm && slotLen(len) * 100 > num(s.lengthCm)) { no.push(len); return; }
-            var o = fit(s, len, v, barKg(p, len)); if (o.weight != null && (space == null || o.weight < space)) heavy.push([len, o.weight]);
+            var o = fit(s, len, v, barKg(p, len)); if (o.best != null) R.push({ len: len, n: o.best, heavy: o.weight != null && (space == null || o.weight < space) });
         });
-        if (space != null) out.push(space > 0 ? 'לפי הנפח נכנסות ' + many(space) + '.' : 'החבילה גדולה מהמדף הזה.');
-        else out.push('אין לעומק ולגובה של המדף הזה מידה, ולכן חושב רק המשקל.');
-        if (space !== 0) heavy.forEach(function (x) { out.push('ב-' + fmt(x[0]) + ' מטר ' + (space == null ? 'נכנסות לפי המשקל: ' : 'נגמר קודם המשקל: ') + (x[1] > 0 ? many(x[1]) + '.' : 'חבילה שלמה כבדה מהמותר.')); });
-        no.forEach(function (len) { out.push('מוט של ' + fmt(len) + ' מטר ארוך מהמדף הזה.'); });
-        if (s.maxKg && !(p.w6 > 0)) out.push('אין לפרופיל משקל בקטלוג, ולכן המשקל לא נבדק.');
+        if (space === 0) say('החבילה גדולה מהמדף הזה.', true);
+        else {
+            var one = R.every(function (x) { return x.n === R[0].n; }), heavy = R.filter(function (x) { return x.heavy; });
+            if (R.length && one && !heavy.length) say('לפי הנפח נכנסות ' + many(space) + '.', true);
+            else R.forEach(function (x) { say((R.length > 1 || x.heavy ? 'ב-' + fmt(x.len) + ' מטר ' : '') + (x.n > 0 ? 'נכנסות ' + many(x.n) : 'חבילה שלמה כבדה מהמותר') + (x.heavy ? ', לפי המשקל.' : ', לפי הנפח.'), true); });
+            if (space == null) say('אין לעומק ולגובה של המדף הזה מידה, ולכן חושב רק המשקל.');
+            else if (heavy.length) say('לפי הנפח לבד היו נכנסות ' + many(space) + ', אבל המשקל נגמר קודם.');
+        }
+        no.forEach(function (len) { say('מוט של ' + fmt(len) + ' מטר ארוך מהמדף הזה.', !R.length); });
+        if (s.maxKg && !(p.w6 > 0)) say('אין לפרופיל משקל בקטלוג, ולכן המשקל לא נבדק.');
         return out;
     }
     function saveBtn(b, on) {
