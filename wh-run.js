@@ -114,13 +114,14 @@
   // sending to paint / to a customer takes the goods off the shelf. linkspaint / linksship / linksshop : stop with that window open, for a picture
   async function links(v) {
     if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; W.__confirmAnswer = true; W.__noLinks = false; var K = W.KlilWarehouse;
-    K.close(); W.KlilAdminNav.go('wh-stock'); await wait(500);
+    K.close(); W.KlilAdminNav.go('wh-build'); await wait(500); await K.refresh();
     var X = function () { return K._index(); }, L = function () { return Object.keys(X().bucket).map(function (k) { return X().bucket[k]; }).filter(function (b) { return b.total > 5 && b.len === 6; }); }, sum = function (b) { return b.rows.reduce(function (s, r) { return s + r.qty; }, 0); };
     var one = L().filter(function (b) { return b.state === 'raw' && b.rows.length === 1 && b.total === b.placed; }), part = L().filter(function (b) { return b.state === 'raw' && b.rows.length === 1 && b.total > b.placed; }), none = L().filter(function (b) { return b.state === 'raw' && !b.rows.length; }), pnt = L().filter(function (b) { return b.state === 'painted' && b.rows.length === 1; });
     // one profile on two shelves
     var two = one[1], sh = X().leaves.filter(function (p) { return !(X().at[p.id] || []).length && !p.shut; })[0]; await W.__wh('klil_wh_move', { p: { profileId: two.pid, lengthM: 6, state: 'raw', color: '', qty: 20, fromPlace: two.rows[0].place, fromSide: two.rows[0].side, toPlace: sh.id, toSide: 1 } }); await K.refresh();
     var it = function (b, q) { return { itemId: b.pid, cat: b.pid, desc: 'פרופיל בדיקה', qty: q, length: 6, color: b.state === 'painted' ? b.color : 'RAL 9016', weight: q }; };
     var mk = function (no, items, st) { var o = { orderNumber: no, businessName: 'לקוח לדוגמה', customerUsername: 'yoram_test', status: st || 'בטיפול', items: items }; ordersRepository = ordersRepository.filter(function (x) { return x.orderNumber !== no; }).concat(o); W.__whOrders[no] = o; };
+    var keep = function () { Object.keys(W.__whOrders).forEach(function (no) { if (!ordersRepository.some(function (x) { return x.orderNumber === no; })) ordersRepository = ordersRepository.concat(W.__whOrders[no]); }); }; clearInterval(W.__keep); W.__keep = setInterval(keep, 40); // the site takes orders from the server list; the samples are put back
     mk('KG-9901', [it(one[0], 5), it(two, 12), it(part[0], 3), it(none[0], 4)]); mk('KG-9902', [it(pnt[0], 2)], 'מוכן לאספקה'); mk('KG-9903', [it(none[1], 2), it(two, 1)]);
     var B = function (b) { return X().bucket[b.key]; }, a0 = sum(B(one[0])), t0 = B(two).total, all0 = Object.keys(X().bucket).reduce(function (s, k) { return s + X().bucket[k].total; }, 0), pd = function () { return $('#klilPaintDlg'); }, sd = function () { return $('#klilPurDlg'); };
     if (v !== 'linksship') {
@@ -139,7 +140,7 @@
     var p0 = sum(B(pnt[0])), s0 = B(pnt[0]).total; await W.KlilPurchase.ship('KG-9902'); await wait(600); ok('shipment window opens with the shelf', !!sd() && /מאיזה מדף זה יורד/.test(sd().innerText), sd() && sd().innerText.slice(0, 400)); if (v === 'linksship') { document.title = 'VIEW ' + v; return; }
     W.KlilPurchase.doShip(); await wait(900); ok('shipped: stock down by 2', B(pnt[0]).total === s0 - 2 && !sd(), B(pnt[0]).total + '/' + s0); ok('shelf not above stock', B(pnt[0]).un >= 0, B(pnt[0]).un);
     // the server part is missing: the note is saved as today
-    W.__noLinks = true; await W.KlilPaint.refresh(); (W.KlilPaint.send || W.KlilPaint.openSend)('KG-9903'); await wait(400); W.KlilPaint.doSend(false); await wait(700); ok('no server part: the note still goes (old call)', !pd(), pd() && pd().innerText.slice(0, 200)); W.__noLinks = false; await K.refresh();
+    W.__noLinks = true; await W.KlilPaint.refresh(); (W.KlilPaint.send || W.KlilPaint.openSend)('KG-9903'); await wait(400); W.KlilPaint.doSend(false); await wait(700); ok('no server part: the note still goes (old call)', !pd(), pd() && pd().innerText.slice(0, 200)); W.__noLinks = false; await K.refresh(); clearInterval(W.__keep); W.KlilAdminNav.go('wh-build'); await wait(300);
     log('SUMMARY ' + pass + '/' + fail); document.title = 'LINKS ' + pass + '/' + fail; out.textContent = out.textContent.split('\n').filter(function (x) { return /FAIL|SUMMARY/.test(x); }).join('\n');
   }
   // quick check of the clean-up: a new warehouse has a name only, quick creation, edit, save colours, X and Back one step each
