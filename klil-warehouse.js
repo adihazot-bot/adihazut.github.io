@@ -103,10 +103,13 @@
     function r1(v) { return Math.round(num(v) * 10) / 10; }
     function sizeOf(o) { return { w: r1(o.per * o.lie / 10 + num(o.extra)), h: r1(o.rows * o.stand / 10 + num(o.extra)) }; }
     var LENS = [5, 6, 7, 8]; // יורם 28.12: רק האורכים האלה, ולפרופיל יכולים להיות כמה
+    // יורם 28.12: מוט של 7.4 מ׳ נכנס למקום של 8. האורך האמיתי נשאר רשום, רק המקום שהוא תופס עולה לאורך הבא
+    function slotLen(l) { l = num(l); for (var i = 0; i < LENS.length; i++) if (l <= LENS[i] + 1e-9) return LENS[i]; return l; }
     // בהתחלה: האורכים שנמכרים ומה שיש במלאי. השינוי כאן לא משנה מה לקוח יכול להזמין
     function lensOf(pid) {
         var a = []; try { a = window.KlilColors.lengthsFor(pid) || []; } catch (e) {}
-        a = a.concat(S.stock.filter(function (r) { return String(r.profileId) === String(pid) && num(r.qty) > 0; }).map(function (r) { return num(r.lengthM); }));
+        a = a.concat(S.stock.filter(function (r) { return String(r.profileId) === String(pid) && num(r.qty) > 0; }).map(function (r) { return slotLen(r.lengthM); }));
+        a = a.map(slotLen);
         a = LENS.filter(function (l) { return a.indexOf(l) >= 0; }); return a.length ? a : [6];
     }
     var EXTRA = 1; // ס״מ לאריזה ולרווחים, ברוחב ובגובה. אפשר לשנות לכל פרופיל
@@ -488,7 +491,7 @@
     function fit(p, len, b, kgBar) {
         var o = { deep: 0, high: 0, rows: p.barsInLength || 1, space: null, weight: null, best: null, first: '' };
         if (num(p.depthCm) > 0 && usableH(p) > 0) {
-            if (p.lengthCm) o.rows = Math.min(o.rows, Math.floor(num(p.lengthCm) / (len * 100) + 1e-9));
+            if (p.lengthCm) o.rows = Math.min(o.rows, Math.floor(num(p.lengthCm) / (slotLen(len) * 100) + 1e-9));
             o.deep = Math.floor(num(p.depthCm) / b.w + 1e-9); o.high = Math.floor(usableH(p) / b.h + 1e-9);
             o.space = o.deep * o.high * o.rows;
         }
@@ -733,9 +736,10 @@
             t.path.slice(0, -1).forEach(function (a) { if (!a.maxKg) return; var k = kgOf(stockIn(a)) + (d.from && X.by[d.from].path.indexOf(a) >= 0 ? 0 : q * barKg(prof(d.b.pid), d.b.len)); if (k > a.maxKg) w.push('זה מעל המשקל המרבי של ' + label(a) + '.'); });
             if (o.sides && n && o.sides[n - 1] < 0) w.push('לפי גודל החבילות אין שם מספיק מקום.');
             if (t.lengthCm) {
-                var ls = {}; o.rows.forEach(function (r) { ls[r.side] = Math.max(ls[r.side] || 0, r.qty > 0 ? r.b.len : 0); });
+                var ls = {}; o.rows.forEach(function (r) { ls[r.side] = Math.max(ls[r.side] || 0, r.qty > 0 ? slotLen(r.b.len) : 0); });
                 var sum = Object.keys(ls).reduce(function (s, k) { return s + ls[k]; }, 0) * 100;
-                if (sum > num(t.lengthCm)) w.push('המוטות ארוכים מהמדף: ' + fmt(sum / 100) + ' מטר על ' + fmt(num(t.lengthCm) / 100) + '.');
+                var sl = slotLen(d.b.len); if (sl !== d.b.len) h += '<div class="d">מוט של ' + fmt(d.b.len) + ' מטר תופס מקום של ' + fmt(sl) + ' מטר.</div>';
+                if (sum > num(t.lengthCm)) w.push('המוטות צריכים ' + fmt(sum / 100) + ' מטר, והמדף ' + fmt(num(t.lengthCm) / 100) + '.');
             }
             if (t.shut) w.push(label(t.shut) + ': ' + (t.shut.note || 'סומן שלא להציע שם מקום') + '.');
         }
