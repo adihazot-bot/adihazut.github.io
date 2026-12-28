@@ -492,6 +492,17 @@
 
     async function completeAdminLogin(d, rememberMe, fromAdminModal) {
         var admin = d.admin || {};
+        // 28.12 (יורם): "מנהל מחירונים" נכנס רק לבקרת המחירים. השרת חוסם אותו בכל השאר, וכאן הוא עובר ישר לדף המחירים
+        if (admin.role === 'prices') {
+            try {
+                var safe = Object.assign({}, admin); delete safe.password;
+                sessionStorage.setItem('klil_auth_admin_token_v1', d.token);
+                sessionStorage.setItem('klil_golan_current_admin_session_v1', JSON.stringify(safe));
+            } catch (e) {}
+            toast('משתמש זה נכנס רק לבקרת המחירים. עובר לשם.', 'info');
+            setTimeout(function () { window.location.href = (typeof window.klilPricesUrl === 'function') ? window.klilPricesUrl() : 'prices.html'; }, 600);
+            return;
+        }
         applyAdminSession(admin, d.token, rememberMe || !fromAdminModal);
         if (!fromAdminModal) {
             var cc = {

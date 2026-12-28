@@ -4174,6 +4174,12 @@ window.saveBasePriceTemplateFromModal = function() {
     showToast('✅ תבנית מחירון הבסיס נשמרה וצורפה לטופס!', 'success');
 };
 
+// 28.12 (יורם): דף המחירים נפתח תמיד בגרסה האחרונה שעלתה, לא בעותק ישן מהדפדפן
+window.klilPricesUrl = function () {
+    let b = '';
+    try { b = String((document.getElementById('klilBuildVersionBadge') || {}).getAttribute('data-build') || '').replace(/\D/g, ''); } catch (e) {}
+    return 'prices.html' + (b ? '?v=' + b : '');
+};
 window.copyCloudPriceControlUrl = function() {
     const url = 'https://adihazot-bot.github.io/adihazut.github.io/prices.html';
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -10087,14 +10093,14 @@ function injectAdminTabsForCustomersAndOrders() {
                     </div>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" id="btnOpenCloudPriceControl" onclick="window.open('prices.html', '_blank')" style="background:#002060; color:#fde68a; border:1.5px solid #1e3a8a; padding:10px 18px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.92rem; box-shadow:0 2px 8px rgba(0,32,96,0.22);">🌐 פתח אתר בקרת מחירים בענן</button>
+                    <button type="button" id="btnOpenCloudPriceControl" onclick="window.open(klilPricesUrl(), '_blank')" style="background:#002060; color:#fde68a; border:1.5px solid #1e3a8a; padding:10px 18px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.92rem; box-shadow:0 2px 8px rgba(0,32,96,0.22);">🌐 פתח אתר בקרת מחירים בענן</button>
                     <button type="button" onclick="manualSyncFromPriceControlClick()" style="background:#0f766e; color:#fff; border:none; padding:10px 15px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:0.88rem;">↻ משוך עדכונים מהענן</button>
                 </div>
             </div>
             <div style="margin-top:12px; background:#f8fafc; border:1px dashed #94a3b8; border-radius:9px; padding:9px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div style="font-size:0.84rem; color:#1e293b;">
                     📱 <b>קישור ישיר לטלפון (לשליטה מהירה בלי להיכנס לכל האתר):</b>
-                    <a href="prices.html" target="_blank" style="color:#0284c7; font-weight:bold; direction:ltr; unicode-bidi:embed; margin-right:6px;">https://adihazot-bot.github.io/adihazut.github.io/prices.html</a>
+                    <a href="prices.html" target="_blank" onclick="window.open(klilPricesUrl(), '_blank'); return false;" style="color:#0284c7; font-weight:bold; direction:ltr; unicode-bidi:embed; margin-right:6px;">https://adihazot-bot.github.io/adihazut.github.io/prices.html</a>
                 </div>
                 <button type="button" onclick="copyCloudPriceControlUrl()" style="background:#0284c7; color:#fff; border:none; padding:6px 12px; border-radius:7px; font-weight:bold; font-size:0.8rem; cursor:pointer;">📋 העתק קישור ישיר לטלפון</button>
             </div>
@@ -10224,6 +10230,13 @@ function injectAdminTabsForCustomersAndOrders() {
                         <option value="approved">🟢 מאושר ופעיל לכניסה לממשק מנהל</option>
                         <option value="pending">⏳ ממתין לאישור מנהל ראשי</option>
                         <option value="blocked">🔴 חסום לכניסה</option>
+                    </select>
+                </div>
+                <div class="mgr-field">
+                    <label>סוג משתמש</label>
+                    <select id="adminFieldUserType">
+                        <option value="">מנהל: כל מרכז הניהול</option>
+                        <option value="prices">מנהל מחירונים: רק בקרת המחירים</option>
                     </select>
                 </div>
             </div>
@@ -10776,6 +10789,8 @@ function resetAdminUserForm() {
     if (pProf) pProf.checked = false;
     const pDelOrd = document.getElementById('adminFieldPermDeleteOrders');
     if (pDelOrd) pDelOrd.checked = false;
+    const uType0 = document.getElementById('adminFieldUserType');
+    if (uType0) uType0.value = '';
     const hdr = document.getElementById('adminUserFormHeader');
     if (hdr) hdr.textContent = '➕ הוספת משתמש מנהל חדש / עריכת הרשאות וסיסמה (למנהל ראשי בלבד)';
 }
@@ -10796,6 +10811,8 @@ function saveAdminUserFromManager() {
     const stateVal = document.getElementById('adminFieldApprovalState')?.value || 'approved';
     const canManageProfiles = !!document.getElementById('adminFieldPermProfiles')?.checked;
     const canDeleteOrders = !!document.getElementById('adminFieldPermDeleteOrders')?.checked;
+    // 28.12 (יורם): מנהל מחירונים נכנס רק לבקרת המחירים. השרת חוסם אותו בכל השאר
+    const userType = document.getElementById('adminFieldUserType')?.value === 'prices' ? 'prices' : '';
 
     if (!fullName || !uName || !pass) {
         showToast('נא למלא שם מלא, שם משתמש/אימייל וסיסמה עבור משתמש המנהל.', 'error');
@@ -10832,7 +10849,8 @@ function saveAdminUserFromManager() {
                 canManageProfiles: isM ? true : canManageProfiles,
                 canDeleteOrders: isM ? true : canDeleteOrders,
                 approved,
-                active
+                active,
+                role: isM ? '' : userType
             };
             recordAdminAuditLog('✏️ עדכון משתמש מנהל והרשאות', `${fullName} (${uName})`, `עודכנו פרטי/הרשאות מנהל (עריכת פרופילים: ${canManageProfiles ? 'מורשה' : 'ללא'}, מחיקת הזמנות: ${canDeleteOrders ? 'מורשה' : 'ללא'})`, 'admin_user');
         }
@@ -10849,6 +10867,7 @@ function saveAdminUserFromManager() {
             canDeleteOrders,
             approved,
             active,
+            role: userType,
             createdAt: new Date().toLocaleDateString('he-IL')
         };
         adminUsersList.unshift(newAdm);
@@ -10920,6 +10939,8 @@ function editAdminUserInManager(adminId) {
     if (pProf) pProf.checked = !!a.canManageProfiles;
     const pDelOrd = document.getElementById('adminFieldPermDeleteOrders');
     if (pDelOrd) pDelOrd.checked = !!a.canDeleteOrders;
+    const uType1 = document.getElementById('adminFieldUserType');
+    if (uType1) { uType1.value = a.role === 'prices' ? 'prices' : ''; uType1.disabled = !!a.isMaster; }
     if (a.approved === false) document.getElementById('adminFieldApprovalState').value = 'pending';
     else if (a.active === false) document.getElementById('adminFieldApprovalState').value = 'blocked';
     else document.getElementById('adminFieldApprovalState').value = 'approved';
@@ -11033,6 +11054,7 @@ function renderAdminUsersList() {
                         <span style="font-weight:bold; color:#002060; font-size:1.05rem;">🛡️ ${escapeXml(a.fullName)}</span>
                         ${badge}
                         <span style="font-size:0.84rem; background:#f1f5f9; color:#334155; padding:2px 8px; border-radius:6px; font-weight:bold;">🏷️ תפקיד: ${escapeXml(a.roleTitle || 'מנהל')}</span>
+                        ${a.role === 'prices' ? '<span style="font-size:0.84rem; color:#334155; font-weight:bold;">מנהל מחירונים: רק בקרת המחירים</span>' : ''}
                     </div>
                     <div style="font-size:0.88rem; color:#1e293b; margin-bottom:5px;">
                         📧 שם משתמש לכניסה: <b style="color:#002060;">${escapeXml(a.username)}</b>
