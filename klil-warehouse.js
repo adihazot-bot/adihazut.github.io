@@ -268,7 +268,7 @@
             '.kwh .big{font-size:1.1rem;font-weight:bold;color:#002060;margin:0 0 6px}',
             '.kwh .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin-bottom:10px;align-items:end}.kwh .grid label{display:flex;flex-direction:column;gap:3px;font-size:0.82rem;color:#334155;min-width:0}',
             '.kwh input[type=number]{appearance:textfield;-moz-appearance:textfield}.kwh input[type=number]::-webkit-inner-spin-button,.kwh input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}',
-            '.kwh .grid.ru{grid-template-columns:140px minmax(0,170px) minmax(0,170px)}.kwh .grid.ru>div{align-self:center}',
+            '.kwh .grid.ru{grid-template-columns:125px repeat(3,minmax(0,145px))}.kwh .grid.ru>div{align-self:center}',
             '.kwh .grid input,.kwh .grid select{width:100%}.kwh .wide{grid-column:1/-1}.kwh [hidden]{display:none!important}',
             '#klilWhDlg{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:100000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px 14px;overflow:auto}',
             '#klilWhDlg .dlg{background:#f8fafc;border-radius:12px;max-width:620px;width:100%;padding:16px;position:relative;box-sizing:border-box;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
@@ -277,7 +277,7 @@
             '@media(max-width:760px){.kwh table.t{width:auto!important}.kwh table.t,.kwh table.t tbody,.kwh table.t tr,.kwh table.t td{display:block}.kwh table.t{background:none}.kwh table.t thead,.kwh table.t colgroup{display:none}',
             '.kwh table.t tr{background:#fff;border:1px solid #cbd5e1;border-radius:10px;margin:0 0 8px;padding:6px 10px}.kwh table.t td,.kwh table.t tr.first td{border:0;padding:3px 0}',
             '.kwh table.t td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#64748b;font-size:0.8rem}.kwh table.t td[data-l]{display:inline-block;margin-inline-end:16px}.kwh table.t td.e{display:none}.kwh table.t td.act{padding:6px 0 4px}',
-            '.kwh button{min-height:40px}#mgrTabWarehouse{padding:8px}#klilWhDlg{padding:8px 6px}#klilWhDlg .dlg{padding:12px}}'
+            '.kwh .grid.ru{grid-template-columns:1fr 1fr}.kwh .grid.ru>div{grid-column:1/-1}.kwh button{min-height:40px}#mgrTabWarehouse{padding:8px}#klilWhDlg{padding:8px 6px}#klilWhDlg .dlg{padding:12px}}'
         ].join('\n');
         document.head.appendChild(s);
     }
@@ -938,7 +938,7 @@
             // מה שעוד לא הוזמן ולא כבד הולך קודם לאחסון, ומה שלא נכנס שם חוזר לאזור שלו
             if (C.stor && slow && !heavy && !here().length) { same(G.stor); all(G.stor, function () { return 0; }, 'free', function () { return 'עוד לא הוזמן באסקור, לכן באחסון'; }); }
             while (o.left > 0 && here().length < K) {
-                var H = here(), next = H.length ? best(work.filter(function (p) { return H.some(function (q) { return beside(p, q); }); }), cost) : null, p = next || best(work, cost);
+                var H = here(), side = H.length ? work.filter(function (p) { return H.some(function (q) { return beside(p, q); }); }) : [], next = best(side.filter(function (p) { return H.some(function (q) { return q.parentId === p.parentId; }); }), cost) || best(side, cost), p = next || best(work, cost);
                 if (!p || !put(p, 'free', next ? 'ליד המדף הראשון של הפרופיל' : say(p))) break;
             }
             if (C.stor && !heavy) { same(G.stor); all(G.stor, function () { return 0; }, 'free', function () { return 'מעבר למדפים הקבועים, לכן באחסון'; }); }
@@ -956,9 +956,9 @@
 
     function pickSel(id, lab, opts, v) { return '<label>' + lab + '<select id="' + id + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v == null ? '' : v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'; }
     function rulesOpen() {
-        openDlg({ kind: 'rules', live: rulesLive }, rulesHtml()); }
-    function rulesHtml() {
-        var R = S.rules || {}, A = R.areas || {}, tops = kidsOf(0).filter(function (p) { return shelves(p).length; }), cols = parentsOfShelves([X.by[R.storage], X.by[R.customer]]), many = tops.length > 1;
+        openDlg({ kind: 'rules', live: rulesLive }, rulesHtml(S.rules || {})); S.dlg.tops = val('ruStorage') + '|' + val('ruCustomer'); }
+    function rulesHtml(R) {
+        var A = R.areas || {}, tops = kidsOf(0).filter(function (p) { return shelves(p).length; }), cols = parentsOfShelves([X.by[R.storage], X.by[R.customer]]), many = tops.length > 1;
         // בכל שדה אפשר להשאיר "לא נקבע", ואז אסקור לא מתחשב בו
         var none = ['', 'לא נקבע'], place = function (p) { return [p.id, pathText(p)]; }, col = function (p) { return [p.id, label(p)]; }, first = cols[0], last = cols[cols.length - 1];
         var all = parentsOfShelves().filter(function (c) { return cols.indexOf(c) >= 0; });
@@ -971,8 +971,7 @@
             pickSel('ruKinds', 'פרופילים על מדף אחד', [none, ['1', 'תמיד אחד'], ['2', 'אחד, ובמקרה חריג שניים']], R.kinds) +
             pickSel('ruShelves', 'מדפים קבועים לפרופיל', [none, ['1', 'אחד'], ['2', 'עד 2 סמוכים'], ['3', 'עד 3 סמוכים'], ['4', 'עד 4 סמוכים']], R.shelves) +
             (many ? pickSel('ruStorage', 'עודף ומה שיוצא מעט', [none].concat(tops.map(place)), R.storage) + pickSel('ruCustomer', 'חזר מצביעה ומחכה ללקוח', [none].concat(tops.map(place)), R.customer) : '') + '</div>';
-        if (cols.length > 1) h += '<h4>אזורים</h4>' + AREAS.map(function (a) { var z = A[a[0]] || {}; return '<div class="grid ru"><div>' + a[1] + '</div>' + pickSel('ruF_' + a[0], 'מ', [none].concat(cols.map(col)), z.from) + pickSel('ruT_' + a[0], 'עד', [none].concat(cols.map(col)), z.to) + '</div>'; }).join('') +
-            '<div class="grid">' + f('ruCodes', 'מק״טים של מאחזי יד ומעקות מתחילים ב', R.railCodes, 'type="text" maxlength="120" autocomplete="off"') + '</div>';
+        if (cols.length > 1) h += '<h4>אזורים</h4>' + AREAS.map(function (a) { var z = A[a[0]] || {}; return '<div class="grid ru"><div>' + a[1] + '</div>' + pickSel('ruF_' + a[0], 'מ', [none].concat(cols.map(col)), z.from) + pickSel('ruT_' + a[0], 'עד', [none].concat(cols.map(col)), z.to) + (a[0] === 'rail' ? f('ruCodes', 'המק״ט מתחיל ב', R.railCodes, 'type="text" maxlength="120" autocomplete="off"') : '') + '</div>'; }).join('');
         return h + foot();
     }
     function rulesRead() {
@@ -986,7 +985,10 @@
         AREAS.forEach(function (a) { var z = R.areas[a[0]]; if (!z) return; for (var i = Math.min(at(z.from), at(z.to)); i <= Math.max(at(z.from), at(z.to)); i++) { if (busy[i] && !hit) hit = label(o[i]) + ' נמצא גם ב' + busy[i] + ' וגם ב' + a[1] + '.'; busy[i] = a[1]; } });
         if (!hit && R.areas.rail && !R.railCodes) hit = 'כדי שאסקור יזהה מאחזי יד ומעקות, צריך לכתוב במה מתחיל המק״ט שלהם.'; return hit;
     }
-    function rulesLive() { var t = rulesBad(rulesRead()); msg(t); if (t) saveBtn(document.getElementById('whSave'), false); }
+    function rulesLive() {
+        // רשימות הקנטיליברים בלי האחסון ובלי המקום של הלקוחות, ולכן הן מתעדכנות כשבוחרים אותם
+        var d = S.dlg, k = val('ruStorage') + '|' + val('ruCustomer'); if (d.tops !== undefined && k !== d.tops) { d.tops = k; var id = (document.activeElement || {}).id; fill(rulesHtml(rulesRead())); if (id && document.getElementById(id)) document.getElementById(id).focus(); saveBtn(document.getElementById('whSave'), dirty()); }
+        var t = rulesBad(rulesRead()); msg(t); if (t) saveBtn(document.getElementById('whSave'), false); }
     function rulesSave() { var R = rulesRead(); if (rulesBad(R)) return; return send('klil_wh_rules_save', { p_id: S.rulesId, p: R }, function () { return 'הכללים נשמרו'; }); }
     function recOpen(b, have) { openDlg({ kind: 'rec', b: b, have: have, qty: have, always: true, ed: -1 }, ''); recCalc(); recDraw(); }
     function recCalc() { var d = S.dlg, b = d.b, q = Math.min(num(d.qty), d.have); d.ed = -1; d.rec = q > 0 ? advise([{ pid: b.pid, len: b.len, state: b.state, color: b.color, qty: q }])[0] : { b: saved(b.pid), lines: [], left: 0, why: saved(b.pid) ? '' : 'bundle' }; }
