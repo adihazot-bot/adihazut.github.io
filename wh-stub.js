@@ -61,8 +61,33 @@
       if (p.toPlace) { var sd = p.toSide || 1, d = D.placed.filter(function (x) { return same(x) && x.placeId === p.toPlace && x.side === sd; })[0]; if (d) d.qty += p.qty; else D.placed.push({ placeId: p.toPlace, side: sd, profileId: p.profileId, lengthM: p.lengthM, state: p.state, color: p.color || '', qty: p.qty }); }
       save(); return { ok: true, id: 1 };
     }
+    // sql/warehouse_links_2026-12-28.sql : what leaves for paint / a customer leaves its shelf. window.__noLinks = the server part is not installed
+    if (window.__noLinks && /klil_wh_(paint|paint_send|order_ship)$/.test(name)) return no('Could not find the function public.' + name);
+    if (name === 'klil_wh_paint') return { ok: true, shops: SHOPS, rows: (D.paint || []).map(function (x) { return x; }) };
+    if (name === 'klil_wh_paint_send' || name === 'klil_wh_order_ship') {
+      var od = window.__whOrders[a.p_order], picks = []; a.p_lines.forEach(function (l) { picks = picks.concat(l.from || []); }); D.nn = (D.nn || 0) + 1; D.paint = D.paint || [];
+      var shop = SHOPS.filter(function (x) { return x.code === a.p_shop; })[0], ref = shop ? shop.code + '-90' + D.nn : 'SH-90' + D.nn;
+      a.p_lines.forEach(function (l) {
+        var it = od.items[l.i], q = Number(l.qty), stt = !shop && l.color ? 'painted' : 'raw', col = stt === 'raw' ? '' : l.color;
+        leave(it.itemId, Number(it.length) || 6, stt, col, q, picks);
+        if (shop) D.paint.push({ shopId: shop.id, note: ref, order: a.p_order, profileId: it.itemId, desc: it.desc || '', lengthM: Number(it.length) || 6, color: it.color, qty: q, sentAt: new Date().toISOString() });
+      });
+      save(); return { ok: true, dispatch_number: ref, shipment_number: ref };
+    }
     return no('?');
   };
+  var SHOPS = [{ id: 1, name: 'גלוסי', code: 'GS' }, { id: 2, name: 'קולורס', code: 'KL' }];
+  window.__whOrders = {};
+  function leave(pid, len, stt, col, q, picks) {
+    var same = function (x) { return x.profileId === pid && x.lengthM === len && x.state === stt && (x.color || '') === (col || ''); }, sum = function (l) { return l.reduce(function (s, x) { return s + x.qty; }, 0); };
+    var P = D.placed.filter(function (x) { return same(x) && x.qty > 0; }), before = sum(D.stock.filter(same)), un = before - sum(P), left = q, picked = false;
+    D.stock.filter(same).forEach(function (x, i) { if (!i) x.qty -= q; });
+    picks.filter(same).forEach(function (k) { picked = true; var r = P.filter(function (x) { return x.placeId === k.place && x.side === (k.side || 1); })[0]; if (!r || left <= 0) return; var t = Math.min(left, r.qty, k.qty); r.qty -= t; left -= t; k.qty -= t; });
+    var n = {}; P.forEach(function (x) { n[x.placeId] = 1; });
+    if (before - q <= 0) P.forEach(function (x) { x.qty = 0; }); else if (!picked && Object.keys(n).length === 1 && un <= 0) P.forEach(function (x) { var t = Math.min(left, x.qty); x.qty -= t; left -= t; });
+  }
+  // the paint screen's own list is empty here, with the two sample shops
+  var F = window.fetch; window.fetch = function (u) { if (/rpc\/klil_paint_list/.test(String(u && u.url || u))) return Promise.resolve(new Response(JSON.stringify({ ok: true, rows: [], shops: SHOPS }), { status: 200, headers: { 'content-type': 'application/json' } })); return F.apply(this, arguments); };
   // stock leaves with no place recorded (what happens today when an order ships)
   window.__whShip = function (pid, len, q) { load(); D.stock.forEach(function (x) { if (x.profileId === pid && x.lengthM === len && x.state === 'raw') x.qty -= q; }); save(); };
 })();

@@ -111,6 +111,37 @@
     window.addEventListener('hashchange', view);
   }
   // &view=quick | profile | place | shelf | empty | calc : the same page, no reload, for a picture of one screen
+  // sending to paint / to a customer takes the goods off the shelf. linkspaint / linksship / linksshop : stop with that window open, for a picture
+  async function links(v) {
+    if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; W.__confirmAnswer = true; W.__noLinks = false; var K = W.KlilWarehouse;
+    K.close(); W.KlilAdminNav.go('wh-stock'); await wait(500);
+    var X = function () { return K._index(); }, L = function () { return Object.keys(X().bucket).map(function (k) { return X().bucket[k]; }).filter(function (b) { return b.total > 5 && b.len === 6; }); }, sum = function (b) { return b.rows.reduce(function (s, r) { return s + r.qty; }, 0); };
+    var one = L().filter(function (b) { return b.state === 'raw' && b.rows.length === 1 && b.total === b.placed; }), part = L().filter(function (b) { return b.state === 'raw' && b.rows.length === 1 && b.total > b.placed; }), none = L().filter(function (b) { return b.state === 'raw' && !b.rows.length; }), pnt = L().filter(function (b) { return b.state === 'painted' && b.rows.length === 1; });
+    // one profile on two shelves
+    var two = one[1], sh = X().leaves.filter(function (p) { return !(X().at[p.id] || []).length && !p.shut; })[0]; await W.__wh('klil_wh_move', { p: { profileId: two.pid, lengthM: 6, state: 'raw', color: '', qty: 20, fromPlace: two.rows[0].place, fromSide: two.rows[0].side, toPlace: sh.id, toSide: 1 } }); await K.refresh();
+    var it = function (b, q) { return { itemId: b.pid, cat: b.pid, desc: 'פרופיל בדיקה', qty: q, length: 6, color: b.state === 'painted' ? b.color : 'RAL 9016', weight: q }; };
+    var mk = function (no, items, st) { var o = { orderNumber: no, businessName: 'לקוח לדוגמה', customerUsername: 'yoram_test', status: st || 'בטיפול', items: items }; ordersRepository = ordersRepository.filter(function (x) { return x.orderNumber !== no; }).concat(o); W.__whOrders[no] = o; };
+    mk('KG-9901', [it(one[0], 5), it(two, 12), it(part[0], 3), it(none[0], 4)]); mk('KG-9902', [it(pnt[0], 2)], 'מוכן לאספקה'); mk('KG-9903', [it(none[1], 2), it(two, 1)]);
+    var B = function (b) { return X().bucket[b.key]; }, a0 = sum(B(one[0])), t0 = B(two).total, all0 = Object.keys(X().bucket).reduce(function (s, k) { return s + X().bucket[k].total; }, 0), pd = function () { return $('#klilPaintDlg'); }, sd = function () { return $('#klilPurDlg'); };
+    if (v !== 'linksship') {
+      await W.KlilPaint.refresh(); W.KlilPaint.send ? W.KlilPaint.send('KG-9901') : W.KlilPaint.openSend('KG-9901'); await wait(500);
+      var t = pd().innerText.replace(/\s+/g, ' '); ok('paint: asks from which shelf', /מאיזה מדף זה יורד/.test(t), t.slice(0, 500)); ok('one shelf: by itself, no question', /יורד לבד/.test(t));
+      var box = Array.prototype.filter.call(pd().querySelectorAll('.wh-from input'), function (x) { return x; }); ok('two shelves: a field for each', box.length >= 2, box.length); ok('a profile with no place is not asked about', t.indexOf('יוצאים 4') < 0);
+      if (v === 'linkspaint') { document.title = 'VIEW ' + v; return; }
+      var i12 = Array.prototype.filter.call(pd().querySelectorAll('.wh-from > div'), function (d) { return /יוצאים 12/.test(d.innerText); })[0].querySelectorAll('input'); i12[0].value = 7; i12[0].dispatchEvent(new Event('change', { bubbles: true })); await wait(100);
+      ok('says what is not picked yet', /עוד לא נבחר מאיפה: 5/.test(pd().innerText), pd().innerText.slice(-500)); i12 = Array.prototype.filter.call(pd().querySelectorAll('.wh-from > div'), function (d) { return /יוצאים 12/.test(d.innerText); })[0].querySelectorAll('input'); i12[1].value = 5; i12[1].dispatchEvent(new Event('change', { bubbles: true })); await wait(100); ok('all picked', /נבחר הכול/.test(pd().innerText));
+      W.KlilPaint.doSend(false); await wait(900); ok('paint note saved, window closed', !pd());
+      ok('one shelf went down by 5', sum(B(one[0])) === a0 - 5, sum(B(one[0])) + '/' + a0); var q2 = B(two).rows.map(function (r) { return r.qty; }); ok('two shelves went down as picked (7 + 5)', B(two).total === t0 - 12 && B(two).placed === B(two).total, JSON.stringify(q2)); ok('nothing left with a place that is not in stock', B(two).un >= 0 && B(part[0]).un >= 0);
+      var all1 = Object.keys(X().bucket).reduce(function (s, k) { return s + X().bucket[k].total; }, 0), shp = K._state.paint.rows.reduce(function (s, x) { return s + x.qty; }, 0); ok('nothing counted twice: stock + paint shop = before', all1 + shp === all0 + (K.__shp || 0), all1 + '+' + shp + '/' + all0); 
+      W.KlilAdminNav.go('wh-stock'); await wait(300); ok('the list says how many are at the paint shops', /במצבעות/.test(T()), T().slice(0, 200)); K.mode('place'); await wait(300); await press(tab(), btn(tab(), 'קולורס: ריקה') ? 'קולורס: ריקה' : 'x'); ok('empty shop', /אין שם עכשיו סחורה/.test(T())); history.back(); await wait(500); ok('Back: to the shelves list', /מצבעות:/.test(T()), T().slice(0, 200));
+      K.shop(1); await wait(300); ok('the paint shop as a warehouse', /מצבעה גלוסי/.test(T()) && /KG-9901/.test(T()) && tab().querySelectorAll('tbody tr').length === 4, T().slice(0, 400)); if (v === 'linksshop') { document.title = 'VIEW ' + v; return; }
+    }
+    var p0 = sum(B(pnt[0])), s0 = B(pnt[0]).total; await W.KlilPurchase.ship('KG-9902'); await wait(600); ok('shipment window opens with the shelf', !!sd() && /מאיזה מדף זה יורד/.test(sd().innerText), sd() && sd().innerText.slice(0, 400)); if (v === 'linksship') { document.title = 'VIEW ' + v; return; }
+    W.KlilPurchase.doShip(); await wait(900); ok('shipped: stock down by 2', B(pnt[0]).total === s0 - 2 && !sd(), B(pnt[0]).total + '/' + s0); ok('shelf not above stock', B(pnt[0]).un >= 0, B(pnt[0]).un);
+    // the server part is missing: the note is saved as today
+    W.__noLinks = true; await W.KlilPaint.refresh(); (W.KlilPaint.send || W.KlilPaint.openSend)('KG-9903'); await wait(400); W.KlilPaint.doSend(false); await wait(700); ok('no server part: the note still goes (old call)', !pd(), pd() && pd().innerText.slice(0, 200)); W.__noLinks = false; await K.refresh();
+    log('SUMMARY ' + pass + '/' + fail); document.title = 'LINKS ' + pass + '/' + fail; out.textContent = out.textContent.split('\n').filter(function (x) { return /FAIL|SUMMARY/.test(x); }).join('\n');
+  }
   // quick check of the clean-up: a new warehouse has a name only, quick creation, edit, save colours, X and Back one step each
   async function smoke() {
     if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; W.__confirmAnswer = true;
@@ -132,6 +163,7 @@
   }
   async function view() {
     var v = (location.hash.match(/view=(\w+)/) || [])[1], K = W.KlilWarehouse, X; if (!v) return; document.title = 'WAIT';
+    if (/^links/.test(v)) return links(v).catch(function (e) { document.title = 'LINKS CRASH ' + e.message; });
     if (v === 'smoke') return smoke().catch(function (e) { document.title = 'SMOKE CRASH ' + e.message; });
     if (/^(new|root|add|cant|quick|edit|sizes|leaf|gal)$/.test(v)) { K.close(); W.KlilAdminNav.go('wh-build'); await wait(300);
       if (v === 'new') await press(tab(), 'הוסף מחסן');
