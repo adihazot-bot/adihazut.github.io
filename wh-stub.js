@@ -13,6 +13,7 @@
         var f = { profileId: r.dataset.id, desc: r.dataset.desc || '' };
         st.push(Object.assign({ lengthM: 6, state: 'raw', color: '', qty: i === 5 ? -15 : 40 + i }, f));
         if (i % 3 === 0) st.push(Object.assign({ lengthM: 7, state: 'raw', color: '', qty: 30 + i }, f));
+        if (i === 2) st.push(Object.assign({ lengthM: 7.4, state: 'raw', color: '', qty: 10 }, f));
         if (i % 5 === 0) st.push(Object.assign({ lengthM: 6, state: 'painted', color: 'RAL 9016', qty: 12 + i }, f));
       });
       if (!rows.length) return D; D.stock = st;
