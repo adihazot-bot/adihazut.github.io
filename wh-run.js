@@ -87,6 +87,23 @@
     for (i = 0; i < put.length; i++) { var s = put[i], t = sh[Math.floor(i / 2) * 3]; if (!d.bundles[s.profileId]) await q('klil_wh_bundle_save', { p_profile: s.profileId, p: { w: 18, h: 16, bars: 8 } });
       await q('klil_wh_move', { p: { profileId: s.profileId, lengthM: s.lengthM, state: s.state, color: s.color, qty: i % 4 === 1 ? Math.floor(s.qty / 2) : s.qty, toPlace: t.id, toSide: (i % 2) + 1 } }); }
     W.KlilAdminNav.go('wh-build'); await wait(400); document.title = 'DEMO READY';
+    window.addEventListener('hashchange', view);
+  }
+  // &view=quick | profile | place | shelf | empty | calc : the same page, no reload, for a picture of one screen
+  async function view() {
+    var v = (location.hash.match(/view=(\w+)/) || [])[1], K = W.KlilWarehouse, X; if (!v) return; document.title = 'WAIT';
+    if (v === 'build') { W.KlilAdminNav.go('wh-build'); await wait(300); await press(row('מחסן ראשי'), 'פתח'); }
+    else { W.KlilAdminNav.go('wh-stock'); await wait(400); X = K._index();
+      var bs = Object.keys(X.bucket).map(function (k) { return X.bucket[k]; }).filter(function (b) { return b.rows.length && b.un > 0; }), b = bs[0];
+      var name = (X.at[b.rows[0].place][0].b.pid), sh = b.rows[0].place;
+      K.set('emptyOnly', false); K.set('q', ''); K.set('pq', '');
+      if (v === 'profile') { K.mode('profile'); K.set('pq', 'KGG50'); }
+      if (v === 'place') { K.mode('place'); K.set('q', 'קנטיליבר 1'); }
+      if (v === 'empty') { K.mode('place'); K.set('emptyOnly', true); K.set('q', 'קנטיליבר 5'); }
+      if (v === 'shelf') { K.mode('place'); K.shelf(sh); }
+      if (v === 'calc') K.calcFor(name);
+    }
+    await wait(500); document.title = 'VIEW ' + v;
   }
   function done() { var l = (sessionStorage.getItem('wh_log') || '\u00010\u00010').split('\u0001'); out.textContent = l[0] + out.textContent; pass += Number(l[1]); fail += Number(l[2]); log('SUMMARY ' + pass + ' pass, ' + fail + ' fail DONE'); log('CALLS ' + sessionStorage.getItem('wh_calls')); }
   var t = setInterval(function () { if (W.KlilAdminNav && W.KlilWarehouse && document.body.classList.contains('admin-mode') && document.getElementById('klilAdminNav') && document.querySelectorAll('.item-row').length > 100) { clearInterval(t); setTimeout(function () { var dm = location.hash.match(/demo=([\d,;.]+)/); if (dm) { if (!sessionStorage.getItem('wh_demo')) { sessionStorage.setItem('wh_demo', '1'); demo(dm[1]); } return; } sessionStorage.removeItem('wh_demo'); run().catch(function (e) { log('CRASH ' + e.stack); }); }, 1200); } }, 200);
