@@ -13,7 +13,7 @@
 
     // ---------- מבנה התפריט: כל פעולה במקום אחד ----------
     var SECTIONS = [
-        { key: 'customers', icon: '👥', title: 'לקוחות', items: [
+        { key: 'customers', icon: '👥', title: 'לקוחות', home: 'customers', items: [
             { key: 'customers', label: 'לקוחות', tab: 'customers', badge: 'pendingCustomersTabBadge' },
             { key: 'quotes', label: 'הצעות מחיר', tab: 'quotes', badge: 'klilQuotesNavBadge' },
             { key: 'orders', label: 'הזמנות', tab: 'orders', badge: 'klilOrdersNavBadge' },
@@ -32,7 +32,7 @@
                 setTimeout(function () { try { window.KlilAnnounce && window.KlilAnnounce.openAdmin(); } catch (e) {} }, 120);
             }, action: true }
         ] },
-        { key: 'purchase', icon: '🚢', title: 'רכש', items: [
+        { key: 'purchase', icon: '🚢', title: 'רכש', home: 'po-open', items: [
             { key: 'po-new', label: 'הזמנת רכש חדשה', tab: 'purchase', sub: function () {
                 try { window.KlilPurchase.view('open'); } catch (e) {}
                 setTimeout(function () { try { window.KlilPurchase.newPo(); } catch (e) {} }, 150);
@@ -41,7 +41,7 @@
             { key: 'po-all', label: 'כל הזמנות הרכש', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('all'); } },
             { key: 'suppliers', label: 'ספקים', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('suppliers'); } }
         ] },
-        { key: 'stock', icon: '📦', title: 'מלאי', items: [
+        { key: 'stock', icon: '📦', title: 'מלאי', home: 'stock', items: [
             { key: 'stock', label: 'מלאי לפי מיקום', tab: 'inventory', sub: function () { window.KlilInventory && window.KlilInventory.setView('stock'); } },
             { key: 'reserved', label: 'שריונים ופנוי', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('stock'); } },
             { key: 'incoming', label: '🚚 בדרך', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('incoming'); } },
@@ -52,7 +52,7 @@
                 if (typeof window.KlilInventory.open === 'function') window.KlilInventory.open('adjust');
             }, action: true }
         ] },
-        { key: 'paint', icon: '🎨', title: 'מצבעות', items: [
+        { key: 'paint', icon: '🎨', title: 'מצבעות', home: 'paint-open', items: [
             { key: 'paint-new', label: 'שליחה חדשה למצבעה', tab: 'paint', sub: function () {
                 if (!window.KlilPaint) return;
                 window.KlilPaint.view('open');
@@ -61,7 +61,7 @@
             { key: 'paint-open', label: 'תעודות פתוחות וקליטה', tab: 'paint', sub: function () { window.KlilPaint && window.KlilPaint.view('open'); } },
             { key: 'paint-all', label: 'כל התעודות', tab: 'paint', sub: function () { window.KlilPaint && window.KlilPaint.view('all'); } }
         ] },
-        { key: 'catalog', icon: '📐', title: 'קטלוג', items: [
+        { key: 'catalog', icon: '📐', title: 'קטלוג', home: 'profiles', items: [
             { key: 'profiles', label: 'פרופילים', tab: 'list' },
             { key: 'prof-missing', label: 'פרופילים עם חוסרים', tab: 'list', sub: function () {
                 setTimeout(function () { try { window.KlilDivisions && window.KlilDivisions.openMissing(); } catch (e) {} }, 120);
@@ -111,7 +111,7 @@
         '#klilAdminNav .kn-sec{margin:2px 0;}',
         '#klilAdminNav .kn-head{display:flex;align-items:center;gap:9px;width:100%;background:none;border:none;color:#ffffff;font-weight:700;font-size:0.97rem;padding:10px 16px;cursor:pointer;text-align:right;font-family:inherit;}',
         '#klilAdminNav .kn-head:hover{background:rgba(255,255,255,0.06);}',
-        '#klilAdminNav .kn-head .kn-arrow{margin-right:auto;font-size:0.7rem;opacity:0.6;transition:transform .15s;}',
+        '#klilAdminNav .kn-head .kn-arrow{margin-right:auto;font-size:0.7rem;opacity:0.6;transition:transform .15s;padding:4px 8px;margin-block:-4px;cursor:pointer;}',
         '#klilAdminNav .kn-sec.open .kn-arrow{transform:rotate(-90deg);}',
         '#klilAdminNav .kn-sec.has-active>.kn-head{color:#ffffff;}',
         '#klilAdminNav .kn-head.kn-solo.active{background:var(--kn-sky);color:var(--kn-navy);box-shadow:inset -3px 0 0 #5aa0e6;}',
@@ -412,7 +412,8 @@
                 h += '<button type="button" class="kn-head kn-solo' + (hasActive ? ' active' : '') + '" data-key="' + items[0].key + '" onclick="KlilAdminNav.go(\'' + items[0].key + '\')">' +
                     '<span>' + sec.icon + '</span><span>' + esc(sec.title) + '</span>' + (sb ? '<span class="kn-badge">' + esc(sb) + '</span>' : '') + '</button>';
             } else {
-                h += '<button type="button" class="kn-head" onclick="KlilAdminNav.toggle(\'' + sec.key + '\')"><span>' + sec.icon + '</span><span>' + esc(sec.title) + '</span><span class="kn-arrow">◀</span></button>';
+                // 28.12 (יורם: "כל אחד מהם צריך לפתוח ישר את הקטגוריה שנמצאת מתחתיו"): לחיצה על הכותרת פותחת את המסך הראשי של הקבוצה, והחץ סוגר
+                h += '<button type="button" class="kn-head" onclick="KlilAdminNav.head(\'' + sec.key + '\')"><span>' + sec.icon + '</span><span>' + esc(sec.title) + '</span><span class="kn-arrow" role="button" title="פתח / סגור" aria-label="פתח / סגור" onclick="event.stopPropagation();KlilAdminNav.toggle(\'' + sec.key + '\')">◀</span></button>';
                 h += '<div class="kn-items">';
                 items.forEach(function (it) {
                     var b = badgeText(it.badge);
@@ -500,6 +501,18 @@
     }
     function isPhone() { try { return window.matchMedia('(max-width:760px)').matches; } catch (e) { return false; } }
     try { window.matchMedia('(max-width:760px)').addEventListener('change', function () { st.phoneOpen = ''; try { render(); } catch (e) {} }); } catch (e) {}
+    // כותרת קבוצה: פותחת את המסך הראשי שלה (רק מתוך המסכים שהמנהל רשאי לראות), והשורות שמתחתיה נפתחות
+    function head(secKey) {
+        var sec = null;
+        for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].key === secKey) sec = SECTIONS[i];
+        if (!sec) return;
+        var items = sec.items.filter(function (it) { return tabAvailable(it.tab) && (!it.master || isMasterAdmin()) && !it.action; });
+        var target = null;
+        for (var j = 0; j < items.length; j++) if (items[j].key === sec.home) target = items[j];
+        if (!target) target = items[0];
+        if (!target) { toggle(secKey); return; }
+        go(target.key);
+    }
     function toggle(secKey) {
         var el = document.querySelector('.kn-sec[data-sec="' + secKey + '"]');
         if (isPhone()) { st.phoneOpen = el && el.classList.contains('open') ? '' : secKey; render(); return; }
@@ -679,6 +692,7 @@
         __init: true,
         go: go,
         toggle: toggle,
+        head: head,
         render: render,
         mount: mount,
         sections: SECTIONS,
