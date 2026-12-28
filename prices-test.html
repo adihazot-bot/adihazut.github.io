@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<script src="test-stub.js"></script>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>קליל גולן בע"מ — קונטרול מחירוני לקוחות</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Heebo', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print, header, main {
+        display: none !important;
+      }
+      #modal-pdf-preview {
+        position: static !important;
+        display: block !important;
+        background: transparent !important;
+        padding: 0 !important;
+        inset: auto !important;
+        overflow: visible !important;
+      }
+      #modal-pdf-container {
+        box-shadow: none !important;
+        max-height: none !important;
+        max-width: 100% !important;
+        border-radius: 0 !important;
+        overflow: visible !important;
+      }
+      #pdf-sheet-scroll {
+        overflow: visible !important;
+        padding: 0 !important;
+      }
+      #pdf-print-sheet {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        box-shadow: none !important;
+      }
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+  <script src="klil-noemoji.js?v=20261226_ne1"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <!-- שער אבטחה למערכת קונטרול מחירונים -->
+  <div id="pricesAdminGateOverlay" class="no-print" style="position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.92);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;">
+    <div style="background:#fff;border-radius:18px;max-width:400px;width:100%;padding:28px 24px;box-shadow:0 24px 48px rgba(0,0,0,0.35);border:1px solid #e2e8f0;text-align:center;">
+      <div style="font-size:34px;margin-bottom:6px;">🔐</div>
+      <h2 style="font-size:20px;font-weight:800;color:#0f172a;margin:0 0 6px;">קונטרול מחירוני לקוחות</h2>
+      <p style="font-size:13px;color:#64748b;margin:0 0 18px;">גישה מוגבלת למנהלי קליל גולן בלבד</p>
+      <form id="pricesAdminGateForm" onsubmit="return window.__unlockPricesAdminGate(event)" style="display:flex;flex-direction:column;gap:10px;text-align:right;">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">שם משתמש מנהל</label>
+          <input id="pricesGateUser" type="text" required autocomplete="username" placeholder="לדוגמה: יורם" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;outline:none;">
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">סיסמה</label>
+          <input id="pricesGatePass" type="password" required autocomplete="current-password" placeholder="סיסמת מנהל" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;outline:none;">
+        </div>
+        <div id="pricesGateErr" style="display:none;color:#dc2626;font-size:12px;font-weight:700;text-align:center;"></div>
+        <button type="submit" style="margin-top:6px;background:#0284c7;color:#fff;font-weight:800;font-size:14px;padding:11px;border:none;border-radius:10px;cursor:pointer;">כניסה למערכת המחירונים</button>
+      </form>
+    </div>
+  </div>
+  <script>
+  (function() {
+    var SESSION_KEY = 'klil_golan_current_admin_session_v1';
+    var ADMINS_KEY = 'klil_golan_admin_users_v3';
+    var TOKEN_KEY = 'klil_auth_admin_token_v1';
+    function hasAdminToken() {
+      try { if (sessionStorage.getItem(TOKEN_KEY)) return true; } catch (ex) {}
+      try { if (localStorage.getItem(TOKEN_KEY)) return true; } catch (ex) {}
+      return false;
+    }
+    function hideGate() {
+      var el = document.getElementById('pricesAdminGateOverlay');
+      if (el) el.style.display = 'none';
+    }
+    try {
+      var raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+      if (raw && hasAdminToken()) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.username && parsed.active !== false && parsed.approved !== false) hideGate();
+      }
+    } catch (e) {}
+    window.__unlockPricesAdminGate = function(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      var u = (document.getElementById('pricesGateUser').value || '').trim();
+      var p = (document.getElementById('pricesGatePass').value || '').trim();
+      var errEl = document.getElementById('pricesGateErr');
+      function fail(msg) {
+        if (errEl) { errEl.textContent = msg || 'שם משתמש או סיסמה שגויים'; errEl.style.display = 'block'; }
+      }
+      if (!u || !p) { fail('נא להזין שם משתמש וסיסמה'); return false; }
+      var url = 'https://ovmtaeqstvrmmecyskka.supabase.co/rest/v1/rpc/klil_admin_login';
+      var key = (typeof SUPABASE_PRICE_KEY !== 'undefined') ? SUPABASE_PRICE_KEY : '';
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': key, 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify({ p_username: u, p_password: p })
+      }).then(function(r) { return r.json(); }).then(function(d) {
+        if (!d || d.ok !== true) {
+          fail(d && d.reason === 'locked' ? 'יותר מדי ניסיונות. נסה שוב בעוד כ-15 דקות.' :
+               d && d.reason === 'pending' ? 'היוזר ממתין לאישור מנהל ראשי.' :
+               d && d.reason === 'blocked' ? 'היוזר חסום.' : 'שם משתמש או סיסמה שגויים');
+          return;
+        }
+        var safeSession = Object.assign({}, d.admin || {});
+        delete safeSession.password;
+        try {
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(safeSession));
+          localStorage.setItem(SESSION_KEY, JSON.stringify(safeSession));
+          sessionStorage.setItem(TOKEN_KEY, d.token);
+          localStorage.setItem(TOKEN_KEY, d.token);
+        } catch (ex) {}
+        hideGate();
+      }).catch(function() { fail('אין חיבור לשרת. נסה שוב.'); });
+      return false;
+    };
+  })();
+  </script>
+
+  <!-- Top Navigation Bar -->
+  <header class="no-print bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center text-lg shadow-sm">
+          קג
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">קליל גולן בע"מ — קונטרול מחירונים</h1>
+          <p class="text-xs text-slate-400">שליפה מהירה, עריכת מחירים והעתקה נוחה להדבקה בוואטסאפ או שמירה כ-PDF</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-operator-badge" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs border border-slate-600 transition" title="לחץ לשינוי שם מבצע העדכונים">
+          <span>👤 מבצע:</span>
+          <span id="operator-name-label" class="text-white">יורם</span>
+        </button>
+        <button id="btn-open-price-log" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm transition shadow-sm">
+          <span>📜 לוג שינויי מחירים</span>
+        </button>
+        <button id="btn-bulk-percent" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm transition shadow-sm">
+          <span>📈 עדכון % גורף</span>
+        </button>
+        <a href="index.html" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-semibold text-xs sm:text-sm transition border border-slate-600">
+          <span>🔙 למערכת ההזמנות</span>
+        </a>
+        <button id="btn-cloud-refresh" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          ↻ רענן מהענן
+        </button>
+        <div id="cloud-status-box" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-amber-300 border border-slate-700 transition flex items-center gap-1.5">
+          <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span>
+          <span id="cloud-status-label">מסנכרן</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-12 sm:pb-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Sidebar: Search & Customer List -->
+      <aside id="customers-sidebar-panel" class="no-print lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-bold text-slate-900">איתור לקוח</h2>
+            <span id="customer-counter" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">0 לקוחות</span>
+          </div>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative mb-3">
+          <input
+            id="search-input"
+            type="text"
+            placeholder="חפש לפי שם לקוח, עיר, מפתח חשבון או טלפון..."
+            class="w-full pr-10 pl-8 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base lg:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition"
+          />
+          <svg class="w-4 h-4 text-slate-400 absolute right-3.5 top-3 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+          </svg>
+          <button id="btn-clear-search" type="button" title="נקה חיפוש" class="hidden absolute left-2.5 top-2.5 text-slate-400 hover:text-slate-600 p-0.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Filters -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-100 text-xs">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-600 select-none">
+            <input id="toggle-inactive" type="checkbox" class="rounded border-slate-300 text-amber-500 focus:ring-amber-500" />
+            <span>הצג לקוחות לא פעילים</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-600 select-none">
+            <input id="toggle-modified-only" type="checkbox" class="rounded border-slate-300 text-amber-500 focus:ring-amber-500" />
+            <span>רק מחירים שעודכנו</span>
+          </label>
+        </div>
+
+        <!-- Customer List -->
+        <div id="customer-list" class="space-y-1.5">
+          <!-- Populated by JS -->
+        </div>
+        <button id="btn-toggle-all-customers" type="button" class="hidden w-full mt-2 py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition"></button>
+      </aside>
+
+      <!-- Main Panel: Aesthetic Customer Price Card -->
+      <section id="price-card-section" class="lg:col-span-8 space-y-3 sm:space-y-4">
+
+        <!-- Mobile-only quick jump back to search -->
+        <div class="no-print lg:hidden flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2">
+          <span class="text-xs font-bold text-amber-900">כרטיס מחירון לקוח</span>
+          <button id="btn-mobile-to-search" type="button" class="text-xs font-bold text-amber-700 hover:text-amber-900 underline underline-offset-2">
+            ↑ חפש לקוח אחר
+          </button>
+        </div>
+
+        <!-- Action Bar -->
+        <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-edit-mode" type="button" class="flex-1 sm:flex-none justify-center min-h-[42px] sm:min-h-0 px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+              <span id="edit-mode-label">ערוך מחירים</span>
+            </button>
+            <button id="btn-reset-customer" type="button" class="hidden min-h-[42px] sm:min-h-0 px-3 py-2 rounded-xl text-sm font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
+              אפס למחיר מקורי
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <button id="btn-copy-wa" type="button" class="justify-center min-h-[44px] sm:min-h-0 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1.5 shadow-sm">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+              </svg>
+              <span>העתק מחירון</span>
+            </button>
+            <button id="btn-print-pdf" type="button" class="justify-center min-h-[44px] sm:min-h-0 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition flex items-center gap-1.5 shadow-sm">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>שמור / הדפס PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Aesthetic Price List Card (Printable) -->
+        <div id="price-card" class="print-only-card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <!-- Card Brand Banner -->
+          <div class="print-header-badge bg-gradient-to-l from-slate-900 via-slate-800 to-slate-900 text-white p-4 sm:p-6">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div class="flex items-center gap-2 text-amber-400 text-xs font-bold tracking-wider uppercase mb-1">
+                  <span>קליל גולן בע"מ</span>
+                  <span>•</span>
+                  <span>מחירון לקוח מרוכז</span>
+                </div>
+                <h2 id="card-customer-name" class="text-2xl sm:text-3xl font-extrabold text-white leading-snug">—</h2>
+                <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-300">
+                  <span id="card-short-name" class="hidden"></span>
+                  <span id="card-account-key">מפתח חשבון: —</span>
+                  <span id="card-tax-id">ע.מ / ח.פ: —</span>
+                </div>
+              </div>
+              <div class="flex flex-col items-end gap-2">
+                <span id="card-status-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                  לקוח פעיל
+                </span>
+                <span id="card-modified-badge" class="hidden px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                  מחירים עודכנו
+                </span>
+                <span id="card-date" class="text-xs text-slate-400"></span>
+              </div>
+            </div>
+
+            <!-- Contact & Address Bar -->
+            <div class="mt-5 pt-4 border-t border-slate-700/70 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+              <div class="bg-slate-800/70 rounded-xl px-3.5 py-2.5">
+                <div class="text-xs text-slate-400 mb-0.5">טלפון / איש קשר</div>
+                <div id="card-phone" class="font-semibold text-white">—</div>
+              </div>
+              <div class="bg-slate-800/70 rounded-xl px-3.5 py-2.5 sm:col-span-2">
+                <div class="text-xs text-slate-400 mb-0.5">כתובת העסק</div>
+                <div id="card-address" class="font-semibold text-white">—</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Edit Mode Notice -->
+          <div id="edit-banner" class="hidden no-print bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-amber-950">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span><strong>מצב עריכה פעיל:</strong></span>
+              <label class="inline-flex items-center gap-1.5 text-xs font-bold bg-white border border-amber-300 rounded-lg px-2.5 py-1">
+                <span>בתוקף מתאריך:</span>
+                <input id="edit-batch-date" type="date" class="text-xs font-bold text-slate-900 focus:outline-none bg-transparent" dir="ltr" />
+              </label>
+              <button id="btn-retro-month" type="button" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 text-xs font-bold transition">
+                📅 שמור גורף מתחילת החודש (01)
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-cancel-editing" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs">
+                ביטול
+              </button>
+              <button id="btn-done-editing" type="button" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-sm">
+                שמור עדכון ותאריך תחולה
+              </button>
+            </div>
+          </div>
+
+          <!-- Price Table Sections -->
+          <div class="p-4 sm:p-6 space-y-5 sm:space-y-6">
+            <!-- Group 1: גימורים וצבעים (לק"ג) -->
+            <div>
+              <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
+                <span>מחירון פרופילים לפי גימור / ציפוי</span>
+              </h3>
+              <div id="prices-grid-finishes" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- Group 2: קורות ופריטים מיוחדים -->
+            <div>
+              <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-slate-700 inline-block"></span>
+                <span>קורות גדולות ופריטים מיוחדים</span>
+              </h3>
+              <div id="prices-grid-special" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+            <!-- Group 3: היסטוריית שינויי מחירים ותוקף (לבדיקת תעודות) -->
+            <div id="price-history-section" class="hidden pt-4 border-t border-slate-200">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wide flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-sky-600 inline-block"></span>
+                  <span>היסטוריית שינויי מחיר (לבדיקת תעודות קודמות)</span>
+                </h3>
+                <button id="btn-clear-history" type="button" class="no-print text-xs font-semibold text-rose-600 hover:text-rose-800">
+                  נקה היסטוריה
+                </button>
+              </div>
+              <div id="price-history-list" class="space-y-2">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Card Footer -->
+          <div class="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>הופק ממערכת המחירונים של קליל גולן בע"מ</span>
+            <span>המחירים בש"ח (לא כולל מע"מ אלא אם צוין אחרת)</span>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- Official PDF Preview Modal (Matches Klil Golan Official Template) -->
+  <div id="modal-pdf-preview" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div id="modal-pdf-container" class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[94vh] flex flex-col overflow-hidden">
+      <!-- Modal Top Controls (Hidden on Print) -->
+      <div class="no-print px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+        <span class="text-sm font-bold">תצוגה מקדימה — מחירון רשמי להדפסה / PDF</span>
+        <div class="flex items-center gap-2">
+          <button id="btn-trigger-print" type="button" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition">
+            הדפס / שמור כ-PDF
+          </button>
+          <button id="btn-close-pdf-modal" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
+            סגור ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Official PDF Sheet -->
+      <div id="pdf-sheet-scroll" class="overflow-y-auto p-3 sm:p-5 bg-slate-200 custom-scroll">
+        <div id="pdf-print-sheet" class="mx-auto max-w-[540px] rounded-xl overflow-hidden shadow-md border border-slate-300" style="background: linear-gradient(180deg, #dde4ec 0%, #eef2f6 30%, #e5ebf2 100%);">
+          <div class="p-4 sm:p-5 space-y-3.5">
+
+            <!-- Header Card with KLIL+ Logo -->
+            <div class="bg-white rounded-2xl border border-slate-300 shadow-sm px-4 py-3.5 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xl sm:text-2xl font-extrabold text-[#0c2d4d] leading-tight">קליל גולן בע"מ</div>
+                <div class="text-base sm:text-lg font-bold text-[#0c2d4d]">- מחירון רשמי</div>
+              </div>
+              <!-- KLIL+ SVG Logo -->
+              <div class="shrink-0 flex items-start">
+                <svg width="108" height="44" viewBox="0 0 120 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="KLIL+">
+                  <text x="4" y="38" fill="#0c2d4d" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="34" letter-spacing="1">KLIL</text>
+                  <path d="M100 6V16M95 11H105" stroke="#e07b39" stroke-width="5" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Customer & Intro Line -->
+            <div class="px-1 text-[#0c2d4d]">
+              <div id="pdf-customer-line" class="text-sm font-extrabold mb-0.5"></div>
+              <div id="pdf-customer-sub" class="text-xs text-slate-600 mb-1.5"></div>
+              <p class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">
+                לפניכם מחירון החברה המעודכן. המחירים בש"ח לק"ג (אלא אם צוין אחרת).
+              </p>
+            </div>
+
+            <!-- Table 1: פרופילים וצביעה סטנדרטית -->
+            <div class="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden">
+              <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-200 bg-slate-50/70">
+                <div class="flex items-center gap-2">
+                  <span class="text-[#2563eb] text-xs">◆</span>
+                  <span class="text-sm sm:text-base font-extrabold text-[#0c2d4d]">פרופילים וצביעה סטנדרטית</span>
+                </div>
+                <span class="text-xs font-bold text-slate-400">אלומיניום</span>
+              </div>
+              <table class="w-full text-right border-collapse">
+                <thead>
+                  <tr class="bg-[#0c2d4d] text-white text-xs sm:text-sm font-bold">
+                    <th class="py-2 px-3.5">תיאור</th>
+                    <th class="py-2 px-3.5 w-36 text-center border-r border-slate-600">מחיר (ש"ח לק"ג)</th>
+                  </tr>
+                </thead>
+                <tbody id="pdf-tbody-standard" class="divide-y divide-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Table 2: קורות גדולות -->
+            <div id="pdf-card-beams" class="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden">
+              <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-200 bg-slate-50/70">
+                <div class="flex items-center gap-2">
+                  <span class="text-[#2563eb] text-xs">◆</span>
+                  <span class="text-sm sm:text-base font-extrabold text-[#0c2d4d]">קורות גדולות</span>
+                </div>
+                <span class="w-4 h-4 rounded-full inline-block" style="background: conic-gradient(#ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ef4444);"></span>
+              </div>
+              <table class="w-full text-right border-collapse">
+                <tbody id="pdf-tbody-beams" class="divide-y divide-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Table 3: צבעי עץ -->
+            <div id="pdf-card-wood" class="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden">
+              <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-200 bg-slate-50/70">
+                <div class="flex items-center gap-2">
+                  <span class="text-[#2563eb] text-xs">◆</span>
+                  <span class="text-sm sm:text-base font-extrabold text-[#0c2d4d]">צבעי עץ</span>
+                </div>
+                <span class="w-5 h-4 rounded border border-amber-300 inline-block" style="background: linear-gradient(135deg, #e7c8a0 0%, #d4a373 100%);"></span>
+              </div>
+              <table class="w-full text-right border-collapse">
+                <tbody id="pdf-tbody-wood" class="divide-y divide-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Table 4: פריטים מיוחדים (6 מטר) -->
+            <div id="pdf-card-units" class="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden">
+              <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-200 bg-slate-50/70">
+                <div class="flex items-center gap-2">
+                  <span class="text-[#2563eb] text-xs">◆</span>
+                  <span class="text-sm sm:text-base font-extrabold text-[#0c2d4d]">פריטים מיוחדים (יח' 6 מטר)</span>
+                </div>
+              </div>
+              <table class="w-full text-right border-collapse">
+                <tbody id="pdf-tbody-units" class="divide-y divide-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Notes Box -->
+            <div class="bg-white rounded-2xl border border-slate-300 shadow-sm px-4 py-3">
+              <div class="flex items-center gap-2 mb-1">
+                <span class="text-[#f59e0b] text-xs">◆</span>
+                <span class="text-sm font-extrabold text-[#0c2d4d]">הערות למחירון:</span>
+              </div>
+              <p class="text-xs sm:text-sm font-semibold text-slate-800">המחירים אינם כוללים מע"מ.</p>
+            </div>
+
+            <!-- Contact Box -->
+            <div class="bg-white rounded-2xl border border-slate-300 shadow-sm px-4 py-3">
+              <div class="flex items-center gap-2 mb-1">
+                <span class="text-sm">📞</span>
+                <span class="text-sm font-extrabold text-[#0c2d4d]">איש קשר והזמנות:</span>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base font-extrabold text-slate-900">
+                <span>יורם חזות</span>
+                <span dir="ltr">טלפון: 050-2301402</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- Bulk Percentage Increase Modal -->
+  <div id="modal-bulk-percent" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-amber-50">
+        <h3 class="font-bold text-slate-900 text-base">📈 עדכון מחירים גורף באחוזים לכל הלקוחות</h3>
+        <button id="btn-close-bulk-modal" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-sm text-slate-600">העלאה או הוזלה יחסית של כל המחירים הפעילים עבור כל הלקוחות במערכת (לדוגמה: <b>2</b> להעלאה של 2% לשנה החדשה).</p>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">אחוז שינוי (%)</label>
+          <div class="flex gap-2">
+            <input id="input-bulk-pct" type="number" step="0.5" value="2" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-base font-bold text-slate-900" dir="ltr" />
+            <button type="button" onclick="document.getElementById('input-bulk-pct').value='2'" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">+2%</button>
+            <button type="button" onclick="document.getElementById('input-bulk-pct').value='3'" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">+3%</button>
+            <button type="button" onclick="document.getElementById('input-bulk-pct').value='5'" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">+5%</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">בתוקף מתאריך</label>
+          <input id="input-bulk-date" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" dir="ltr" />
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button id="btn-cancel-bulk" class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-sm font-semibold">ביטול</button>
+        <button id="btn-apply-bulk-pct" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">✅ בצע עדכון גורף ושמור בענן</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  
+  <!-- Price Audit Log Modal -->
+  <div id="modal-price-audit-log" class="no-print hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold">📜 לוג בקרת שינויי מחירים (מי שינה, מה ומתי)</h3>
+          <p class="text-xs text-slate-300">תיעוד מלא של כל עדכון מחיר מבקרת המחירים בענן ומהאתר</p>
+        </div>
+        <button id="btn-close-price-log" type="button" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">✕ סגור</button>
+      </div>
+      <div class="p-3 sm:p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-2 items-center">
+        <input id="price-log-search-input" type="text" placeholder="🔍 חפש לפי שם מבצע, שם לקוח, קוד פריט או מקור..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <span id="price-log-count-badge" class="text-xs font-bold bg-indigo-100 text-indigo-900 px-3 py-1.5 rounded-full">0 שינויים</span>
+      </div>
+      <div id="price-audit-log-body" class="p-3 sm:p-4 overflow-y-auto custom-scroll flex-1 space-y-2 bg-white"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="no-print hidden fixed bottom-5 left-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 transition-all">
+    <span id="toast-message"></span>
+  </div>
+
+  <script>
+    const ORIGINAL_CUSTOMERS = [{"row": 6, "name": "*** לא פעיל ע.מ.י.ת רחל ייזום ואחזקות בע\"מ", "inactive": true, "accountKey": "100502", "sortCode": "108", "shortName": "", "phone": "054-6868790", "taxId": "514448208", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 7, "name": "Do-Deck דודק", "inactive": false, "accountKey": "90729", "sortCode": "108", "shortName": "דודק", "phone": "דודי 0544599421", "taxId": "028612307", "address": "יחזקאל 24", "city": "חולון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 8, "name": "Vital חיפוי מבנים", "inactive": false, "accountKey": "100419", "sortCode": "108", "shortName": "ויטלי", "phone": "050-5846711", "taxId": "311965685", "address": "פריז 2", "city": "שדרות", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 9, "name": "א.א. פרגולות  בע\"מ", "inactive": false, "accountKey": "100420", "sortCode": "108", "shortName": "א א פרגולות", "phone": "054-7870964 אבי", "taxId": "516493541", "address": "אהבת אדם 73", "city": "כפר יונה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 10, "name": "א.י.א תעשיות אלומיניום", "inactive": false, "accountKey": "100445", "sortCode": "108", "shortName": "א י א תעשיות אלומיניום", "phone": "052-4448410", "taxId": "37726882", "address": "יהושע בן חנניה 75", "city": "רחובות", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 11, "name": "א.נ אלומיניום", "inactive": false, "accountKey": "100453", "sortCode": "108", "shortName": "א נ אלומיניום", "phone": "052-4070559 מיכאל", "taxId": "320505514", "address": "הבנאי 7", "city": "אשקלון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 12, "name": "א.ש השקעות ואחזקה", "inactive": false, "accountKey": "100451", "sortCode": "108", "shortName": "א ש השקעות ואחזקה", "phone": "שגיב 054-6791418", "taxId": "37567799", "address": "מושב בית יוסף 57", "city": "נהריה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 13, "name": "אביב ארט פרגולות עץ ואלומיניום", "inactive": false, "accountKey": "100442", "sortCode": "108", "shortName": "ארט", "phone": "משה 053-8306888", "taxId": "200933471", "address": "הרב קוק 70", "city": "נתניה", "prices": {"A40": 23, "A50_A70": 24, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 14, "name": "אבישי א.א אלומיניום", "inactive": false, "accountKey": "100434", "sortCode": "108", "shortName": "אבישי", "phone": "053-5308323", "taxId": "303078729", "address": "פריז 2", "city": "שדרות", "prices": {"A40": 23, "A50_A70": 24, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 30, "M40": 340, "MT40": 210}}, {"row": 15, "name": "אדם אלומיניום ושיפוצים", "inactive": false, "accountKey": "100452", "sortCode": "108", "shortName": "אדם אלומיניום", "phone": "053-9261545", "taxId": "326322013", "address": "שכונה 8 בית  79 לקיה", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 16, "name": "איי ג'יי אלומיניום", "inactive": false, "accountKey": "104561", "sortCode": "108", "shortName": "איי ג'יי אלומיניום", "phone": "יגאל 0525929229", "taxId": "320917834", "address": "", "city": "ראשון לציון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 17, "name": "אלום בלגי אומן", "inactive": false, "accountKey": "126", "sortCode": "108", "shortName": "אלום בלגי אומן", "phone": "04-8773566", "taxId": "011091378", "address": "שד' ההסתדרות 12", "city": "קריית ים", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 18, "name": "אלום ברק", "inactive": false, "accountKey": "2420", "sortCode": "108", "shortName": "אלום ברק", "phone": "03-9563605", "taxId": "27348853", "address": "רח' אחד העם 19", "city": "ראשון לציון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 19, "name": "אלום גולן", "inactive": false, "accountKey": "1128", "sortCode": "108", "shortName": "אלום גולן", "phone": "050-7640053", "taxId": "056257546", "address": "רח' חטיבת גולני 8", "city": "חיפה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 20, "name": "אלום חיים", "inactive": false, "accountKey": "100524", "sortCode": "108", "shortName": "אלום חיים", "phone": "", "taxId": "016516940", "address": "הכישור 19", "city": "אשקלון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 21, "name": "אלום מרקוס", "inactive": false, "accountKey": "141", "sortCode": "108", "shortName": "אלום מרקוס", "phone": "04-8715633", "taxId": "055407217", "address": "0", "city": "0", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 22, "name": "אלומות תעשיות אלומיניום בע\"מ", "inactive": false, "accountKey": "104500", "sortCode": "108", "shortName": "אלומות תעשיות", "phone": "איב 0525515082", "taxId": "516691342", "address": "הצורף 11", "city": "א.ת דרומי אשקלון", "prices": {"A40": 24, "A50_A70": 25.2, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 23, "name": "אלומינה פרגולות וחיפויים בע\"מ", "inactive": false, "accountKey": "100394", "sortCode": "108", "shortName": "אלומינה", "phone": "04-6196690", "taxId": "515377000", "address": "רחוב היהלום 99, א.ת. קדמת הגליל", "city": "", "prices": {"A40": 23.8, "A50_A70": 24.8, "A01": 20.3, "A60": 35, "V60": 25.5, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.5, "BA00": 22, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 24, "name": "אלומיניום פלוס פרגולות", "inactive": false, "accountKey": "100410", "sortCode": "108", "shortName": "אלומיניום פלוס", "phone": "בני 054-9791391", "taxId": "046221644", "address": "יהודה הלוי 2", "city": "אופקים", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 25, "name": "אלומפרו", "inactive": false, "accountKey": "90737", "sortCode": "108", "shortName": "אלומפרו", "phone": "", "taxId": "066496951", "address": "נחל שורק 15", "city": "יקנעם", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 26, "name": "אמידור", "inactive": false, "accountKey": "100402", "sortCode": "108", "shortName": "אמידור", "phone": "050-8667111", "taxId": "311529697", "address": "מושב שדה דוד 46", "city": "שדרות", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 27, "name": "אמינוב סרגי עבודות אלומיניום", "inactive": false, "accountKey": "100418", "sortCode": "108", "shortName": "אמינוב", "phone": "סרגי 052-3820325", "taxId": "311805147", "address": "נפתלי פלטין 6", "city": "ראל\"צ", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 28, "name": "אמינות", "inactive": false, "accountKey": "100500", "sortCode": "108", "shortName": "אמינות", "phone": "ארז 058-5444684", "taxId": "028974442", "address": "הפלדה 13", "city": "באר שבע", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 29, "name": "אסדור אלומיניום", "inactive": false, "accountKey": "100510", "sortCode": "108", "shortName": "אסדור", "phone": "אסי 052-8909170", "taxId": "312068646", "address": "רומה 41", "city": "שדרות", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 30, "name": "אפיק מערכות אלומיניום", "inactive": false, "accountKey": "100404", "sortCode": "108", "shortName": "אפיק", "phone": "052-2544844", "taxId": "034465807", "address": "אברהם בומה שביט 1", "city": "ראשון לציון", "prices": {"A40": 21.5, "A50_A70": 22.5, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 31, "name": "ארז צל הרים", "inactive": false, "accountKey": "100496", "sortCode": "108", "shortName": "ארז צל הרים", "phone": "ארז 054-2262952", "taxId": "208379362", "address": "הזית 55", "city": "שדה עוזיה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 32, "name": "ארזי הנגב ייזום ובניה בע\"מ", "inactive": false, "accountKey": "100345", "sortCode": "108", "shortName": "ארזי הנגב", "phone": "0508388844 יאיר", "taxId": "513233569", "address": "ארזים 74", "city": "נתיבות", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 33, "name": "ארט אוף דיזיין", "inactive": false, "accountKey": "104562", "sortCode": "108", "shortName": "ארט אוף דיזיין", "phone": "", "taxId": "515773075", "address": "אבולעפיה 34", "city": "ת\"א", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 34, "name": "אריאלי פרוייקטים", "inactive": false, "accountKey": "104560", "sortCode": "108", "shortName": "אריאלי פרוייקטים", "phone": "מתן אריאלי 0504522545", "taxId": "034663369", "address": "", "city": "ברקן", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 35, "name": "ב.י נובה עיצוב באלומיניום בע\"מ", "inactive": false, "accountKey": "100535", "sortCode": "108", "shortName": "נובה", "phone": "בני 052-4402524", "taxId": "515673572", "address": "ז'בוטינסקי 28", "city": "באר יעקב", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 36, "name": "בארי פרוייקטים", "inactive": false, "accountKey": "100509", "sortCode": "108", "shortName": "בארי", "phone": "077-5518231", "taxId": "203614599", "address": "מושב נועם משך 25", "city": "נועם", "prices": {"A40": 23.8, "A50_A70": 24.8, "A01": 19.5, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 20, "BA40": 30, "M40": 340, "MT40": 210}}, {"row": 37, "name": "בוגן אלומיניום - לא פעיל", "inactive": true, "accountKey": "1086", "sortCode": "108", "shortName": "בוגן", "phone": "03-7384888", "taxId": "203797253", "address": "חזק 18", "city": "תל אביב", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 38, "name": "בודי איי אלומיניום", "inactive": false, "accountKey": "100444", "sortCode": "108", "shortName": "בודי איי", "phone": "רינת 03-3733265", "taxId": "516236486", "address": "אברהם בומה 3, מתחם לב שורק אלום 38", "city": "ראשל\"צ", "prices": {"A40": 23.6, "A50_A70": 23.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.5, "BA00": 22, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 39, "name": "בוחבוט מארק", "inactive": false, "accountKey": "90719", "sortCode": "108", "shortName": "בוחבוט מארק", "phone": "0547780000", "taxId": "025657628", "address": "פארן 2", "city": "יבנה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 40, "name": "בינום הנדסה ופיתוח בע\"מ", "inactive": false, "accountKey": "100531", "sortCode": "108", "shortName": "בינום הנדסה", "phone": "", "taxId": "511763765", "address": "דרך בגין 53", "city": "ת\"א", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 41, "name": "בס\"ד עבודות אלומיניום", "inactive": false, "accountKey": "100435", "sortCode": "108", "shortName": "בסד", "phone": "053-7771010", "taxId": "38754800", "address": "החרושת 72", "city": "קריית ביאליק", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 42, "name": "ג.נוימן מקצוענים בעץ בע\"מ", "inactive": false, "accountKey": "100492", "sortCode": "108", "shortName": "נוימן", "phone": "04-6339422", "taxId": "511499600", "address": "נר הלילה 3", "city": "קיסריה", "prices": {"A40": 22.8, "A50_A70": 22.8, "A01": 20.3, "A60": 34, "V60": 27, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.5, "BA00": 20, "BA40": 28, "M40": 340, "MT40": 210}}, {"row": 43, "name": "גולדור א.ד בע\"מ(1992)", "inactive": false, "accountKey": "100482", "sortCode": "108", "shortName": "גולדור", "phone": "08-6645130", "taxId": "511643488", "address": "הבדיל 41", "city": "באר שבע", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 44, "name": "גרנדטק בע\"מ", "inactive": false, "accountKey": "100430", "sortCode": "108", "shortName": "בן", "phone": "בן 054-7414012", "taxId": "517021051", "address": "ברור חיל", "city": "", "prices": {"A40": 23, "A50_A70": 24, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 45, "name": "ד.ה פתרונות (orax)", "inactive": false, "accountKey": "100485", "sortCode": "108", "shortName": "דניאל", "phone": "דניאל 054-2202055", "taxId": "309964815", "address": "מיה רייסר 101", "city": "לוד", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 24, "BA40": 30, "M40": 340, "MT40": 210}}, {"row": 46, "name": "ד.נ פרגולות אלומיניום בע\"מ", "inactive": false, "accountKey": "100426", "sortCode": "108", "shortName": "דביר", "phone": "דביר 054-4711161", "taxId": "516980638", "address": "", "city": "", "prices": {"A40": 22, "A50_A70": 23, "A01": 19.5, "A60": 33, "V60": 27, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.5, "BA00": 22, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 47, "name": "דאבלגייט בע\"מ", "inactive": false, "accountKey": "100516", "sortCode": "108", "shortName": "דאבלגייט", "phone": "050-5338166", "taxId": "515592954", "address": "העמל 9", "city": "קריית מלאכי", "prices": {"A40": 23.8, "A50_A70": 23.8, "A01": 20.3, "A60": 34, "V60": 27, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 48, "name": "דבי אלומיניום בע\"מ", "inactive": false, "accountKey": "100490", "sortCode": "108", "shortName": "דבי אלומיניום", "phone": "04-6224334", "taxId": "511344426", "address": "צבי הנחל 24", "city": "פארק תעשיות עמק חפר", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 49, "name": "דור אלומיניום בע\"מ", "inactive": false, "accountKey": "100504", "sortCode": "108", "shortName": "דור אלומיניום", "phone": "052-2439619", "taxId": "512999707", "address": "משה בקר 32", "city": "א.ת הישן", "prices": {"A40": 23, "A50_A70": 23, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 50, "name": "דוריוס", "inactive": false, "accountKey": "100525", "sortCode": "108", "shortName": "דוריוס", "phone": "0546730007 יוסי בן דוד", "taxId": "056085483", "address": "המגל משק 45", "city": "מושב מנוחה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 51, "name": "דלתות שובל", "inactive": false, "accountKey": "100393", "sortCode": "108", "shortName": "מינימל", "phone": "050-2007105", "taxId": "039231568", "address": "הכשרת הישוב 3", "city": "באר שבע", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 52, "name": "דניאל הוכגלרנטר", "inactive": false, "accountKey": "100527", "sortCode": "108", "shortName": "דניאל", "phone": "053-807-3936", "taxId": "346221450", "address": "השל\"ה 10", "city": "תל אביב", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 53, "name": "דקמן יזמות בע\"מ", "inactive": false, "accountKey": "100268", "sortCode": "108", "shortName": "הדר", "phone": "050-9953054 הדר מנהלת משרד", "taxId": "516461910", "address": "החשמל 2", "city": "קדימה", "prices": {"A40": 22.8, "A50_A70": 23.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 30, "M40": 340, "MT40": 210}}, {"row": 54, "name": "ה. זוהר מערכות אלומיניום בע\"מ", "inactive": false, "accountKey": "100450", "sortCode": "108", "shortName": "זוהר מערכות", "phone": "", "taxId": "516538097", "address": "", "city": "שדרות", "prices": {"A40": 22.8, "A50_A70": 23.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 55, "name": "הגג היפה", "inactive": false, "accountKey": "100503", "sortCode": "108", "shortName": "סשה", "phone": "סשה  053-4313859", "taxId": "323483677", "address": "שד' דוד המלך 546", "city": "אור עקיבא", "prices": {"A40": 23, "A50_A70": 24, "A01": 19.5, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 20, "BA40": 30, "M40": 340, "MT40": 210}}, {"row": 56, "name": "המסגריה עבודות ברזל בע\"מ", "inactive": false, "accountKey": "100443", "sortCode": "108", "shortName": "עבודות ברזל", "phone": "052-5544641", "taxId": "515813095", "address": "שכטרמן 5", "city": "נתניה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 57, "name": "המצבעה האלקטרוסטטית", "inactive": false, "accountKey": "100406", "sortCode": "108", "shortName": "המצבעה", "phone": "050-9717709", "taxId": "055773790", "address": "באקה אל גרביה", "city": "", "prices": {"A40": 22.8, "A50_A70": 23.8, "A01": 20.3, "A60": 24, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.8, "BA00": 22, "BA40": 24, "M40": 340, "MT40": 210}}, {"row": 58, "name": "זוהר בדשא עבודות ברזל ועץ", "inactive": false, "accountKey": "90618", "sortCode": "108", "shortName": "זוהר בדשא", "phone": "054-7846565", "taxId": "028456283", "address": "הגפן 146", "city": "קרדן", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 59, "name": "חיים כהן", "inactive": false, "accountKey": "100415", "sortCode": "108", "shortName": "חיים כהן", "phone": "050-2708524", "taxId": "305542672", "address": "חטיבת כרמלי 34", "city": "שדרות", "prices": {"A40": 23.8, "A50_A70": 24.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 60, "name": "י.א הראל מערכות אלומיניום בע\"מ", "inactive": false, "accountKey": "100486", "sortCode": "108", "shortName": "הראל", "phone": "053-5308323/050-9070100", "taxId": "517068672", "address": "פריז 14", "city": "שדרות", "prices": {"A40": 22.8, "A50_A70": 23.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 61, "name": "י.ג חלונות ופרגולות", "inactive": false, "accountKey": "100515", "sortCode": "108", "shortName": "י.ג חלונות ופרגולות", "phone": "058-6668596", "taxId": "207563354", "address": "סילבר אבא הלל 12", "city": "לוד", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 62, "name": "יוביט בע\"מ", "inactive": false, "accountKey": "90724", "sortCode": "108", "shortName": "יוביט בע\"מ", "phone": "0524011004", "taxId": "516134715", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 63, "name": "יוחאי עבודות מסגרות", "inactive": false, "accountKey": "100397", "sortCode": "108", "shortName": "יוחאי מסגרות", "phone": "054-3295440", "taxId": "201494218", "address": "תמוז 4", "city": "קריית גת", "prices": {"A40": 24, "A50_A70": 25, "A01": 19.5, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 22, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 64, "name": "יוסי פסח מסגרות כללית", "inactive": false, "accountKey": "90593", "sortCode": "108", "shortName": "פסח", "phone": "08-9464460", "taxId": "054574637", "address": "משה יתום 28", "city": "א.ת רחובות", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 65, "name": "יש אלומיניום", "inactive": false, "accountKey": "100423", "sortCode": "108", "shortName": "יש אלומיניום", "phone": "050-5988488", "taxId": "025439431", "address": "אוסישקין 7", "city": "חולון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 66, "name": "ליברטי שערים", "inactive": false, "accountKey": "100484", "sortCode": "108", "shortName": "ליברטי שערים", "phone": "050-9850559", "taxId": "032514754", "address": "הנפח 19", "city": "אשדוד", "prices": {"A40": 23.8, "A50_A70": 24.8, "A01": 19.5, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18, "BA00": 24, "BA40": 32, "M40": "", "MT40": 210}}, {"row": 67, "name": "לידור נחמני", "inactive": false, "accountKey": "90607", "sortCode": "108", "shortName": "לידור נחמני", "phone": "054-9080091", "taxId": "329181515", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 68, "name": "לירי ייצור פנלים מאלומיניום בע\"מ", "inactive": false, "accountKey": "100405", "sortCode": "108", "shortName": "מריה", "phone": "מריה 08-9988100", "taxId": "516526530", "address": "ברור חיל 1", "city": "", "prices": {"A40": 22.8, "A50_A70": 23.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 69, "name": "מ.א.מעקות", "inactive": false, "accountKey": "10407", "sortCode": "108", "shortName": "מ א מעקות", "phone": "", "taxId": "038042040", "address": "אהוד קנמון 16", "city": "בת ים", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 70, "name": "מ.אלומיניום כל הסוגים של האלומיניום", "inactive": false, "accountKey": "100433", "sortCode": "108", "shortName": "מ אלומיניום", "phone": "$052-6988182", "taxId": "086959905", "address": "", "city": "ירושלים", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 71, "name": "מ.נ.ט גדרות ופרגולות", "inactive": false, "accountKey": "100403", "sortCode": "108", "shortName": "055-7294890", "phone": "055-7294890 נתנאל", "taxId": "200877553", "address": "שבעת המינים 57", "city": "אחיסמך", "prices": {"A40": 22.8, "A50_A70": 22.8, "A01": 20.3, "A60": 35, "V60": 27, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 72, "name": "מ.פ רפאל אלומיניום בע\"מ", "inactive": false, "accountKey": "100497", "sortCode": "108", "shortName": "מ פ רפאל", "phone": "08-9988044", "taxId": "516963980", "address": "העמל 38", "city": "גן יבנה", "prices": {"A40": 22.5, "A50_A70": 22.5, "A01": 20.3, "A60": 35, "V60": 27, "PASS_IMPORT": null, "RAW_IMPORT": 17.5, "A00": 18.5, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 73, "name": "מאי לי דור", "inactive": false, "accountKey": "100407", "sortCode": "108", "shortName": "ניצה", "phone": "ניצה 050-6872715", "taxId": "031940869", "address": "האופה 7", "city": "אשקלון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 74, "name": "מבט לחלון בע\"מ", "inactive": false, "accountKey": "100427", "sortCode": "108", "shortName": "גנדי", "phone": "גנדי 052-7900947", "taxId": "515871317", "address": "שפרעם", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 75, "name": "מגן אלומיניום", "inactive": false, "accountKey": "90755", "sortCode": "108", "shortName": "מגן", "phone": "חזי054-4653191", "taxId": "203702345", "address": "מושב גליה", "city": "", "prices": {"A40": 23.8, "A50_A70": 24.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 76, "name": "מוטי עבודות אלומיניום", "inactive": false, "accountKey": "90728", "sortCode": "108", "shortName": "עבודות אלומיניום", "phone": "", "taxId": "031211469", "address": "העבודה 38", "city": "אשדוד", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 77, "name": "מוטי שערים", "inactive": false, "accountKey": "100440", "sortCode": "108", "shortName": "מוטי שערים", "phone": "050-6917512", "taxId": "039976527", "address": "דן", "city": "מושב ישרש", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 78, "name": "מטאדור שער-התחלה בע\"מ", "inactive": false, "accountKey": "100266", "sortCode": "108", "shortName": "מטאדור", "phone": "1700-505345", "taxId": "514649565", "address": "כסלו 7", "city": "קריית גת", "prices": {"A40": 23.8, "A50_A70": 24.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": 18.5, "A00": 19, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 79, "name": "מנחם מנדל רוזנברג", "inactive": false, "accountKey": "90733", "sortCode": "108", "shortName": "מנחם", "phone": "055-9128080", "taxId": "322881442", "address": "הבעל שם טוב 6", "city": "קריית מלאכי", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 80, "name": "מסגריית העמק", "inactive": false, "accountKey": "90716", "sortCode": "108", "shortName": "נתאנל", "phone": "נתאנל 054-614-6226", "taxId": "203782123", "address": "החלאי 16", "city": "מושב מנחמיה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 81, "name": "מסגריית רמי", "inactive": false, "accountKey": "100498", "sortCode": "108", "shortName": "רמי", "phone": "רמי 050-5297514", "taxId": "59617548", "address": "", "city": "ישוב דליית אל כרמל", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 82, "name": "מסגרית חי נתיבות", "inactive": false, "accountKey": "90708", "sortCode": "108", "shortName": "0547456056", "phone": "0547456056 יוסף", "taxId": "055431605", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 83, "name": "מרום תקשורת בע\"מ", "inactive": false, "accountKey": "90732", "sortCode": "108", "shortName": "ליאור", "phone": "ליאור 0529433453", "taxId": "512129362", "address": "הנצח 8", "city": "רמת השרון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 84, "name": "מתכת מלכה", "inactive": false, "accountKey": "122102", "sortCode": "108", "shortName": "מתכת מלכה", "phone": "", "taxId": "026890541", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 85, "name": "נ.בונדר סנטר בע\"מ", "inactive": false, "accountKey": "100489", "sortCode": "108", "shortName": "בונדר", "phone": "08-8670270", "taxId": "513938258", "address": "א.ת כנות", "city": "", "prices": {"A40": 23, "A50_A70": 23, "A01": 19.5, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 30, "M40": 340, "MT40": 210}}, {"row": 86, "name": "נועם רוטנשטרייך", "inactive": false, "accountKey": "90621", "sortCode": "108", "shortName": "נועם רוטנשטרייך", "phone": "", "taxId": "205575582", "address": "פנחס החוצב 19", "city": "באר שבע", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 87, "name": "נופים ירוקים", "inactive": false, "accountKey": "100413", "sortCode": "108", "shortName": "נופים ירוקים", "phone": "050-4844887", "taxId": "208782342", "address": "השופט חיים כהן 8", "city": "ירושלים", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 88, "name": "נוריאל רשתות", "inactive": false, "accountKey": "2477", "sortCode": "108", "shortName": "נוריאל", "phone": "08-9726716", "taxId": "027334333", "address": "ת.ד.104", "city": "מבוא חורון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 89, "name": "ניצוצי פז פרופילים ומתחות בע\"מ", "inactive": false, "accountKey": "100414", "sortCode": "108", "shortName": "אריק", "phone": "אריק 054-4547402", "taxId": "515606630", "address": "משה בקר 18", "city": "ראשל\"צ", "prices": {"A40": 23, "A50_A70": 23, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 90, "name": "ס.נ.ה הנדסה בע\"מ", "inactive": false, "accountKey": "100479", "sortCode": "108", "shortName": "סנה הנדסה", "phone": "04-9561418", "taxId": "513111872", "address": "אבו סנאן", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 91, "name": "סופר שערים", "inactive": false, "accountKey": "100513", "sortCode": "108", "shortName": "סופר שערים", "phone": "054-4942065", "taxId": "317134153", "address": "האומן 21", "city": "נתיבות", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 92, "name": "סטילדקו בע\"מ", "inactive": false, "accountKey": "90713", "sortCode": "108", "shortName": "חיים", "phone": "חיים 054-4960003", "taxId": "513378141", "address": "מבנה 200 א. תעשייה שח\"ק", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 93, "name": "סיאל יניב שוקרון", "inactive": false, "accountKey": "100398", "sortCode": "108", "shortName": "סיאל", "phone": "", "taxId": "034856963", "address": "פרופ' הרשקו אבנר 4", "city": "רחובות", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 94, "name": "סנפיר יציקות אלומיניום בע\"מ", "inactive": false, "accountKey": "1947", "sortCode": "108", "shortName": "סנפיר", "phone": "08-9153404", "taxId": "512219965", "address": "ד.נ. שמשון  ת.ד.397", "city": "א.ת. מבוא חורון", "prices": {"A40": 23.8, "A50_A70": 24.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.5, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 95, "name": "עולם המכירות", "inactive": false, "accountKey": "90703", "sortCode": "108", "shortName": "עולם המכירות", "phone": "054-7002213", "taxId": "200767002", "address": "עיליה רמז 9", "city": "עפולה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 96, "name": "עידן אלומיניום", "inactive": false, "accountKey": "1232", "sortCode": "108", "shortName": "050-9140779", "phone": "050-9140779 קארין", "taxId": "028626422", "address": "א.ת חדש מגדל עמק", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 97, "name": "עילית אלומיניום בע\"מ", "inactive": false, "accountKey": "100399", "sortCode": "108", "shortName": "עילית", "phone": "כרמית08-8585823", "taxId": "515345478", "address": "תנובה 59", "city": "א.ת באר טוביה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 98, "name": "פאר סוככים ופרגולות", "inactive": false, "accountKey": "100424", "sortCode": "108", "shortName": "פאר", "phone": "050-9897975", "taxId": "203108493", "address": "הגפן 16", "city": "זרחיה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 99, "name": "פלא מערכות אלומיניום", "inactive": false, "accountKey": "100422", "sortCode": "108", "shortName": "פלא", "phone": "058-5555955", "taxId": "558500559", "address": "איזמל 6", "city": "נס ציונה", "prices": {"A40": 21.5, "A50_A70": 21.5, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 100, "name": "פנדה תעשיות אלומיניום בע\"מ", "inactive": false, "accountKey": "20122", "sortCode": "108", "shortName": "פנדה", "phone": "08-6311828", "taxId": "515151140", "address": "חוצות היוצר 25", "city": "אשקלון", "prices": {"A40": 22, "A50_A70": 22, "A01": 19, "A60": 31, "V60": 25.5, "PASS_IMPORT": 17.5, "RAW_IMPORT": null, "A00": 18, "BA00": 21, "BA40": 26, "M40": 300, "MT40": 180}}, {"row": 101, "name": "צל הנדסה", "inactive": false, "accountKey": "100508", "sortCode": "", "shortName": "צל הנדסה", "phone": "", "taxId": "", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 210}}, {"row": 102, "name": "פרגולות ויצמן בע\"מ", "inactive": false, "accountKey": "100455", "sortCode": "108", "shortName": "ויצמן", "phone": "052-6891502", "taxId": "517187332", "address": "דרך היוגב 24", "city": "מושב סגולה", "prices": {"A40": 23, "A50_A70": 24, "A01": 19.8, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 20, "BA40": 28, "M40": 340, "MT40": 210}}, {"row": 103, "name": "פתרונות אלומיניום SA", "inactive": false, "accountKey": "100494", "sortCode": "108", "shortName": "SA", "phone": "0543087201", "taxId": "302645635", "address": "הגפן 75", "city": "שדיה עוזיה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 20, "BA00": 23, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 104, "name": "צל פור יו", "inactive": false, "accountKey": "100437", "sortCode": "108", "shortName": "צל פו יו", "phone": "052-6302563", "taxId": "209132356", "address": "בן גוריון 83", "city": "ר\"ג", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 105, "name": "צללה פרגולות מרחפות בע\"מ", "inactive": false, "accountKey": "100478", "sortCode": "108", "shortName": "צללה", "phone": "", "taxId": "515886760", "address": "הפועלים 2", "city": "ב\"ש", "prices": {"A40": 23.8, "A50_A70": 23.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 106, "name": "קבוצת Y.B.O", "inactive": false, "accountKey": "90625", "sortCode": "108", "shortName": "יעקוב", "phone": "יעקוב 050-3058910", "taxId": "037710126", "address": "שיבת ציון 4", "city": "קריית עקרון", "prices": {"A40": 23.8, "A50_A70": 23.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": "-", "A00": 19.8, "BA00": 22, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 107, "name": "קבוצת ארי קינן ניהול פרוייקטים בע\"מ", "inactive": false, "accountKey": "100449", "sortCode": "108", "shortName": "קינו", "phone": "", "taxId": "516540176", "address": "מבוא סיוון 10", "city": "קריית גת", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 108, "name": "קבוצת הראל טופדור בע\"מ", "inactive": false, "accountKey": "100446", "sortCode": "108", "shortName": "פרח", "phone": "פרח 050-4887715", "taxId": "516871043", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 109, "name": "קבוצת חגי בע\"מ", "inactive": false, "accountKey": "100431", "sortCode": "108", "shortName": "שי", "phone": "שי 054-5555712", "taxId": "515803542", "address": "לפיד 11", "city": "פ\"ת", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 110, "name": "קבוצת סייביס בע\"מ", "inactive": false, "accountKey": "100493", "sortCode": "108", "shortName": "הלל", "phone": "הלל 054-2244931", "taxId": "516068772", "address": "דרך הארגמן 9", "city": "יקנעם עלית", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.9, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 111, "name": "קורן אלומיניום", "inactive": false, "accountKey": "100454", "sortCode": "108", "shortName": "קורן", "phone": "", "taxId": "24801228", "address": "הזית 72", "city": "צרופה", "prices": {"A40": 22.8, "A50_A70": 23.8, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.9, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 112, "name": "קינג דור יצירות אלומיניום בע\"מ", "inactive": false, "accountKey": "100439", "sortCode": "108", "shortName": "קינג דור", "phone": "050-7917184", "taxId": "516763893", "address": "מבצע חירם 27", "city": "קריית גת", "prices": {"A40": 23, "A50_A70": 24, "A01": 19.5, "A60": 32, "V60": 26, "PASS_IMPORT": null, "RAW_IMPORT": 18.5, "A00": 19, "BA00": 24, "BA40": 32, "M40": 300, "MT40": 210}}, {"row": 113, "name": "רביב -ים בע\"מ", "inactive": false, "accountKey": "90745", "sortCode": "108", "shortName": "רביב", "phone": "", "taxId": "515948644", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 114, "name": "רביד התקנות בע\"מ", "inactive": false, "accountKey": "1394", "sortCode": "108", "shortName": "רביד", "phone": "04-8726311", "taxId": "512982950", "address": "ת.ד 111", "city": "קריית אתא", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 115, "name": "רהאל \"נ.ש.א\" בע\"מ", "inactive": false, "accountKey": "100477", "sortCode": "108", "shortName": "ראהל", "phone": "$08-6553755", "taxId": "514831569", "address": "הגורן 6", "city": "עומר", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 116, "name": "שובל אלומיניום", "inactive": false, "accountKey": "100411", "sortCode": "108", "shortName": "ניסים", "phone": "ניסים 050-9555956", "taxId": "516731361", "address": "אשלגן 4", "city": "קריית גת", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 117, "name": "שילוב -יזמות עסקית וחברתית בע\"מ", "inactive": false, "accountKey": "90592", "sortCode": "108", "shortName": "שילוב", "phone": "0508184008", "taxId": "514681204", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 118, "name": "שלוש חשמל", "inactive": false, "accountKey": "100480", "sortCode": "108", "shortName": "שירן", "phone": "שירן 050-2824408", "taxId": "300251857", "address": "האילנות 86", "city": "רמלה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 119, "name": "שמעון אייל", "inactive": false, "accountKey": "90710", "sortCode": "108", "shortName": "שרבל", "phone": "050-8428454", "taxId": "059726737", "address": "קידר אחדות 132", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 120, "name": "שמרון פרץ פרגולות וגדרות", "inactive": false, "accountKey": "100417", "sortCode": "108", "shortName": "שרבל", "phone": "054-2339095", "taxId": "039225305", "address": "הצדפים 22", "city": "נצר חזני", "prices": {"A40": 23.3, "A50_A70": 24.3, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 20, "BA40": 32, "M40": 360, "MT40": 180}}, {"row": 121, "name": "שמשון חן", "inactive": false, "accountKey": "100481", "sortCode": "108", "shortName": "שרבל", "phone": "050-3002006", "taxId": "039249230", "address": "הדקל 78", "city": "תל מונד", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 122, "name": "שערי השרון", "inactive": false, "accountKey": "100483", "sortCode": "108", "shortName": "שרבל", "phone": "054-8123112", "taxId": "036733004", "address": "רמת הגולן 16", "city": "ראש העיין", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 123, "name": "שרבל הלוו", "inactive": false, "accountKey": "1186", "sortCode": "108", "shortName": "שרבל", "phone": "", "taxId": "59963934", "address": "עוספיה", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 124, "name": "תמר מערכות הצללה בע\"מ", "inactive": false, "accountKey": "100491", "sortCode": "108", "shortName": "חנן", "phone": "חנן 054-2800350", "taxId": "517152062", "address": "משק 11", "city": "מושב קוממיות", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 125, "name": "תריסי עובדה", "inactive": false, "accountKey": "1022", "sortCode": "108", "shortName": "עובדה", "phone": "08-9408049", "taxId": "59202713", "address": "המזמרה 13 (פאור סנטר)", "city": "נס ציונה", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 126, "name": "דורון שני-בנייה קלה", "inactive": false, "accountKey": "1443", "sortCode": "", "shortName": "דורון", "phone": "052-5607090", "taxId": "", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 127, "name": "אחיה חגג", "inactive": false, "accountKey": "90796", "sortCode": "", "shortName": "אחיה", "phone": "050-3909940", "taxId": "", "address": "אופירה נבון 2", "city": "אשקלון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 128, "name": "אן אס פאנל", "inactive": false, "accountKey": "20211", "sortCode": "", "shortName": "פאנל", "phone": "052-2142076", "taxId": "", "address": "", "city": "מבוא חורון", "prices": {"A40": 22.3, "A50_A70": 22.3, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.3, "BA00": 20, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 129, "name": "אופאל", "inactive": false, "accountKey": "100521", "sortCode": "", "shortName": "אופאל", "phone": "", "taxId": "", "address": "", "city": "טבריה", "prices": {"A40": 23, "A50_A70": 23, "A01": 19.5, "A60": 32, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 24, "BA40": 32, "M40": 340, "MT40": 180}}, {"row": 130, "name": "פרימיום", "inactive": false, "accountKey": "90792", "sortCode": "", "shortName": "פרימיום", "phone": "", "taxId": "", "address": "ראשון", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 131, "name": "זוזו אנרגייה וקידוחים-עווד", "inactive": false, "accountKey": "90720", "sortCode": "", "shortName": "אנרגיה", "phone": "54-806-0968", "taxId": "", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 132, "name": "רשת הגנה בע\"מ", "inactive": false, "accountKey": "100526", "sortCode": "", "shortName": "רשת הגנה", "phone": "", "taxId": "", "address": "", "city": "ראשון לציון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 133, "name": "יהונתן מצליח", "inactive": false, "accountKey": "90815", "sortCode": "", "shortName": "מצליח", "phone": "", "taxId": "", "address": "", "city": "כפר קאסם", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 134, "name": "צחי דדון מלאכי", "inactive": false, "accountKey": "100281", "sortCode": "", "shortName": "מלאכי", "phone": "0549202868", "taxId": "", "address": "הבדיל 28/11", "city": "באר שבע", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 34, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 24, "BA40": 32, "M40": 360, "MT40": 210}}, {"row": 135, "name": "עצים איתן טל בע\"מ", "inactive": false, "accountKey": "90714", "sortCode": "", "shortName": "עצים", "phone": "0502022244", "taxId": "", "address": "המעלית 3 קדימה", "city": "קדימה", "prices": {"A40": 23.8, "A50_A70": 24.8, "A01": 20.3, "A60": 32, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 22, "BA40": 30, "M40": 360, "MT40": 210}}, {"row": 136, "name": "י.י פרגולות גן ויופי בע\"מ", "inactive": false, "accountKey": "10087", "sortCode": "", "shortName": "גן ויופי", "phone": "", "taxId": "", "address": "", "city": "קריית גת", "prices": {"A40": 22, "A50_A70": 23, "A01": 19.5, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 18.5, "BA00": 20, "BA40": 25, "M40": 360, "MT40": 210}}, {"row": 137, "name": "שגיב DS אלומיניום", "inactive": false, "accountKey": "100494", "sortCode": "", "shortName": "שגיב", "phone": "0543087201", "taxId": "", "address": "", "city": "שדה עוזיה", "prices": {"A40": 23, "A50_A70": 24, "A01": 20.3, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 20, "BA00": 23, "BA40": 30, "M40": 360, "MT40": 210}}, {"row": 138, "name": "א.ים ארץ ומלואה נדלן בעמ", "inactive": false, "accountKey": "90843", "sortCode": "", "shortName": "מאיר", "phone": "0542305000", "taxId": "", "address": "סמילנסקי 36", "city": "באר שבע", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.5, "BA00": 24, "BA40": 30, "M40": 360, "MT40": 210}}, {"row": 139, "name": "א.א.ע עבודות אלומיניום צחי סופר", "inactive": false, "accountKey": "90841", "sortCode": "", "shortName": "סופר", "phone": "0507993799", "taxId": "", "address": "שושנה דאמרי", "city": "חולון", "prices": {"A40": 24, "A50_A70": 25, "A01": 20.3, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.5, "BA00": 23, "BA40": 30, "M40": 360, "MT40": 210}}, {"row": 140, "name": "אופק מעקות שדרות", "inactive": false, "accountKey": "2594", "sortCode": "", "shortName": "אופק", "phone": "", "taxId": "", "address": "", "city": "שדרות", "prices": {"A40": 22, "A50_A70": 23, "A01": 19, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19, "BA00": 23, "BA40": 30, "M40": 300, "MT40": 210}}, {"row": 141, "name": "דוקה בע\"מ", "inactive": false, "accountKey": "90211", "sortCode": "", "shortName": "דוקה", "phone": "0547637353", "taxId": "", "address": "", "city": "", "prices": {"A40": 24, "A50_A70": 25, "A01": 19.5, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 23, "BA40": 30, "M40": 360, "MT40": 210}}, {"row": 142, "name": "ש כהן מחסן ברזל", "inactive": false, "accountKey": "90876", "sortCode": "", "shortName": "כהן", "phone": "0504093223", "taxId": "", "address": "עמית", "city": "רחובות", "prices": {"A40": 24, "A50_A70": 25, "A01": 19.5, "A60": 33, "V60": 28, "PASS_IMPORT": null, "RAW_IMPORT": null, "A00": 19.8, "BA00": 23, "BA40": 30, "M40": 360, "MT40": 210}}];
+
+    const PRICE_FIELDS = [
+      { key: "A40", code: "A40", label: "ראל", unit: "לק\"ג / יח'", group: "finishes" },
+      { key: "A50_A70", code: "A50/A70", label: "מטאלי / מגורען / I / F", unit: "לק\"ג / יח'", group: "finishes" },
+      { key: "A01", code: "A01", label: "פסיבציה צהובה", unit: "לק\"ג / יח'", group: "finishes" },
+      { key: "A60", code: "A60", label: "צבע עץ בארץ", unit: "לק\"ג / יח'", group: "finishes" },
+      { key: "V60", code: "V60", label: "צבע עץ ייבוא", unit: "לק\"ג / יח'", group: "finishes" },
+      { key: "PASS_IMPORT", code: "יבוא", label: "פסיבציה יבוא", unit: "לק\"ג / יח'", group: "finishes" },
+      { key: "RAW_IMPORT", code: "יבוא", label: "בלי ציפוי - יבוא מחסן", unit: "לק\"ג / יח'", group: "finishes" },
+      { key: "A00", code: "A00", label: "ללא ציפוי / ללא צבע / MF (מילפיניש)", unit: "לק\"ג / יח'", group: "finishes" },
+      { key: "BA00", code: "BA00", label: "קורות גדולות ללא ציפוי / ללא צבע / MF", unit: "קורות גדולות", group: "special" },
+      { key: "BA40", code: "BA40", label: "קורות גדולות צבוע", unit: "קורות גדולות", group: "special" },
+      { key: "M40", code: "M40", label: "מחורץ הייטק צבוע, יח׳ 6 מ׳", unit: "יח' 6 מטר", group: "special" },
+      { key: "MT40", code: "MT40", label: "מסרק טריקה יח׳ 6 מ׳ אנודייז", unit: "יח' 6 מטר", group: "special" }
+    ];
+
+    function normalizeLegacyPriceKeys(obj) {
+      if (!obj || typeof obj !== "object") return obj;
+      const out = { ...obj };
+      if (out.A20 !== undefined) {
+        if (out.A01 === undefined || out.A01 === null || out.A01 === "") out.A01 = out.A20;
+        delete out.A20;
+      }
+      if (out.A100 !== undefined) {
+        if (out.M40 === undefined || out.M40 === null || out.M40 === "") out.M40 = out.A100;
+        delete out.A100;
+      }
+      if (out.A90 !== undefined) {
+        if (out.MT40 === undefined || out.MT40 === null || out.MT40 === "") out.MT40 = out.A90;
+        delete out.A90;
+      }
+      return out;
+    }
+
+    // מחובר אוטומטית למסד הנתונים prices-customer-2026-default-rtdb
+    const DEFAULT_CLOUD_DB_URL = "https://prices-customer-2026-default-rtdb.europe-west1.firebasedatabase.app";
+    const FALLBACK_CLOUD_URLS = [
+      "https://prices-customer-2026-default-rtdb.europe-west1.firebasedatabase.app",
+      "https://prices-customer-2026-default-rtdb.firebaseio.com",
+      "https://prices-customer-2026-default-rtdb.asia-southeast1.firebasedatabase.app"
+    ];
+
+    const STORAGE_KEY_EDITS = "klil_golan_price_edits_v1";
+    const STORAGE_KEY_EDITS_TS = "klil_golan_edits_updated_at_v1";
+    const STORAGE_KEY_CUSTOM = "klil_golan_custom_customers_v1";
+    const STORAGE_KEY_DATES = "klil_golan_effective_dates_v1";
+    const STORAGE_KEY_HISTORY = "klil_golan_price_history_v1";
+    const STORAGE_KEY_AUDIT_LOG = "klil_golan_price_audit_log_v1";
+    const STORAGE_KEY_OPERATOR = "klil_golan_price_operator_v1";
+    const STORAGE_KEY_CLOUD_URL = "klil_golan_cloud_db_url_v1";
+
+    let state = {
+      searchQuery: "",
+      showInactive: false,
+      showModifiedOnly: false,
+      selectedRow: null,
+      editMode: false,
+      edits: {},
+      editsUpdatedAt: {},
+      dirtyRows: {},
+      lastCloudUpdatedAt: "",
+      effectiveDates: {}, // { [row]: { [priceKey]: "YYYY-MM-DD" } }
+      priceHistory: {},   // { [row]: [ { fieldKey, code, label, oldPrice, newPrice, effectiveFrom, changedBy, changedAt, source } ] }
+      priceAuditLog: [],  // [ { id, customerRow, customerName, accountKey, fieldKey, code, label, oldPrice, newPrice, effectiveFrom, changedBy, changedAt, source } ]
+      draftEdits: {},
+      draftDate: "",
+      customCustomers: [],
+      showAllCustomersList: false,
+      cloudUrl: DEFAULT_CLOUD_DB_URL
+    };
+
+    function getTodayIso() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatDisplayDate(iso) {
+      if (!iso) return "";
+      const parts = String(iso).split("-");
+      if (parts.length !== 3) return iso;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    // 28.12 (יורם): "אני צריך שיהיה קשר מלא בין קונטרול מחירונים לבין אסקור". הלקוחות באים מאסקור עצמה
+    // (רק לקוחות שמסומנים פרגולות), וכל לקוח קשור למספר שלו באסקור בלבד. לקוח 1001-1999 שומר על
+    // מספר השורה הישן (1000 + שורה), כדי שמחירים, היסטוריה ותאריכי תוקף שכבר שמורים יישארו בדיוק כמו שהם.
+    // לקוח אחר מקבל מפתח "id:" ומספר הלקוח, שלא יכול להתבלבל עם שורה.
+    // אם הרשימה מאסקור לא נטענה (אין כניסת מנהל), הדף מציג את הרשימה הקבועה כמו קודם.
+    let _scoreCustomers = null;
+    function parseRowKey(v) { const t = String(v == null ? "" : v); return /^\d+$/.test(t) ? Number(t) : t; }
+    function scoreRowKey(c) { const n = Number(c.id); return (Number.isInteger(n) && n >= 1001 && n <= 1999) ? n - 1000 : "id:" + String(c.id); }
+    function scoreIdOf(pc) {
+      if (pc && pc.scoreId) return String(pc.scoreId);
+      if (pc && typeof pc.row === "number") return String(1000 + pc.row);
+      if (pc && typeof pc.row === "string" && pc.row.indexOf("id:") === 0) return pc.row.slice(3);
+      return "";
+    }
+    function isPergolaCustomer(c) { const d = c && c.divisions; return Array.isArray(d) && d.indexOf("pergola") >= 0; }
+    // כל המפתחות קיימים (ריק = אין מחיר), כמו ברשימה הקבועה, כדי שהיסטוריית השינויים תרשום רק מחיר ששונה
+    function fillPriceKeys(p) { const o = {}; PRICE_FIELDS.forEach(f => { o[f.key] = (p[f.key] === undefined || p[f.key] === "") ? null : p[f.key]; }); Object.keys(p).forEach(k => { if (!(k in o)) o[k] = p[k]; }); return o; }
+    function mapScoreCustomer(c) {
+      const biz = String(c.businessName || "");
+      const contact = String(c.contactName || "");
+      return {
+        row: scoreRowKey(c), scoreId: String(c.id), name: biz,
+        inactive: c.active === false, accountKey: String(c.accountKey || ""), sortCode: String(c.sortCode || ""),
+        shortName: contact && contact !== biz ? contact : "", phone: String(c.phone || ""), taxId: String(c.companyId || ""),
+        address: String(c.deliveryLocation || ""), city: "",
+        prices: fillPriceKeys((c.prices && typeof c.prices === "object") ? normalizeLegacyPriceKeys(c.prices) : {})
+      };
+    }
+    let _scoreLoading = false;
+    async function loadCustomersFromScore() {
+      const tok = klilAdminToken();
+      if (!tok || _scoreLoading) return false;
+      _scoreLoading = true;
+      try {
+        const r = await klilPriceRpc("klil_admin_list_customers", { p_token: tok });
+        if (!r || r.ok !== true || !Array.isArray(r.customers)) return false;
+        _scoreCustomers = r.customers.filter(isPergolaCustomer).map(mapScoreCustomer)
+          .sort((a, b) => (a.inactive === b.inactive ? a.name.localeCompare(b.name, "he") : (a.inactive ? 1 : -1)));
+        const all = getAllCustomers();
+        if (!all.some(c => c.row === state.selectedRow)) {
+          const first = all.find(c => !c.inactive) || all[0];
+          state.selectedRow = first ? first.row : null;
+        }
+        renderCustomerList();
+        if (!state.editMode) renderPriceCard();
+        return true;
+      } finally { _scoreLoading = false; }
+    }
+    function getAllCustomers() {
+      return _scoreCustomers ? _scoreCustomers : ORIGINAL_CUSTOMERS;
+    }
+
+    function loadFromStorage() {
+      try {
+        const savedEdits = localStorage.getItem(STORAGE_KEY_EDITS);
+        if (savedEdits) { const rawE = JSON.parse(savedEdits) || {}; Object.keys(rawE).forEach(k => { state.edits[k] = normalizeLegacyPriceKeys(rawE[k]); }); }
+        const savedEditsTs = localStorage.getItem(STORAGE_KEY_EDITS_TS);
+        if (savedEditsTs) { state.editsUpdatedAt = JSON.parse(savedEditsTs) || {}; }
+        const savedCustom = localStorage.getItem(STORAGE_KEY_CUSTOM);
+        if (savedCustom) state.customCustomers = JSON.parse(savedCustom) || [];
+        const savedDates = localStorage.getItem(STORAGE_KEY_DATES);
+        if (savedDates) state.effectiveDates = JSON.parse(savedDates) || {};
+        const savedHistory = localStorage.getItem(STORAGE_KEY_HISTORY);
+        if (savedHistory) state.priceHistory = JSON.parse(savedHistory) || {};
+        const savedAudit = localStorage.getItem(STORAGE_KEY_AUDIT_LOG);
+        if (savedAudit) {
+          const parsedAudit = JSON.parse(savedAudit);
+          if (Array.isArray(parsedAudit)) state.priceAuditLog = parsedAudit;
+        }
+        const savedCloud = localStorage.getItem(STORAGE_KEY_CLOUD_URL);
+        if (savedCloud) state.cloudUrl = savedCloud;
+      } catch (e) {
+        console.warn("Storage unavailable", e);
+      }
+    }
+
+    function saveEditsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_EDITS, JSON.stringify(state.edits));
+        localStorage.setItem(STORAGE_KEY_EDITS_TS, JSON.stringify(state.editsUpdatedAt || {}));
+      } catch (e) {
+        console.warn("Could not save edits", e);
+      }
+    }
+
+    function saveCustomCustomersToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_CUSTOM, JSON.stringify(state.customCustomers));
+      } catch (e) {
+        console.warn("Could not save custom customers", e);
+      }
+    }
+
+    function getCurrentPriceOperatorName() {
+      try {
+        const adminRaw = sessionStorage.getItem("klil_golan_current_admin_session_v1") || localStorage.getItem("klil_golan_current_admin_session_v1");
+        if (adminRaw) {
+          const adm = JSON.parse(adminRaw);
+          if (adm && (adm.fullName || adm.username)) {
+            return adm.fullName ? `${adm.fullName} (${adm.username})` : adm.username;
+          }
+        }
+      } catch (e) {}
+      try {
+        const op = localStorage.getItem(STORAGE_KEY_OPERATOR);
+        if (op && op.trim()) return op.trim();
+      } catch (e) {}
+      return "יורם (מנהל ראשי)";
+    }
+
+    function updateOperatorBadgeUI() {
+      const lbl = document.getElementById("operator-name-label");
+      if (lbl) lbl.textContent = getCurrentPriceOperatorName();
+    }
+
+    function getNowTimestampDisplay() {
+      return new Date().toLocaleString("he-IL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function recordPriceAuditEntry(entry) {
+      if (!Array.isArray(state.priceAuditLog)) state.priceAuditLog = [];
+      state.priceAuditLog.unshift(entry);
+      if (state.priceAuditLog.length > 1000) {
+        state.priceAuditLog = state.priceAuditLog.slice(0, 1000);
+      }
+    }
+
+    function saveDatesAndHistoryToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_DATES, JSON.stringify(state.effectiveDates));
+        localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(state.priceHistory));
+        localStorage.setItem(STORAGE_KEY_AUDIT_LOG, JSON.stringify(state.priceAuditLog || []));
+      } catch (e) {
+        console.warn("Could not save dates/history", e);
+      }
+    }
+
+    function updateCloudBadge(statusText, isConnected) {
+      const dot = document.getElementById("cloud-status-dot");
+      const label = document.getElementById("cloud-status-label");
+      const refreshBtn = document.getElementById("btn-cloud-refresh");
+      if (!dot || !label) return;
+      label.textContent = statusText;
+      dot.className = isConnected
+        ? "w-2 h-2 rounded-full bg-emerald-400 inline-block"
+        : "w-2 h-2 rounded-full bg-slate-400 inline-block";
+      if (refreshBtn) refreshBtn.classList.toggle("hidden", !isConnected);
+    }
+
+    function getCleanCloudEndpoint() {
+      return ""; // Firebase כבר לא בשימוש: המחירון נשמר בשרת (Supabase) בלבד
+    }
+
+    function normBizForSync(s) {
+      return String(s || "").replace(/[״"']/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    }
+
+    function syncPricesIntoMainSiteLocalStorage() {
+      try {
+        const raw = localStorage.getItem("klil_golan_customers_v4");
+        if (!raw) return;
+        const list = JSON.parse(raw);
+        if (!Array.isArray(list)) return;
+        const allCusts = getAllCustomers();
+        const nowMs = Date.now();
+        let touched = false;
+        allCusts.forEach(pc => {
+          const eff = getEffectivePrices(pc);
+          // 28.12: רק לפי מספר הלקוח באסקור, בלי ניחוש לפי מפתח חשבון, ח"פ או שם (שם נמצאו כפילויות)
+          const sid = scoreIdOf(pc);
+          const match = sid ? list.find(c => String(c.id) === sid ||
+            (typeof pc.row === "number" && Number(c.priceListRow) === pc.row)) : null;
+          if (match) {
+            match.prices = { ...(match.prices || {}), ...eff };
+            match._updatedAtMs = nowMs;
+            match._pricesUpdatedAtMs = nowMs;
+            touched = true;
+          }
+        });
+        if (touched) {
+          localStorage.setItem("klil_golan_customers_v4", JSON.stringify(list));
+        }
+      } catch (e) {}
+    }
+
+
+    // === ערוץ סנכרון חי מיידי בין מכשירים (ntfy.sh SSE + Poll) ===
+    
+    // === סנכרון ישיר מול Supabase (public.klil_app_state) ===
+    const SUPABASE_PRICE_URL = "https://ovmtaeqstvrmmecyskka.supabase.co";
+    const SUPABASE_PRICE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bXRhZXFzdHZybW1lY3lza2thIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NzM3MjksImV4cCI6MjExMTU0OTcyOX0.UJfktngfTDMFyMl-SUdtH_hRiUnJpiEdNnnm3hkJjfU";
+    const SUPABASE_PRICE_STATE_KEY = "price_control_state";
+    let _lastSupabaseUpdatedAt = "";
+
+    function getSupabaseHeaders() {
+      return {
+        "apikey": SUPABASE_PRICE_KEY,
+        "Authorization": "Bearer " + SUPABASE_PRICE_KEY,
+        "Content-Type": "application/json",
+        "Prefer": "resolution=merge-duplicates,return=minimal"
+      };
+    }
+
+    function klilAdminToken() {
+      try { const v = sessionStorage.getItem("klil_auth_admin_token_v1"); if (v) return v; } catch (e) {}
+      try { const w = localStorage.getItem("klil_auth_admin_token_v1"); if (w) return w; } catch (e) {}
+      return "";
+    }
+    async function klilPriceRpc(name, args) {
+      try {
+        const res = await fetch(`${SUPABASE_PRICE_URL}/rest/v1/rpc/${name}`, {
+          method: "POST", headers: getSupabaseHeaders(), body: JSON.stringify(args || {}), cache: "no-store"
+        });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) { return null; }
+    }
+    let _noAdminWarned = false;
+    async function fetchPriceControlFromSupabase() {
+      const tok = klilAdminToken();
+      if (!tok) {
+        updateCloudBadge("נדרשת כניסת מנהל באתר", false);
+        if (!_noAdminWarned) { _noAdminWarned = true; try { showToast("כדי לראות ולעדכן מחירים מהשרת, היכנס קודם כמנהל באתר הראשי."); } catch (e) {} }
+        return {};
+      }
+      const r = await klilPriceRpc("klil_prices_admin_get", { p_token: tok });
+      if (r && r.ok) {
+        if (r.updatedAt) _lastSupabaseUpdatedAt = String(r.updatedAt);
+        return r.state || {};
+      }
+      if (r && r.reason === "auth") updateCloudBadge("החיבור כמנהל פג - היכנס שוב באתר", false);
+      return {};
+    }
+
+    async function upsertPriceControlToSupabase(payload) {
+      const tok = klilAdminToken();
+      if (!tok) return false;
+      const r = await klilPriceRpc("klil_prices_admin_put", { p_token: tok, p: payload });
+      if (r && r.ok) {
+        if (r.updatedAt) _lastSupabaseUpdatedAt = String(r.updatedAt);
+        return true;
+      }
+      return false;
+    }
+
+    const PRICE_NTFY_TOPIC = "klil_golan_price_control_sync_v3_9c4e1b7a";
+    const PRICE_DEVICE_ID = "pr_" + Math.random().toString(36).slice(2, 9) + "_" + Date.now().toString(36);
+    const _seenPricePktIds = new Set();
+    let _priceNtfyEs = null;
+
+    function applyIncomingPriceSyncPacket(pkt) {
+      if (!pkt || typeof pkt !== "object") return false;
+      if (pkt.pktId) {
+        if (_seenPricePktIds.has(pkt.pktId)) return false;
+        _seenPricePktIds.add(pkt.pktId);
+        if (_seenPricePktIds.size > 500) {
+          const first = _seenPricePktIds.values().next().value;
+          _seenPricePktIds.delete(first);
+        }
+      }
+      if (pkt.deviceId && pkt.deviceId === PRICE_DEVICE_ID) return false;
+      if (pkt.op !== "price_patch" || !Array.isArray(pkt.rows)) return false;
+
+      let changed = false;
+      pkt.rows.forEach(item => {
+        if (!item || item.row === undefined || item.row === null) return;
+        const rk = String(item.row);
+        const incTs = Number(item.ts) || Number(pkt.ts) || 0;
+        const localTs = Number((state.editsUpdatedAt || {})[rk]) || 0;
+        if (state.dirtyRows && state.dirtyRows[rk]) return;
+        if (localTs === 0 || incTs >= localTs) {
+          if (item.prices && typeof item.prices === "object") {
+            const norm = normalizeLegacyPriceKeys(item.prices);
+            if (JSON.stringify(state.edits[rk] || {}) !== JSON.stringify(norm)) {
+              state.edits[rk] = norm;
+              changed = true;
+            }
+          }
+          if (item.effectiveDates && typeof item.effectiveDates === "object") {
+            state.effectiveDates[rk] = { ...(state.effectiveDates[rk] || {}), ...item.effectiveDates };
+          }
+          if (Array.isArray(item.historyEntries) && item.historyEntries.length > 0) {
+            if (!Array.isArray(state.priceHistory[rk])) state.priceHistory[rk] = [];
+            const existIds = new Set(state.priceHistory[rk].map(h => String(h.id || "")));
+            item.historyEntries.forEach(h => {
+              if (h && !existIds.has(String(h.id || ""))) state.priceHistory[rk].unshift(h);
+            });
+          }
+          if (!state.editsUpdatedAt) state.editsUpdatedAt = {};
+          if (incTs > localTs) state.editsUpdatedAt[rk] = incTs;
+        }
+      });
+
+      if (Array.isArray(pkt.auditEntries) && pkt.auditEntries.length > 0) {
+        const byKey = new Map();
+        const addLog = (e) => {
+          if (!e) return;
+          const k = e.id ? String(e.id) : `${e.customerRow || ''}_${e.fieldKey || e.code}_${e.changedAt || ''}_${e.newPrice}`;
+          if (!byKey.has(k)) byKey.set(k, e);
+        };
+        pkt.auditEntries.forEach(addLog);
+        (state.priceAuditLog || []).forEach(addLog);
+        state.priceAuditLog = Array.from(byKey.values()).sort((a, b) => {
+          const ta = a.changedAtIso ? Date.parse(a.changedAtIso) : (Number(a.id) || 0);
+          const tb = b.changedAtIso ? Date.parse(b.changedAtIso) : (Number(b.id) || 0);
+          return tb - ta;
+        }).slice(0, 1000);
+        changed = true;
+      }
+
+      if (changed) {
+        saveEditsToStorage();
+        saveDatesAndHistoryToStorage();
+        syncPricesIntoMainSiteLocalStorage();
+        renderCustomerList();
+        if (!state.editMode) renderPriceCard();
+        updateCloudBadge("מסונכרן בענן חי ⚡", true);
+      }
+      return changed;
+    }
+
+    async function publishPriceRowsToNtfy(rowItems, auditEntries = []) {
+      return false; // בוטל: שירות ציבורי
+      if (!Array.isArray(rowItems) || rowItems.length === 0) return false;
+      let okAny = false;
+      const batchSize = 12;
+      for (let i = 0; i < rowItems.length; i += batchSize) {
+        const slice = rowItems.slice(i, i + batchSize);
+        const pkt = {
+          op: "price_patch",
+          pktId: "pp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+          deviceId: PRICE_DEVICE_ID,
+          ts: Date.now(),
+          rows: slice,
+          auditEntries: i === 0 ? (auditEntries || []).slice(0, 20) : []
+        };
+        _seenPricePktIds.add(pkt.pktId);
+        try {
+          const r = await fetch("https://ntfy.sh/" + PRICE_NTFY_TOPIC, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=UTF-8" },
+            body: JSON.stringify(pkt),
+            keepalive: true
+          });
+          if (r.ok) okAny = true;
+        } catch (e) {}
+      }
+      return okAny;
+    }
+
+    async function pollPriceNtfyHistory() {
+      return false; // בוטל: המחירון נמשך מהשרת
+      try {
+        const res = await fetch("https://ntfy.sh/" + PRICE_NTFY_TOPIC + "/json?poll=1&since=72h", { cache: "no-store" });
+        if (!res.ok) return false;
+        const txt = await res.text();
+        if (!txt) return false;
+        let any = false;
+        const lines = txt.trim().split(String.fromCharCode(10));
+        for (let i = 0; i < lines.length; i++) {
+          try {
+            const ev = JSON.parse(lines[i]);
+            if (ev && ev.event === "message" && ev.message) {
+              const pkt = JSON.parse(ev.message);
+              if (applyIncomingPriceSyncPacket(pkt)) any = true;
+            }
+          } catch (e) {}
+        }
+        return any;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function startPriceNtfyRealtimeStream() {
+      return; // בוטל: שירות ציבורי
+      if (typeof window.EventSource !== "function") return;
+      if (_priceNtfyEs && (_priceNtfyEs.readyState === 0 || _priceNtfyEs.readyState === 1)) return;
+      if (_priceNtfyEs) { try { _priceNtfyEs.close(); } catch (e) {} }
+      try {
+        const es = new window.EventSource("https://ntfy.sh/" + PRICE_NTFY_TOPIC + "/sse?since=12h");
+        es.onmessage = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.data);
+            if (parsed && parsed.event === "message" && parsed.message) {
+              const pkt = JSON.parse(parsed.message);
+              applyIncomingPriceSyncPacket(pkt);
+            }
+          } catch (e) {}
+        };
+        es.onerror = () => {
+          try { es.close(); } catch (e) {}
+          _priceNtfyEs = null;
+          setTimeout(startPriceNtfyRealtimeStream, 4000);
+        };
+        _priceNtfyEs = es;
+      } catch (e) {}
+    }
+
+    async function resolveWorkingEndpointForCloud() {
+      let endpoint = getCleanCloudEndpoint();
+      if (!endpoint) return "";
+      try {
+        const testRes = await fetch(endpoint + "?t=" + Date.now(), { cache: "no-store" });
+        if (testRes.ok) return endpoint;
+        if (testRes.status === 404 && state.cloudUrl === DEFAULT_CLOUD_DB_URL) {
+          for (const candidate of FALLBACK_CLOUD_URLS) {
+            if (candidate === state.cloudUrl) continue;
+            try {
+              const r = await fetch(`${candidate}/klil_golan_state.json?t=${Date.now()}`, { cache: "no-store" });
+              if (r.ok) {
+                state.cloudUrl = candidate;
+                try { localStorage.setItem(STORAGE_KEY_CLOUD_URL, candidate); } catch (e) {}
+                return `${candidate}/klil_golan_state.json`;
+              }
+            } catch (e) {}
+          }
+        }
+      } catch (e) {}
+      return endpoint;
+    }
+
+    async function pushStateToCloud(silent = false, explicitRows = null, explicitAudit = []) {
+      let ntfyOk = false;
+      try {
+        const rowsToPush = Array.isArray(explicitRows) && explicitRows.length > 0
+          ? explicitRows
+          : Object.keys(state.dirtyRows || {}).map(rk => ({
+              row: Number(rk),
+              ts: Number((state.editsUpdatedAt || {})[rk]) || Date.now(),
+              prices: state.edits[rk] || {},
+              effectiveDates: state.effectiveDates[rk] || {},
+              historyEntries: (state.priceHistory[rk] || []).slice(0, 5)
+            }));
+        if (rowsToPush.length > 0) {
+          ntfyOk = await publishPriceRowsToNtfy(rowsToPush, explicitAudit);
+        }
+      } catch (e) {}
+      const endpoint = await resolveWorkingEndpointForCloud();
+      try {
+        let remoteData = (await fetchPriceControlFromSupabase()) || {};
+        if ((!remoteData || Object.keys(remoteData).length === 0) && endpoint) {
+          try {
+            const curRes = await fetch(endpoint + "?t=" + Date.now(), { cache: "no-store" });
+            if (curRes.ok) {
+              const parsed = await curRes.json();
+              if (parsed && typeof parsed === "object") remoteData = parsed;
+            }
+          } catch (e) {}
+        }
+
+        const remoteEdits = remoteData.edits || {};
+        const remoteEditsTs = remoteData.editsUpdatedAt || {};
+        const mergedEdits = {};
+        const mergedEditsTs = {};
+        const allRows = new Set([...Object.keys(remoteEdits), ...Object.keys(state.edits || {})]);
+        const isDirtyMap = state.dirtyRows || {};
+        allRows.forEach(rk => {
+          const rTs = Number(remoteEditsTs[rk]) || 0;
+          const lTs = Number((state.editsUpdatedAt || {})[rk]) || 0;
+          const isDirty = !!isDirtyMap[rk];
+          if (isDirty) {
+            if (state.edits && state.edits[rk]) {
+              mergedEdits[rk] = normalizeLegacyPriceKeys(state.edits[rk]);
+            }
+            mergedEditsTs[rk] = Math.max(Date.now(), lTs, rTs + 1);
+          } else if (state.edits && state.edits[rk] && (lTs >= rTs || !remoteEdits[rk])) {
+            mergedEdits[rk] = normalizeLegacyPriceKeys(state.edits[rk]);
+            mergedEditsTs[rk] = lTs || Date.now();
+          } else if (remoteEdits[rk]) {
+            mergedEdits[rk] = normalizeLegacyPriceKeys(remoteEdits[rk]);
+            mergedEditsTs[rk] = rTs;
+          }
+        });
+
+        const mergedEffDates = { ...(remoteData.effectiveDates || {}), ...(state.effectiveDates || {}) };
+        const mergedHistory = { ...(remoteData.priceHistory || {}), ...(state.priceHistory || {}) };
+        const byLogKey = new Map();
+        const addLog = (e) => {
+          if (!e) return;
+          const k = e.id ? String(e.id) : `${e.customerRow || ''}_${e.fieldKey || e.code}_${e.changedAt || ''}_${e.newPrice}`;
+          if (!byLogKey.has(k)) byLogKey.set(k, e);
+        };
+        (state.priceAuditLog || []).forEach(addLog);
+        (Array.isArray(remoteData.priceAuditLog) ? remoteData.priceAuditLog : []).forEach(addLog);
+        const mergedAuditLog = Array.from(byLogKey.values()).sort((a, b) => {
+          const ta = a.changedAtIso ? Date.parse(a.changedAtIso) : (Number(a.id) || 0);
+          const tb = b.changedAtIso ? Date.parse(b.changedAtIso) : (Number(b.id) || 0);
+          return tb - ta;
+        }).slice(0, 1000);
+
+        const payload = {
+          ...remoteData,
+          edits: mergedEdits,
+          editsUpdatedAt: mergedEditsTs,
+          effectiveDates: mergedEffDates,
+          priceHistory: mergedHistory,
+          priceAuditLog: mergedAuditLog,
+          customCustomers: state.customCustomers,
+          updatedAt: new Date().toISOString()
+        };
+        const sbOk = await upsertPriceControlToSupabase(payload);
+        let fbOk = false;
+        if (endpoint) {
+          try {
+            const res = await fetch(endpoint, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+            fbOk = res.ok;
+          } catch (e) {}
+        }
+        if (!sbOk && !fbOk && !ntfyOk) throw new Error("Cloud save failed");
+        state.edits = mergedEdits;
+        state.editsUpdatedAt = mergedEditsTs;
+        state.dirtyRows = {};
+        state.lastCloudUpdatedAt = payload.updatedAt;
+        state.effectiveDates = mergedEffDates;
+        state.priceHistory = mergedHistory;
+        state.priceAuditLog = mergedAuditLog;
+        saveEditsToStorage();
+        saveDatesAndHistoryToStorage();
+        syncPricesIntoMainSiteLocalStorage();
+        try { localStorage.setItem("klil_golan_prices_cloud_ping_v1", String(Date.now())); } catch (e) {}
+        try {
+          if (typeof BroadcastChannel === "function") {
+            const bc = new BroadcastChannel("klil_golan_prices_sync_v1");
+            bc.postMessage({ type: "prices_updated", ts: Date.now() });
+            bc.close();
+          }
+        } catch (e) {}
+        updateCloudBadge("מסונכרן ב-Supabase ובאתר ☁️", true);
+        if (!silent) showToast("השינויים נשמרו בענן בהצלחה ☁️");
+        return true;
+      } catch (err) {
+        if (ntfyOk) {
+          syncPricesIntoMainSiteLocalStorage();
+          updateCloudBadge("מסונכרן בענן חי ⚡", true);
+          if (!silent) showToast("השינויים סונכרנו לענן חי ⚡");
+          return true;
+        }
+        updateCloudBadge("שגיאת סנכרון", false);
+        if (!silent) showToast("שגיאה בשמירה לענן — השינוי נשמר מקומית.");
+        return false;
+      }
+    }
+
+    async function pullStateFromCloud(silent = false) {
+      await pollPriceNtfyHistory();
+      try {
+        let data = await fetchPriceControlFromSupabase();
+        if (!data) {
+          let endpoint = getCleanCloudEndpoint();
+          if (endpoint) {
+            let res = await fetch(endpoint + "?t=" + Date.now(), { cache: "no-store" });
+            if (!res.ok && res.status === 404 && state.cloudUrl === DEFAULT_CLOUD_DB_URL) {
+              for (const candidate of FALLBACK_CLOUD_URLS) {
+                if (candidate === state.cloudUrl) continue;
+                try {
+                  const testRes = await fetch(`${candidate}/klil_golan_state.json?t=${Date.now()}`, { cache: "no-store" });
+                  if (testRes.ok) {
+                    state.cloudUrl = candidate;
+                    try { localStorage.setItem(STORAGE_KEY_CLOUD_URL, candidate); } catch (e) {}
+                    res = testRes;
+                    break;
+                  }
+                } catch (e) {}
+              }
+            }
+            if (res.ok) data = await res.json();
+          }
+        }
+        if (data && typeof data === "object") {
+          const rawCloudEdits = data.edits || {};
+          const cloudEditsTs = data.editsUpdatedAt || {};
+          const cloudUpdatedAtMs = data.updatedAt ? (Date.parse(data.updatedAt) || 0) : 0;
+          const nextEdits = { ...(state.edits || {}) };
+          const nextEditsTs = { ...(state.editsUpdatedAt || {}) };
+          let anyChanged = false;
+          Object.keys(rawCloudEdits).forEach(k => {
+            if (state.dirtyRows && state.dirtyRows[k]) return;
+            const cTs = Number(cloudEditsTs[k]) || cloudUpdatedAtMs || 0;
+            const lTs = Number(nextEditsTs[k]) || 0;
+            const normCloud = normalizeLegacyPriceKeys(rawCloudEdits[k]);
+            if (lTs === 0 || cTs >= lTs) {
+              if (JSON.stringify(nextEdits[k] || {}) !== JSON.stringify(normCloud)) {
+                anyChanged = true;
+              }
+              nextEdits[k] = normCloud;
+              nextEditsTs[k] = cTs;
+            }
+          });
+          state.edits = nextEdits;
+          state.editsUpdatedAt = nextEditsTs;
+          state.effectiveDates = { ...(state.effectiveDates || {}), ...(data.effectiveDates || {}) };
+          state.priceHistory = { ...(state.priceHistory || {}), ...(data.priceHistory || {}) };
+          if (Array.isArray(data.priceAuditLog)) {
+            const byLogKey = new Map();
+            const addLog = (e) => {
+              if (!e) return;
+              const k = e.id ? String(e.id) : `${e.customerRow || ''}_${e.fieldKey || e.code}_${e.changedAt || ''}_${e.newPrice}`;
+              if (!byLogKey.has(k)) byLogKey.set(k, e);
+            };
+            data.priceAuditLog.forEach(addLog);
+            (state.priceAuditLog || []).forEach(addLog);
+            state.priceAuditLog = Array.from(byLogKey.values()).sort((a, b) => {
+              const ta = a.changedAtIso ? Date.parse(a.changedAtIso) : (Number(a.id) || 0);
+              const tb = b.changedAtIso ? Date.parse(b.changedAtIso) : (Number(b.id) || 0);
+              return tb - ta;
+            }).slice(0, 1000);
+          }
+          if (Array.isArray(data.customCustomers)) {
+            state.customCustomers = data.customCustomers;
+          }
+          saveEditsToStorage();
+          saveCustomCustomersToStorage();
+          saveDatesAndHistoryToStorage();
+          syncPricesIntoMainSiteLocalStorage();
+          renderCustomerList();
+          if (!state.editMode) renderPriceCard();
+        } else {
+          // Empty cloud DB: push current local state up
+          await pushStateToCloud(true);
+        }
+        if (data && data.updatedAt) state.lastCloudUpdatedAt = data.updatedAt;
+        updateCloudBadge("מסונכרן ב-Supabase ☁️", true);
+        if (!silent) showToast("הנתונים עודכנו מהענן ☁️");
+        return true;
+      } catch (err) {
+        updateCloudBadge("שגיאת חיבור לענן", false);
+        if (!silent) showToast("לא ניתן למשוך נתונים מהענן. נסה שוב.");
+        return false;
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      const msgEl = document.getElementById("toast-message");
+      msgEl.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 3000);
+    }
+
+    function getEffectivePrices(customer) {
+      const overrides = state.edits[customer.row] || {};
+      return { ...customer.prices, ...overrides };
+    }
+
+    function isCustomerModified(row) {
+      const overrides = state.edits[row];
+      if (!overrides) return false;
+      const orig = getAllCustomers().find(c => c.row === row);
+      if (!orig) return false;
+      return Object.keys(overrides).some(k => overrides[k] !== orig.prices[k]);
+    }
+
+    function getFilteredCustomers() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return getAllCustomers().filter(c => {
+        if (!state.showInactive && c.inactive) return false;
+        if (state.showModifiedOnly && !isCustomerModified(c.row)) return false;
+        if (!q) return true;
+        return (
+          (c.name && c.name.toLowerCase().includes(q)) ||
+          (c.shortName && c.shortName.toLowerCase().includes(q)) ||
+          (c.city && c.city.toLowerCase().includes(q)) ||
+          (c.accountKey && c.accountKey.toLowerCase().includes(q)) ||
+          (c.phone && c.phone.toLowerCase().includes(q))
+        );
+      });
+    }
+
+    function renderCustomerList() {
+      const listEl = document.getElementById("customer-list");
+      const counterEl = document.getElementById("customer-counter");
+      const filtered = getFilteredCustomers();
+      counterEl.textContent = `${filtered.length} לקוחות`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-8 text-sm text-slate-400">לא נמצאו לקוחות התואמים לחיפוש</div>`;
+        return;
+      }
+
+      const isSearching = Boolean(state.searchQuery.trim()) || state.showModifiedOnly;
+      const toggleBtn = document.getElementById("btn-toggle-all-customers");
+      let displayList = filtered;
+      if (!isSearching && !state.showAllCustomersList && filtered.length > 8) {
+        displayList = filtered.slice(0, 8);
+        const selItem = filtered.find(x => x.row === state.selectedRow);
+        if (selItem && !displayList.some(x => x.row === selItem.row)) {
+          displayList.unshift(selItem);
+        }
+        if (toggleBtn) {
+          toggleBtn.classList.remove("hidden");
+          toggleBtn.textContent = `📋 הצג את כל ${filtered.length} הלקוחות (מוצגים ${displayList.length} ראשונים לגלילה נוחה)`;
+        }
+      } else if (toggleBtn) {
+        if (!isSearching && filtered.length > 8) {
+          toggleBtn.classList.remove("hidden");
+          toggleBtn.textContent = `🔼 צמצם רשימה ל-8 לקוחות ראשונים`;
+        } else {
+          toggleBtn.classList.add("hidden");
+        }
+      }
+
+      listEl.innerHTML = displayList.map(c => {
+        const isSelected = c.row === state.selectedRow;
+        const modified = isCustomerModified(c.row);
+        const locationText = [c.address, c.city].filter(Boolean).join(", ");
+        return `
+          <button
+            type="button"
+            data-row="${c.row}"
+            class="customer-item w-full text-right p-3 rounded-xl border transition flex items-start justify-between gap-2 ${
+              isSelected
+                ? "bg-amber-50 border-amber-400 ring-1 ring-amber-400"
+                : "bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300"
+            }"
+          >
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(c.name)}</div>
+              <div class="text-xs text-slate-500 mt-0.5 truncate">
+                ${c.accountKey ? `מפתח ${escapeHtml(c.accountKey)}` : ""}${locationText ? ` • ${escapeHtml(locationText)}` : ""}
+              </div>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              ${c.isCustom ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">חדש</span>` : ""}
+              ${c.inactive ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">לא פעיל</span>` : ""}
+              ${modified ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-900">עודכן</span>` : ""}
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderPriceCard() {
+      const all = getAllCustomers();
+      const customer = all.find(c => c.row === state.selectedRow) || all.find(c => !c.inactive) || all[0];
+      if (!customer) return;
+      state.selectedRow = customer.row;
+
+      const prices = getEffectivePrices(customer);
+      const modified = isCustomerModified(customer.row);
+
+      document.getElementById("card-customer-name").textContent = customer.name;
+      const shortNameEl = document.getElementById("card-short-name");
+      if (customer.shortName && customer.shortName !== customer.name) {
+        shortNameEl.textContent = `כינוי / איש קשר: ${customer.shortName}`;
+        shortNameEl.classList.remove("hidden");
+      } else {
+        shortNameEl.classList.add("hidden");
+      }
+
+      document.getElementById("card-account-key").textContent = `מפתח חשבון: ${customer.accountKey || "—"}`;
+      document.getElementById("card-tax-id").textContent = `ע.מ / ח.פ: ${customer.taxId || "—"}`;
+      document.getElementById("card-phone").textContent = customer.phone || "לא הוזן טלפון";
+      const fullAddr = [customer.address, customer.city].filter(Boolean).join(", ");
+      document.getElementById("card-address").textContent = fullAddr || "לא הוזנה כתובת";
+
+      const today = new Date();
+      document.getElementById("card-date").textContent = `תאריך הפקה: ${today.toLocaleDateString("he-IL")}`;
+
+      const statusBadge = document.getElementById("card-status-badge");
+      if (customer.inactive) {
+        statusBadge.textContent = "לקוח לא פעיל";
+        statusBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-200 border border-rose-400/30";
+      } else {
+        statusBadge.textContent = "לקוח פעיל";
+        statusBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+      }
+
+      document.getElementById("card-modified-badge").classList.toggle("hidden", !modified);
+      document.getElementById("btn-reset-customer").classList.toggle("hidden", !modified);
+      document.getElementById("edit-banner").classList.toggle("hidden", !state.editMode);
+      document.getElementById("edit-mode-label").textContent = state.editMode ? "צא ממצב עריכה" : "ערוך מחירים";
+
+      const finishesGrid = document.getElementById("prices-grid-finishes");
+      const specialGrid = document.getElementById("prices-grid-special");
+
+      finishesGrid.innerHTML = PRICE_FIELDS.filter(f => f.group === "finishes").map(f => renderPriceItem(customer, f, prices)).join("");
+      specialGrid.innerHTML = PRICE_FIELDS.filter(f => f.group === "special").map(f => renderPriceItem(customer, f, prices)).join("");
+
+      if (state.editMode) {
+        document.getElementById("edit-batch-date").value = state.draftDate || getTodayIso();
+      }
+
+      // Render Price History Section
+      const histSection = document.getElementById("price-history-section");
+      const histList = document.getElementById("price-history-list");
+      const histEntries = state.priceHistory[customer.row] || [];
+      if (histEntries.length > 0) {
+        histSection.classList.remove("hidden");
+        histList.innerHTML = histEntries.map(h => {
+          const oldStr = (h.oldPrice !== null && h.oldPrice !== undefined && h.oldPrice !== "") ? `₪${h.oldPrice}` : "ללא מחיר";
+          const newStr = (h.newPrice !== null && h.newPrice !== undefined && h.newPrice !== "") ? `₪${h.newPrice}` : "ללא מחיר";
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-sky-50/70 border border-sky-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold px-2 py-0.5 rounded bg-white border border-sky-200 text-sky-900">${escapeHtml(h.code)}</span>
+                <span class="font-bold text-slate-900">${escapeHtml(h.label)}:</span>
+                <span class="text-slate-500 line-through">${oldStr}</span>
+                <span class="text-slate-400">←</span>
+                <span class="font-extrabold text-emerald-700">${newStr}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${h.changedBy ? `<span class="text-xs font-bold text-indigo-900 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">👤 ${escapeHtml(h.changedBy)}</span>` : ""}
+                ${h.changedAt ? `<span class="text-[11px] text-slate-600 bg-white px-2 py-1 rounded-lg border border-slate-200">🕒 ${escapeHtml(h.changedAt)}</span>` : ""}
+                <span class="text-xs font-bold text-sky-900 bg-white px-2.5 py-1 rounded-lg border border-sky-200">
+                  בתוקף מתאריך: ${escapeHtml(formatDisplayDate(h.effectiveFrom))}
+                </span>
+              </div>
+            </div>
+          `;
+        }).join("");
+      } else {
+        histSection.classList.add("hidden");
+        histList.innerHTML = "";
+      }
+    }
+
+    function renderPriceItem(customer, field, prices) {
+      const val = state.editMode && (field.key in state.draftEdits) ? state.draftEdits[field.key] : prices[field.key];
+      const origVal = customer.prices[field.key];
+      const isEdited = val !== origVal;
+      const hasVal = val !== null && val !== undefined && val !== "";
+      const effDate = (state.effectiveDates[customer.row] || {})[field.key];
+
+      if (state.editMode) {
+        return `
+          <div class="rounded-xl border p-3.5 transition ${isEdited ? "border-amber-400 bg-amber-50/60" : "border-slate-200 bg-slate-50"}">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">${escapeHtml(field.code)}</span>
+              ${isEdited ? `<span class="text-[11px] font-semibold text-amber-700">מקורי: ${origVal ?? "—"}</span>` : `<span class="text-[11px] text-slate-400">${escapeHtml(field.unit)}</span>`}
+            </div>
+            <label class="block text-sm font-bold text-slate-800 mb-1.5">${escapeHtml(field.label)}</label>
+            <div class="relative">
+              <input
+                type="number"
+                step="0.1"
+                data-price-key="${field.key}"
+                value="${hasVal ? val : ""}"
+                placeholder="ללא מחיר"
+                class="price-input w-full pl-8 pr-3 py-2 bg-white border border-slate-300 rounded-lg text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                dir="ltr"
+              />
+              <span class="absolute left-3 top-2.5 text-sm font-semibold text-slate-400">₪</span>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="rounded-xl border p-3.5 flex items-center justify-between gap-3 ${
+          isEdited
+            ? "border-amber-300 bg-amber-50/50"
+            : hasVal
+            ? "border-slate-200 bg-white"
+            : "border-slate-100 bg-slate-50/70 opacity-75"
+        }">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(field.code)}</span>
+              ${isEdited ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-900">עודכן</span>` : ""}
+              ${effDate ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">מ-${escapeHtml(formatDisplayDate(effDate))}</span>` : ""}
+            </div>
+            <div class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(field.label)}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(field.unit)}</div>
+          </div>
+          <div class="text-left shrink-0">
+            ${
+              hasVal
+                ? `<div class="text-xl font-extrabold text-slate-900" dir="ltr">₪${val}</div>`
+                : `<div class="text-sm font-medium text-slate-400">—</div>`
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function buildFormattedDocumentText(customer) {
+      const prices = getEffectivePrices(customer);
+      const addr = [customer.address, customer.city].filter(Boolean).join(", ");
+      const todayStr = new Date().toLocaleDateString("he-IL");
+      const contactName = (customer.shortName && customer.shortName !== customer.name)
+        ? customer.shortName
+        : customer.name;
+
+      const lines = [
+        `*קליל גולן בע"מ | מחירון לקוח רשמי* ✨`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `שלום *${contactName}*,`,
+        `שמחים להעביר לעיונך את המחירון המעודכן והמרוכז שלך:`,
+        ``,
+        `🏢 *עסק:* ${customer.name}`
+      ];
+
+      if (customer.accountKey) lines.push(`🆔 *מפתח חשבון:* ${customer.accountKey}`);
+      if (addr) lines.push(`📍 *כתובת:* ${addr}`);
+      lines.push(`📅 *תאריך הפקה:* ${todayStr}`);
+
+      const finishesLines = [];
+      PRICE_FIELDS.filter(f => f.group === "finishes").forEach(f => {
+        const v = prices[f.key];
+        if (v !== null && v !== undefined && v !== "") {
+          const codePart = f.code && f.code !== "יבוא" ? ` (${f.code})` : "";
+          const effDate = (state.effectiveDates[customer.row] || {})[f.key];
+          const datePart = effDate ? ` _(בתוקף מ-${formatDisplayDate(effDate)})_` : "";
+          finishesLines.push(`▪️ ${f.label}${codePart} — *₪${v}*${datePart}`);
+        }
+      });
+
+      const specialLines = [];
+      PRICE_FIELDS.filter(f => f.group === "special").forEach(f => {
+        const v = prices[f.key];
+        if (v !== null && v !== undefined && v !== "") {
+          const codePart = f.code ? ` (${f.code})` : "";
+          const effDate = (state.effectiveDates[customer.row] || {})[f.key];
+          const datePart = effDate ? ` _(בתוקף מ-${formatDisplayDate(effDate)})_` : "";
+          specialLines.push(`▪️ ${f.label}${codePart} — *₪${v}*${datePart}`);
+        }
+      });
+
+      if (finishesLines.length > 0) {
+        lines.push(``);
+        lines.push(`🎨 *פרופילים לפי גימור וציפוי:*`);
+        lines.push(...finishesLines);
+      }
+
+      if (specialLines.length > 0) {
+        lines.push(``);
+        lines.push(`📏 *קורות גדולות ופריטים מיוחדים:*`);
+        lines.push(...specialLines);
+      }
+
+      lines.push(``);
+      lines.push(`━━━━━━━━━━━━━━━━━━━━`);
+      lines.push(`ℹ️ _המחירים נקובים בש"ח ואינם כוללים מע"מ._`);
+      lines.push(`נשמח לעמוד לשירותך בכל הזמנה ושאלה! 🤝`);
+      lines.push(`*קליל גולן בע"מ*`);
+
+      return lines.join("\n");
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+
+    function renderPriceAuditLogModal() {
+      const body = document.getElementById("price-audit-log-body");
+      const badge = document.getElementById("price-log-count-badge");
+      if (!body) return;
+      const q = (document.getElementById("price-log-search-input")?.value || "").trim().toLowerCase();
+      const allEntries = Array.isArray(state.priceAuditLog) ? state.priceAuditLog : [];
+      const filtered = allEntries.filter(e => {
+        if (!q) return true;
+        return `${e.changedBy || ""} ${e.customerName || ""} ${e.accountKey || ""} ${e.code || ""} ${e.label || ""} ${e.source || ""} ${e.changedAt || ""}`.toLowerCase().includes(q);
+      });
+      if (badge) badge.textContent = `${filtered.length} שינויים`;
+      if (filtered.length === 0) {
+        body.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">טרם נרשמו שינויי מחירים בלוג.</div>`;
+        return;
+      }
+      body.innerHTML = filtered.slice(0, 250).map(e => {
+        const oldStr = (e.oldPrice !== null && e.oldPrice !== undefined && e.oldPrice !== "") ? `₪${e.oldPrice}` : "ללא מחיר";
+        const newStr = (e.newPrice !== null && e.newPrice !== undefined && e.newPrice !== "") ? `₪${e.newPrice}` : "ללא מחיר";
+        return `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-lg">👤 ${escapeHtml(e.changedBy || "לא צוין")}</span>
+                <span class="font-bold text-slate-900">${escapeHtml(e.customerName || "לקוח")}</span>
+                ${e.accountKey ? `<span class="text-xs text-slate-500">(${escapeHtml(e.accountKey)})</span>` : ""}
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-800">${escapeHtml(e.code || e.fieldKey)}</span>
+                <span class="text-slate-700">${escapeHtml(e.label || "")}:</span>
+                <span class="text-slate-500 line-through">${oldStr}</span>
+                <span class="text-slate-400">←</span>
+                <span class="font-extrabold text-emerald-700">${newStr}</span>
+              </div>
+            </div>
+            <div class="text-left sm:text-right space-y-1">
+              <div class="text-xs text-slate-600 font-semibold">🕒 ${escapeHtml(e.changedAt || "")}</div>
+              <div class="text-[11px] text-sky-800 font-bold bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-md inline-block">בתוקף מ: ${escapeHtml(formatDisplayDate(e.effectiveFrom || ""))} | ${escapeHtml(e.source || "")}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadFromStorage();
+      state.customCustomers = []; // 28.12: לקוח נפתח רק באסקור
+      const firstActive = ORIGINAL_CUSTOMERS.find(c => !c.inactive) || ORIGINAL_CUSTOMERS[0];
+      if (firstActive) state.selectedRow = firstActive.row;
+      loadCustomersFromScore();
+      setInterval(() => { if (!state.editMode && document.visibilityState === "visible") loadCustomersFromScore(); }, 60000);
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !state.editMode) loadCustomersFromScore(); });
+
+      renderCustomerList();
+      renderPriceCard();
+      if (getCleanCloudEndpoint()) {
+        startPriceNtfyRealtimeStream();
+        pullStateFromCloud(true);
+      } else {
+        updateCloudBadge(klilAdminToken() ? "מסנכרן" : "נדרשת כניסת מנהל באתר", false);
+      }
+
+      const searchInput = document.getElementById("search-input");
+      const toggleAllCustBtn = document.getElementById("btn-toggle-all-customers");
+      if (toggleAllCustBtn) {
+        toggleAllCustBtn.addEventListener("click", () => {
+          state.showAllCustomersList = !state.showAllCustomersList;
+          renderCustomerList();
+        });
+      }
+
+      const clearBtn = document.getElementById("btn-clear-search");
+      searchInput.addEventListener("input", (e) => {
+        state.searchQuery = e.target.value;
+        clearBtn.classList.toggle("hidden", !state.searchQuery);
+        renderCustomerList();
+      });
+      clearBtn.addEventListener("click", () => {
+        state.searchQuery = "";
+        searchInput.value = "";
+        clearBtn.classList.add("hidden");
+        renderCustomerList();
+      });
+
+      document.getElementById("toggle-inactive").addEventListener("change", (e) => {
+        state.showInactive = e.target.checked;
+        renderCustomerList();
+      });
+      document.getElementById("toggle-modified-only").addEventListener("change", (e) => {
+        state.showModifiedOnly = e.target.checked;
+        renderCustomerList();
+      });
+
+      document.getElementById("customer-list").addEventListener("click", (e) => {
+        const btn = e.target.closest(".customer-item");
+        if (!btn) return;
+        state.selectedRow = parseRowKey(btn.dataset.row);
+        renderCustomerList();
+        renderPriceCard();
+        if (window.innerWidth < 1024) {
+          document.getElementById("price-card-section").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+
+      document.getElementById("btn-mobile-to-search").addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        document.getElementById("search-input").focus();
+      });
+
+      document.getElementById("btn-edit-mode").addEventListener("click", () => {
+        state.editMode = !state.editMode;
+        if (state.editMode) {
+          state.draftEdits = {};
+          state.draftDate = getTodayIso();
+        }
+        renderPriceCard();
+      });
+
+      document.getElementById("btn-cancel-editing").addEventListener("click", () => {
+        state.editMode = false;
+        state.draftEdits = {};
+        renderPriceCard();
+      });
+
+      document.getElementById("edit-batch-date").addEventListener("change", (e) => {
+        state.draftDate = e.target.value || getTodayIso();
+      });
+
+      function syncDraftEditsFromDomInputs() {
+        document.querySelectorAll("#price-card input.price-input").forEach(inp => {
+          const k = inp.dataset.priceKey;
+          if (!k) return;
+          const raw = inp.value.trim();
+          const val = raw === "" ? null : Number(raw);
+          state.draftEdits[k] = Number.isNaN(val) ? null : val;
+        });
+      }
+
+      function commitDraftPriceEdits(effDateOverride = null, isRetroMonth = false) {
+        const customer = getAllCustomers().find(c => c.row === state.selectedRow);
+        if (!customer) return 0;
+        syncDraftEditsFromDomInputs();
+        const effDate = effDateOverride || document.getElementById("edit-batch-date").value || getTodayIso();
+        const currentPrices = getEffectivePrices(customer);
+        let changedCount = 0;
+
+        Object.keys(state.draftEdits).forEach(key => {
+          const newVal = state.draftEdits[key];
+          const prevVal = currentPrices[key];
+          if (newVal !== prevVal) {
+            if (!state.edits[customer.row]) state.edits[customer.row] = {};
+            state.edits[customer.row][key] = newVal;
+            if (!state.editsUpdatedAt) state.editsUpdatedAt = {};
+            state.editsUpdatedAt[String(customer.row)] = Date.now();
+            if (!state.dirtyRows) state.dirtyRows = {};
+            state.dirtyRows[String(customer.row)] = true;
+
+            if (!state.effectiveDates[customer.row]) state.effectiveDates[customer.row] = {};
+            state.effectiveDates[customer.row][key] = effDate;
+
+            const fieldMeta = PRICE_FIELDS.find(f => f.key === key);
+            if (!state.priceHistory[customer.row]) state.priceHistory[customer.row] = [];
+            const actorName = getCurrentPriceOperatorName();
+            const nowTs = getNowTimestampDisplay();
+            const logItem = {
+              id: Date.now() + Math.floor(Math.random() * 10000),
+              customerRow: customer.row,
+              customerName: customer.name,
+              accountKey: customer.accountKey || "",
+              fieldKey: key,
+              code: fieldMeta ? fieldMeta.code : key,
+              label: fieldMeta ? fieldMeta.label : key,
+              oldPrice: prevVal,
+              newPrice: newVal,
+              effectiveFrom: effDate,
+              changedBy: actorName,
+              changedAt: nowTs,
+              changedAtIso: new Date().toISOString(),
+              source: isRetroMonth ? "בקרת מחירים בענן (גורף מתחילת החודש)" : "בקרת מחירים בענן"
+            };
+            state.priceHistory[customer.row].unshift(logItem);
+            recordPriceAuditEntry(logItem);
+            changedCount++;
+          }
+        });
+
+        state.editMode = false;
+        state.draftEdits = {};
+        saveEditsToStorage();
+        saveDatesAndHistoryToStorage();
+        renderCustomerList();
+        renderPriceCard();
+        if (changedCount > 0) {
+          showToast(`נשמרו ${changedCount} עדכוני מחיר (בתוקף מ-${formatDisplayDate(effDate)}) וסונכרנו לענן!`);
+          pushStateToCloud(true, [{
+            row: customer.row,
+            accountKey: customer.accountKey || "",
+            businessName: customer.name || "",
+            ts: Number((state.editsUpdatedAt || {})[String(customer.row)]) || Date.now(),
+            prices: state.edits[customer.row] || {},
+            effectiveDates: state.effectiveDates[customer.row] || {},
+            historyEntries: (state.priceHistory[customer.row] || []).slice(0, 12)
+          }], (state.priceAuditLog || []).slice(0, 12));
+        } else {
+          showToast("לא בוצעו שינויי מחיר.");
+        }
+        return changedCount;
+      }
+
+      document.getElementById("btn-retro-month").addEventListener("click", () => {
+        const current = document.getElementById("edit-batch-date").value || getTodayIso();
+        const parts = current.split("-");
+        const monthStart = `${parts[0]}-${parts[1]}-01`;
+        document.getElementById("edit-batch-date").value = monthStart;
+        state.draftDate = monthStart;
+        commitDraftPriceEdits(monthStart, true);
+      });
+
+      document.getElementById("btn-done-editing").addEventListener("click", () => {
+        const effDate = document.getElementById("edit-batch-date").value || getTodayIso();
+        commitDraftPriceEdits(effDate, false);
+      });
+
+      document.getElementById("price-card").addEventListener("input", (e) => {
+        if (!e.target.classList.contains("price-input")) return;
+        const key = e.target.dataset.priceKey;
+        const raw = e.target.value.trim();
+        const val = raw === "" ? null : Number(raw);
+        state.draftEdits[key] = Number.isNaN(val) ? null : val;
+      });
+
+      document.getElementById("btn-reset-customer").addEventListener("click", () => {
+        delete state.edits[state.selectedRow];
+        delete state.effectiveDates[state.selectedRow];
+        if (!state.editsUpdatedAt) state.editsUpdatedAt = {};
+        state.editsUpdatedAt[String(state.selectedRow)] = Date.now();
+        if (!state.dirtyRows) state.dirtyRows = {};
+        state.dirtyRows[String(state.selectedRow)] = true;
+        saveEditsToStorage();
+        saveDatesAndHistoryToStorage();
+        renderCustomerList();
+        renderPriceCard();
+        showToast("מחירי הלקוח אופסו לערכי המקור.");
+        pushStateToCloud(true);
+      });
+
+      document.getElementById("btn-clear-history").addEventListener("click", () => {
+        delete state.priceHistory[state.selectedRow];
+        saveDatesAndHistoryToStorage();
+        renderPriceCard();
+        showToast("היסטוריית השינויים של הלקוח נוקתה.");
+        pushStateToCloud(true);
+      });
+
+      document.getElementById("btn-copy-wa").addEventListener("click", async () => {
+        const c = getAllCustomers().find(x => x.row === state.selectedRow);
+        if (!c) return;
+        const msg = buildFormattedDocumentText(c);
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(msg);
+          } else {
+            throw new Error("Fallback");
+          }
+          showToast("המחירון הועתק ללוח — מוכן להדבקה בוואטסאפ.");
+        } catch {
+          const ta = document.createElement("textarea");
+          ta.value = msg;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast("המחירון הועתק ללוח — מוכן להדבקה בוואטסאפ.");
+        }
+      });
+
+      function formatPdfPrice(val) {
+        if (val === null || val === undefined || val === "") return "—";
+        const num = Number(val);
+        if (Number.isNaN(num)) return escapeHtml(val);
+        return `${num.toFixed(2)} ש"ח`;
+      }
+
+      function buildPdfRows(items, rowId) {
+        const custDates = state.effectiveDates[rowId] || {};
+        return items.map(item => {
+          const eff = item.key ? custDates[item.key] : "";
+          const effBadge = eff ? ` <span class="text-[10px] font-bold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded mr-1">(בתוקף מ-${escapeHtml(formatDisplayDate(eff))})</span>` : "";
+          return `
+          <tr>
+            <td class="py-2 px-3.5">• ${escapeHtml(item.label)}${effBadge}</td>
+            <td class="py-2 px-3.5 w-36 text-center border-r border-slate-200 font-bold text-[#0c2d4d]" dir="rtl">${formatPdfPrice(item.value)}</td>
+          </tr>
+        `;
+        }).join("");
+      }
+
+      function openPdfPreview() {
+        if (state.editMode) {
+          state.editMode = false;
+          renderPriceCard();
+        }
+        const customer = getAllCustomers().find(x => x.row === state.selectedRow);
+        if (!customer) return;
+        const p = getEffectivePrices(customer);
+        const addr = [customer.address, customer.city].filter(Boolean).join(", ");
+        document.getElementById("pdf-customer-line").textContent = `לכבוד: ${customer.name}`;
+        const subParts = [];
+        if (customer.accountKey) subParts.push(`מפתח: ${customer.accountKey}`);
+        if (addr) subParts.push(addr);
+        if (customer.phone) subParts.push(customer.phone);
+        document.getElementById("pdf-customer-sub").textContent = subParts.join("  •  ");
+
+        const stdItems = [
+          { key: "A00", label: "ללא ציפוי / ללא צבע / MF — A00 (אלומיניום גולמי)", value: p.A00 },
+          { key: "A40", label: "צבע ראל (A40 / RAL)", value: p.A40 },
+          { key: "A50_A70", label: "צבע מטאלי או מגורען (A50/A70)", value: p.A50_A70 },
+          { key: "A01", label: "צבע פסיבציה (A01)", value: p.A01 }
+        ];
+        if (p.PASS_IMPORT !== null && p.PASS_IMPORT !== undefined && p.PASS_IMPORT !== "") {
+          stdItems.push({ key: "PASS_IMPORT", label: "פסיבציה (יבוא)", value: p.PASS_IMPORT });
+        }
+        if (p.RAW_IMPORT !== null && p.RAW_IMPORT !== undefined && p.RAW_IMPORT !== "") {
+          stdItems.push({ key: "RAW_IMPORT", label: "ללא ציפוי – יבוא מחסן", value: p.RAW_IMPORT });
+        }
+        document.getElementById("pdf-tbody-standard").innerHTML = buildPdfRows(stdItems, customer.row);
+
+        const beamItems = [
+          { key: "BA00", label: "קורות גדולות – ללא ציפוי / ללא צבע / MF (BA00)", value: p.BA00 },
+          { key: "BA40", label: "קורות גדולות – צבוע (BA40)", value: p.BA40 }
+        ];
+        document.getElementById("pdf-tbody-beams").innerHTML = buildPdfRows(beamItems, customer.row);
+
+        const woodItems = [
+          { key: "V60", label: "צבע עץ (יבוא / V60)", value: p.V60 },
+          { key: "A60", label: "צבע עץ (צביעה בארץ / A60)", value: p.A60 }
+        ];
+        document.getElementById("pdf-tbody-wood").innerHTML = buildPdfRows(woodItems, customer.row);
+
+        const unitItems = [
+          { key: "M40", label: "מחורץ הייטק צבוע, יח׳ 6 מ׳ (M40)", value: p.M40 },
+          { key: "MT40", label: "מסרק טריקה יח׳ 6 מ׳ אנודייז (MT40)", value: p.MT40 }
+        ].filter(i => i.value !== null && i.value !== undefined && i.value !== "");
+
+        const unitsCard = document.getElementById("pdf-card-units");
+        if (unitItems.length > 0) {
+          unitsCard.classList.remove("hidden");
+          document.getElementById("pdf-tbody-units").innerHTML = buildPdfRows(unitItems, customer.row);
+        } else {
+          unitsCard.classList.add("hidden");
+        }
+
+        document.getElementById("modal-pdf-preview").classList.remove("hidden");
+      }
+
+      
+      // Bulk percentage update handler
+      const bulkModal = document.getElementById("modal-bulk-percent");
+      document.getElementById("btn-bulk-percent")?.addEventListener("click", () => {
+        document.getElementById("input-bulk-date").value = getTodayIso();
+        bulkModal.classList.remove("hidden");
+      });
+      document.getElementById("btn-close-bulk-modal")?.addEventListener("click", () => bulkModal.classList.add("hidden"));
+      document.getElementById("btn-cancel-bulk")?.addEventListener("click", () => bulkModal.classList.add("hidden"));
+      document.getElementById("btn-apply-bulk-pct")?.addEventListener("click", () => {
+        const pct = parseFloat(document.getElementById("input-bulk-pct").value);
+        if (Number.isNaN(pct) || pct === 0) {
+          showToast("נא להזין אחוז שינוי תקין (שונה מ-0).");
+          return;
+        }
+        const effDate = document.getElementById("input-bulk-date").value || getTodayIso();
+        const factor = 1 + (pct / 100);
+        const allCusts = getAllCustomers();
+        let updatedCusts = 0;
+        allCusts.forEach(c => {
+          const eff = getEffectivePrices(c);
+          let changedAny = false;
+          PRICE_FIELDS.forEach(f => {
+            const cur = eff[f.key];
+            if (cur !== null && cur !== undefined && cur !== "" && !Number.isNaN(Number(cur)) && Number(cur) > 0) {
+              const newVal = Math.round(Number(cur) * factor * 10) / 10;
+              if (!state.edits[c.row]) state.edits[c.row] = {};
+              state.edits[c.row][f.key] = newVal;
+              if (!state.editsUpdatedAt) state.editsUpdatedAt = {};
+              state.editsUpdatedAt[String(c.row)] = Date.now();
+              if (!state.dirtyRows) state.dirtyRows = {};
+              state.dirtyRows[String(c.row)] = true;
+              if (!state.effectiveDates[c.row]) state.effectiveDates[c.row] = {};
+              state.effectiveDates[c.row][f.key] = effDate;
+              if (!state.priceHistory[c.row]) state.priceHistory[c.row] = [];
+              const actorName = getCurrentPriceOperatorName();
+              const nowTs = getNowTimestampDisplay();
+              const bulkLogItem = {
+                id: Date.now() + Math.floor(Math.random() * 10000),
+                customerRow: c.row,
+                customerName: c.name,
+                accountKey: c.accountKey || "",
+                fieldKey: f.key,
+                code: f.code,
+                label: f.label,
+                oldPrice: Number(cur),
+                newPrice: newVal,
+                effectiveFrom: effDate,
+                changedBy: actorName,
+                changedAt: nowTs,
+                changedAtIso: new Date().toISOString(),
+                source: "עדכון גורף בענן (" + (pct > 0 ? "+" : "") + pct + "%)"
+              };
+              state.priceHistory[c.row].unshift(bulkLogItem);
+              recordPriceAuditEntry(bulkLogItem);
+              changedAny = true;
+            }
+          });
+          if (changedAny) updatedCusts++;
+        });
+        saveEditsToStorage();
+        saveDatesAndHistoryToStorage();
+        renderCustomerList();
+        renderPriceCard();
+        bulkModal.classList.add("hidden");
+        showToast(`✅ בוצע עדכון גורף של ${pct > 0 ? "+" : ""}${pct}% עבור ${updatedCusts} לקוחות!`);
+        pushStateToCloud(true);
+      });
+
+      document.getElementById("btn-print-pdf").addEventListener("click", openPdfPreview);
+      document.getElementById("btn-close-pdf-modal").addEventListener("click", () => {
+        document.getElementById("modal-pdf-preview").classList.add("hidden");
+      });
+      document.getElementById("btn-trigger-print").addEventListener("click", () => {
+        window.print();
+      });
+
+      document.getElementById("btn-cloud-refresh").addEventListener("click", () => {
+        pullStateFromCloud(false);
+      });
+      updateOperatorBadgeUI();
+      document.getElementById("btn-operator-badge")?.addEventListener("click", () => {
+        const cur = getCurrentPriceOperatorName();
+        const nextName = window.prompt("הזן את שם המנהל / מבצע שינויי המחיר שיישמר בלוג:", cur);
+        if (nextName && nextName.trim()) {
+          try { localStorage.setItem(STORAGE_KEY_OPERATOR, nextName.trim()); } catch (e) {}
+          updateOperatorBadgeUI();
+          showToast(`👤 שם המבצע עודכן ל: ${nextName.trim()}`);
+        }
+      });
+      document.getElementById("btn-open-price-log")?.addEventListener("click", () => {
+        renderPriceAuditLogModal();
+        document.getElementById("modal-price-audit-log")?.classList.remove("hidden");
+      });
+      document.getElementById("btn-close-price-log")?.addEventListener("click", () => {
+        document.getElementById("modal-price-audit-log")?.classList.add("hidden");
+      });
+      document.getElementById("price-log-search-input")?.addEventListener("input", renderPriceAuditLogModal);
+
+
+
+      // סנכרון אוטומטי מהיר (כל 2.5 שניות בדיקת חותמת זמן קלה ומשיכה מיידית בעת שינוי)
+      let _cloudPollBusy = false;
+      async function fastCheckCloudPricesUpdate() {
+        if (_cloudPollBusy || document.hidden || state.editMode) return;
+        _cloudPollBusy = true;
+        try {
+          if (!klilAdminToken()) return;
+          const r = await klilPriceRpc("klil_prices_stamp", {});
+          if (r && r.ok && r.updatedAt && String(r.updatedAt) !== String(_lastSupabaseUpdatedAt || "")) {
+            await pullStateFromCloud(true);
+          }
+        } catch (e) {
+        } finally {
+          _cloudPollBusy = false;
+        }
+      }
+      setInterval(fastCheckCloudPricesUpdate, 15000);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && !state.editMode) {
+          pullStateFromCloud(true);
+        }
+      });
+      window.addEventListener("focus", () => {
+        if (!state.editMode) {
+          pullStateFromCloud(true);
+        }
+      });
+      try {
+        if (typeof BroadcastChannel === "function") {
+          const bcListen = new BroadcastChannel("klil_golan_prices_sync_v1");
+          bcListen.onmessage = () => {
+            if (!state.editMode) pullStateFromCloud(true);
+          };
+        }
+      } catch (e) {}
+      window.addEventListener("storage", (ev) => {
+        if (ev && ev.key === "klil_golan_prices_cloud_ping_v1" && !state.editMode) {
+          pullStateFromCloud(true);
+        }
+      });
+    });
+  </script>
+<script src="ptest-run.js"></script>
+</body>
+</html>
