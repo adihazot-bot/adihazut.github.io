@@ -325,7 +325,7 @@
         var h = '<h3>בניית מחסן</h3>' + (p ? crumb(p) : '');
         if (p && all.length) h += '<div class="sub">' + esc(countKinds(all)) + (cap ? '. ביחד עד ' + fmt(cap / 1000, 1) + ' טון' : '') + '.</div>';
         h += '<div class="bar">';
-        if (!stock) h += '<button type="button" class="' + (p ? '' : 'primary') + '" onclick="KlilWarehouse.edit(0)">' + (p ? 'הוסף מקום' : 'הוסף מחסן') + '</button>' + (p ? '<button type="button" class="' + (all.length ? '' : 'primary') + '" onclick="KlilWarehouse.quick()">יצירה מהירה</button>' : '');
+        if (!stock) h += '<button type="button" class="' + (p ? '' : 'primary') + '" onclick="KlilWarehouse.edit(0)">' + (p ? 'הוסף מקום' : 'הוסף מחסן') + '</button>' + (p && (!list.length || list.some(function (q) { return BOX[q.kind]; })) ? '<button type="button" class="' + (all.length ? '' : 'primary') + '" onclick="KlilWarehouse.quick()">יצירה מהירה</button>' : ''); // בקנטיליבר שכבר יש בו מדפים אין מה ליצור מהר
         if (p && sets(p).length) h += '<button type="button" onclick="KlilWarehouse.rename()">שנה את כל השמות</button>';
         if (sh.length > 1) h += '<button type="button" onclick="KlilWarehouse.sizes()">מידות לכל ' + fmt(sh.length) + ' ' + esc(many(sh)) + '</button><button type="button" onclick="KlilWarehouse.placeSticker(' + p.id + ')">הדפס מדבקות ל-' + fmt(sh.length) + ' ' + esc(many(sh)) + '</button>';
         h += '</div>';
