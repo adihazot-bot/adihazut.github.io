@@ -381,12 +381,12 @@
         h += find('whPq', 'pq', 'מק״ט, תיאור או צבע', '<label class="ck"><input type="checkbox" id="whUn" ' + (S.unplacedOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'unplacedOnly\',this.checked)">רק ללא מיקום</label>');
         if (!list.length) return h + '<div class="box">לא נמצאו פרופילים.</div>';
         var cols = X.cols;
-        h += table([['פרופיל', 210], ['ברקוד', 145]].concat(placeHead()), 'whBody') + '</tbody></table>';
+        h += table([['פרופיל', 200], ['ברקוד', 136]].concat(placeHead()), 'whBody') + '</tbody></table>';
         S.list = { items: list, cols: cols.length + 6 + (X.sided ? 1 : 0), row: groupRows };
         return h;
     }
     // כל המקומות של פרופיל אחד
-    function placeHead() { return [['אורך', 52], ['מצב', 115]].concat(X.cols.length || X.sided ? X.cols.map(function (c) { return [c, 72]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', 60], ['', 240]]); }
+    function placeHead() { return [['אורך', 52], ['מצב', 112]].concat(X.cols.length || X.sided ? X.cols.map(function (c) { return [c, 68]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', 54], ['', 172]]); }
     function groupRows(g) {
         var out = '', first = true, cols = X.cols, one = S.prod === g.p.id;
         g.b.sort(function (a, b) { return a.len - b.len || nat(a.state, b.state) * -1 || nat(a.color, b.color); }).forEach(function (b) {
@@ -403,7 +403,7 @@
                     out += mid + '<td data-l="מוטות"><b>' + signed(b.un) + '</b></td>';
                 } else {
                     out += placeCells(o.pl) + sideCell(o.pl, o.r.side) + '<td data-l="מוטות"><b>' + fmt(o.r.qty) + '</b></td>';
-                    act = '<button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(b.key) + '\',' + o.pl.id + ',' + o.r.side + ')">העבר</button><button type="button" class="sm" onclick="KlilWarehouse.shelf(' + o.pl.id + ')">פתח מדף</button>';
+                    act = '<button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(b.key) + '\',' + o.pl.id + ',' + o.r.side + ')">העבר</button>';
                 }
                 if (first && !one) act += '<button type="button" class="sm" onclick="KlilWarehouse.prod(\'' + jsq(g.p.id) + '\')">תכנון חבילה</button>';
                 out += '<td class="act">' + act + '</td></tr>';
@@ -662,7 +662,7 @@
         }
         openDlg({ kind: 'edit', p: p, up: up, live: up ? editLive : null }, h + foot());
     }
-    function nextKind(p) { var k = kidsOf(p.id)[0]; return k ? k.kind : INSIDE[p.kind] || 'מדף'; }
+    function nextKind(p) { var n = {}, best = ''; kidsOf(p.id).forEach(function (k) { n[k.kind] = (n[k.kind] || 0) + 1; if (!best || n[k.kind] > n[best]) best = k.kind; }); return best || INSIDE[p.kind] || 'מדף'; }
     function editLive() {
         var p = S.dlg.p, k = kindVal('whKind'), other = val('whKind') === '*', sized = p && ['lengthCm', 'depthCm', 'heightCm', 'maxKg'].some(function (x) { return p[x]; });
         S.dlg.sizes = !(p && kidsOf(p.id).length) && !BOX[k] || sized; hide('whKindB', !other); hide('whSizes', !S.dlg.sizes);
