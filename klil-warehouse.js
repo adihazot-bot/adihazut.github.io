@@ -244,14 +244,16 @@
         if (p && leaves.length) h += '<button type="button" onclick="KlilWarehouse.sizes()">מידות לכל ' + fmt(leaves.length) + ' המקומות שכאן</button>';
         h += '</div>';
         if (!list.length) return h + (all.length || hasStock ? '' : '<div class="box">' + (p ? 'אין כאן מקומות פנימיים. אפשר לשים כאן סחורה ישירות, או להוסיף קנטיליברים, מדפים וכל מקום אחר.' : 'עוד לא הוגדר מחסן. מתחילים ב"הוסף מחסן", ואחר כך "יצירה מהירה" פותחת את כל הקנטיליברים והמדפים בבת אחת.') + '</div>');
-        h += '<table class="t"><thead><tr><th>מקום</th><th>אורך (ס״מ)</th><th>עומק (ס״מ)</th><th>גובה (ס״מ)</th><th>משקל מרבי (ק״ג)</th><th>מה יש בו</th><th></th></tr></thead><tbody>';
+        // עמודת מידה מופיעה רק כשיש בה משהו: לקנטיליבר אין מידות משלו, הן של המדפים
+        var cols = [['אורך', 'lengthCm', 'ס״מ'], ['עומק', 'depthCm', 'ס״מ'], ['גובה', 'heightCm', 'ס״מ'], ['משקל מרבי', 'maxKg', 'ק״ג']].filter(function (c) { return list.some(function (q) { return q[c[1]]; }); });
+        h += '<table class="t"><thead><tr><th>מקום</th>' + cols.map(function (c) { return '<th>' + c[0] + ' (' + c[2] + ')</th>'; }).join('') + '<th>מה יש בו</th><th></th></tr></thead><tbody>';
         list.forEach(function (q) {
             var inside = allUnder(q), rows = stockIn(q), t = [];
             if (inside.length) t.push(countKinds(inside));
             t.push(rows.length ? fmt(qtyOf(rows)) + ' מוטות' : 'ריק');
             var what = label(q) + (inside.length ? ', יחד עם ' + fmt(inside.length) + ' המקומות שבתוכו' : '');
             h += '<tr><td><b>' + esc(label(q)) + '</b>' + (q.noAdvice ? '<div class="d">לא מוצע כמקום ריק' + (q.note ? ': ' + esc(q.note) : '') + '</div>' : '') + '</td>' +
-                cell('אורך', q.lengthCm) + cell('עומק', q.depthCm) + cell('גובה', q.heightCm) + cell('משקל מרבי', q.maxKg) + '<td data-l="יש בו">' + esc(t.join('. ')) + '</td>' +
+                cols.map(function (c) { return cell(c[0], q[c[1]]); }).join('') + '<td data-l="יש בו">' + esc(t.join('. ')) + '</td>' +
                 '<td class="act">' + (rows.length && !inside.length ? '' : '<button type="button" class="sm" onclick="KlilWarehouse.open(' + q.id + ')">פתח</button>') + '<button type="button" class="sm" onclick="KlilWarehouse.edit(' + q.id + ')">ערוך</button>' +
                 (rows.length ? '' : '<button type="button" class="sm" data-name="' + esc(what) + '" onclick="KlilWarehouse.del(' + q.id + ')">מחק</button>') + '</td></tr>';
         });
