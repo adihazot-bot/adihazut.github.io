@@ -68,11 +68,11 @@
     W.__whShip(B.pid, 7, B.total - 2); go('wh-stock'); await wait(400); await type('whPq', name); ok('left without a place: said in words, no button to place', /במקומות רשומים 4 יותר ממה שיש במלאי/.test(T()), T().slice(0, 600)); await type('whPq', '');
     ok('minus stock: said in words', /יתרה שלילית במלאי/.test(T()));
     // general
-    ok('no emoji, no undefined / NaN', !/undefined|NaN|null|\p{Extended_Pictographic}/u.test(T()), T().match(/.{20}(undefined|NaN|null).{20}/)); ok('no script errors', !W.__testErrors.length, W.__testErrors.join(' | ')); ok('no window missing from the Back list', !W.KlilNav._state().unknown.length, W.KlilNav._state().unknown.join());
+    ok('no emoji, no undefined / NaN', !/undefined|NaN|null|\p{Extended_Pictographic}/u.test(T()), T().match(/.{0,20}(undefined|NaN|null|\p{Extended_Pictographic}).{0,20}/u)); ok('no script errors', !W.__testErrors.length, W.__testErrors.join(' | ')); ok('no window missing from the Back list', !W.KlilNav._state().unknown.length, W.KlilNav._state().unknown.join());
     ok('nothing wider than the screen', tab().scrollWidth <= tab().clientWidth + 1, tab().scrollWidth + ' > ' + tab().clientWidth);
     await press(tab(), 'לפי מדף'); ok('nothing wider than the screen (shelves)', tab().scrollWidth <= tab().clientWidth + 1, tab().scrollWidth + ' > ' + tab().clientWidth);
     go('stock'); await wait(500); ok('the old stock screen opens as before', getComputedStyle($('#mgrTabInventory')).display !== 'none' && getComputedStyle(tab()).display === 'none'); go('wh-stock'); await wait(300);
-    sessionStorage.setItem('wh_calls', JSON.stringify(W.__whCalls)); await press(tab(), 'לפי מדף'); await press(row('קנטיליבר') && Array.prototype.filter.call(tab().querySelectorAll('tbody tr'), function (r) { return /מוטות/.test(r.innerText); })[0], 'פתח');
+    sessionStorage.setItem('wh_calls', JSON.stringify(W.__whCalls)); await press(tab(), 'לפי מדף'); await press(Array.prototype.filter.call(tab().querySelectorAll('tbody tr'), function (r) { return /מוטות/.test(r.innerText); })[0], 'פתח');
     sessionStorage.setItem('wh_phase', 'reload'); sessionStorage.setItem('wh_log', out.textContent + '\u0001' + pass + '\u0001' + fail); location.reload();
   }
   function done() { var l = (sessionStorage.getItem('wh_log') || '\u00010\u00010').split('\u0001'); out.textContent = l[0] + out.textContent; pass += Number(l[1]); fail += Number(l[2]); log('SUMMARY ' + pass + ' pass, ' + fail + ' fail DONE'); }
