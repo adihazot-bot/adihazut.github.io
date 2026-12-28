@@ -58,6 +58,7 @@
         { id: 'klilPoImp', name: 'ייבוא הזמנה מקובץ' },
         { id: 'klilPoImpBusy', name: 'קורא קובץ (המתנה)', busy: true },
         { id: 'klilProfStat', name: 'בדיקת מלאי', close: function () { if (typeof P().profileStatusClose === 'function') P().profileStatusClose(); } },
+        { id: 'klilWhDlg', name: 'חלון מחסן (מקום, יצירה מהירה, מידות, העברה)', close: function () { if (window.KlilWarehouse) window.KlilWarehouse.close(); } },
         { id: 'klilImgZoom', name: 'הגדלת תמונה', close: function (el) { el.click(); } },
         { id: 'klilInvDialog', name: 'חלון מלאי (ספירה, קבלה, יציאה ללקוח, ניפוק)' },
         { id: 'klilPaintDlg', name: 'חלון מצבעה (שליחה, קליטה)' },
@@ -130,6 +131,8 @@
     function scr() {
         var tab = curTab || '';
         var drill = (tab === 'orders' && window.klilOrdersDrill) ? String(window.klilOrdersDrill.get() || '') : '';
+        // 28.12: המחסן: כל מקום שנפתח וכל תצוגה הם צעד אחד
+        if (tab === 'warehouse' && window.KlilWarehouse) drill = window.KlilWarehouse.navGet();
         var q = '';
         try { if (tab === 'quotes' && window.KlilQuotes && window.KlilQuotes._navSub) q = window.KlilQuotes._navSub() || ''; } catch (e) {}
         return { key: navKey(), tab: tab, drill: drill, q: q };
@@ -159,7 +162,7 @@
     // ---------- רענון ----------
     function savePlace(sig) {
         if (!sig || !sig.tab) return;
-        var s = { key: sig.key, tab: sig.tab === 'form' ? 'list' : sig.tab, drill: sig.tab === 'orders' ? sig.drill : '' };
+        var s = { key: sig.key, tab: sig.tab === 'form' ? 'list' : sig.tab, drill: sig.tab === 'orders' || sig.tab === 'warehouse' ? sig.drill : '' };
         if (sig.tab === 'form') s.key = 'profiles';
         try { window.sessionStorage.setItem(PLACE_KEY, JSON.stringify(s)); } catch (e) {}
     }
@@ -188,7 +191,7 @@
     function guessTab() {
         // לפני שנלחץ משהו: הלשונית שמוצגת עכשיו
         var ids = { customers: 'mgrTabCustomers', quotes: 'mgrTabQuotes', orders: 'mgrTabOrders', prices: 'mgrTabPrices', analytics: 'mgrTabAnalytics',
-            purchase: 'mgrTabPurchase', inventory: 'mgrTabInventory', paint: 'mgrTabPaint', list: 'mgrTabList', form: 'mgrTabForm', chat: 'mgrTabChat', admins: 'mgrTabAdmins' };
+            purchase: 'mgrTabPurchase', warehouse: 'mgrTabWarehouse', inventory: 'mgrTabInventory', paint: 'mgrTabPaint', list: 'mgrTabList', form: 'mgrTabForm', chat: 'mgrTabChat', admins: 'mgrTabAdmins' };
         for (var t in ids) { var el = document.getElementById(ids[t]); if (el && el.style.display && el.style.display !== 'none') return t; }
         return '';
     }
@@ -262,6 +265,7 @@
             else if (t.tab && typeof window.switchMgrTab === 'function') window.switchMgrTab(t.tab);
         }
         if (t.tab === 'orders' && window.klilOrdersDrill && String(window.klilOrdersDrill.get() || '') !== String(t.drill || '')) window.klilOrdersDrill.set(t.drill || '');
+        if (t.tab === 'warehouse' && window.KlilWarehouse && window.KlilWarehouse.navGet() !== String(t.drill || '')) window.KlilWarehouse.navSet(t.drill || '');
     }
     function restoreScroll(p) {
         if (p.scroll == null) return;

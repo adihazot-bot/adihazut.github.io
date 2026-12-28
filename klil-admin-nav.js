@@ -41,8 +41,10 @@
             { key: 'po-all', label: 'כל הזמנות הרכש', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('all'); } },
             { key: 'suppliers', label: 'ספקים', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('suppliers'); } }
         ] },
-        { key: 'stock', icon: '📦', title: 'מלאי', home: 'stock', items: [
-            { key: 'stock', label: 'מלאי לפי מיקום', tab: 'inventory', sub: function () { window.KlilInventory && window.KlilInventory.setView('stock'); } },
+        { key: 'stock', icon: '📦', title: 'מלאי', home: 'wh-stock', items: [
+            // 28.12 (יורם): המקום האמיתי של כל מוט, לפי המחסן שהוגדר ב"בניית מחסן" (klil-warehouse.js). המסך הקודם נשאר בשם "מצב מלאי"
+            { key: 'wh-stock', label: 'מלאי לפי מיקום', tab: 'warehouse', sub: function () { window.KlilWarehouse && window.KlilWarehouse.menu('stock'); } },
+            { key: 'stock', label: 'מצב מלאי', tab: 'inventory', sub: function () { window.KlilInventory && window.KlilInventory.setView('stock'); } },
             { key: 'reserved', label: 'שריונים ופנוי', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('stock'); } },
             { key: 'incoming', label: '🚚 בדרך', tab: 'purchase', sub: function () { window.KlilPurchase && window.KlilPurchase.view('incoming'); } },
             { key: 'log', label: 'יומן תנועות', tab: 'inventory', sub: function () { window.KlilInventory && window.KlilInventory.setView('log'); } },
@@ -50,7 +52,8 @@
                 if (!window.KlilInventory) return;
                 window.KlilInventory.setView('stock');
                 if (typeof window.KlilInventory.open === 'function') window.KlilInventory.open('adjust');
-            }, action: true }
+            }, action: true },
+            { key: 'wh-build', label: 'בניית מחסן', tab: 'warehouse', sub: function () { window.KlilWarehouse && window.KlilWarehouse.menu('build'); } }
         ] },
         { key: 'paint', icon: '🎨', title: 'מצבעות', home: 'paint-open', items: [
             { key: 'paint-new', label: 'שליחה חדשה למצבעה', tab: 'paint', sub: function () {
@@ -77,7 +80,7 @@
     ];
     // לשונית → מזהה הכפתור הישן שלה (בשביל נראות והרשאות)
     var TAB_BTN = { customers: 'mgrTabCustomersBtn', quotes: 'mgrTabQuotesBtn', orders: 'mgrTabOrdersBtn', prices: 'mgrTabPricesBtn',
-        analytics: 'mgrTabAnalyticsBtn', purchase: 'mgrTabPurchaseBtn', inventory: 'mgrTabInventoryBtn', paint: 'mgrTabPaintBtn',
+        analytics: 'mgrTabAnalyticsBtn', purchase: 'mgrTabPurchaseBtn', inventory: 'mgrTabInventoryBtn', warehouse: 'mgrTabWarehouseBtn', paint: 'mgrTabPaintBtn',
         list: 'mgrTabListBtn', form: 'mgrTabFormBtn', chat: 'mgrTabChatBtn', admins: 'mgrTabAdminsBtn' };
 
     var st = { current: null, open: {}, closed: {}, switching: false };
