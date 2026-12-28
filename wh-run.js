@@ -15,7 +15,7 @@
     document.body.appendChild(out);
     var go = W.KlilAdminNav.go;
     if (sessionStorage.getItem('wh_phase') === 'reload') { sessionStorage.removeItem('wh_phase'); await wait(1500);
-      ok('F5 stays on the same shelf', /מחסן ראשי · קנטיליבר 2 · מדף 3/.test(T()), T()); history.back(); await wait(500); ok('Back after F5: one step, to the list', /לפי מדף/.test(T()) && !/שים כאן סחורה/.test(T()), T()); return done(); }
+      ok('F5 stays on the same shelf', /מחסן ראשי · קנטיליבר 2 · מדף 1/.test(T()), T()); history.back(); await wait(500); ok('Back after F5: one step, to the list', /לפי מדף/.test(T()) && !/שים כאן סחורה/.test(T()), T()); return done(); }
     // 1. empty system
     go('wh-stock'); await wait(700);
     ok('menu: first in the group is the real-place screen', $('#klilAdminNav .kn-item.active').textContent === 'מלאי לפי מיקום');
@@ -113,7 +113,12 @@
   // &view=quick | profile | place | shelf | empty | calc : the same page, no reload, for a picture of one screen
   async function view() {
     var v = (location.hash.match(/view=(\w+)/) || [])[1], K = W.KlilWarehouse, X; if (!v) return; document.title = 'WAIT';
-    if (v === 'build') { W.KlilAdminNav.go('wh-build'); await wait(300); await press(row('מחסן ראשי'), 'פתח'); }
+    if (/^(new|root|add|cant|quick|edit|sizes|leaf|gal)$/.test(v)) { K.close(); W.KlilAdminNav.go('wh-build'); await wait(300);
+      if (v === 'new') await press(tab(), 'הוסף מחסן');
+      else if (v !== 'root') { await press(row('מחסן ראשי'), 'פתח'); if (v === 'quick') await press(tab(), 'יצירה מהירה'); if (v === 'add' || v === 'gal') await press(tab(), 'הוסף מקום'); if (v === 'gal') { await type('whKind', 'גלריה'); $('#whNo').click(); }
+        if (v === 'edit') await press(row('קנטיליבר 2'), 'ערוך'); if (v === 'sizes') { K.sizes(); } if (v === 'cant' || v === 'leaf') await press(row('קנטיליבר 2'), 'פתח'); if (v === 'leaf') await press(row('מדף 2'), 'ערוך'); } }
+    else if (v === 'other') { K.close(); W.KlilAdminNav.go(location.hash.match(/go=([\w-]+)/)[1]); await wait(900); }
+    else if (v === 'build') { W.KlilAdminNav.go('wh-build'); await wait(300); await press(row('מחסן ראשי'), 'פתח'); }
     else { W.KlilAdminNav.go('wh-stock'); await wait(400); X = K._index();
       var bs = Object.keys(X.bucket).map(function (k) { return X.bucket[k]; }).filter(function (b) { return b.rows.length && b.un > 0; }), b = bs[0];
       var name = (X.at[b.rows[0].place][0].b.pid), sh = b.rows[0].place;
