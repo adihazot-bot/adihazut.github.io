@@ -266,6 +266,7 @@
             '.kwh .err{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin:0 0 10px;font-weight:bold}',
             '.kwh .big{font-size:1.1rem;font-weight:bold;color:#002060;margin:0 0 6px}',
             '.kwh .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin-bottom:10px;align-items:end}.kwh .grid label{display:flex;flex-direction:column;gap:3px;font-size:0.82rem;color:#334155;min-width:0}',
+            '.kwh input[type=number]{appearance:textfield;-moz-appearance:textfield}.kwh input[type=number]::-webkit-inner-spin-button,.kwh input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}',
             '.kwh .grid input,.kwh .grid select{width:100%}.kwh .wide{grid-column:1/-1}.kwh [hidden]{display:none!important}',
             '#klilWhDlg{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:100000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px 14px;overflow:auto}',
             '#klilWhDlg .dlg{background:#f8fafc;border-radius:12px;max-width:620px;width:100%;padding:16px;position:relative;box-sizing:border-box;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
@@ -327,7 +328,8 @@
         var h = '<h3>בניית מחסן</h3>' + (p ? crumb(p) : '');
         if (p && all.length) h += '<div class="sub">' + esc(countKinds(all)) + (cap ? '. ביחד עד ' + fmt(cap / 1000, 1) + ' טון' : '') + '.</div>';
         h += '<div class="bar">';
-        if (!stock) h += '<button type="button" class="' + (p ? '' : 'primary') + '" onclick="KlilWarehouse.edit(0)">' + (p ? 'הוסף מקום' : 'הוסף מחסן') + '</button>' + (p ? '<button type="button" class="' + (all.length ? '' : 'primary') + '" onclick="KlilWarehouse.quick()">יצירה מהירה</button>' : '');
+        if (!stock) h += '<button type="button" class="' + (p ? '' : 'primary') + '" onclick="KlilWarehouse.edit(0)">' + (p ? 'הוסף מקום' : 'הוסף מחסן') + '</button>' + (p && (!list.length || list.some(function (q) { return BOX[q.kind]; })) ? '<button type="button" class="' + (all.length ? '' : 'primary') + '" onclick="KlilWarehouse.quick()">יצירה מהירה</button>' : ''); // בקנטיליבר שכבר יש בו מדפים אין מה ליצור מהר
+        if (p && sets(p).length) h += '<button type="button" onclick="KlilWarehouse.rename()">שנה את כל השמות</button>';
         if (sh.length > 1) h += '<button type="button" onclick="KlilWarehouse.sizes()">מידות לכל ' + fmt(sh.length) + ' ' + esc(many(sh)) + '</button><button type="button" onclick="KlilWarehouse.placeSticker(' + p.id + ')">הדפס מדבקות ל-' + fmt(sh.length) + ' ' + esc(many(sh)) + '</button>';
         h += '</div>';
         if (!list.length) return h + '<div class="box">' + (!p ? 'עוד לא הוגדר מחסן.' : stock ? 'יש כאן ' + fmt(qtyOf(X.at[p.id])) + ' מוטות.' : 'עוד אין כאן מקומות.') + '</div>';
@@ -685,7 +687,7 @@
     function dirty() { return !!(S.dlg && S.dlg.snap !== snap()); }
     function dirtyPaint() { var b = document.getElementById('whSave'); if (b && !(S.dlg && S.dlg.busy)) saveBtn(b, S.dlg && S.dlg.always ? !S.dlg.block : dirty()); if (S.dlg && S.dlg.live) S.dlg.live(); }
     function shut() { var el = dlgEl(); if (el) el.remove(); S.dlg = null; }
-    function close() { if (S.dlg && !S.dlg.always && dirty() && !window.confirm('יש שינוי שלא נשמר. לסגור בלי לשמור?')) return; shut(); }
+    function close() { if (S.dlg && S.dlg.kind === 'rename' && S.dlg.busy) return; if (S.dlg && !S.dlg.always && dirty() && !window.confirm('יש שינוי שלא נשמר. לסגור בלי לשמור?')) return; shut(); }
     function val(id) { var e = document.getElementById(id); return e ? (e.type === 'checkbox' ? e.checked : e.value.trim()) : ''; }
     function msg(t) { var e = document.getElementById('whMsg'); if (e) e.textContent = t || ''; }
     async function send(name, args, done) {
@@ -777,6 +779,47 @@
         if (takenMsg(v.lv[0].names.map(function (n) { return taken(S.cur, k1, n); }).filter(Boolean)[0])) { e.textContent = ''; return; }
         var a = v.lv[0], b = v.lv[1], T = function (l, last) { return l.kind + ' ' + l.names[last ? l.names.length - 1 : 0]; };
         e.textContent = 'ייווצרו ' + a.kind + ': ' + fmt(v.n1) + (b ? ', ' + b.kind + ': ' + fmt(v.n1 * v.n2) : '') + '. מ-' + T(a) + (b ? ', ' + T(b) : '') + ' עד ' + T(a, 1) + (b ? ', ' + T(b, 1) : '') + '.';
+    }
+    // ---------- שינוי כל השמות שבתוך מקום במכה אחת (יורם 28.12). רק השם משתנה: הקוד, המדבקה, המידות והסחורה נשארים ----------
+    function sets(p) {
+        var m = {}; kidsOf(p.id).forEach(function (q) { (m[q.kind] || (m[q.kind] = [])).push(q); });
+        return Object.keys(m).map(function (k) { return m[k]; }).filter(function (l) { return l.length > 1; }).sort(function (a, b) { return b.length - a.length; });
+    }
+    function rename() {
+        var p = X.by[S.cur], L = sets(p); if (!L.length) return;
+        openDlg({ kind: 'rename', p: p, sets: L, set: L[0], live: renameLive }, '<h3>שינוי שמות ב' + esc(pathText(p)) + '</h3><div class="grid">' +
+            (L.length > 1 ? '<label>של מה<select id="whSet">' + L.map(function (l, i) { return '<option value="' + i + '">' + esc(l[0].kind) + '</option>'; }).join('') + '</select></label>' : '') +
+            f('whF1', 'השם הראשון', L[0][0].name, 'type="text" maxlength="50" autocomplete="off"') + '</div><div id="whPrev"></div>' + foot());
+    }
+    function span(l) { return String(names(l[0], l.length)) === String(l) ? l[0] + ' עד ' + l[l.length - 1] : l.join(', '); }
+    function renameLive() {
+        var d = S.dlg, i = document.getElementById('whSet'), set = d.sets[i ? Number(i.value) : 0], e = document.getElementById('whF1');
+        if (set !== d.set) { d.set = set; e.value = set[0].name; }
+        var now = set.map(function (q) { return q.name; }), to = d.to = names(e.value, set.length), others = kidsOf(d.p.id).filter(function (q) { return set.indexOf(q) < 0; });
+        var hit = others.filter(function (q) { return to.some(function (n) { return norm(n) === norm(q.name) || norm(label({ kind: set[0].kind, name: n })) === norm(label(q)); }); })[0];
+        document.getElementById('whPrev').innerHTML = '<div>' + esc(set[0].kind + ', ' + fmt(set.length) + '. היום: ') + '<bdi>' + esc(span(now)) + '</bdi></div>' + (to.length ? '<div><b>אחרי השמירה: <bdi>' + esc(span(to)) + '</bdi></b></div>' : '');
+        saveBtn(document.getElementById('whSave'), to.length > 0 && String(to) !== String(now)); takenMsg(hit);
+    }
+    // שומרים אחד אחד בסדר ששום שם לא נרשם פעמיים בדרך. אם משהו נכשל, השמות חוזרים למה שהיו
+    async function renameRun(d) {
+        var L = d.set.map(function (q) { return { q: q, name: q.name, at: q.updatedAt }; }), old = L.map(function (x) { return x.name; }), n = 0, r;
+        d.busy = true; saveBtn(document.getElementById('whSave'), false);
+        async function put(x, name) {
+            var a = {}; ['id', 'kind', 'parentId', 'lengthCm', 'depthCm', 'heightCm', 'maxKg', 'liftCm', 'barsInLength', 'noAdvice', 'note'].forEach(function (k) { a[k] = x.q[k] == null ? '' : x.q[k]; });
+            a.noAdvice = !!x.q.noAdvice; a.name = name; a.updatedAt = x.at; var z = await rpc('klil_wh_place_save', { p: a });
+            if (z && z.ok) { x.name = name; x.at = z.place.updatedAt; } return z || { ok: false, reason: 'empty' };
+        }
+        async function run(goal) {
+            while (true) {
+                var left = L.filter(function (x, i) { x.goal = goal[i]; return x.name !== x.goal; }); if (!left.length) return { ok: true };
+                var free = left.filter(function (x) { return !L.some(function (y) { return y !== x && norm(y.name) === norm(x.goal); }); })[0];
+                var z = await put(free || left[0], free ? free.goal : left[0].goal + ' זמני'); if (!z.ok) return z;
+                if (S.dlg === d) msg('שומר ' + fmt(++n) + ' מתוך ' + fmt(L.length) + '...');
+            }
+        }
+        r = await run(d.to); var back = r.ok || (await run(old)).ok; if (S.dlg === d) shut();
+        toast(r.ok ? 'השמות שונו: ' + span(d.to) + '.' : reason(r) + (back ? ' השמות נשארו כמו שהיו.' : ' חלק מהשמות כבר שונו. אפשר לפתוח שוב את "שנה את כל השמות" ולשמור, וזה ישלים את השאר.'), r.ok ? 'success' : 'error');
+        await refresh();
     }
     function sizes() {
         var p = X.by[S.cur], L = shelves(p), same = function (k) { var v = L[0][k]; return L.every(function (q) { return q[k] === v; }) ? v : null; };
@@ -877,6 +920,7 @@
             if (num(a.liftCm) && num(a.heightCm) && num(a.liftCm) >= num(a.heightCm)) return msg('הגובה להרמה צריך להיות קטן מהגובה.');
             return send('klil_wh_place_save', { p: a }, function (r) { return (d.p ? 'נשמר: ' : 'נוסף: ') + (d.up && !d.p ? pathText(d.up) + ' · ' : '') + label(r.place); });
         }
+        if (d.kind === 'rename') return renameRun(d);
         if (d.kind === 'quick') {
             var v = quickVals(), leaf = { lengthCm: val('whL'), depthCm: val('whD'), heightCm: val('whH'), liftCm: val('whLift'), maxKg: val('whKg'), barsInLength: 1 };
             if (!v.lv.length) return msg('כתוב כמה ליצור.');
@@ -987,10 +1031,14 @@
         menu: menu, refresh: refresh, open: function (id) { go(function () { S.cur = id || null; }); }, mode: function (m) { go(function () { S.mode = m; S.shelf = S.shop = null; S.prod = null; }); },
         shop: function (id) { go(function () { S.shop = id; S.shelf = null; S.prod = null; }); }, outHtml: outHtml, outPicks: outPicks, outCall: outCall, load: loadNow,
         shelf: function (id) { go(function () { S.shelf = id; S.shop = null; S.prod = null; }); }, set: function (k, v) { S[k] = v; S.drawn = 0; render(); },
-        edit: edit, quick: quick, sizes: sizes, del: del, move: move, put: put, mv: mv, save: save, close: close,
+        edit: edit, quick: quick, rename: rename, sizes: sizes, del: del, move: move, put: put, mv: mv, save: save, close: close,
         prod: function (id) { go(function () { S.prod = String(id); planLoad(); }); }, sticker: sticker, placeSticker: placeSticker, plan: plan, flip: flip, planSave: planSave, planPick: planPick, planAuto: planAuto,
         navGet: navGet, navSet: navSet, _state: S, _fit: fit, _dims: dims, _barcode: barcode, _arrange: arrange, _suggest: suggest, _names: names, _index: function () { return X; }
     };
+    // גלגלת או חץ מעל שדה מספר שינו אותו בלי לשים לב (80 נשמר כ-79, 28.12). כאן מספר משתנה רק בהקלדה
+    function numField(e) { var t = e.target; return t && t.type === 'number' && t.closest && t.closest('.kwh') ? t : null; }
+    document.addEventListener('wheel', function (e) { var t = numField(e); if (t && t === document.activeElement) t.blur(); }, { capture: true, passive: true });
+    document.addEventListener('keydown', function (e) { if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && numField(e)) e.preventDefault(); }, true);
     function boot() { wrap(); ensure(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
     window.addEventListener('load', boot);
