@@ -235,7 +235,7 @@
         if (!token()) { S.error = REASONS.auth; render(); return; }
         S.loading = true; if (!S.loaded) render();
         var two = await Promise.all([rpc('klil_wh_get'), rpc('klil_wh_rules_get')]), r = two[0], ru = two[1];
-        if (ru && ru.ok) { S.rules = ru.rules || null; S.rulesId = ru.id || 0; S.ordered = ru.ordered || {}; } else if (ru && ru.reason === 'no-sql') { S.rules = null; S.rulesId = null; }
+        if (ru && ru.ok) { S.rules = ru.rules || null; S.rulesId = ru.id || 0; S.ordered = ru.ordered || {}; } else if (ru && /no-sql|could not find the function/i.test(ru.reason)) { S.rules = null; S.rulesId = null; }
         S.loading = false;
         if (r && r.ok) { S.places = r.places || []; S.places.forEach(function (p) { p.barsInLength = 1; }); /* יורם 28.12: כל מדף הוא עמדה אחת, מוט אחד לאורך */ S.placed = r.placed || []; S.stock = r.stock || []; S.bundles = r.bundles || {}; S.loaded = true; S.error = ''; build(); }
         else S.error = reason(r);
