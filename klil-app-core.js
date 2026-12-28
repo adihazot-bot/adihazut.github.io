@@ -4303,6 +4303,7 @@ window.renderAdminPricesControlTable = function() {
                     <div style="font-weight:bold; color:#002060; font-size:0.9rem;">${escapeXml(c.businessName || c.username)}</div>
                     <div style="font-size:0.74rem; color:#64748b;">
                         ${c.accountKey ? 'מפתח: <b>' + escapeXml(c.accountKey) + '</b>' : ''}
+                        ${c.companyId ? (c.accountKey ? ' | ' : '') + 'ח.פ: <b>' + escapeXml(c.companyId) + '</b>' : ''}
                         ${effDate ? ' | מתאריך: ' + escapeXml(effDate) : ''}
                     </div>
                 </td>
