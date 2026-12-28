@@ -194,7 +194,7 @@
             '#klilWhDlg .foot{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}#klilWhDlg .msg{margin-top:8px;font-weight:700}',
             '@media(max-width:760px){.kwh table.t,.kwh table.t tbody,.kwh table.t tr,.kwh table.t td{display:block;width:auto}.kwh table.t{border:0;background:none}.kwh table.t thead{display:none}',
             '.kwh table.t tr{background:#fff;border:1px solid #d6dee8;border-radius:8px;margin:0 0 8px;padding:6px 10px}.kwh table.t td,.kwh table.t tr.first td{border:0;padding:3px 0}',
-            '.kwh table.t td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#5b6b7e;font-size:0.84rem}.kwh table.t td.e{display:none}.kwh table.t td.act{text-align:right;padding:6px 0 4px;white-space:normal}',
+            '.kwh table.t td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#5b6b7e;font-size:0.84rem}.kwh table.t td[data-l]{display:inline-block;margin-inline-end:16px}.kwh table.t td.e{display:none}.kwh table.t td.act{text-align:right;padding:6px 0 4px;white-space:normal}',
             '.kwh button{min-height:40px}#mgrTabWarehouse{padding:8px}#klilWhDlg{padding:8px 6px}#klilWhDlg .dlg{padding:12px}}'
         ].join('\n');
         document.head.appendChild(s);
@@ -272,14 +272,14 @@
         return h + (S.mode === 'calc' ? calcHtml() : S.mode === 'place' ? placesHtml() : profilesHtml());
     }
     function profilesHtml() {
-        var bs = buckets(), tot = 0, un = 0, by = {}, divs = {};
+        var bs = buckets(), tot = 0, un = 0, neg = 0, by = {}, divs = {};
         bs.forEach(function (b) { var p = prof(b.pid); (by[b.pid] || (by[b.pid] = { p: p, b: [] })).b.push(b); divs[p.div] = 1; });
         // פרגולות וסיסטמות לא מתערבבות: רשימה אחת בכל פעם
         var dk = Object.keys(divs).sort(function (a, b) { return (a === 'pergola' ? 0 : 1) - (b === 'pergola' ? 0 : 1) || nat(a, b); });
         if (dk.indexOf(S.div) < 0) S.div = dk[0] || '';
         var q = S.pq.trim().toLowerCase();
         var list = Object.keys(by).map(function (k) { return by[k]; }).filter(function (g) { return g.p.div === S.div; });
-        list.forEach(function (g) { g.b.forEach(function (b) { tot += b.total; un += Math.max(0, b.un); }); });
+        list.forEach(function (g) { g.b.forEach(function (b) { tot += Math.max(0, b.total); un += Math.max(0, b.un); if (b.total < 0) neg++; }); });
         list = list.filter(function (g) {
             if (S.unplacedOnly && !g.b.some(function (b) { return b.un; })) return false;
             if (!q) return true;
@@ -288,7 +288,7 @@
         }).sort(function (a, b) { return nat(pName(a.p), pName(b.p)); });
         var h = '';
         if (dk.length > 1) h += '<div class="bar seg">' + dk.map(function (d) { return '<button type="button" class="sm ' + (S.div === d ? 'primary' : '') + '" onclick="KlilWarehouse.set(\'div\',\'' + esc(d) + '\')">' + esc(divName(d)) + '</button>'; }).join('') + '</div>';
-        h += '<div class="sub">' + signed(tot) + ' מוטות במחסן, מהם ' + fmt(un) + ' ללא מיקום.' + (X.leaves.length ? '' : ' עוד לא הוגדר מחסן. <a role="button" tabindex="0" style="color:#174a8b;text-decoration:underline;cursor:pointer" onclick="KlilAdminNav.go(\'wh-build\')">לבניית המחסן</a>') + '</div>';
+        h += '<div class="sub">' + fmt(tot) + ' מוטות במחסן, מהם ' + fmt(un) + ' ללא מיקום.' + (neg ? ' יתרה שלילית: ' + fmt(neg) + '.' : '') + (X.leaves.length ? '' : ' עוד לא הוגדר מחסן. <a role="button" tabindex="0" style="color:#174a8b;text-decoration:underline;cursor:pointer" onclick="KlilAdminNav.go(\'wh-build\')">לבניית המחסן</a>') + '</div>';
         h += '<div class="bar"><input type="text" id="whPq" placeholder="חיפוש לפי מק״ט, תיאור או צבע" value="' + esc(S.pq) + '" oninput="KlilWarehouse.set(\'pq\',this.value)">' +
             '<label class="ck"><input type="checkbox" id="whUn" ' + (S.unplacedOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'unplacedOnly\',this.checked)">רק מה שללא מיקום</label></div>';
         if (!list.length) return h + '<div class="box">לא נמצאו פרופילים.</div>';
