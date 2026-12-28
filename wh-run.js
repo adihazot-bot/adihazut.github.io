@@ -144,6 +144,7 @@
   // quick check of the clean-up: a new warehouse has a name only, quick creation, edit, save colours, X and Back one step each
   async function smoke() {
     if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; W.__confirmAnswer = true;
+    { let K = W.KlilWarehouse; K.close(); W.KlilAdminNav.go('wh-stock'); await wait(400); let C0 = contSetup(), im = function () { return document.getElementById('klilPoImp'); }; W.KlilPoImport._fromRows(C0.rows, 'packing.xlsx', false, 'cont'); await wait(400); W.KlilPoImport.contPlaces(); await wait(600); let up = !!dlg() && !!im(); history.back(); await wait(500); ok('container: browser Back closes only the last window', up && !dlg() && !!im()); history.back(); await wait(500); ok('container: the next Back closes the file window, still in SCore', !im() && document.body.classList.contains('admin-mode')); }
     var K = W.KlilWarehouse, vis = function () { return Array.prototype.filter.call(dlg().querySelectorAll('label'), function (l) { return l.offsetParent; }).map(function (l) { return l.firstChild.textContent.trim(); }).join('|'); }, nm = 'בדיקה' + Date.now() % 10000, white = function () { var b = $('#whSave'); return b.disabled && !b.classList.contains('klil-sr-on'); };
     K.close(); W.KlilAdminNav.go('wh-build'); await wait(400);
     await press(tab(), 'הוסף מחסן'); ok('new warehouse: name only', vis() === 'שם המחסן', vis()); ok('save white and locked before', white());
@@ -230,7 +231,6 @@
   async function view() {
     var v = (location.hash.match(/view=(\w+)/) || [])[1], K = W.KlilWarehouse, X; if (!v) return; document.title = 'WAIT';
     if (/^links/.test(v)) return links(v).catch(function (e) { document.title = 'LINKS CRASH ' + e.message; });
-    if (v === 'smoke') { K.close(); W.KlilAdminNav.go('wh-stock'); await wait(400); var C0 = contSetup(), im = function () { return document.getElementById('klilPoImp'); }; W.KlilPoImport._fromRows(C0.rows, 'packing.xlsx', false, 'cont'); await wait(400); W.KlilPoImport.contPlaces(); await wait(600); var up = !!dlg() && !!im(); history.back(); await wait(500); ok('container: browser Back closes only the last window', up && !dlg() && !!im()); history.back(); await wait(500); ok('container: the next Back closes the file window, still in SCore', !im() && document.body.classList.contains('admin-mode')); }
     if (v === 'smoke') return smoke().catch(function (e) { document.title = 'SMOKE CRASH ' + e.message; });
     if (/^(new|root|add|cant|quick|edit|sizes|leaf|gal)$/.test(v)) { K.close(); W.KlilAdminNav.go('wh-build'); await wait(300);
       if (v === 'new') await press(tab(), 'הוסף מחסן');
