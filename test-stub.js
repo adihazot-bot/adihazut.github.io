@@ -22,6 +22,8 @@
     priceState.edits = { '7': { A40: 24, A00: 19.8 }, '37': { A40: 25 }, 'id:5001': { A40: 26 } };
     priceState.editsUpdatedAt = { '7': 1, '37': 1, 'id:5001': 1 };
     window.__plinkPuts = [];
+    // every run starts clean: no price edits or history left in this browser from an earlier test run
+    try { ['klil_golan_price_edits_v1', 'klil_golan_edits_updated_at_v1', 'klil_golan_custom_customers_v1', 'klil_golan_effective_dates_v1', 'klil_golan_price_history_v1', 'klil_golan_price_audit_log_v1', 'klil_golan_customers_v4'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
     try { sessionStorage.setItem('klil_auth_admin_token_v1', 'test-admin'); } catch (e) {}
   }
   // #...many: 703 customers, like the real list after the 27.12 import (sample names only)
