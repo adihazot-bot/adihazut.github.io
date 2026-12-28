@@ -811,6 +811,13 @@
         if (fid) { var e2 = document.getElementById(fid); if (e2) { e2.focus(); try { e2.setSelectionRange(c, c); } catch (e) {} } }
         moveInfo();
     }
+    // יורם 28.12: כששמים סחורה בגלריה קופצת הערה על העומס על הרצפה. הערה בלבד. גלריה = לפי הסוג או לפי השם
+    function floorNote(d, t, q) {
+        var a = t && t.path.filter(function (x) { return /גלריה|קומה עליונה/.test(x.kind + ' ' + x.name); })[0]; if (!a) return '';
+        var rows = stockIn(a), kg = kgOf(rows), inside = d.from && X.by[d.from].path.indexOf(a) >= 0, add = d.b && q > 0 && !inside ? q * barKg(prof(d.b.pid), d.b.len) : 0;
+        var part = rows.concat(d.b ? [{ b: d.b }] : []).some(function (r) { return !prof(r.b.pid).w6; });
+        return '<div class="box"><b>עומס על הרצפה, ' + esc(pathText(a)) + ':</b> עכשיו יש שם ' + fmt(kg, 0) + ' ק״ג' + (d.b && q > 0 ? (inside ? ', וזה לא משתנה בהעברה הזאת' : ', ואחרי זה יהיו ' + fmt(kg + add, 0) + ' ק״ג') : '') + '. כדאי לוודא שהרצפה עומדת בזה.' + (part ? ' הסכום חלקי, כי יש פרופילים בלי משקל בקטלוג.' : '') + '</div>';
+    }
     // מה יהיה במדף אחרי ההעברה. אזהרות בלבד: רושמים מה שקורה באמת
     function moveInfo() {
         var d = S.dlg, e = document.getElementById('whInfo'); if (!e || !d) return;
@@ -827,7 +834,7 @@
             }
             if (t.shut) w.push(pathText(t.shut) + ': ' + (t.shut.note || 'סומן שלא להציע שם מקום') + '.');
         }
-        e.innerHTML = h + (w.length ? '<div class="box"><b>שים לב:</b> ' + esc(w.join(' ')) + '</div>' : '');
+        e.innerHTML = h + floorNote(d, t, q) + (w.length ? '<div class="box"><b>שים לב:</b> ' + esc(w.join(' ')) + '</div>' : '');
         d.block = !(d.b && q > 0 && q <= d.have && (d.off || (t && n)));
         saveBtn(document.getElementById('whSave'), !d.block);
         msg(d.b && q > d.have ? 'יש שם רק ' + fmt(d.have) + ' מוטות.' : '');
