@@ -228,9 +228,11 @@
     var rows = [['קונטיינר TEST1234567'], ['P.O. No', 'Code', 'Length', 'Pcs per bundle', 'Qty (pcs)', 'N.W.']].concat(P.map(function (c, k) { return [k === 4 ? 'PO-9102' : 'PO-9101', c.cat, '6', String(PB[k]), String(Q[k]), '10']; }));
     return { P: P, Q: Q, rows: rows };
   }
+  window.addEventListener('pagehide', function () { try { localStorage.setItem('wh_dump', out.textContent.slice(-1500) + ' || state ' + JSON.stringify(history.state) + ' len ' + history.length + ' || ' + JSON.stringify(W.KlilNav._state())); } catch (e) {} });
   async function view() {
     var v = (location.hash.match(/view=(\w+)/) || [])[1], K = W.KlilWarehouse, X; if (!v) return; document.title = 'WAIT';
     if (/^links/.test(v)) return links(v).catch(function (e) { document.title = 'LINKS CRASH ' + e.message; });
+    if (v === 'dump') { document.body.innerHTML = '<pre id=dump>DUMP ' + (localStorage.getItem('wh_dump') || '').replace(/</g, '&lt;') + '</pre>'; return; }
     if (v === 'smoke') return smoke().catch(function (e) { document.title = 'SMOKE CRASH ' + e.message; });
     if (/^(new|root|add|cant|quick|edit|sizes|leaf|gal)$/.test(v)) { K.close(); W.KlilAdminNav.go('wh-build'); await wait(300);
       if (v === 'new') await press(tab(), 'הוסף מחסן');
