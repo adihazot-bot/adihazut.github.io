@@ -75,6 +75,19 @@
     sessionStorage.setItem('wh_calls', JSON.stringify(W.__whCalls)); await press(tab(), 'לפי מדף'); await press(Array.prototype.filter.call(tab().querySelectorAll('tbody tr'), function (r) { return /מוטות/.test(r.innerText); })[0], 'פתח');
     sessionStorage.setItem('wh_phase', 'reload'); sessionStorage.setItem('navtest_phase', 'refresh-run'); sessionStorage.setItem('wh_log', out.textContent + '\u0001' + pass + '\u0001' + fail); location.reload();
   }
+  // #run=wh&demo=20,24,1300,80,100,1500,2;8,8,700,80,100,1500,1 : fills a warehouse of that shape for pictures. The numbers stay in this browser
+  async function demo(list) {
+    var W2 = W.KlilWarehouse, q = async function (n, a) { return W.__wh(n, a); };
+    var g = list.split(';').map(function (x) { return x.split(',').map(Number); }), par = [];
+    var a = await q('klil_wh_place_save', { p: { kind: 'מחסן', name: 'ראשי' } }); par.push(a.place.id);
+    if (g[1]) { a = await q('klil_wh_place_save', { p: { kind: 'גלריה', name: 'גלריה', parentId: par[0], noAdvice: true, note: 'העומס על רצפת הגלריה עוד לא נבדק' } }); par.push(a.place.id); }
+    var N = function (n) { return Array.from({ length: n }, function (_, i) { return String(i + 1); }); }, first = [];
+    for (var i = 0; i < g.length; i++) { var z = g[i]; await q('klil_wh_build', { p: { parentId: par[i], levels: [{ kind: 'קנטיליבר', names: N(z[0]) }, { kind: 'מדף', names: N(z[1]) }], leaf: { lengthCm: z[2], depthCm: z[3], heightCm: z[4], liftCm: 20, maxKg: z[5], barsInLength: z[6] } } }); }
+    var d = await q('klil_wh_get', {}), sh = d.places.filter(function (p) { return p.kind === 'מדף'; }), put = d.stock.filter(function (s) { return s.qty > 20; }).slice(0, 60);
+    for (i = 0; i < put.length; i++) { var s = put[i], t = sh[Math.floor(i / 2) * 3]; if (!d.bundles[s.profileId]) await q('klil_wh_bundle_save', { p_profile: s.profileId, p: { w: 18, h: 16, bars: 8 } });
+      await q('klil_wh_move', { p: { profileId: s.profileId, lengthM: s.lengthM, state: s.state, color: s.color, qty: i % 4 === 1 ? Math.floor(s.qty / 2) : s.qty, toPlace: t.id, toSide: (i % 2) + 1 } }); }
+    W.KlilAdminNav.go('wh-build'); await wait(400); document.title = 'DEMO READY';
+  }
   function done() { var l = (sessionStorage.getItem('wh_log') || '\u00010\u00010').split('\u0001'); out.textContent = l[0] + out.textContent; pass += Number(l[1]); fail += Number(l[2]); log('SUMMARY ' + pass + ' pass, ' + fail + ' fail DONE'); log('CALLS ' + sessionStorage.getItem('wh_calls')); }
-  var t = setInterval(function () { if (W.KlilAdminNav && W.KlilWarehouse && document.body.classList.contains('admin-mode') && document.getElementById('klilAdminNav') && document.querySelectorAll('.item-row').length > 100) { clearInterval(t); setTimeout(function () { run().catch(function (e) { log('CRASH ' + e.stack); }); }, 1200); } }, 200);
+  var t = setInterval(function () { if (W.KlilAdminNav && W.KlilWarehouse && document.body.classList.contains('admin-mode') && document.getElementById('klilAdminNav') && document.querySelectorAll('.item-row').length > 100) { clearInterval(t); setTimeout(function () { var dm = location.hash.match(/demo=([\d,;.]+)/); if (dm) { if (!sessionStorage.getItem('wh_demo')) { sessionStorage.setItem('wh_demo', '1'); demo(dm[1]); } return; } sessionStorage.removeItem('wh_demo'); run().catch(function (e) { log('CRASH ' + e.stack); }); }, 1200); } }, 200);
 })();
