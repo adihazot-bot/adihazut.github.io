@@ -66,7 +66,9 @@
 
     // ---------- פרופילים מהקטלוג ----------
     var P = null, pCount = -1;
+    var pAt = 0;
     function profs() {
+        if (P && Date.now() - pAt < 250) return P; pAt = Date.now(); // נקרא אלפי פעמים בחישוב אחד
         var rows = document.querySelectorAll('.item-row');
         if (P && pCount === rows.length) return P;
         P = { list: [], by: {} }; pCount = rows.length;
@@ -253,7 +255,7 @@
             '.kwh .find{position:sticky;top:0;z-index:6;background:var(--kn-bg,#f4f7fb);padding:6px 0;margin-bottom:6px}',
             '.kwh button{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 12px;font-size:0.88rem;font-weight:400;cursor:pointer;color:#0f172a;font-family:inherit}.kwh button.primary,.kwh button.klil-sr-on{font-weight:bold}',
             '.kwh button.sm{padding:4px 9px;font-size:0.8rem}',
-            '.kwh .crumb{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 8px;font-weight:bold}.kwh a.pl,.kwh .crumb a{color:#174a8b;font-weight:bold;cursor:pointer;text-decoration:underline}',
+            '.kwh .crumb{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 8px}.kwh a.pl,.kwh .crumb a{color:#174a8b;cursor:pointer;text-decoration:underline}',
             '.kwh input,.kwh select{box-sizing:border-box;padding:6px 8px;border:1px solid #94a3b8;border-radius:7px;font-size:0.9rem;font-family:inherit;background:#fff;color:#1f2d3d;max-width:100%}',
             '.kwh .find input[type=text]{flex:0 1 340px;min-width:0}.kwh label.ck{display:inline-flex;align-items:center;gap:4px;cursor:pointer}.kwh label.ck input{width:auto}',
             // טורים צמודים ברוחב קבוע: הטבלה לא נמתחת על כל החלון, ושורות שמצטיירות בגלילה לא מזיזות טורים (24.12)
@@ -261,7 +263,7 @@
             '.kwh th{background:#eef3f9;color:#002060;padding:7px 6px;text-align:right}.kwh td{padding:6px;border-bottom:1px solid #eef2f7;vertical-align:middle}',
             '.kwh tr.first td{border-top:1px solid #cbd5e1}.kwh td.act button{margin:1px 0 1px 5px}',
             '.kwh .d{color:#64748b;font-size:0.8rem}.kwh .box{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;max-width:900px;box-sizing:border-box}',
-            '.kwh .err{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin:0 0 10px;font-weight:bold}',
+            '.kwh .err{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin:0 0 10px}',
             '.kwh .big{font-size:1.1rem;font-weight:bold;color:#002060;margin:0 0 6px}',
             '.kwh .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin-bottom:10px;align-items:end}.kwh .grid label{display:flex;flex-direction:column;gap:3px;font-size:0.82rem;color:#334155;min-width:0}',
             '.kwh input[type=number]{appearance:textfield;-moz-appearance:textfield}.kwh input[type=number]::-webkit-inner-spin-button,.kwh input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}',
@@ -269,7 +271,7 @@
             '#klilWhDlg{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:100000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px 14px;overflow:auto}',
             '#klilWhDlg .dlg{background:#f8fafc;border-radius:12px;max-width:620px;width:100%;padding:16px;position:relative;box-sizing:border-box;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
             '#klilWhDlg .x{position:absolute;top:8px;left:8px;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%!important;font-size:18px;line-height:1}#klilWhDlg h3{padding-left:44px}',
-            '#klilWhDlg .foot{display:flex;gap:8px;margin-top:10px}#klilWhDlg .msg{margin-top:8px;font-weight:bold}',
+            '#klilWhDlg .foot{display:flex;gap:8px;margin-top:10px}#klilWhDlg .msg{margin-top:8px}',
             '@media(max-width:760px){.kwh table.t{width:auto!important}.kwh table.t,.kwh table.t tbody,.kwh table.t tr,.kwh table.t td{display:block}.kwh table.t{background:none}.kwh table.t thead,.kwh table.t colgroup{display:none}',
             '.kwh table.t tr{background:#fff;border:1px solid #cbd5e1;border-radius:10px;margin:0 0 8px;padding:6px 10px}.kwh table.t td,.kwh table.t tr.first td{border:0;padding:3px 0}',
             '.kwh table.t td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#64748b;font-size:0.8rem}.kwh table.t td[data-l]{display:inline-block;margin-inline-end:16px}.kwh table.t td.e{display:none}.kwh table.t td.act{padding:6px 0 4px}',
@@ -403,9 +405,9 @@
                     var t = b.un > 0 ? 'ללא מיקום' : b.placed > 0 ? 'במקומות רשומים ' + fmt(-b.un) + ' יותר ממה שיש במלאי. צריך להוריד אותם מהמדף שממנו יצאו' : 'יתרה שלילית במלאי. צריך ספירה';
                     mid = '<td colspan="' + (cols.length + (X.sided ? 1 : 0) || 1) + '">' + t + '</td>';
                     if (b.un > 0 && X.leaves.length) act = '<button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(b.key) + '\',0,0)">שים במקום</button>';
-                    out += mid + '<td data-l="מוטות"><b>' + signed(b.un) + '</b></td>';
+                    out += mid + '<td data-l="מוטות">' + signed(b.un) + '</td>';
                 } else {
-                    out += placeCells(o.pl) + sideCell(o.pl, o.r.side) + '<td data-l="מוטות"><b>' + fmt(o.r.qty) + '</b></td>';
+                    out += placeCells(o.pl) + sideCell(o.pl, o.r.side) + '<td data-l="מוטות">' + fmt(o.r.qty) + '</td>';
                     act = '<button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(b.key) + '\',' + o.pl.id + ',' + o.r.side + ')">העבר</button>';
                 }
                 if (first && !one) act += '<button type="button" class="sm" onclick="KlilWarehouse.prod(\'' + jsq(g.p.id) + '\')">תכנון חבילה</button>';
@@ -456,7 +458,7 @@
         return h;
     }
     function shelfHtml(p) {
-        var o = load(p), h = '<div class="big">' + esc(pathText(p)) + '</div><div class="box"><div><b>משקל:</b> ' + esc(weightText(p, o)) + '</div><div><b>נפח:</b> ' + esc(spaceText(p, o)) + '</div>';
+        var o = load(p), h = '<div class="big">' + esc(pathText(p)) + '</div><div class="box"><div>משקל: ' + esc(weightText(p, o)) + '</div><div>נפח: ' + esc(spaceText(p, o)) + '</div>';
         if (o.noKg.length) h += '<div class="d">אין משקל בקטלוג: ' + esc(o.noKg.join(', ')) + '. המשקל האמיתי גבוה יותר.</div>';
         if (o.noBundle.length && num(p.depthCm) > 0) h += '<div class="d">כדי לדעת כמה נפח נשאר צריך תכנון חבילה: ' + o.noBundle.map(function (id) { return '<button type="button" class="sm" onclick="KlilWarehouse.prod(\'' + jsq(id) + '\')">' + esc(pName(prof(id))) + '</button>'; }).join(' ') + '</div>';
         if (o.sides && o.guess.length) h += '<div class="d">הנפח מחושב לפי הצעה שעוד לא אושרה: ' + o.guess.map(function (id) { return prodLink(prof(id)); }).join(', ') + '</div>';
@@ -467,7 +469,7 @@
         o.rows.slice().sort(function (a, b) { return a.side - b.side || nat(pName(prof(a.b.pid)), pName(prof(b.b.pid))); }).forEach(function (r) {
             var pr = prof(r.b.pid);
             h += '<tr><td><b>' + esc(pName(pr)) + '</b> <span class="d">' + esc(pr.desc) + '</span></td><td data-l="אורך">' + lenText(r.b.len) + '</td><td data-l="מצב">' + esc(stateText(r.b.state, r.b.color)) + '</td>' +
-                sideCell(p, r.side) + '<td data-l="מוטות"><b>' + fmt(r.qty) + '</b></td><td data-l="משקל">' + (pr.w6 ? fmt(r.qty * barKg(pr, r.b.len), 0) : 'אין משקל') + '</td>' +
+                sideCell(p, r.side) + '<td data-l="מוטות">' + fmt(r.qty) + '</td><td data-l="משקל">' + (pr.w6 ? fmt(r.qty * barKg(pr, r.b.len), 0) : 'אין משקל') + '</td>' +
                 '<td class="act"><button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(r.b.key) + '\',' + p.id + ',' + r.side + ')">העבר</button>' + (pr.code ? '<button type="button" class="sm" onclick="KlilWarehouse.sticker(\'' + jsq(r.b.pid) + '\')">הדפס מדבקה</button>' : '') + '</td></tr>';
         });
         return h + '</tbody></table>';
@@ -593,7 +595,7 @@
         else if (!ok) t = 'אסקור לא בטוח איך מסודרת חבילה של ' + fmt(v.bars) + '. מדוד פעם אחת את הרוחב והגובה שלה. זה יישמר, ולא יישאל שוב.';
         else if (same) t = 'מאושר' + (old.by ? ' על ידי ' + old.by : '') + ': ' + how;
         else t = (v.measured ? 'מידה שנמדדה, עוד לא נשמרה: ' : 'הצעה, עוד לא נשמרה: ') + how;
-        st.innerHTML = '<div style="font-weight:700;margin:0 0 8px">' + esc(t) + '</div>';
+        st.innerHTML = '<div style="margin:0 0 8px">' + esc(t) + '</div>';
         var out = document.getElementById('whCout'); if (!out) return;
         if (!ok) { out.innerHTML = '<div class="d">התשובה תופיע כשגודל החבילה ידוע.</div>'; return; }
         out.innerHTML = fitText(p, v, shelfTypes().filter(function (x) { return x.k === S.planType; })[0].p).map(function (x, i) { return '<div style="' + (i ? 'margin-top:6px;' : '') + (x.b ? 'font-weight:700' : '') + '">' + esc(x.t) + '</div>'; }).join('');
@@ -755,7 +757,7 @@
         if (set !== d.set) { d.set = set; e.value = set[0].name; }
         var now = set.map(function (q) { return q.name; }), to = d.to = names(e.value, set.length), others = kidsOf(d.p.id).filter(function (q) { return set.indexOf(q) < 0; });
         var hit = others.filter(function (q) { return to.some(function (n) { return norm(n) === norm(q.name) || norm(label({ kind: set[0].kind, name: n })) === norm(label(q)); }); })[0];
-        document.getElementById('whPrev').innerHTML = '<div>' + esc(set[0].kind + ', ' + fmt(set.length) + '. היום: ') + '<bdi>' + esc(span(now)) + '</bdi></div>' + (to.length ? '<div><b>אחרי השמירה: <bdi>' + esc(span(to)) + '</bdi></b></div>' : '');
+        document.getElementById('whPrev').innerHTML = '<div>' + esc(set[0].kind + ', ' + fmt(set.length) + '. היום: ') + '<bdi>' + esc(span(now)) + '</bdi></div>' + (to.length ? '<div>אחרי השמירה: <bdi>' + esc(span(to)) + '</bdi></div>' : '');
         saveBtn(document.getElementById('whSave'), to.length > 0 && String(to) !== String(now)); takenMsg(hit);
     }
     // שומרים אחד אחד בסדר ששום שם לא נרשם פעמיים בדרך. אם משהו נכשל, השמות חוזרים למה שהיו
@@ -797,7 +799,9 @@
     // ---------- המלצה איפה לשים. אסקור רק ממליץ: שום דבר לא נרשם לפני "אשר", ובכל שורה אפשר לשנות ----------
     function isUp(p) { return p.path.some(function (x) { return /גלריה|קומה עליונה/.test(x.kind + ' ' + x.name); }); }
     // פרופילים שקל להתבלבל ביניהם: אותה צורה, והפרש של עד 10 מ״מ בכל צד (עגול 50 ועגול 40, או אותה מידה בעובי אחר)
-    function alike(a, b) {
+    var AL = {};
+    function alike(a, b) { var k = a + '|' + b; return AL[k] === undefined ? (AL[k] = alike0(a, b)) : AL[k]; }
+    function alike0(a, b) {
         if (String(a) === String(b)) return false; var x = dims(prof(a)), y = dims(prof(b)); if (!x || !y || !x.round !== !y.round) return false;
         return Math.abs(Math.max(x.a, x.b) - Math.max(y.a, y.b)) <= 10 && Math.abs(Math.min(x.a, x.b) - Math.min(y.a, y.b)) <= 10;
     }
@@ -828,13 +832,16 @@
     }
     // פריטים: { pid, len, state, color, qty }. קודם מדף שכבר יש בו אותו פרופיל, אחר כך מדף ריק. מעט חבילות נכנסות למדף שכבר התחילו למלא. הגלריה אחרונה
     function advise(items) {
-        var ex = {}, all = X.leaves.filter(function (p) { return !p.shut; }).sort(function (a, b) { return (isUp(a) ? 1 : 0) - (isUp(b) ? 1 : 0) || a.order - b.order; });
+        AL = {}; var ex = {}, all = X.leaves.filter(function (p) { return !p.shut; }).sort(function (a, b) { return (isUp(a) ? 1 : 0) - (isUp(b) ? 1 : 0) || a.order - b.order; });
         return items.map(function (it) {
             var b = saved(it.pid), o = { it: it, b: b, lines: [], left: it.qty }; if (!b) { o.why = 'bundle'; return o; }
+            var rm = {}, nr0 = {};
+            function room(p) { return rm[p.id] === undefined ? (rm[p.id] = roomFor(p, it, b, ex)) : rm[p.id]; }
+            function near(p) { return nr0[p.id] === undefined ? (nr0[p.id] = nearAlike(p, it.pid, ex)) : nr0[p.id]; }
             function put(p, why) {
-                var c = roomFor(p, it, b, ex); if (c < 1) return false;
-                var q = Math.min(o.left, c * b.bars), row = { b: { pid: String(it.pid), len: it.len, state: it.state, color: it.color }, qty: q }, nr = nearAlike(p, it.pid, ex);
-                (ex[p.id] || (ex[p.id] = [])).push(row); o.left = r2(o.left - q); o.lines.push({ place: p.id, qty: q, why: why, near: nr }); return true;
+                var c = room(p); if (c < 1) return false;
+                var q = Math.min(o.left, c * b.bars), row = { b: { pid: String(it.pid), len: it.len, state: it.state, color: it.color }, qty: q }, nr = near(p);
+                (ex[p.id] || (ex[p.id] = [])).push(row); if (p.path.some(function (a) { return a !== p && a.maxKg; })) rm = {}; else delete rm[p.id]; o.left = r2(o.left - q); o.lines.push({ place: p.id, qty: q, why: why, near: nr }); return true;
             }
             function need() { return Math.ceil(o.left / b.bars - 1e-9); }
             all.forEach(function (p) { if (o.left > 0 && rowsAt(p, ex).some(function (r) { return String(r.b.pid) === String(it.pid) && r.qty > 0; })) put(p, 'same'); });
@@ -843,13 +850,13 @@
                 while (o.left > 0 && go) {
                     go = false;
                     var free = [], part = [];
-                    all.forEach(function (p) { if (o.lines.some(function (l) { return l.place === p.id; }) || (!ok && nearAlike(p, it.pid, ex))) return; (rowsAt(p, ex).some(function (r) { return r.qty > 0; }) ? part : free).push(p); });
-                    var first = free.filter(function (p) { return roomFor(p, it, b, ex) > 0; })[0], small = !first || need() * 2 < roomFor(first, it, b, ex), up = first && isUp(first);
+                    all.forEach(function (p) { if (o.lines.some(function (l) { return l.place === p.id; }) || (!ok && near(p))) return; (rowsAt(p, ex).some(function (r) { return r.qty > 0; }) ? part : free).push(p); });
+                    var first = free.filter(function (p) { return room(p) > 0; })[0], small = !first || need() * 2 < room(first), up = first && isUp(first);
                     var tries = [];
-                    if (small || up) { var whole = part.filter(function (p) { return roomFor(p, it, b, ex) >= need(); })[0]; if (whole) tries.push([whole, 'part']); }
-                    if (up) { var low = part.filter(function (p) { return !isUp(p) && roomFor(p, it, b, ex) > 0; })[0]; if (low) tries.push([low, 'part']); }
+                    if (small || up) { var whole = part.filter(function (p) { return room(p) >= need(); })[0]; if (whole) tries.push([whole, 'part']); }
+                    if (up) { var low = part.filter(function (p) { return !isUp(p) && room(p) > 0; })[0]; if (low) tries.push([low, 'part']); }
                     if (first) tries.push([first, 'free']);
-                    var any = !first && part.filter(function (p) { return roomFor(p, it, b, ex) > 0; })[0]; if (any) tries.push([any, 'part']);
+                    var any = !first && part.filter(function (p) { return room(p) > 0; })[0]; if (any) tries.push([any, 'part']);
                     if (tries.length) go = put(tries[0][0], tries[0][1]);
                 }
             });
@@ -864,7 +871,7 @@
         var d = S.dlg, b = d.b, p = prof(b.pid), R = d.rec, sure = (dims(p) || {}).sure;
         var h = '<h3>שים במקום</h3><div class="box"><b>' + esc(pName(p)) + '</b> ' + esc(p.desc) + ', ' + lenText(b.len) + ', ' + esc(stateText(b.state, b.color)) + '<div class="d">ללא מיקום: ' + fmt(d.have) + ' מוטות</div></div>';
         if (R.why === 'bundle') {
-            fill(h + '<div class="box"><b>אין עדיין המלצה.</b> חסר גודל החבילה של הפרופיל הזה: ' + (sure ? 'כמה מוטות יש בחבילה.' : 'כמה מוטות יש בחבילה, ומה הרוחב והגובה שלה.') + ' ממלאים פעם אחת, ואסקור זוכר.</div>' +
+            fill(h + '<div class="box">אין עדיין המלצה. חסר גודל החבילה של הפרופיל הזה: ' + (sure ? 'כמה מוטות יש בחבילה.' : 'כמה מוטות יש בחבילה, ומה הרוחב והגובה שלה.') + ' ממלאים פעם אחת, ואסקור זוכר.</div>' +
                 '<div class="foot"><button type="button" class="primary" onclick="KlilWarehouse.rc(\'plan\')">תכנון חבילה</button><button type="button" onclick="KlilWarehouse.rc(\'hand\')">בחר מדף לבד</button></div>'); return;
         }
         h += '<div class="grid"><label>כמה מוטות<input type="number" inputmode="numeric" min="0" step="any" id="whQty" value="' + esc(d.qty) + '" oninput="KlilWarehouse.rc(\'qty\',this.value)"></label></div><div id="whRec"></div>' + foot('אשר');
@@ -895,7 +902,7 @@
             h += '<label>כמה מוטות<input type="number" inputmode="numeric" min="0" step="any" id="whRq2" value="' + esc(L.qty) + '" onchange="KlilWarehouse.rc(\'lq\',this.value)"></label></div></div>';
         }
         var sum = R.lines.reduce(function (a, l) { return a + num(l.qty); }, 0), want = Math.min(num(d.qty), d.have), rest = r2(want - sum), up = {}, notes = [];
-        if (rest > 0) h += '<div class="box"><b>' + (R.lines.length ? 'נשארים ללא מיקום: ' + fmt(rest) + ' מוטות.' : 'לא נמצא מדף מתאים.') + '</b>' + (d.touched ? '' : ' אין להם מקום במדפים לפי הנפח, המשקל והאורך.') + '</div>';
+        if (rest > 0) h += '<div class="box">' + (R.lines.length ? 'נשארים ללא מיקום: ' + fmt(rest) + ' מוטות.' : 'לא נמצא מדף מתאים.') + '' + (d.touched ? '' : ' אין להם מקום במדפים לפי הנפח, המשקל והאורך.') + '</div>';
         if (!(prof(d.b.pid).w6 > 0) && R.lines.length) h += '<div class="d">אין לפרופיל משקל בקטלוג, ולכן המשקל לא נבדק.</div>';
         R.lines.forEach(function (l) { var t = l.place && X.by[l.place]; if (t && isUp(t)) { var a = t.path.filter(function (x) { return /גלריה|קומה עליונה/.test(x.kind + ' ' + x.name); })[0]; up[a.id] = up[a.id] || { t: t, q: 0 }; up[a.id].q += num(l.qty); } });
         Object.keys(up).forEach(function (k) { h += floorNote({ b: d.b, from: 0 }, up[k].t, up[k].q); });
@@ -975,7 +982,7 @@
         var a = t && t.path.filter(function (x) { return /גלריה|קומה עליונה/.test(x.kind + ' ' + x.name); })[0]; if (!a) return '';
         var rows = stockIn(a), kg = kgOf(rows), inside = d.from && X.by[d.from].path.indexOf(a) >= 0, add = d.b && q > 0 && !inside ? q * barKg(prof(d.b.pid), d.b.len) : 0;
         var part = rows.concat(d.b ? [{ b: d.b }] : []).some(function (r) { return !prof(r.b.pid).w6; });
-        return '<div class="box"><b>עומס על הרצפה, ' + esc(pathText(a)) + ':</b> עכשיו יש שם ' + fmt(kg, 0) + ' ק״ג' + (d.b && q > 0 ? (inside ? ', וזה לא משתנה בהעברה הזאת' : ', ואחרי זה יהיו ' + fmt(kg + add, 0) + ' ק״ג') : '') + '. כדאי לוודא שהרצפה עומדת בזה.' + (part ? ' הסכום חלקי, כי יש פרופילים בלי משקל בקטלוג.' : '') + '</div>';
+        return '<div class="box">עומס על הרצפה, ' + esc(pathText(a)) + ': עכשיו יש שם ' + fmt(kg, 0) + ' ק״ג' + (d.b && q > 0 ? (inside ? ', וזה לא משתנה בהעברה הזאת' : ', ואחרי זה יהיו ' + fmt(kg + add, 0) + ' ק״ג') : '') + '. כדאי לוודא שהרצפה עומדת בזה.' + (part ? ' הסכום חלקי, כי יש פרופילים בלי משקל בקטלוג.' : '') + '</div>';
     }
     // מה יהיה במדף אחרי ההעברה. אזהרות בלבד: רושמים מה שקורה באמת
     function moveInfo() {
@@ -983,7 +990,7 @@
         var t = d.to && X.by[d.to], q = num(d.qty), n = t ? (t.barsInLength > 1 ? d.toSide : 1) : 0, w = [], h = '';
         if (d.b && t && q > 0) {
             var x = [{ b: d.b, place: t.id, side: n || 1, qty: q }]; if (d.from === t.id) x.push({ b: d.b, place: t.id, side: d.side, qty: -q });
-            var o = load(t, x); h = '<div class="box"><b>אחרי זה יהיו שם:</b> ' + esc(weightText(t, o)) + '. ' + esc(o.sides ? spaceText(t, o) : 'חסר תכנון חבילה, לכן הנפח לא מחושב') + '.</div>';
+            var o = load(t, x); h = '<div class="box">אחרי זה יהיו שם: ' + esc(weightText(t, o)) + '. ' + esc(o.sides ? spaceText(t, o) : 'חסר תכנון חבילה, לכן הנפח לא מחושב') + '.</div>';
             if (t.maxKg && o.kg > t.maxKg) w.push('זה מעל המשקל המרבי של המדף.');
             t.path.slice(0, -1).forEach(function (a) { if (!a.maxKg) return; var k = kgOf(stockIn(a)) + (d.from && X.by[d.from].path.indexOf(a) >= 0 ? 0 : q * barKg(prof(d.b.pid), d.b.len)); if (k > a.maxKg) w.push('זה מעל המשקל המרבי של ' + pathText(a) + '.'); });
             if (o.sides && n && o.sides[n - 1] < 0) w.push('לפי גודל החבילות אין שם מספיק מקום.');
@@ -993,7 +1000,7 @@
             }
             if (t.shut) w.push(pathText(t.shut) + ': ' + (t.shut.note || 'סומן שלא להציע שם מקום') + '.');
         }
-        e.innerHTML = h + floorNote(d, t, q) + (w.length ? '<div class="box"><b>שים לב:</b> ' + esc(w.join(' ')) + '</div>' : '');
+        e.innerHTML = h + floorNote(d, t, q) + (w.length ? '<div class="box">שים לב: ' + esc(w.join(' ')) + '</div>' : '');
         d.block = !(d.b && q > 0 && q <= d.have && (d.off || (t && n)));
         saveBtn(document.getElementById('whSave'), !d.block);
         msg(d.b && q > d.have ? 'יש שם רק ' + fmt(d.have) + ' מוטות.' : '');
