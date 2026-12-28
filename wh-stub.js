@@ -3,6 +3,7 @@
   if (!/run=wh/.test(location.hash)) return;
   var K = 'stub_wh', D = null;
   if (/fresh/.test(location.hash) && !sessionStorage.getItem('wh_phase')) sessionStorage.removeItem(K);
+  if (/demo=/.test(location.hash) && sessionStorage.getItem('wh_demo') !== location.search) sessionStorage.removeItem(K);
   function load() {
     if (D) return D;
     try { D = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) {}
