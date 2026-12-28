@@ -37,6 +37,7 @@
     if (name === 'klil_wh_place_save') {
       if (!String(p.kind || '').trim() || !String(p.name || '').trim()) return no('name_required');
       var par = n(p, 'parentId'), id = n(p, 'id'), q = D.places.filter(function (x) { return x.id === id; })[0];
+      if (id && window.__failRename && !--window.__failRename) return no('auth');
       if (id && !q) return no('not_found'); if (q && p.updatedAt !== q.updatedAt) return no('changed');
       if (dup(par, p.kind, p.name, id)) return no('dup_name');
       if (par && has([par]) && (!q || q.parentId !== par)) return no('parent_has_stock');
