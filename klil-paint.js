@@ -124,13 +124,24 @@
     // ---------- פעולות ----------
     function openSend(orderNo) {
         var o = findOrder(orderNo);
-        st.dlg = { kind: 'send', orderNo: o ? o.orderNumber : String(orderNo || '').trim(), shop: (st.shops[0] && st.shops[0].code) || '', notes: '', qty: {} };
+        st.dlg = { kind: 'send', orderNo: o ? o.orderNumber : String(orderNo || '').trim(), shop: (st.shops[0] && st.shops[0].code) || '', notes: '', qty: {}, from: {} };
+        fromLoad(st.dlg);
         if (o) {
             var left = orderClosed(o) ? {} : leftPerLine(o);
             (o.items || []).forEach(function (it, i) { st.dlg.qty[i] = num(left[i]); });
         }
         if (!st.loaded) refresh().then(function () { if (st.loaded && st.dlg && st.dlg.kind === 'send') openSend(st.dlg.orderNo); });
         renderDlg();
+    }
+    // מאיזה מדף יורד מה שנשלח (28.12.2026). הבחירה לא חובה, ובלי מסך המחסן הכול כמו קודם
+    function fromItems(d) {
+        var o = findOrder(d.orderNo); if (!o) return [];
+        return (o.items || []).map(function (it, i) { return { pid: String(it.itemId || ''), len: num(it.length) || 6, state: 'raw', color: '', qty: num(d.qty[i]) }; });
+    }
+    function fromHtml(d) { var w = window.KlilWarehouse; return w && w.outHtml ? w.outHtml(fromItems(d), d.from || {}, 'KlilPaint.dlgFrom') : ''; }
+    function fromLoad(d) {
+        var w = window.KlilWarehouse; if (!w || !w.load) return;
+        w.load().then(function () { var el = document.getElementById('klilPaintFrom'); if (el && st.dlg === d) el.innerHTML = fromHtml(d); }, function () {});
     }
     async function doSend(withPrint) {
         var d = st.dlg;
@@ -144,7 +155,9 @@
         if (tooMuch) { toast('בחלק מהשורות מנסים לשלוח יותר ממה שנשאר לשלוח. שורה שכבר נשלחה כולה לא נשלחת שוב.', 'error'); return; }
         if (!lines.length) { toast('לא נבחרו מוטות לשליחה', 'error'); return; }
         st.busy = true; renderDlg();
-        var r = await rpc('klil_paint_send', { p_token: token(), p_shop: d.shop, p_order: o.orderNumber, p_lines: lines, p_notes: d.notes || '' });
+        var w = window.KlilWarehouse, picks = w && w.outPicks ? w.outPicks(fromItems(d), d.from || {}) : [], args = { p_token: token(), p_shop: d.shop, p_order: o.orderNumber, p_lines: lines, p_notes: d.notes || '' };
+        if (picks.length) lines[0].from = picks;
+        var r = w && w.outCall ? await w.outCall('klil_wh_paint_send', 'klil_paint_send', args) : await rpc('klil_paint_send', args);
         st.busy = false;
         if (!r || !r.ok) { toast('השליחה לא נשמרה: ' + reasonText(r), 'error'); renderDlg(); return; }
         st.dlg = null; renderDlg();
@@ -493,6 +506,7 @@
         h += '</tbody></table></div>';
         var over = (o.items || []).some(function (it, i) { return num(d.qty[i]) + num(sent[i]) > num(it.qty); });
         if (over) h += '<div class="warn">בחלק מהשורות מנסים לשלוח יותר ממה שנשאר. זה לא יישמר.</div>';
+        h += '<div id="klilPaintFrom">' + fromHtml(d) + '</div>';
         h += '<div style="margin:10px 0"><label class="muted">הערה למצבעה</label><textarea rows="2" style="width:100%;box-sizing:border-box" onchange="KlilPaint.dlgSet(\'notes\',this.value)">' + esc(d.notes) + '</textarea></div>';
         h += '<div class="p-bar"><b>' + fmt(tu, 0) + ' מוטות · ' + fmt(r3(tw), 1) + ' ק״ג</b>' +
             '<button class="p-btn go" onclick="KlilPaint.doSend(false)"' + b + '>💾 שמור תעודה</button>' +
@@ -552,6 +566,7 @@
             if (k === 'orderNo') { openSend(v); return; }
             st.dlg[k] = v; renderDlg();
         },
+        dlgFrom: function (k, v) { if (st.dlg && st.dlg.from) { st.dlg.from[k] = Math.max(0, Math.floor(num(v))); renderDlg(); } },
         dlgQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = Math.max(0, Math.floor(num(v))); renderDlg(); } },
         dlgKg: function (i, v) { if (st.dlg) { st.dlg.kg[i] = num(v); renderDlg(); } },
         forOrder: function (no) { return rowsFor(no); },

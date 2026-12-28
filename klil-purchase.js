@@ -1272,13 +1272,25 @@
         var shipped = shippedPerLine(o.orderNumber);
         var anyLeft = (o.items || []).some(function (it, i) { return num(it.qty) - num(shipped[i]) > 0; });
         if (!anyLeft) { toast('הזמנה ' + o.orderNumber + ' כבר סופקה במלואה. אין מה להוציא.', 'info'); return; }
-        st.dlg = { kind: 'ship', orderNo: o.orderNumber, qty: {}, kg: {}, state: {} };
+        st.dlg = { kind: 'ship', orderNo: o.orderNumber, qty: {}, kg: {}, state: {}, from: {} };
+        shipFromLoad(st.dlg);
         (o.items || []).forEach(function (it, i) {
             st.dlg.state[i] = lineColor(o, it) ? 'painted' : 'raw';
             st.dlg.qty[i] = Math.max(0, num(it.qty) - num(shipped[i]));
         });
         if (!st.availLoaded) loadAvail();
         renderDlg();
+    }
+    // מאיזה מדף יורד מה שיוצא (28.12.2026). הבחירה לא חובה, ובלי מסך המחסן הכול כמו קודם
+    function shipFromItems(d) {
+        var o = findOrder(d.orderNo); if (!o) return [];
+        var out = shippedPerLine(o.orderNumber);
+        return (o.items || []).map(function (it, i) { return { pid: String(it.itemId || ''), len: num(it.length) || 6, state: d.state[i], color: d.state[i] === 'raw' ? '' : lineColor(o, it), qty: num(it.qty) - num(out[i]) > 0 ? num(d.qty[i]) : 0 }; });
+    }
+    function shipFromHtml(d) { var w = window.KlilWarehouse; return w && w.outHtml ? w.outHtml(shipFromItems(d), d.from || {}, 'KlilPurchase.dlgFrom') : ''; }
+    function shipFromLoad(d) {
+        var w = window.KlilWarehouse; if (!w || !w.load) return;
+        w.load().then(function () { var el = document.getElementById('klilShipFrom'); if (el && st.dlg === d) el.innerHTML = shipFromHtml(d); }, function () {});
     }
     async function doShip() {
         var d = st.dlg; if (!d || st.busy) return;
@@ -1291,7 +1303,9 @@
         });
         if (!lines.length) { toast('לא סומנו מוטות ליציאה', 'error'); return; }
         st.busy = true; renderDlg();
-        var r = await rpc('klil_order_ship', { p_token: token(), p_order: d.orderNo, p_lines: lines });
+        var w = window.KlilWarehouse, picks = w && w.outPicks ? w.outPicks(shipFromItems(d), d.from || {}) : [], args = { p_token: token(), p_order: d.orderNo, p_lines: lines };
+        if (picks.length) lines[0].from = picks;
+        var r = w && w.outCall ? await w.outCall('klil_wh_order_ship', 'klil_order_ship', args) : await rpc('klil_order_ship', args);
         st.busy = false;
         if (!r || !r.ok) { toast('היציאה לא נרשמה: ' + reasonText(r), 'error'); renderDlg(); return; }
         st.dlg = null; renderDlg();
@@ -3066,6 +3080,7 @@
             return num(d.qty[i]) > (a ? num(a.available) : 0) + ownReserved(o.orderNumber, it.itemId, len, stt, c);
         });
         if (short) h += '<div class="warn">בחלק מהשורות אין מספיק מלאי. השרת לא ירשום יציאה שאין לה מלאי.</div>';
+        h += '<div id="klilShipFrom">' + shipFromHtml(d) + '</div>';
         h += '<div class="muted" style="margin-top:6px"><b>' + fmt(tu, 0) + '</b> מוטות · רישום פנימי, לא תעודת משלוח רשמית</div>';
         return h + busyBtns('✅ רשום יציאה', 'doShip', 'org');
     }
@@ -3738,6 +3753,7 @@
         removeItem: function (i) { var d = st.dlg; if (d && d.kind === 'po' && !d.locked && !d.sea) { d.p.items.splice(i, 1); renderDlg(); } },
         dlgOverTo: function (i, v) { if (st.dlg) { st.dlg.overTo = st.dlg.overTo || {}; st.dlg.overTo[i] = v || null; } },
         dlgQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = Math.max(0, Math.floor(num(v))); renderDlg(); } },
+        dlgFrom: function (k, v) { if (st.dlg && st.dlg.from) { st.dlg.from[k] = Math.max(0, Math.floor(num(v))); renderDlg(); } },
         dlgKg: function (i, v) { if (st.dlg) { st.dlg.kg[i] = num(v); renderDlg(); } },
         dlgTotalKg: function (v) { if (st.dlg) { st.dlg.totalKg = num(v) > 0 ? num(v) : ''; renderDlg(); } },
         dlgState: function (i, v) { if (st.dlg && st.dlg.state) { st.dlg.state[i] = v === 'raw' ? 'raw' : 'painted'; renderDlg(); } },
