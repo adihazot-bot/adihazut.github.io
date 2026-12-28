@@ -32,7 +32,7 @@
   function dup(par, kind, name, id) { return kids(par).some(function (p) { return p.id !== id && p.kind === kind && p.name === name; }); }
   window.__whCalls = [];
   window.__wh = function (name, a) {
-    load(); var p = a.p || {}, r; if (name !== 'klil_wh_get') window.__whCalls.push([name, JSON.parse(JSON.stringify(a))]);
+    load(); var p = a.p || {}, r; if (name !== 'klil_wh_get' && name !== 'klil_wh_paint') window.__whCalls.push([name, JSON.parse(JSON.stringify(a))]);
     if (name === 'klil_wh_get') return { ok: true, places: D.places, placed: D.placed.filter(function (x) { return x.qty; }), stock: D.stock || [], bundles: D.bundles };
     if (name === 'klil_wh_place_save') {
       if (!String(p.kind || '').trim() || !String(p.name || '').trim()) return no('name_required');
