@@ -111,8 +111,28 @@
     window.addEventListener('hashchange', view);
   }
   // &view=quick | profile | place | shelf | empty | calc : the same page, no reload, for a picture of one screen
+  // quick check of the clean-up: a new warehouse has a name only, quick creation, edit, save colours, X and Back one step each
+  async function smoke() {
+    if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; W.__confirmAnswer = true;
+    var K = W.KlilWarehouse, vis = function () { return Array.prototype.filter.call(dlg().querySelectorAll('label'), function (l) { return l.offsetParent; }).map(function (l) { return l.firstChild.textContent.trim(); }).join('|'); }, nm = 'בדיקה' + Date.now() % 10000, white = function () { var b = $('#whSave'); return b.disabled && !b.classList.contains('klil-sr-on'); };
+    K.close(); W.KlilAdminNav.go('wh-build'); await wait(400);
+    await press(tab(), 'הוסף מחסן'); ok('new warehouse: name only', vis() === 'שם המחסן', vis()); ok('save white and locked before', white());
+    await type('whName', nm); ok('save blue after typing', on() && getComputedStyle($('#whSave')).color === 'rgb(255, 255, 255)', getComputedStyle($('#whSave')).color); await press(dlg(), 'שמור'); await wait(300);
+    ok('warehouse saved, old one still there', !dlg() && !!row('מחסן ' + nm) && !!row('מחסן ראשי'), T());
+    ok('empty warehouse row: open, edit, delete only', Array.prototype.map.call(row(nm).querySelectorAll('button'), function (b) { return b.textContent; }).join('|') === 'פתח|ערוך|מחק', row(nm).innerText);
+    await press(row(nm), 'פתח'); ok('empty warehouse: two buttons', !btn(tab(), 'הדפס מדבקות ל-0 מדפים') && !!btn(tab(), 'הוסף מקום') && !!btn(tab(), 'יצירה מהירה'), T());
+    await press(tab(), 'הוסף מקום'); ok('add in a warehouse: cantilever = kind and name', vis() === 'סוג|שם או מספר', vis()); await type('whKind', 'מדף'); ok('fields follow the kind', /אורך.*עומק.*גובה.*משקל/.test(vis()), vis()); await type('whKind', 'גלריה'); ok('gallery: no sizes', !/אורך/.test(vis()) && /לא להציע/.test(dlg().innerText), vis()); await press(dlg(), '✕'); ok('X closes to the same screen', !dlg() && T().indexOf(nm) >= 0, T());
+    await press(tab(), 'יצירה מהירה'); await type('whN1', 20); await type('whN2', 24); await type('whL', 1300); await type('whD', 80); await type('whH', 100); await type('whKg', 1500); await type('whBars', '2'); await press(dlg(), 'צור'); await wait(900);
+    ok('20 x 24 created', !dlg() && /קנטיליבר: 20, מדף: 480/.test(T()), T());
+    await press(row('קנטיליבר 3 '), 'פתח'); await press(row('מדף 5 '), 'ערוך'); ok('edit shelf shows what was saved', $('#whKg').value === '1500' && $('#whBars').value === '2' && white(), vis()); await type('whKg', 900); await press(dlg(), 'שמור'); await wait(300); ok('shelf saved', /900/.test(row('מדף 5 ').innerText), row('מדף 5 ').innerText);
+    await press(row('מדף 5 '), 'ערוך'); history.back(); await wait(500); ok('Back closes the window first', !dlg() && !!row('מדף 5 '), T()); history.back(); await wait(500); ok('Back: up to the warehouse', !!row('קנטיליבר 3 ') && !row('מדף 5 '), T()); history.back(); await wait(500); ok('Back: up to all', !!row('מחסן ראשי') && !!row(nm), T());
+    W.KlilAdminNav.go('wh-stock'); await wait(400); K.mode('profile'); K.set('pq', 'KGP10'); await wait(500); var t = tab().querySelector('table.t'); ok('stock table fits the screen', t.offsetWidth <= t.parentNode.clientWidth + 1, t.offsetWidth + '/' + t.parentNode.clientWidth);
+    await press(tab(), 'תכנון חבילה', 1); ok('packing plan opens from the row', /איפה הוא נמצא/.test(T()), T().slice(0, 200)); history.back(); await wait(500); ok('Back from the plan: to the same search', $('#whBody') && /KGP10/.test(T()), T().slice(0, 200)); await press(tab(), 'נקה'); await wait(300); ok('clear empties the search', !Array.prototype.some.call(tab().querySelectorAll('input[type=text]'), function (i) { return i.value; }));
+    ok('no emoji', !/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(T().replace(/✕/g, ''))); log('SUMMARY ' + pass + '/' + fail); document.title = 'SMOKE ' + pass + '/' + fail; out.textContent = out.textContent.split('\n').filter(function (x) { return /FAIL|SUMMARY/.test(x); }).join('\n');
+  }
   async function view() {
     var v = (location.hash.match(/view=(\w+)/) || [])[1], K = W.KlilWarehouse, X; if (!v) return; document.title = 'WAIT';
+    if (v === 'smoke') return smoke().catch(function (e) { document.title = 'SMOKE CRASH ' + e.message; });
     if (/^(new|root|add|cant|quick|edit|sizes|leaf|gal)$/.test(v)) { K.close(); W.KlilAdminNav.go('wh-build'); await wait(300);
       if (v === 'new') await press(tab(), 'הוסף מחסן');
       else if (v !== 'root') { await press(row('מחסן ראשי'), 'פתח'); if (v === 'quick') await press(tab(), 'יצירה מהירה'); if (v === 'add' || v === 'gal') await press(tab(), 'הוסף מקום'); if (v === 'gal') { await type('whKind', 'גלריה'); $('#whNo').click(); }
