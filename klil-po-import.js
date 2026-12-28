@@ -11,7 +11,7 @@
         ocr: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
     };
     var MAP_KEY = 'klil_po_import_map_v1';
-    var ROLES = [['code', 'מק״ט'], ['qty', 'כמות'], ['length', 'אורך'], ['color', 'צבע'], ['price', 'מחיר'], ['weight', 'משקל'], ['po', 'מספר הזמנה']];
+    var ROLES = [['code', 'מק״ט'], ['qty', 'כמות'], ['length', 'אורך'], ['color', 'צבע'], ['price', 'מחיר'], ['weight', 'משקל'], ['po', 'מספר הזמנה'], ['bundle', 'מוטות בחבילה']]; // bundle: רק בקליטת קונטיינר, להמלצה על מדף
     var HINTS = {
         code: /(מק["״']?ט|קוד|code|item|article|part|model|sku|profile|פרופיל)/i,
         qty: /(כמות|qty|quantity|pcs|pieces|יח|מוטות|bars?)/i,
@@ -19,7 +19,8 @@
         color: /(צבע|גוון|colou?r|finish|ral)/i,
         price: /(מחיר|price|unit ?price|usd|\$|₪)/i,
         weight: /(משקל|weight|n\.?w|g\.?w|kgs?\b)/i,
-        po: /(מספר הזמנה|הזמנת רכש|order ?(no|#|number)|p\.?o\.?\s*(no|#|number)?$|^p\.?o\.?$|contract)/i
+        po: /(מספר הזמנה|הזמנת רכש|order ?(no|#|number)|p\.?o\.?\s*(no|#|number)?$|^p\.?o\.?$|contract)/i,
+        bundle: /((pcs|qty|pieces|bars|quantity)[^a-z]*(per|\/|in)\s*(a )?(bundle|bdl)|bundle\s*(qty|pcs)|(מוטות|כמות|יח['׳]?|יחידות) ?בחבילה)/i
     };
     // 21.12 (דוגמת וואצ'אנג): קודם מילה חזקה, ורק אחר כך החלשה. "משקל למטר" הוא לא אורך, "סכום" הוא לא מחיר
     var STRONG = {
@@ -29,9 +30,10 @@
         color: /(צבע|גוון|colou?r)/i,
         price: /(מחיר|price)/i,
         weight: /(משקל|weight|n\.?w\.?|net)/i,
-        po: /(מספר הזמנה|הזמנת רכש|order ?no|^p\.?o\.?\s*(no|#|number)?$)/i
+        po: /(מספר הזמנה|הזמנת רכש|order ?no|^p\.?o\.?\s*(no|#|number)?$)/i,
+        bundle: /((pcs|qty|pieces|bars|quantity)[^a-z]*(per|\/|in)\s*(a )?(bundle|bdl)|bundle\s*(qty|pcs)|(מוטות|כמות|יח['׳]?|יחידות) ?בחבילה)/i
     };
-    var NOT = { length: /(משקל|weight)/i, price: /(סכום|amount|total|סה["״]?כ)/i, code: /(שורה|^#$|line)/i, weight: /(למטר|למ["׳']|per ?m\b|\/ ?m\b|kg\/m|מחיר|price)/i };
+    var NOT = { qty: /(bundle|bdl|חביל)/i, length: /(משקל|weight)/i, price: /(סכום|amount|total|סה["״]?כ)/i, code: /(שורה|^#$|line)/i, weight: /(למטר|למ["׳']|per ?m\b|\/ ?m\b|kg\/m|מחיר|price)/i };
     var TOTAL_ROW = /^(סה["״]?כ|total|sum)/i;
     var st = null;
 
@@ -172,7 +174,7 @@
             if (isFinite(len) && len > 100) len = len / 1000; // מ"מ למטר
             var kg = m.weight != null ? num(r[m.weight]) : NaN;
             out.push({ row: i, raw: String(code).trim(), itemId: hit ? hit.c.id : '', how: hit ? hit.how : '', kg: isFinite(kg) && kg > 0 ? kg : '',
-                po: m.po != null ? String(r[m.po] || '').trim() : '',
+                per: m.bundle != null && num(r[m.bundle]) > 0 ? Math.floor(num(r[m.bundle])) : 0, po: m.po != null ? String(r[m.po] || '').trim() : '',
                 qty: isFinite(qty) && qty > 0 ? Math.round(qty) : '', length: isFinite(len) && len > 0 ? len : 6,
                 color: m.color != null ? String(r[m.color] || '').trim() : '', price: m.price != null && isFinite(num(r[m.price])) ? num(r[m.price]) : '', on: !!hit || st.mode === 'recv' || st.mode === 'cont' });
         });
@@ -203,7 +205,7 @@
         var ok = st.lines.filter(function (l) { return l.on && l.itemId && l.qty > 0; }).length;
         var h = '<div class="box"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPoImport.close()">✕</button><h3>📥 ייבוא הזמנה מקובץ · ' + esc(st.fileName) + '</h3>';
         if (st.ocr) h += '<div class="warn">הקובץ סרוק, הטקסט זוהה מתמונה. כדאי לעבור על כל שורה: זיהוי כזה טועה לפעמים במספרים.</div>';
-        h += '<div class="maps">' + ROLES.map(function (r) { return '<label>' + r[1] + ' <select onchange="KlilPoImport.map(\'' + r[0] + '\',this.value)">' + colOpt(r[0]) + '</select></label>'; }).join('') +
+        h += '<div class="maps">' + ROLES.filter(function (r) { return r[0] !== 'bundle'; }).map(function (r) { return '<label>' + r[1] + ' <select onchange="KlilPoImport.map(\'' + r[0] + '\',this.value)">' + colOpt(r[0]) + '</select></label>'; }).join('') +
             '<label>שורת כותרת <input type="number" min="0" value="' + (st.map.header + 1) + '" style="width:60px" onchange="KlilPoImport.map(\'header\',this.value)"></label>' +
             '<label>המחיר הוא <select onchange="KlilPoImport.ptype(this.value)"><option value="unit"' + (st.ptype !== 'kg' ? ' selected' : '') + '>למוט</option><option value="kg"' + (st.ptype === 'kg' ? ' selected' : '') + '>לק״ג</option></select></label></div>';
         h += '<div class="muted">' + st.lines.length + ' שורות בקובץ · ' + ok + ' מוכנות להוספה · שורה אדומה = לא נמצא פרופיל, כתומה = חסרה כמות</div>';
@@ -344,7 +346,7 @@
         });
         var h = '<div class="box"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPoImport.close()">✕</button><h3>📄 השוואה לקובץ הספק · ' + esc(st.ctx.poNumber) + ' · ' + esc(st.fileName) + '</h3>';
         if (st.ocr) h += '<div class="warn">הקובץ סרוק, הטקסט זוהה מתמונה. כדאי לבדוק כל מספר: זיהוי כזה טועה לפעמים.</div>';
-        h += '<div class="maps">' + ROLES.map(function (r) { return '<label>' + r[1] + ' <select onchange="KlilPoImport.map(\'' + r[0] + '\',this.value)">' + colOpt(r[0]) + '</select></label>'; }).join('') +
+        h += '<div class="maps">' + ROLES.filter(function (r) { return r[0] !== 'bundle'; }).map(function (r) { return '<label>' + r[1] + ' <select onchange="KlilPoImport.map(\'' + r[0] + '\',this.value)">' + colOpt(r[0]) + '</select></label>'; }).join('') +
             '<label>שורת כותרת <input type="number" min="0" value="' + (st.map.header + 1) + '" style="width:60px" onchange="KlilPoImport.map(\'header\',this.value)"></label>' +
             '<label>המחיר בקובץ הוא <select onchange="KlilPoImport.ptype(this.value)"><option value="unit"' + (st.ptype !== 'kg' ? ' selected' : '') + '>למוט</option><option value="kg"' + (st.ptype === 'kg' ? ' selected' : '') + '>לק״ג</option></select></label></div>';
         // 21.12 (יורם): מספר ההזמנה שכתוב בקובץ מול הזמנת הרכש
@@ -489,7 +491,7 @@
         if (st.map.po == null) h += '<div class="warn">בקובץ לא נמצאה עמודת מספר הזמנה. כל שורה משויכת לפי המק״ט, וכשהמק״ט פתוח ביותר מהזמנה אחת צריך לבחור.</div>';
         // קיבוץ לפי הזמנת רכש
         var byPo = {}, order = [];
-        asg.forEach(function (a) { if (a.state !== 'ok') return; var k = a.target.p.poNumber; if (!byPo[k]) { byPo[k] = { p: a.target.p, lines: {} }; order.push(k); } var L = byPo[k].lines[a.target.it.i] = byPo[k].lines[a.target.it.i] || { it: a.target.it, qty: 0, kg: 0, kgAll: true }; var q = a.l.qty > 0 ? a.l.qty : 0; L.qty += q; if (a.l.kg > 0) L.kg += a.l.kg; else if (q > 0) L.kgAll = false; });
+        asg.forEach(function (a) { if (a.state !== 'ok') return; var k = a.target.p.poNumber; if (!byPo[k]) { byPo[k] = { p: a.target.p, lines: {} }; order.push(k); } var L = byPo[k].lines[a.target.it.i] = byPo[k].lines[a.target.it.i] || { it: a.target.it, qty: 0, kg: 0, kgAll: true, per: 0 }; if (a.l.per > 0) L.per = a.l.per; var q = a.l.qty > 0 ? a.l.qty : 0; L.qty += q; if (a.l.kg > 0) L.kg += a.l.kg; else if (q > 0) L.kgAll = false; });
         var touched = order.map(function (k) { return byPo[k].p; });
         if (touched.some(function (p) { return p.forStock; }) && touched.some(function (p) { return !p.forStock; }))
             h += '<div class="warn" style="border-color:#dc2626;background:#fee2e2;color:#991b1b"><b>שים לב:</b> בקונטיינר הזה יש גם הזמנות למלאי וגם הזמנות ללקוח (' + esc(touched.filter(function (p) { return !p.forStock; }).map(function (p) { return p.poNumber + ' ללקוח ' + p.customerOrder; }).join(', ')) + '). לפי הכלל שלך הן לא אמורות להגיע באותו קונטיינר.</div>';
@@ -524,7 +526,7 @@
         h += '</div><div class="muted" style="margin-top:6px">הקליטה נשמרת לכל הזמנה בנפרד, לפי הכללים שלה. שורות שלא שויכו לא נקלטות.</div>' +
             '<div class="muted" style="margin-top:4px">🚢 "סמן בים": הפקינג ליסט הגיע לפני הסחורה. השורות משויכות להזמנות ולקונטיינר ונראות בלשונית "בדרך", בלי להיכנס למלאי. בהגעה קולטים את אותו קונטיינר כרגיל.</div>' +
             '<div class="bar"><button onclick="KlilPoImport.contSea()" style="background:#1e3a8a;color:#fff;border-color:#1e3a8a"' + (order.length && !st.busy ? '' : ' disabled') + '>🚢 סמן בים (לא נכנס למלאי)</button>' +
-            '<button class="go" style="margin-inline-start:28px" onclick="KlilPoImport.contSave()"' + (order.length && !st.busy ? '' : ' disabled') + '>✅ קלוט למלאי ' + order.length + ' הזמנות</button><button onclick="KlilPoImport.close()">סגור</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div></div>';
+            '<button class="go" style="margin-inline-start:28px" onclick="KlilPoImport.contSave()"' + (order.length && !st.busy ? '' : ' disabled') + '>✅ קלוט למלאי ' + order.length + ' הזמנות</button><button onclick="KlilPoImport.contPlaces()"' + (order.length && !st.busy ? '' : ' disabled') + '>איפה לשים</button><button onclick="KlilPoImport.close()">סגור</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div></div>';
         var box = el.querySelector('.tbl'), y = box ? box.scrollTop : 0;
         el.innerHTML = h;
         var nb = el.querySelector('.tbl'); if (nb) nb.scrollTop = y;
@@ -602,6 +604,14 @@
             try { await window.KlilPurchase.refresh(); } catch (e) {}
             toast((done.length ? 'סומן בים: ' + done.join(', ') + '. לא נכנס למלאי, רואים בלשונית "בדרך"' : 'שום הזמנה לא סומנה') + (failed.length ? '. לא סומנו: ' + failed.join('; ') : ''), failed.length ? 'error' : 'success');
         },
+        // יורם 28.12: המלצה על מדף לכל מה שברשימת האריזה, עוד לפני שהסחורה מגיעה. שום דבר לא נרשם
+        contPlaces: function () {
+            if (!st || st.mode !== 'cont' || st.busy || !window.KlilWarehouse) return;
+            var byPo = st._byPo || {}, L = [], paint = 0;
+            (st._order || []).forEach(function (k) { var g = byPo[k]; Object.keys(g.lines).forEach(function (i) { var x = g.lines[i]; if (!(x.qty > 0)) return; if (!g.p.forStock && /^(barkan|glossy)$/.test(g.p.delivery || '')) { paint += x.qty; return; } L.push({ pid: x.it.itemId, len: x.it.length, color: x.it.color, qty: x.qty, per: x.per }); }); });
+            if (!L.length) { toast(paint ? 'כל הסחורה הזאת נוסעת ישר למצבעה, אין מה לשים במחסן.' : 'אין שורות עם כמות.', 'info'); return; }
+            window.KlilWarehouse.container(L, st.container ? 'קונטיינר ' + st.container : st.fileName, paint ? fmtN(paint) + ' מוטות נוסעים ישר למצבעה ולא מופיעים כאן.' : '');
+        },
         contOver: function (no, i, v) { if (st && st.mode === 'cont') { st.over[no + '|' + i] = v || ''; } },
         contSave: async function () {
             if (!st || st.mode !== 'cont' || st.busy) return;
@@ -618,6 +628,7 @@
                 (st._need ? '\n\n' + st._need + ' שורות בלי הזמנה לא ייקלטו.' : '') + '\n\nאם הסחורה עוד בים, לחץ ביטול ואז "סמן בים".';
             if (!window.confirm(msg)) return;
             st.busy = true; render();
+            var wh = window.KlilWarehouse && window.KlilWarehouse.before ? await window.KlilWarehouse.before() : null, whT = st.container ? 'קונטיינר ' + st.container : st.fileName;
             var done = [], failed = [];
             for (var n = 0; n < order.length; n++) {
                 var k = order[n], g = byPo[k], lines = [];
@@ -631,6 +642,7 @@
             st = null; render();
             try { await window.KlilPurchase.refresh(); } catch (e) {}
             toast((done.length ? 'נקלטו: ' + done.join(', ') : 'שום הזמנה לא נקלטה') + (failed.length ? '. לא נקלטו: ' + failed.join('; ') : ''), failed.length ? 'error' : 'success');
+            if (wh && done.length) window.KlilWarehouse.landed(wh, whT);
         },
         map: function (role, v) {
             if (!st) return;
