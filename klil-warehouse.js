@@ -800,20 +800,20 @@
         else if (bars) { var s = suggest(p, bars); if (s) { c.rows = s.rows; c.per = s.per; c.lie = s.lie; c.stand = s.stand; c.w = s.w; c.h = s.h; } }
     }
     var FIELDS = { bars: 'whCb', rows: 'whCr', per: 'whCp', extra: 'whCx', w: 'whCw', h: 'whCh' };
-    function fill(skip) { Object.keys(FIELDS).forEach(function (k) { var e = document.getElementById(FIELDS[k]); if (e && k !== skip) e.value = S.pl[k]; }); }
+    function planFill(skip) { Object.keys(FIELDS).forEach(function (k) { var e = document.getElementById(FIELDS[k]); if (e && k !== skip) e.value = S.pl[k]; }); }
     function recalc() { var c = S.pl; if (c.measured) return; if (num(c.rows) > 0 && num(c.per) > 0 && c.lie) { var z = sizeOf(c); c.w = z.w; c.h = z.h; } else c.w = c.h = ''; }
     function plan(k, v) {
         var c = S.pl;
         if (k === 'type') S.planType = v; 
         else if (k === 'lens') c.lens = LENS.filter(function (l) { return Number(v.value) === l ? v.checked : c.lens.indexOf(l) >= 0; });
         else if (k === 'bars') { var n = Math.floor(num(v)), w = c.w, h = c.h, m = !(dims(prof(S.prod)) || {}).sure, ls = c.lens; planLoad(n > 0 ? n : 0); if (m && !saved(S.prod, n)) { S.pl.w = w; S.pl.h = h; }
-            if (saved(S.prod, n)) lensPaint(); else S.pl.lens = ls; S.pl.bars = v; fill('bars'); }
-        else { c[k] = v; if (k === 'w' || k === 'h') c.measured = true; else { recalc(); } fill(k); }
+            if (saved(S.prod, n)) lensPaint(); else S.pl.lens = ls; S.pl.bars = v; planFill('bars'); }
+        else { c[k] = v; if (k === 'w' || k === 'h') c.measured = true; else { recalc(); } planFill(k); }
         planPaint();
     }
     function lensPaint() { document.querySelectorAll('#whLens input').forEach(function (e) { e.checked = S.pl.lens.indexOf(Number(e.value)) >= 0; }); }
-    function flip() { var c = S.pl, x = c.lie; c.lie = c.stand; c.stand = x; recalc(); fill(); planPaint(); }
-    function planAuto() { S.pl.measured = false; recalc(); fill(); planPaint(); }
+    function flip() { var c = S.pl, x = c.lie; c.lie = c.stand; c.stand = x; recalc(); planFill(); planPaint(); }
+    function planAuto() { S.pl.measured = false; recalc(); planFill(); planPaint(); }
     function planPick(bars) { planLoad(bars); render(); }
     async function planSave() {
         var id = S.prod, v = planVals();
