@@ -889,8 +889,8 @@
     add('form', 'editing systems-only 5002', 'the field shows סיסטמות', sel && sel.value === 'windows' ? 'PASS' : 'FAIL', sel && sel.value);
     editCustomerInAdmin(2, true); await sleep(200);
     add('form', 'editing a customer with no mark', 'field empty, save allowed and adds no mark', sel && sel.value === '' ? 'PASS' : 'FAIL');
-    shown.length = 0; set('custFieldContactName', 'שני ב'); await saveCustomerFromAdmin(); await sleep(200);
-    add('form', 'saving that customer', 'saved, still no mark', !shown.some(function (m) { return /תחום הלקוח/.test(m); }) && !Array.isArray(byId(2).divisions) ? 'PASS' : 'FAIL', shown.join(' | ').slice(0, 120));
+    shown.length = 0; set('custFieldContactName', 'שני ב'); set('custFieldPassword', 'abc12345'); await saveCustomerFromAdmin(); await sleep(200);
+    add('form', 'saving that customer', 'saved, still no mark', shown.some(function (m) { return /נשמרו/.test(m); }) && !Array.isArray(byId(2).divisions) && byId(2).contactName === 'שני ב' ? 'PASS' : 'FAIL', shown.join(' | ').slice(0, 120));
     window.showToast = st0;
     add('errors', 'script errors', 'none', window.__testErrors.length === errs0 ? 'PASS' : 'FAIL', window.__testErrors.slice(errs0, errs0 + 4).join(' || '));
     finish();
