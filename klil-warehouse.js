@@ -613,9 +613,9 @@
         else {
             var one = R.every(function (x) { return x.n === R[0].n; }), heavy = R.filter(function (x) { return x.heavy; });
             if (R.length && one && !heavy.length) say('לפי הנפח נכנסות ' + many(space) + '.', true);
-            else R.forEach(function (x) { say((R.length > 1 || x.heavy ? 'ב-' + fmt(x.len) + ' מטר ' : '') + (x.n > 0 ? 'נכנסות ' + many(x.n) : 'חבילה שלמה כבדה מהמותר') + (x.heavy ? ', לפי המשקל.' : ', לפי הנפח.'), true); });
+            else R.forEach(function (x) { say((R.length > 1 ? 'ב-' + fmt(x.len) + ' מטר: ' : '') + (x.n > 0 ? many(x.n) : 'חבילה שלמה כבדה מהמותר') + (x.heavy ? ' - מקסימום משקל מדף ' + fmt(s.maxKg, 0) + ' ק״ג' : ', לפי הנפח'), true); });
             if (space == null) say('אין לעומק ולגובה של המדף הזה מידה, ולכן חושב רק המשקל.');
-            else if (heavy.length) say('לפי הנפח לבד היו נכנסות ' + many(space) + ', אבל המשקל נגמר קודם.');
+            else if (heavy.length) say('לפי הנפח היו נכנסות ' + many(space) + '.');
         }
         no.forEach(function (len) { say('מוט של ' + fmt(len) + ' מטר ארוך מהמדף הזה.', !R.length); });
         if (s.maxKg && !(p.w6 > 0)) say('אין לפרופיל משקל בקטלוג, ולכן המשקל לא נבדק.');
