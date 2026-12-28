@@ -65,7 +65,7 @@
     await type('whCb', 6); ok('another count is asked separately', !/מאושר/.test(st5()), st5()); await type('whCb', 8); ok('8 again: remembered, not asked', /מאושר/.test(st5()) && $('#whCsave').disabled, st5());
     history.back(); await wait(450); ok('Back from the plan: the shelf, now with room left', /צד א: נשארו כ-100%, צד ב: נשארו כ-/.test(T()), T().slice(0, 400));
     // 5b. a rectangle is worked out alone: 8 = 2 rows of 4, shown as a suggestion until confirmed
-    await press(tab(), 'לפי מדף'); if (btn(tab(), 'תכנון חבילה')) await press(tab(), 'תכנון חבילה'); else { go('wh-stock'); await wait(300); await press(tab(), 'תכנון חבילה'); }
+    go('wh-stock'); await wait(300); await press(tab(), 'תכנון חבילה');
     ok('list of plans: counts of confirmed / worked out / waiting', /מאושרים: 1\. מחושבים לבד: \d+\. מחכים לתשובה: \d+/.test(T()), T().slice(0, 300)); await type('whPf', 'ask'); ok('only those waiting for an answer', !/הצעה, מחושב לבד/.test($('#whBody').innerText) && /מחכה לתשובה/.test($('#whBody').innerText)); await type('whPf', 'all'); await type('whRq', '40X20X0.9');
     await press(tab(), 'פתח'); await type('whCb', 8); ok('8 of 40x20: 2 rows of 4, a suggestion', /הצעה, עוד לא אושרה: 2 שורות של 4, 9 על 9 ס״מ/.test(st5()), st5()); ok('fields filled: 2, 4, 9, 9', [$('#whCr').value, $('#whCp').value, $('#whCw').value, $('#whCh').value].join() === '2,4,9,9'); await press(tab(), 'הפוך צד'); ok('other side: 17 by 5', $('#whCw').value === '17' && $('#whCh').value === '5', $('#whCw').value + ',' + $('#whCh').value);
     await type('whCb', 7); ok('7: no guess', /מדוד פעם אחת/.test(st5()), st5()); await type('whCb', 8); await type('whCr', 3); ok('3 rows of 4 for 8: a note, not a block', /שים לב/.test(st5()) && !$('#whCsave').disabled, st5()); await type('whCw', 12); ok('typed width counts as measured, can go back', !!btn(tab(), 'חזור לחישוב') && $('#whCauto').style.display !== 'none'); await press(tab(), 'חזור לחישוב'); ok('back to worked out', $('#whCw').value !== '12');
@@ -79,6 +79,9 @@
     // 7. shipped with no place recorded
     W.__whShip(B.pid, 7, B.total - 2); go('wh-stock'); await wait(400); await type('whPq', name); ok('left without a place: said in words, no button to place', /במקומות רשומים 4 יותר ממה שיש במלאי/.test(T()), T().slice(0, 600)); await type('whPq', '');
     ok('minus stock: said in words', /יתרה שלילית במלאי/.test(T()));
+    // stickers: the print window is caught, nothing is printed
+    var cap = catchPrint(), K2 = W.KlilWarehouse, X2 = K2._index(), cant = X2.leaves[0].path[X2.leaves[0].path.length - 2]; K2.placeSticker(cant.id);
+    ok('stickers of a cantilever: one page for each shelf, short name, permanent code', (cap.html.match(/class="s"/g) || []).length === 4 && />[^<>]+-\d+</.test(cap.html) && /M0000\d\d/.test(cap.html) && (cap.html.match(/<path/g) || []).length === 4, cap.html.slice(-600)); K2.sticker(B.pid); ok('sticker of a profile: its code and barcode', cap.html.indexOf('>' + name + '<') > 0 && /<path/.test(cap.html) && !/undefined|QR/.test(cap.html)); cap.stop();
     // general
     ok('no emoji, no undefined / NaN', !/undefined|NaN|null|\p{Extended_Pictographic}/u.test(T().replace(/[®©™]/g, '')), T().match(/.{0,20}(undefined|NaN|null|\p{Extended_Pictographic}).{0,20}/u)); ok('no script errors', !W.__testErrors.length, W.__testErrors.join(' | ')); ok('no window missing from the Back list', !W.KlilNav._state().unknown.length, W.KlilNav._state().unknown.join());
     ok('nothing wider than the screen', tab().scrollWidth <= tab().clientWidth + 1, tab().scrollWidth + ' > ' + tab().clientWidth);
@@ -87,6 +90,7 @@
     sessionStorage.setItem('wh_calls', JSON.stringify(W.__whCalls)); await press(tab(), 'לפי מדף'); await press(Array.prototype.filter.call(tab().querySelectorAll('tbody tr'), function (r) { return /מוטות/.test(r.innerText); })[0], 'פתח');
     sessionStorage.setItem('wh_phase', 'reload'); sessionStorage.setItem('navtest_phase', 'refresh-run'); sessionStorage.setItem('wh_log', out.textContent + '\u0001' + pass + '\u0001' + fail); location.reload();
   }
+  function catchPrint() { var o = W.open, c = { html: '', stop: function () { W.open = o; } }; W.open = function () { return { document: { write: function (h) { c.html = h; }, close: function () {} }, focus: function () {}, print: function () {} }; }; return c; }
   // #run=wh&demo=20,24,1300,80,100,1500,2;8,8,700,80,100,1500,1 : fills a warehouse of that shape for pictures. The numbers stay in this browser
   async function demo(list) {
     var W2 = W.KlilWarehouse, q = async function (n, a) { return W.__wh(n, a); };
@@ -109,13 +113,14 @@
       var bs = Object.keys(X.bucket).map(function (k) { return X.bucket[k]; }).filter(function (b) { return b.rows.length && b.un > 0; }), b = bs[0];
       var name = (X.at[b.rows[0].place][0].b.pid), sh = b.rows[0].place;
       K.set('emptyOnly', false); K.set('q', ''); K.set('pq', '');
-      if (v === 'profile') { K.mode('profile'); K.set('pq', 'KGG50'); }
+      if (v === 'profile') { K.mode('profile'); K.set('pq', 'KGP10'); }
       if (v === 'place') { K.mode('place'); K.set('q', 'קנטיליבר 1'); }
       if (v === 'empty') { K.mode('place'); K.set('emptyOnly', true); K.set('q', 'קנטיליבר 5'); }
       if (v === 'shelf') { K.mode('place'); K.shelf(sh); }
       if (v === 'calc') { K.mode('prod'); K.set('prq', ''); var q = Array.prototype.filter.call(document.querySelectorAll('.item-row'), function (e) { return /80X40X1.4/.test(e.dataset.desc) && /מלבן/.test(e.dataset.desc); })[0]; K.prod(q.dataset.id); await type('whCb', 8); }
       if (v === 'ask') { K.mode('prod'); }
-      if (v === 'sticker') { K.mode('place'); }
+      if (v === 'sticker') { var cp = catchPrint(); K.placeSticker(X.leaves.filter(function (p) { return p.path.length === 3 && p.path[1].name === '3'; })[11].path[1].id); var h1 = cp.html.match(/<style>.*<\/style>/)[0], ss = cp.html.match(/<div class="s">[\s\S]*?<\/div><\/div><\/div>/g) || [], one = cp.html.split('<div class="s">')[12]; K.sticker(name); var two = cp.html.split('<div class="s">')[1]; cp.stop();
+        var fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:999999;border:0;background:#cbd5e1'; fr.srcdoc = '<html dir="rtl"><head>' + h1 + '<style>body{padding:30px}.s{background:#fff;margin:0 0 24px}</style></head><body><div class="s">' + one + '<div class="s">' + two.replace('</body></html>', '') + '</body></html>'; document.body.appendChild(fr); }
     }
     await wait(500); document.title = 'VIEW ' + v;
   }
