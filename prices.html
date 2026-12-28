@@ -687,6 +687,8 @@
       return "";
     }
     function isPergolaCustomer(c) { const d = c && c.divisions; return Array.isArray(d) && d.indexOf("pergola") >= 0; }
+    // כל המפתחות קיימים (ריק = אין מחיר), כמו ברשימה הקבועה, כדי שהיסטוריית השינויים תרשום רק מחיר ששונה
+    function fillPriceKeys(p) { const o = {}; PRICE_FIELDS.forEach(f => { o[f.key] = (p[f.key] === undefined || p[f.key] === "") ? null : p[f.key]; }); Object.keys(p).forEach(k => { if (!(k in o)) o[k] = p[k]; }); return o; }
     function mapScoreCustomer(c) {
       const biz = String(c.businessName || "");
       const contact = String(c.contactName || "");
@@ -695,7 +697,7 @@
         inactive: c.active === false, accountKey: String(c.accountKey || ""), sortCode: String(c.sortCode || ""),
         shortName: contact && contact !== biz ? contact : "", phone: String(c.phone || ""), taxId: String(c.companyId || ""),
         address: String(c.deliveryLocation || ""), city: "",
-        prices: (c.prices && typeof c.prices === "object") ? normalizeLegacyPriceKeys(c.prices) : {}
+        prices: fillPriceKeys((c.prices && typeof c.prices === "object") ? normalizeLegacyPriceKeys(c.prices) : {})
       };
     }
     let _scoreLoading = false;
