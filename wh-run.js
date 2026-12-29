@@ -97,13 +97,13 @@
   // #run=wh&demo=20,24,1300,80,100,1500,2;8,8,700,80,100,1500,1 : fills a warehouse of that shape for pictures. The numbers stay in this browser
   async function demo(list) {
     var W2 = W.KlilWarehouse, q = async function (n, a) { return W.__wh(n, a); };
-    var g = list.split(';').map(function (x) { return x.split(',').map(Number); }), par = [];
+    var rich = /rich/.test(location.hash), g = list.split(';').map(function (x) { return x.split(',').map(Number); }), par = [];
     var a = await q('klil_wh_place_save', { p: { kind: 'מחסן', name: 'ראשי' } }); par.push(a.place.id);
-    if (g[1]) { a = await q('klil_wh_place_save', { p: { kind: 'גלריה', name: 'גלריה', parentId: par[0], noAdvice: true, note: 'העומס על רצפת הגלריה עוד לא נבדק' } }); par.push(a.place.id); }
+    if (g[1] && rich) { a = await q('klil_wh_place_save', { p: { kind: 'מחסן', name: 'גלריה' } }); par.push(a.place.id); } else if (g[1]) { a = await q('klil_wh_place_save', { p: { kind: 'גלריה', name: 'גלריה', parentId: par[0], noAdvice: true, note: 'העומס על רצפת הגלריה עוד לא נבדק' } }); par.push(a.place.id); }
     var N = function (n) { return Array.from({ length: n }, function (_, i) { return String(i + 1); }); }, first = [];
-    for (var i = 0; i < g.length; i++) { var z = g[i]; await q('klil_wh_build', { p: { parentId: par[i], levels: [{ kind: 'קנטיליבר', names: N(z[0]) }, { kind: 'מדף', names: N(z[1]) }], leaf: { lengthCm: z[2], depthCm: z[3], heightCm: z[4], liftCm: 20, maxKg: z[5], barsInLength: z[6] } } }); }
-    var d = await q('klil_wh_get', {}), sh = d.places.filter(function (p) { return p.kind === 'מדף'; }), put = d.stock.filter(function (s) { return s.qty > 20; }).slice(0, 60);
-    for (i = 0; i < put.length; i++) { var s = put[i], t = sh[Math.floor(i / 2) * 3]; if (!d.bundles[s.profileId]) await q('klil_wh_bundle_save', { p_profile: s.profileId, p: { w: 18, h: 16, bars: 8 } });
+    for (var i = 0; i < g.length; i++) { var z = g[i]; await q('klil_wh_build', { p: { parentId: par[i], levels: [{ kind: 'קנטיליבר', names: rich && !i ? N(z[0]).map(function (n) { return String.fromCharCode(64 + Number(n)); }) : N(z[0]) }, { kind: 'מדף', names: N(z[1]) }], leaf: { lengthCm: z[2], depthCm: z[3], heightCm: z[4], liftCm: 20, maxKg: z[5], barsInLength: z[6] } } }); }
+    var d = await q('klil_wh_get', {}), sh = d.places.filter(function (p) { return p.kind === 'מדף'; }), put = d.stock.filter(function (s) { return s.qty > 20; }).slice(0, rich ? 170 : 60);
+    for (i = 0; i < put.length; i++) { var s = put[i], t = sh[rich ? Math.floor(i / 1.6) % sh.length : Math.floor(i / 2) * 3]; if (!d.bundles[s.profileId]) await q('klil_wh_bundle_save', { p_profile: s.profileId, p: { w: 18, h: 16, bars: 8, lengths: [5, 6, 7, 8] } });
       await q('klil_wh_move', { p: { profileId: s.profileId, lengthM: s.lengthM, state: s.state, color: s.color, qty: i % 4 === 1 ? Math.floor(s.qty / 2) : s.qty, toPlace: t.id, toSide: 1 } }); }
     W.KlilAdminNav.go('wh-build'); await wait(400); document.title = 'DEMO READY';
     window.addEventListener('hashchange', view);
@@ -317,7 +317,7 @@
     b.state = 'painted'; b.color = 'GJH7887G25'; var g = Object.keys(X.bucket).map(function (k) { return X.bucket[k]; }).filter(function (x) { return x.pid !== b.pid && x.rows.length; })[0]; g.state = 'painted'; g.color = 'ZZZ123'; await W.KlilColors.load(); W.KlilColors.ofCode('GJH7887G25'); await wait(600);
     K.set('pq', '9007'); await wait(300); ok('the colour beside the code, and found by the colour', /צבוע GJH7887G25\u200f? \(9007 מטאלי\)/.test(T()), T().slice(0, 600)); K.set('pq', 'ZZZ'); await wait(200); ok('a code with no colour stays as it is', /צבוע ZZZ123 (?!\()/.test(T()), T().slice(0, 600)); ok('white, black, 1013', W.KlilColors.withColor('GCG9084G68') + W.KlilColors.withColor('GCG9942G25') + W.KlilColors.withColor('GCG1096G55') === 'GCG9084G68\u200f (9016 לבן)GCG9942G25\u200f (9005 שחור)GCG1096G55\u200f (1013)'); ok('a plain colour is not touched', W.KlilColors.withColor('9007 מטאלי') === '9007 מטאלי');
     K.set('pq', ''); if (v === 'mapfull' && !big) K.mode('map'); if (v === 'mapplace') K.mode('place'); if (v === 'mapcolor') K.set('pq', '9007'); await wait(300);
-    ok('no sideways scroll', tab().scrollWidth <= tab().clientWidth + 1, tab().scrollWidth + '/' + tab().clientWidth); document.title = 'MAP ' + pass + '/' + fail; if (location.hash.indexOf('pic') >= 0 && !fail) out.remove();
+    ok('no sideways scroll', tab().scrollWidth <= tab().clientWidth + 1, tab().scrollWidth + '/' + tab().clientWidth); document.title = 'MAP ' + pass + '/' + fail; if (location.hash.indexOf('pic') >= 0) out.remove();
   }
   async function view() {
     var v = (location.hash.match(/view=(\w+)/) || [])[1], K = W.KlilWarehouse, X; if (!v) return; document.title = 'WAIT';
