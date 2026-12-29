@@ -62,6 +62,13 @@
     if (name === 'klil_wh_place_delete') { var t = tree(a.p_id); if (has(t)) return no('has_stock'); D.places = D.places.filter(function (x) { return t.indexOf(x.id) < 0; }); save(); return { ok: true, deleted: t.length }; }
     if (name === 'test_bundle_forget') { delete D.bundles[a.p_profile]; save(); return { ok: true }; }
     if (name === 'klil_wh_bundle_save') { if (!(p.w > 0 && p.h > 0 && p.bars > 0) || !(p.lengths || []).length || p.lengths.some(function (l) { return [5, 6, 7, 8].indexOf(l) < 0; })) return { ok: false, reason: 'bad_number' }; var nb = Object.assign({ rows: null, perRow: null, lie: null, stand: null, extra: 0 }, p, { by: 'בודק', at: new Date().toISOString() }); D.bundles[a.p_profile] = [nb].concat((D.bundles[a.p_profile] || []).filter(function (x) { return x.bars !== nb.bars; })); save(); return { ok: true, bundle: JSON.parse(JSON.stringify(nb)) }; }
+    // sql/warehouse_add_2026-12-29.sql
+    if (name === 'klil_wh_add') {
+      if (window.__noAdd) return no('Could not find the function public.klil_wh_add'); if (!(p.qty > 0) || p.qty % 1 || !(p.lengthM > 0) || (p.state === 'painted' && !p.color)) return no('bad_input'); if (String(p.reason || '').trim().length < 3) return no('note_required');
+      var sm = function (x) { return x.profileId === p.profileId && x.lengthM === p.lengthM && x.state === p.state && (x.color || '') === (p.color || ''); }, s0 = D.stock.filter(sm)[0], p0 = D.placed.filter(function (x) { return sm(x) && x.placeId === p.toPlace && x.side === (p.toSide || 1); })[0];
+      if (s0) s0.qty += p.qty; else D.stock.push({ profileId: p.profileId, desc: p.profileDesc, lengthM: p.lengthM, state: p.state, color: p.color || '', qty: p.qty }); if (p0) p0.qty += p.qty; else D.placed.push({ placeId: p.toPlace, side: p.toSide || 1, profileId: p.profileId, lengthM: p.lengthM, state: p.state, color: p.color || '', qty: p.qty });
+      save(); return { ok: true, id: 1, movement: { id: 1 } };
+    }
     if (name === 'klil_wh_move') {
       var same = function (x) { return x.profileId === p.profileId && x.lengthM === p.lengthM && x.state === p.state && (x.color || '') === (p.color || ''); }, sum = function (l) { return l.reduce(function (s, x) { return s + x.qty; }, 0); };
       var src = p.fromPlace ? D.placed.filter(function (x) { return same(x) && x.placeId === p.fromPlace && x.side === p.fromSide; }) : null;
