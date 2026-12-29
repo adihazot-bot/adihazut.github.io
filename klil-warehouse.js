@@ -291,7 +291,7 @@
             // טורים צמודים ברוחב קבוע: הטבלה לא נמתחת על כל החלון, ושורות שמצטיירות בגלילה לא מזיזות טורים (24.12)
             '.kwh table{table-layout:fixed;max-width:100%;border-collapse:collapse;font-size:0.86rem;background:#fff}.kwh td{overflow-wrap:anywhere}.kwh td svg{max-width:100%}',
             '.kwh th{background:#eef3f9;color:#002060;padding:7px 6px;text-align:right}.kwh td{padding:6px;border-bottom:1px solid #eef2f7;vertical-align:middle}',
-            '.kwh tr.first td{border-top:1px solid #cbd5e1}.kwh td.act button{margin:1px 0 1px 5px}',
+            '.kwh tr.first td{border-top:1px solid #cbd5e1}.kwh td.act button{margin:1px 0 1px 5px;overflow-wrap:normal}',
             '.kwh .d{color:#64748b;font-size:0.8rem}.kwh .box{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;max-width:900px;box-sizing:border-box}',
             '.kwh .err{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin:0 0 10px}',
             '.kwh .big{font-size:1.1rem;font-weight:bold;color:#002060;margin:0 0 6px}',
@@ -368,7 +368,7 @@
         var c = getComputedStyle(el), k = c.fontFamily + c.fontSize + c.letterSpacing + window.devicePixelRatio; if (k !== wordKey) { wordKey = k; wordPx = {}; }
         list = list.filter(function (t, i) { return t && wordPx[t] === undefined && list.indexOf(t) === i; }); if (!list.length) return;
         var d = document.createElement('div'); d.className = 'kwh'; d.style.cssText = 'position:absolute;visibility:hidden;top:0;width:3000px;height:0;overflow:hidden';
-        d.innerHTML = list.map(function (t) { var g = t.charAt(0) === '<' ? 'td' : 'th'; return '<table style="table-layout:auto;width:1px;max-width:none"><tr><' + g + ' style="overflow-wrap:normal">' + t + '</' + g + '></tr></table>'; }).join('');
+        d.innerHTML = list.map(function (t) { var g = t.charAt(0) === '<' ? 'td' : 'th'; return '<table style="table-layout:auto;width:1px;max-width:none"><tr><' + g + (t.indexOf('<button') ? '' : ' class="act"') + ' style="overflow-wrap:normal">' + t + '</' + g + '></tr></table>'; }).join('');
         el.appendChild(d); Array.prototype.forEach.call(d.querySelectorAll('th,td'), function (x, i) { wordPx[list[i]] = Math.ceil(x.getBoundingClientRect().width) + 4; }); d.remove();
     }
     function least(c) { return [esc(c[0])].concat(c[2] || []).reduce(function (m, t) { return Math.max(m, wordPx[t] || 0); }, 0); }
@@ -906,7 +906,9 @@
         var c = num(v), o = LENS.map(function (l) { return l * 100; }); if (c > 0 && o.indexOf(c) < 0) o.push(c);
         return '<label>המוט הכי ארוך שנכנס (מטר)<select id="whL"><option value="">בחר</option>' + o.map(function (x) { return '<option value="' + x + '"' + (x === c ? ' selected' : '') + '>' + fmt(x / 100) + '</option>'; }).join('') + '</select></label>';
     }
-    function foot(t) { return '<div class="msg" id="whMsg" role="status"></div><div class="foot"><button type="button" id="whSave" class="klil-sr-off" onclick="KlilWarehouse.save()">' + (t || 'שמור') + '</button></div>'; }
+    // יורם 29.12: "למה אין ביטול?" כמו בחלונות המלאי והרכש: ליד שמור, ועושה בדיוק מה שה-X עושה
+    var CANCEL = '<button type="button" onclick="KlilWarehouse.close()">ביטול</button>';
+    function foot(t) { return '<div class="msg" id="whMsg" role="status"></div><div class="foot"><button type="button" id="whSave" class="klil-sr-off" onclick="KlilWarehouse.save()">' + (t || 'שמור') + '</button>' + CANCEL + '</div>'; }
 
     // השדות הולכים אחרי הסוג: מחסן = שם. קנטיליבר = שם. מדף וכל מקום ששמים עליו סחורה = גם מידות ומשקל
     function edit(id) {
@@ -1268,7 +1270,7 @@
         var h = '<h3>שים במקום</h3><div class="box"><b>' + esc(pName(p)) + '</b> ' + esc(p.desc) + ', ' + lenText(b.len) + ', ' + esc(stateText(b.state, b.color)) + '<div class="d">ללא מיקום: ' + fmt(d.have) + ' מוטות</div></div>';
         if (R.why === 'bundle') {
             fill(h + '<div class="box">אין עדיין המלצה. חסר גודל החבילה של הפרופיל הזה: ' + (sure ? 'כמה מוטות יש בחבילה.' : 'כמה מוטות יש בחבילה, ומה הרוחב והגובה שלה.') + ' ממלאים פעם אחת, ואסקור זוכר.</div>' +
-                '<div class="foot"><button type="button" class="primary" onclick="KlilWarehouse.rc(\'plan\')">תכנון חבילה</button><button type="button" onclick="KlilWarehouse.rc(\'hand\')">בחר מדף לבד</button></div>'); return;
+                '<div class="foot"><button type="button" class="primary" onclick="KlilWarehouse.rc(\'plan\')">תכנון חבילה</button><button type="button" onclick="KlilWarehouse.rc(\'hand\')">בחר מדף לבד</button>' + CANCEL + '</div>'); return;
         }
         h += '<div class="grid"><label>כמה מוטות<input type="number" inputmode="numeric" min="0" step="any" id="whQty" value="' + esc(d.qty) + '" oninput="KlilWarehouse.rc(\'qty\',this.value)"></label></div><div id="whRec"></div>' + foot('אשר');
         fill(h); recBody();
@@ -1404,7 +1406,7 @@
         var up = {}; d.items.forEach(function (it) { if (it.done) return; it.rec.lines.forEach(function (l) { var t = l.place && X.by[l.place]; if (!t || !isUp(t)) return; var a = t.path.filter(function (x) { return /גלריה|קומה עליונה/.test(x.kind + ' ' + x.name); })[0], u = up[a.id] || (up[a.id] = { a: a, kg: kgOf(stockIn(a)), was: kgOf(stockIn(a)) }); u.kg += num(l.qty) * barKg(prof(it.pid), it.len); }); });
         Object.keys(up).forEach(function (k) { var u = up[k]; h += '<div class="box" style="margin-top:10px">עומס על הרצפה, ' + esc(pathText(u.a)) + ': עכשיו יש שם ' + fmt(u.was, 0) + ' ק״ג, ואחרי זה יהיו ' + fmt(u.kg, 0) + ' ק״ג. כדאי לוודא שהרצפה עומדת בזה.</div>'; });
         var nokg = d.items.filter(function (it) { return !it.done && it.rec.lines.length && !(prof(it.pid).w6 > 0); }); if (nokg.length) h += '<div class="d">בלי משקל בקטלוג, ולכן המשקל לא נבדק: ' + esc(nokg.map(function (it) { return pName(prof(it.pid)); }).join(', ')) + '</div>';
-        h += '<div class="msg" id="whMsg" role="status"></div><div class="foot">' + (R && (open || d.busy) ? '<button type="button" id="whSave" class="klil-sr-off" onclick="KlilWarehouse.save()">אשר הכול</button>' : '') + (open ? '<button type="button" onclick="KlilWarehouse.ct(\'print\')">הדפס</button>' : '') + '</div>';
+        h += '<div class="msg" id="whMsg" role="status"></div><div class="foot">' + (R && (open || d.busy) ? '<button type="button" id="whSave" class="klil-sr-off" onclick="KlilWarehouse.save()">אשר הכול</button>' : '') + (R && (open || d.busy) ? CANCEL : '') + (open ? '<button type="button" onclick="KlilWarehouse.ct(\'print\')">הדפס</button>' : '') + '</div>';
         var el = dlgEl(), y = el.scrollTop, act = document.activeElement, fid = act && el.contains(act) ? act.id : ''; fill(h); el.scrollTop = y; if (fid && document.getElementById(fid)) document.getElementById(fid).focus(); contBlock(); fillPaint();
         if (d.ed && !d.ed[0].done) { var el2 = d.ed[0].rec.lines[d.ed[1]]; if (el2) warnOut(el2, outRaw(d.ed[0], el2.place || d.pick)); }
     }
