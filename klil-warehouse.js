@@ -276,7 +276,9 @@
             '#klilWhDlg .dlg,#klilWhNote .dlg{background:#f8fafc;border-radius:12px;max-width:620px;width:100%;padding:16px;position:relative;box-sizing:border-box;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
             '#klilWhDlg .x{position:absolute;top:8px;left:8px;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%!important;font-size:18px;line-height:1}#klilWhDlg h3{padding-left:44px}',
             '#klilWhDlg .foot,#klilWhNote .foot{display:flex;gap:8px;margin-top:10px}#klilWhDlg .msg{margin-top:8px}',
-            '.kwh .two{display:flex;gap:20px;align-items:flex-start}.kwh .two .main{flex:0 0 auto;max-width:calc(100% - 300px)}.kwh .kwmap.side{flex:1 1 280px;min-width:0;max-width:900px;position:sticky;top:0;overflow-y:auto}',
+            '.kwh .two{display:flex;gap:20px;align-items:flex-start}.kwh .two .main{flex:0 0 auto;max-width:calc(100% - 300px)}.kwh .kwmap.side{flex:1 1 280px;min-width:0;max-width:900px;position:sticky;top:0;display:flex;gap:18px;align-items:flex-start}.kwmap .mp{flex:1 1 260px;min-width:0;max-height:inherit;overflow-y:auto}',
+            '.kwmap .pic{flex:1.25 1 330px;min-width:0;max-width:620px}.pic{position:relative;color:#1f2d3d}.pic .cap{min-height:34px;margin:0 0 6px;color:#64748b;font-size:0.8rem}.pic .cap b{display:block;color:#002060;font-size:1rem}.pic canvas{display:block;width:100%;border-radius:10px;background:#e3e8ec}',
+            '.pic .tx{position:absolute;right:0;width:33%;font-size:0.76rem;line-height:1.3;pointer-events:none}.pic .tx>div{position:absolute;right:8px;left:0;display:flex;gap:6px;align-items:center;overflow:hidden}.pic .tx i{font-style:normal;flex:0 0 18px;height:18px;line-height:18px;text-align:center;border-radius:4px;background:#174a8b;color:#fff}.pic .tx em{font-style:normal;color:#51606f}.kwmap .bay.look>div.arms{border-color:#174a8b}.kwmap .nm[role=button]{cursor:pointer}',
             '.kwmap section{margin:0 0 16px}.kwh .kwmap .sub{margin-bottom:6px}.kwmap .bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:12px 14px}',
             // קנטיליבר: שלט למעלה, שני עמודים בצדדים ומדפים ביניהם
             '.kwmap .nm{text-align:center;color:#fff;background:#174a8b;border-radius:5px 5px 0 0;padding:2px 4px;font-size:0.84rem;line-height:1.35}.kwmap .bay>div.arms{background:#fff;border:solid #9fb0c6;border-width:0 3px 3px;padding:3px 2px 0}',
@@ -305,10 +307,10 @@
             if (S.shelf && !X.by[S.shelf]) S.shelf = null;
             h += S.view === 'build' ? buildHtml() : stockHtml();
         }
-        var sm = el.querySelector('.kwmap.side'), st0 = sm ? sm.scrollTop : 0;
+        var sm = el.querySelector('.kwmap.side .mp'), st0 = sm ? sm.scrollTop : 0;
         el.innerHTML = h;
-        if (st0 && (sm = el.querySelector('.kwmap.side'))) sm.scrollTop = st0;
-        if (S.loaded) { more(); mapMark(); }
+        if (st0 && (sm = el.querySelector('.kwmap.side .mp'))) sm.scrollTop = st0;
+        if (S.loaded) { more(); mapMark(); if (el.querySelector('.kwmap.side .pic')) picDraw(picFirst()); }
         if (fid) { var f = document.getElementById(fid); if (f) { f.focus(); try { f.setSelectionRange(a, a); } catch (e) {} } }
         if (S.view === 'stock' && S.prod && S.loaded) planPaint();
     }
@@ -405,7 +407,7 @@
             return '<section><h4>' + esc(label(w)) + '</h4><div class="sub">' + fmt(L.length) + ' ' + many(L) + ', ' + fmt(L.length - used) + ' פנויים</div><div class="bays">' + bays.map(function (b) {
                 // המדף הראשון הוא התחתון, כמו שהם עומדים
                 var up = (S.rules || {}).bottom === false ? b.L : b.L.slice().reverse();
-                return '<div class="bay"><div class="nm">' + esc(b.p === w ? label(w) : b.p.path.slice(1).map(function (q) { return q.name; }).join('-')) + '</div><div class="arms">' + up.map(function (p) {
+                var tap = b.p !== w && canPic(); return '<div class="bay"' + (tap ? ' data-bay="' + b.p.id + '"' : '') + '><div class="nm"' + (tap ? ' role="button" tabindex="0" onclick="KlilWarehouse.look(' + b.p.id + ')"' : '') + '>' + esc(b.p === w ? label(w) : b.p.path.slice(1).map(function (q) { return q.name; }).join('-')) + '</div><div class="arms">' + up.map(function (p) {
                     var r = room(p), name = pathText(p) + ': ' + r.full;
                     return '<a role="button" tabindex="0" class="sh' + (r.full === 'ריק' ? ' free' : '') + '" data-id="' + p.id + '" title="' + esc(name) + '" aria-label="' + esc(name) + '" onclick="KlilWarehouse.shelf(' + p.id + ')"><i>' + esc(p.name) + '</i><b><s style="width:' + (r.free === null ? 0 : 100 - r.free) + '%"></s></b><em>' + r.t + '</em></a>';
                 }).join('') + '</div></div>';
@@ -413,16 +415,57 @@
         }).join('');
         return '<div class="sub">הכחול הוא מה שתפוס, והמספר הוא כמה נשאר. לחיצה על מדף מראה מה יש בו.</div>' + X.map;
     }
+    // ---------- תמונה של הקנטיליבר (יורם 29.12): מצביעים על קנטיליבר במפה, ורואים איך הסחורה שרשומה בו מונחת עליו ----------
+    // פרופיל שעוד אין לו גודל חבילה מצויר לפי הערכה מהמידות שבתיאור, וזה כתוב ליד
+    function drawPack(p) {
+        var b = saved(p.id), d = dims(p), t = String(p.desc || ''), a, c, n, w = p.w6, m;
+        if (d) { a = Math.max(d.a, d.b); c = Math.min(d.a, d.b); }
+        else { m = (t.match(/\d+(\.\d+)?/g) || []).map(Number).filter(function (v) { return v >= 20 && v <= 250; }); if (m.length) { a = Math.max.apply(null, m); c = Math.min(a, a >= 140 ? 50 : a >= 60 ? 40 : 30); } else { m = w < 2 ? [30, 20] : w < 6 ? [60, 40] : w < 12 ? [100, 40] : [120, 50]; a = m[0]; c = m[1]; } }
+        n = b ? b.bars : a >= 100 ? 2 : a >= 60 && c > 25 ? 4 : 8; var g = b && b.rows && b.perRow ? [b.perRow, b.rows] : arrange(n) || [1, n]; if (!b && g[1] * c > g[0] * a) g = [g[1], g[0]];
+        var lie = b && b.lie || a, st = b && b.stand || c, W = b ? num(b.w) : g[0] * lie / 10 + EXTRA, H = b ? num(b.h) : g[1] * st / 10 + EXTRA;
+        lie = Math.min(lie, (W - 0.4) * 10 / g[0]); st = Math.min(st, (H - 0.4) * 10 / g[1]);
+        var th = (t.match(/[xX*×]\s*(\d(?:\.\d+)?)\s*$/) || [])[1], shape = /עגול/.test(t) ? 'round' : /זווית/.test(t) ? 'L' : /תעלה|(^|\s)[UC]\d/.test(t) ? 'U' : d && d.sure ? 'box' : /קורה|תאורה|הקפית|מסגרת|(^|\s)T|T(\s|$)|מרזב|קודקוד|פינה|עמוד/.test(t) ? 'beam' : 'box';
+        return { per: n, cols: g[0], rows: g[1], lie: lie / 1000, stand: st / 1000, w: W / 100, h: H / 100, shape: shape, wall: Math.max(0.002, num(th) / 1000 || 0.0022), est: !b };
+    }
+    var RAL = { '9016': '#f1f0ea', '9010': '#f1ece1', '9005': '#101114', '7016': '#383e42', '7024': '#45494e', '8017': '#44322d', '1015': '#e6d2b5', '1013': '#e3d9c6', '9006': '#a5a8a6', '9007': '#8f8f8c', '1035': '#7c705f' };
+    function paintOf(c) { var t = colorText(c), k = (t.match(/\d{4}(?!\d)/g) || []).filter(function (x) { return RAL[x]; })[0]; return { color: k ? RAL[k] : /כהה/.test(t) ? '#6b3f22' : /בהיר/.test(t) ? '#b5824a' : /עץ/.test(t) ? '#8b5a2b' : /שחור/.test(t) ? '#17181a' : '#c9ced3', kind: k === '9006' || k === '9007' || k === '1035' ? 'metal' : 'paint' }; }
+    function rackOf(id) {
+        var c = X.by[id], L = c ? kidsOf(id).filter(holds) : [], up; if (!L.length) return null; up = (S.rules || {}).bottom === false ? L.slice().reverse() : L;
+        return { place: c, shelves: up, depth: Math.max.apply(null, up.map(function (p) { return num(p.depthCm) || 80; })) / 100, levels: up.map(function (p) {
+            return { h: (num(p.heightCm) || 100) / 100, use: (usableH(p) || 80) / 100, goods: (X.at[p.id] || []).filter(function (r) { return r.qty > 0; }).map(function (r) { var g = drawPack(prof(r.b.pid)), q = r.b.state === 'raw' ? { kind: 'raw', color: '' } : paintOf(r.b.color); g.qty = Math.ceil(r.qty); g.len = r.b.len; g.kind = q.kind; g.color = q.color; g.pid = r.b.pid; return g; }) };
+        }) };
+    }
+    function canPic() { return !!window.KlilRack && window.KlilRack.supported(); }
+    function picHtml() { return canPic() ? '<div class="pic" role="img"><div class="cap"></div><canvas></canvas><div class="tx"></div></div>' : ''; }
+    // בהתחלה: הקנטיליבר של המדף הפתוח, ואחרת הראשון שיש בו סחורה
+    function picFirst() { var o = S.shelf && X.by[S.shelf] ? X.by[S.shelf].parentId : S.look; if (o && rackOf(o)) return o; var p = X.leaves.filter(function (l) { return l.parentId && (X.at[l.id] || []).length; })[0] || X.leaves[0]; return p && p.parentId; }
+    function picDraw(id, box) {
+        box = box || (root() && root().querySelector('.pic')); if (!box || !id) return; var d = rackOf(id); if (!d) return; S.look = id;
+        var est = false, all = 0, tx = box.querySelector('.tx'), rows = d.levels.map(function (l, i) {
+            var by = {}, o = []; l.goods.forEach(function (g) { all += g.qty; if (g.est) est = true; if (by[g.pid] === undefined) { by[g.pid] = 0; o.push(g.pid); } by[g.pid] += g.qty; });
+            return '<div data-id="' + d.shelves[i].id + '"><i>' + esc(d.shelves[i].name) + '</i><span>' + (o.length ? o.slice(0, 3).map(function (k) { return '<bdi>' + esc(pName(prof(k))) + '</bdi> <em>' + fmt(by[k]) + ' מוטות</em>'; }).join('<br>') + (o.length > 3 ? '<br><em>ועוד ' + (o.length - 3) + '</em>' : '') : '<em>פנוי</em>') + '</span></div>';
+        });
+        box.querySelector('.cap').innerHTML = '<b>' + esc(pathText(d.place)) + '</b> <span>' + fmt(all) + ' מוטות' + (est ? '. גודל החבילות בתמונה לפי הערכה' : '') + '</span>';
+        box.setAttribute('aria-label', pathText(d.place) + ', ' + fmt(all) + ' מוטות'); tx.innerHTML = rows.join(''); tx.style.visibility = 'hidden';
+        var r = root(); if (r) r.querySelectorAll('.kwmap .bay.look').forEach(function (b) { b.classList.remove('look'); }); var bay = r && r.querySelector('.kwmap .bay[data-bay="' + id + '"]'); if (bay) bay.classList.add('look');
+        return window.KlilRack.show(box.querySelector('canvas'), d, { key: JSON.stringify([id, d.depth, d.levels]), side: 0.33, place: function (at) { [].forEach.call(tx.children, function (e, i) { var h = at[i].y - at[i].top; e.style.top = (at[i].top + h * 0.28) + 'px'; e.style.height = (h * 0.72) + 'px'; }); tx.style.visibility = ''; } }).then(function (ok) { if (!canPic() && box.parentNode) box.parentNode.removeChild(box); return ok; });
+    }
+    var hoverT = 0;
+    document.addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.kwmap.side .bay'); if (!b) return clearTimeout(hoverT); var id = Number(b.dataset.bay); if (id === S.look) return; clearTimeout(hoverT); hoverT = setTimeout(function () { picDraw(id); }, 90); });
+    document.addEventListener('focusin', function (e) { var b = e.target.closest && e.target.closest('.kwmap.side .bay'); if (b && Number(b.dataset.bay) !== S.look) picDraw(Number(b.dataset.bay)); });
+    // בטלפון ובמסך צר: לחיצה על שם הקנטיליבר פותחת את התמונה
+    function look(id) { var el = root(); if (el && el.querySelector('.kwmap.side .pic')) return picDraw(id); if (!canPic() || !rackOf(id)) return; openDlg({ kind: 'look', always: true }, '<h3>' + esc(pathText(X.by[id])) + '</h3>' + picHtml()); picDraw(id, dlgEl().querySelector('.pic')); }
+
     // המפה עומדת בחלק הריק ליד הטבלה. כשאין שם מקום היא מסך בפני עצמו
     // הטבלה לא נחתכת בשביל המפה: צריך מקום לשתיהן, 280 למפה ו-52 לרווחים
     var tableW = 0;
     function wide() { var el = root(); return !!el && !!X && X.leaves.length > 0 && el.clientWidth >= Math.max(1230, tableW + 332); }
     function withMap(h) {
-        return '<div class="two"><div class="main">' + h + '</div><div class="kwmap side" style="max-height:' + Math.max(300, root().clientHeight - 24) + 'px"><h3>מפת המחסן</h3>' + mapHtml() + '</div></div>';
+        return '<div class="two"><div class="main">' + h + '</div><div class="kwmap side" style="max-height:' + Math.max(300, root().clientHeight - 24) + 'px"><div class="mp"><h3>מפת המחסן</h3>' + mapHtml() + '</div>' + picHtml() + '</div></div>';
     }
     function mapMark() {
         var el = root(), o = el && S.shelf && el.querySelector('.kwmap [data-id="' + S.shelf + '"]'); if (!o) return;
-        o.classList.add('on'); var m = o.closest('.side'); if (m) { var a = o.getBoundingClientRect(), b = m.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) m.scrollTop += a.top - b.top - b.height / 2; }
+        o.classList.add('on'); var m = o.closest('.mp'); if (m) { var a = o.getBoundingClientRect(), b = m.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) m.scrollTop += a.top - b.top - b.height / 2; }
     }
     function profilesHtml() {
         var bs = buckets(), tot = 0, un = 0, by = {}, divs = {};
@@ -1507,7 +1550,7 @@
     window.KlilWarehouse = {
         menu: menu, refresh: refresh, open: function (id) { go(function () { S.cur = id || null; }); }, mode: function (m) { go(function () { S.mode = m; S.shelf = null; S.prod = null; }); },
         shelf: function (id) { go(function () { S.shelf = id; S.prod = null; }); }, set: function (k, v) { S[k] = v; S.drawn = 0; render(); },
-        edit: edit, quick: quick, rules: rulesOpen, rename: rename, sizes: sizes, del: del, move: move, put: put, mv: mv, rc: rc, ct: ct, container: container, _cont: contOpen, before: before, landed: landed, save: save, close: close, noteShut: noteShut,
+        look: look, _rack: rackOf, _pic: picDraw, edit: edit, quick: quick, rules: rulesOpen, rename: rename, sizes: sizes, del: del, move: move, put: put, mv: mv, rc: rc, ct: ct, container: container, _cont: contOpen, before: before, landed: landed, save: save, close: close, noteShut: noteShut,
         prod: function (id) { go(function () { S.prod = String(id); planLoad(); }); }, sticker: sticker, placeSticker: placeSticker, plan: plan, planEdit: planEdit, planSave: planSave, planPick: planPick, planAuto: planAuto,
         navGet: navGet, navSet: navSet, _state: S, _fit: fit, _dims: dims, _barcode: barcode, _arrange: arrange, _suggest: suggest, _fitText: fitText, _advise: advise, _alike: alike, _room: roomFor, _ctx: rulesCtx, _names: names, _shelfRoom: room, _index: function () { return X; }
     };
