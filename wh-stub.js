@@ -17,6 +17,7 @@
         if (i === 2) st.push(Object.assign({ lengthM: 7.4, state: 'raw', color: '', qty: 10 }, f));
         if (i % 5 === 0) st.push(Object.assign({ lengthM: 6, state: 'painted', color: 'RAL 9016', qty: 12 + i }, f));
       });
+      ['154', '103', '115', '25', '29', '159'].forEach(function (id) { var r = document.querySelector('.item-row[data-id="' + id + '"]'); if (r && !st.some(function (x) { return x.profileId === id && x.lengthM === 6; })) st.push({ profileId: id, desc: r.dataset.desc || '', lengthM: 6, state: 'raw', color: '', qty: 24 }); });
       if (!rows.length) return D; D.stock = st;
     }
     return D;
