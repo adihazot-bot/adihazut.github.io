@@ -322,7 +322,7 @@
   }
   // the picture (29.12): pic = checks; picmap = pointing at a cantilever; picrow = pointing at a profile
   async function picT(v) {
-    if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; var K = W.KlilWarehouse, X, t0; K.close(); K._state.look = null; W.KlilAdminNav.go('wh-stock'); await wait(400); X = K._index(); K.mode('profile'); await wait(2500);
+    if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; var K = W.KlilWarehouse, X, t0; K.close(); K._state.look = null; W.KlilAdminNav.go('wh-build'); await wait(5000); var T0 = performance.now(); W.KlilAdminNav.go('wh-stock'); log('open the screen ' + Math.round(performance.now() - T0) + ' ms'); await wait(400); X = K._index(); K.mode('profile'); await wait(2500);
     var el = tab(), pic = function () { return document.querySelector('.pic'); }, side = el.querySelector('.kwmap.side'), cap = function () { return pic().querySelector('.cap').textContent; }, hov = function (e) { e.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); return wait(450); };
     var ink = function () { return W.KlilRack ? W.KlilRack.ms * 10 : 0; };
     if (side) {
