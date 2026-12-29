@@ -598,7 +598,7 @@
         if (!box || t.tagName !== 'CANVAS' || !t._zones || e.type === 'focusin') return tip(null);
         c = t.getBoundingClientRect(); i = t._zones.findIndex(function (q) { var x = e.clientX - c.left, y = e.clientY - c.top; return x >= q.l && x <= q.r && y >= q.t && y <= q.b; }); d = i >= 0 && rackOf(S.look); if (!d || !d.rows[i]) return tip(null);
         if (e.type === 'click' && S.dlg && S.dlg.ch && S.dlg.ch.show && t.closest('.ch')) return choseTo('take', d.rows[i].id); // בחלון ההעברה לחיצה על מדף בציור בוחרת אותו
-        z = t._zones[i]; var g = (t._tags || []).filter(function (q) { var x = e.clientX - c.left, y = e.clientY - c.top; return x >= q.l && x <= q.r && y >= q.t && y <= q.b; })[0]; t.style.cursor = g ? 'pointer' : ''; if (g && e.type === 'click' && g.no.indexOf(',') < 0) return order(g.no); if (e.type === 'click') return det(d.rows[i].id);
+        z = t._zones[i]; t.style.cursor = 'pointer'; if (e.type === 'click') return det(d.rows[i].id); // לחיצה על מדף, גם על התווית של ההזמנה, פותחת את השריון, ומשם את ההזמנה
         tip('sh' + d.rows[i].id, lots(d.shelves[i]), { left: c.left + z.l, top: c.top + z.t, bottom: c.top + z.b, width: z.r - z.l }, c); if (!S.lookMark || S.lookMark.place !== d.rows[i].id) picDraw(S.look, box, { place: d.rows[i].id });
     }
     ['mouseover', 'mousemove', 'focusin', 'click'].forEach(function (n) { document.addEventListener(n, function (e) { if (document.getElementById('klilWhTip') || e.target.closest && e.target.closest('.pic')) tipAt(e); }); });
