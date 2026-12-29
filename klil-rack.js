@@ -206,6 +206,22 @@
         order.forEach(function (s) { back.forEach(function (x) { arm(x, s); }); body(s); });
         column(S.xs[0]); part([FOOT[0] + FOOT[2] * 0.384, FOOT[1], FOOT[2] * 0.232, FOOT[3]], S.xs[0] + B / 2 + 0.03, 0.24, -0.24, 0.43, 0);
         order.forEach(function (s) { arm(S.xs[0], s); }); order.forEach(function (s) { front(s); });
+        // ---------- סחורה ששמורה להזמנה: פסים באלכסון ותווית עם מספר ההזמנה, בלי צבע (יורם 29.12: "איך אני מבין שזה שייך ללקוח", "בוא נלך על זה") ----------
+        var tags = [];
+        function reserved(s, on) {
+            var run = [], last = null; tags = tags.filter(function (o) { return o.s !== s; });
+            s.cols.slice().sort(function (p, q) { return p.z - q.z; }).forEach(function (c) { if (!c.g.tag || on && !on(c)) { last = null; return; } if (!last || last.t !== c.g.tag) run.push(last = { t: c.g.tag, c: [] }); last.c.push(c); });
+            run.forEach(function (q) {
+                var L = 1e9, R = -1e9, T = 1e9, D = py(0, s.y), fs = Math.max(11.5 * dpr, 0.075 * K / EX), x;
+                g.save(); g.beginPath(); q.c.forEach(function (c) { var z = zs(s, c), l = px(0, z[0]), r = px(0, z[1]), t = py(0, s.y + c.b.length * c.g.h * c.f); g.rect(l, t, r - l, D - t); L = Math.min(L, l); R = Math.max(R, r); T = Math.min(T, t); });
+                g.clip(); g.strokeStyle = 'rgba(0,32,96,.62)'; g.lineWidth = 2.4 * dpr; g.beginPath(); for (x = L - (D - T); x < R; x += 9 * dpr) { g.moveTo(x, D); g.lineTo(x + D - T, T); } g.stroke(); g.restore();
+                g.font = '700 ' + fs + 'px Heebo, Arial, sans-serif'; var a = g.measureText(q.t).width + fs * 0.9, e = fs * 1.5, y = (T + D - e) / 2, hit = true; x = Math.max(2 * dpr, Math.min(w - a - 2 * dpr, (L + R - a) / 2));
+                while (hit) { hit = false; tags.forEach(function (o) { if (x < o.x + o.w && x + a > o.x && y < o.y + o.h && y + e > o.y) { y = o.y - e - dpr; hit = true; } }); }
+                g.fillStyle = '#fbfcfd'; g.fillRect(x, y, a, e); g.strokeStyle = '#002060'; g.lineWidth = 1.2 * dpr; g.strokeRect(x, y, a, e); g.fillStyle = '#002060'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(q.t, x + a / 2, y + e * 0.54);
+                tags.push({ s: s, no: q.t, x: x, y: y, w: a, h: e });
+            });
+        }
+        order.forEach(function (s) { reserved(s); });
         // ---------- סימון: המדף והפרופיל בולטים, וכל השאר נחלש ----------
         var k = o.mark, ms = k && S.shelves[k.shelf];
         if (ms) {
@@ -214,7 +230,7 @@
             var main = g, lay = document.createElement('canvas'); lay.width = w; lay.height = h; g = lay.getContext('2d'); g.imageSmoothingQuality = 'high';
             back.forEach(function (x) { arm(x, ms); }); body(ms); g.globalCompositeOperation = 'destination-out'; if (k.pid !== undefined) body(ms, off);
             order.slice(order.indexOf(ms) + 1).forEach(function (s) { body(s); }); column(S.xs[0]); g.globalCompositeOperation = 'source-over'; arm(S.xs[0], ms); front(ms, on);
-            g = main; g.fillStyle = 'rgba(240,244,249,.62)'; g.fillRect(0, 0, w, h); if (!ms.level) { g.save(); g.beginPath(); var fx = px(X0, 0); g.rect(ms.side ? 0 : fx, 0, ms.side ? fx : w, h); g.clip(); foot(S.xs[0]); part([FOOT[0] + FOOT[2] * 0.384, FOOT[1], FOOT[2] * 0.232, FOOT[3]], S.xs[0] + B / 2 + 0.03, 0.24, -0.24, 0.43, 0); g.restore(); } g.drawImage(lay, 0, 0);
+            g = main; g.fillStyle = 'rgba(240,244,249,.62)'; g.fillRect(0, 0, w, h); if (!ms.level) { g.save(); g.beginPath(); var fx = px(X0, 0); g.rect(ms.side ? 0 : fx, 0, ms.side ? fx : w, h); g.clip(); foot(S.xs[0]); part([FOOT[0] + FOOT[2] * 0.384, FOOT[1], FOOT[2] * 0.232, FOOT[3]], S.xs[0] + B / 2 + 0.03, 0.24, -0.24, 0.43, 0); g.restore(); } g.drawImage(lay, 0, 0); reserved(ms, on);
             // קו סביב הטורים המסומנים, במדרגות לפי הגובה של כל טור
             var run = ms.cols.filter(on).sort(function (p, q) { return zs(ms, q)[0] - zs(ms, p)[0]; }); if (run.length) { g.beginPath(); g.moveTo(px(0, zs(ms, run[0])[0]), py(0, ms.y)); run.forEach(function (c) { var z = zs(ms, c), y = py(0, ms.y + c.b.length * c.g.h * c.f); g.lineTo(px(0, z[0]), y); g.lineTo(px(0, z[1]), y); }); g.lineTo(px(0, zs(ms, run[run.length - 1])[1]), py(0, ms.y)); g.closePath(); g.strokeStyle = '#002060'; g.lineWidth = 2.5 * dpr; g.lineJoin = 'round'; g.stroke(); }
         }
@@ -225,6 +241,7 @@
         }
         var sc = K / (EX - X0), sz = Math.max(NW * sc, 20 * dpr); sign(o.letter, px(X0, 0.16), py(X0, S.total - 0.1), 0.32 * sc, 0.34 * sc, false, 0.84);
         S.shelves.forEach(function (s, i) { var n = (o.nums || [])[i], z = (s.side ? 1 : -1) * (W / 2 + S.D + 0.05), x = px(X0, z), y = py(X0, s.y - 0.05); sign(n, s.side ? x - sz : x, y - sz / 2, sz, sz, k && k.shelf === i, 0.72); });
+        cv._tags = tags.map(function (o) { return { no: o.no, l: o.x / dpr, r: (o.x + o.w) / dpr, t: o.y / dpr, b: (o.y + o.h) / dpr }; });
         // איפה עומד כל מדף בתמונה, בפיקסלים של המסך: מי שמצביע על התמונה יודע על איזה מדף הוא
         cv._zones = S.shelves.map(function (s) {
             var a = (s.side ? 1 : -1) * W / 2, e = (s.side ? 1 : -1) * (W / 2 + S.D + 0.3), up = S.Y[s.level + 1], x = [px(X0, a), px(X0, e)].sort(function (p, q) { return p - q; });
