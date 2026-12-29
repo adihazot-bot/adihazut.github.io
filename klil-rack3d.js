@@ -19,7 +19,7 @@
         function build(d) {
             var P = [], G = [], ids = [], D = d.depth, r = rnd(11), len = 6, FOOT = 0.28, Y = [], y = FOOT, i, k, n;
             d.levels.forEach(function (l) { Y.push(y); y += l.h; l.goods.forEach(function (g) { len = Math.max(len, g.len); }); });
-            var top = Y[Y.length - 1], total = top + 0.42, mid = -len / 2, gap = Math.min(2.2, len * 0.34), xs = [mid + gap, mid, mid - gap], B = 0.17, H = 0.27;
+            var top = Y[Y.length - 1], total = top + Math.max(0.5, d.levels[d.levels.length - 1].h * 0.92), mid = -len / 2, gap = Math.min(2.2, len * 0.34), xs = [mid + gap, mid, mid - gap], B = 0.17, H = 0.27;
             function box(x, y, z, w, h, t, m, o) { o = o || {}; P.push({ t: 0, a: [x - w / 2, y - h / 2, z - t / 2], b: [x + w / 2, y + h / 2, z + t / 2], m: m, g: o.g === undefined ? -1 : o.g, s: o.s || 1 }); return P[P.length - 1]; }
             xs.forEach(function (x) {
                 P.push({ t: 0, a: [x - B / 2, 0, -H], b: [x + B / 2, total, 0], m: BLUE, g: -2, s: 1 });
