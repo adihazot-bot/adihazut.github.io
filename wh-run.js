@@ -320,11 +320,29 @@
     K.set('pq', ''); if (v === 'mapfull' && !big) K.mode('map'); if (v === 'mapplace') K.mode('place'); if (v === 'mapcolor') K.set('pq', '9007'); await wait(300);
     ok('no sideways scroll', tab().scrollWidth <= tab().clientWidth + 1, tab().scrollWidth + '/' + tab().clientWidth); document.title = 'MAP ' + pass + '/' + fail; if (location.hash.indexOf('pic') >= 0) out.remove();
   }
+  // the picture (29.12): pic = checks; picmap = pointing at a cantilever; picrow = pointing at a profile
+  async function picT(v) {
+    if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; var K = W.KlilWarehouse, X, t0; K.close(); K._state.look = null; W.KlilAdminNav.go('wh-stock'); await wait(400); X = K._index(); K.mode('profile'); await wait(2500);
+    var el = tab(), pic = function () { return document.querySelector('.pic'); }, side = el.querySelector('.kwmap.side'), cap = function () { return pic().querySelector('.cap').textContent; }, hov = function (e) { e.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); return wait(450); };
+    var ink = function () { var c = pic().querySelector('canvas'), g = c.getContext('2d'), n = 0, D = g.getImageData(0, 0, c.width, c.height).data; for (var i = 0; i < D.length; i += 4000) if (D[i] < 90 && D[i + 2] > 130) n++; return n; };
+    if (side) {
+      ok('picture beside the map', !!pic() && ink() > 20, pic() && ink()); t0 = performance.now(); K.set('pq', 'K'); var a = pic(), t1 = performance.now(); K.set('pq', ''); ok('typing does not draw again', a === pic()); say('one render ' + Math.round(t1 - t0) + ' ms');
+      var bays = [].slice.call(el.querySelectorAll('.bay[data-bay]')), ms = []; for (var i = 0; i < bays.length; i += 4) { await hov(bays[i]); ms.push(W.KlilRack.ms); if (cap().indexOf(bays[i].querySelector('.nm').textContent.split('-').pop()) < 0) ok('caption of ' + i, false, cap()); } ok('pointing at a cantilever changes the picture', S0(bays, el)); say('draw ms ' + ms.join(' ')); if (v === 'picmap') { await hov(bays[13] || bays[0]); return done(v); }
+    }
+    var row = [].slice.call(el.querySelectorAll('tr[data-at]')).filter(function (r) { return r.dataset.pid; })[3] || el.querySelector('tr[data-at]'), at = X.by[row.dataset.at];
+    if (side) { await hov(row); ok('pointing at a profile: its cantilever, its shelf', cap().indexOf(' במדף ' + at.name + ',') > 0 && cap().indexOf(at.path[1].name) >= 0, cap()); if (v === 'picrow') return done(v); }
+    row.querySelector('a.pl').click(); await wait(700); ok('a press on the place marks it on the map', !!tab().querySelector('.sh.on[data-id="' + at.id + '"]')); ok('and the picture is on it', pic() && cap().indexOf(' במדף ' + at.name) > 0, pic() && cap()); var o = tab().querySelector('.sh.on').getBoundingClientRect(); ok('the shelf is in sight', o.top >= 0 && o.bottom <= innerHeight, o.top); if (v === 'picplace') return done(v);
+    if (!side) { K.close(); ok('closed', !pic()); }
+    var st = K._rack(at.parentId), nums = st.rows.map(function (p) { return p.name; }); ok('odd right, even left, two to a level', st.shelves.every(function (l, i) { return l.level === Math.floor(i / 2) && l.side === i % 2 && Number(nums[i]) === i + 1; }), nums.join());
+    ok('a rectangle lies on its wide side', X.leaves.every(function (p) { return !p.parentId || K._rack(p.parentId).shelves.every(function (l) { return l.goods.every(function (g) { return g.stand <= g.lie + 1e-9; }); }); })); ok('no sideways scroll', tab().scrollWidth <= tab().clientWidth + 1, tab().scrollWidth + '/' + tab().clientWidth); document.title = 'PIC ' + pass + '/' + fail;
+    function S0(b, el) { return el.querySelectorAll('.bay.look').length === 1; } function done(v) { document.title = 'VIEW ' + v + ' ' + pass + '/' + fail; if (location.hash.indexOf('nolog') >= 0) out.remove(); }
+  }
   async function view() {
     var v = (location.hash.match(/view=(\w+)/) || [])[1], K = W.KlilWarehouse, X; if (!v) return; document.title = 'WAIT';
     if (/^links/.test(v)) return links(v).catch(function (e) { document.title = 'LINKS CRASH ' + e.message; });
     if (v === 'dump') { document.body.innerHTML = '<pre id=dump>DUMP ' + (localStorage.getItem('wh_dump') || '').replace(/</g, '&lt;') + '</pre>'; return; }
     if (/^rules/.test(v)) return rulesT(v).catch(function (e) { document.title = 'RULES CRASH ' + e.message; });
+    if (/^pic/.test(v)) return picT(v).catch(function (e) { document.title = 'PIC CRASH ' + e.message; });
     if (/^map/.test(v)) return mapT(v).catch(function (e) { document.title = 'MAP CRASH ' + e.message; });
     if (v === 'smoke') return smoke().catch(function (e) { document.title = 'SMOKE CRASH ' + e.message; });
     if (/^(new|root|add|cant|quick|edit|sizes|leaf|gal)$/.test(v)) { K.close(); W.KlilAdminNav.go('wh-build'); await wait(300);
