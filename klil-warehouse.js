@@ -283,7 +283,7 @@
             '.kwh .two{display:flex;gap:20px;align-items:flex-start}.kwh .two .main{flex:0 0 auto;max-width:calc(100% - 300px)}.kwh .kwmap.side{flex:1 1 280px;min-width:0;max-width:900px;position:sticky;top:0;overflow-y:auto}',
             // תמונת הקנטיליבר: ברצועה שנשארה פנויה מעבר למפה. הטבלה והמפה לא זזות בשבילה (יורם 29.12)
             '.kwh .two>.pic{flex:1 1 0;min-width:0;max-width:560px;position:sticky;top:0;overflow-y:auto}.pic{color:#1f2d3d}.pic .cap{min-height:36px;margin:0 0 6px;color:#64748b;font-size:0.8rem;line-height:1.4}.pic .cap span.h{display:block;color:#002060;font-size:1rem}.pic canvas{display:block;width:100%;border-radius:10px;background:#d5d9de}',
-            '.pic .tx{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-top:8px;font-size:0.76rem;line-height:1.35}.pic .tx>div{display:flex;gap:6px;min-width:0}.pic .tx i{font-style:normal;flex:0 0 20px;color:#64748b}.pic .tx span span{display:block}.pic .tx .it{cursor:help;border-radius:3px}.pic .tx .it:hover,.pic .tx .it:focus-visible{background:#eef4fb;outline:none}.pic .tx .on{background:#dfe9f6}#klilWhTip{position:fixed;z-index:1000030;box-sizing:border-box;width:230px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.22);direction:rtl;text-align:right;color:#1f2d3d;font-size:0.84rem;line-height:1.4;pointer-events:none}#klilWhTip img{display:block;max-width:100%;height:96px;margin:0 auto 6px;object-fit:contain}#klilWhTip.many .p{display:flex;gap:10px;align-items:center}#klilWhTip.many .p+.p{border-top:1px solid #eef2f7;margin-top:6px;padding-top:6px}#klilWhTip.many img{flex:0 0 72px;width:72px;height:56px;margin:0}#klilWhDlg .pic .cap .h{display:none}.kwmap .bay.look>div.arms{border-color:#174a8b}.kwmap .nm[role=button]{cursor:pointer}.kwh tr.at td{background:#eef4fb}',
+            '.pic .tx{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-top:8px;font-size:0.76rem;line-height:1.35}.pic .tx>div{display:flex;gap:6px;min-width:0}.pic .tx i{font-style:normal;flex:0 0 20px;color:#64748b}.pic .tx span span{display:block}.pic .tx .it{cursor:help;border-radius:3px}.pic .tx .it:hover,.pic .tx .it:focus-visible{background:#eef4fb;outline:none}.pic .tx .on{background:#dfe9f6}.pic .for{margin-top:8px;font-size:0.8rem}.pic .for:empty{display:none}#klilWhTip{position:fixed;z-index:1000030;box-sizing:border-box;width:230px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.22);direction:rtl;text-align:right;color:#1f2d3d;font-size:0.84rem;line-height:1.4;pointer-events:none}#klilWhTip img{display:block;max-width:100%;height:96px;margin:0 auto 6px;object-fit:contain}#klilWhTip.many .p{display:flex;gap:10px;align-items:center}#klilWhTip.many .p+.p{border-top:1px solid #eef2f7;margin-top:6px;padding-top:6px}#klilWhTip.many img{flex:0 0 72px;width:72px;height:56px;margin:0}#klilWhDlg .pic .cap .h{display:none}.kwmap .bay.look>div.arms{border-color:#174a8b}.kwmap .nm[role=button]{cursor:pointer}.kwh tr.at td{background:#eef4fb}',
             '.kwmap section{margin:0 0 16px}.kwh .kwmap .sub{margin-bottom:6px}.kwmap .bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px 14px}',
             // קנטיליבר: שלט למעלה, שני עמודים בצדדים ומדפים ביניהם
             '.kwmap .nm{text-align:center;color:#fff;background:#174a8b;border-radius:5px 5px 0 0;padding:2px 4px;font-size:0.84rem;line-height:1.35}.kwmap .bay>div.arms{background:#fff;border:solid #9fb0c6;border-width:0 3px 3px;padding:3px 2px 0}',
@@ -446,7 +446,7 @@
     // הציור עצמו בקובץ נפרד, שנטען רק כשצריך תמונה (יורם: "אסור שזה יכביד על המערכת")
     var rackJs = null;
     function rackLoad() { return rackJs || (rackJs = new Promise(function (ok) { var s = document.createElement('script'); s.src = 'klil-rack.js?v=20261229_3'; s.onload = function () { ok(true); }; s.onerror = function () { rackJs = null; ok(false); }; document.head.appendChild(s); })); }
-    function picHtml(h, f, top) { return '<div class="pic" role="img" data-f="' + (f || '') + '"' + (top ? ' style="max-height:' + top + 'px"' : '') + '><div class="cap"></div><canvas style="height:' + h + 'px"></canvas><div class="tx"></div></div>'; }
+    function picHtml(h, f, top) { return '<div class="pic" role="img" data-f="' + (f || '') + '"' + (top ? ' style="max-height:' + top + 'px"' : '') + '><div class="cap"></div><canvas style="height:' + h + 'px"></canvas><div class="tx"></div><div class="for"></div></div>'; }
     // בהתחלה: הקנטיליבר של המדף הפתוח, ואחרת האחרון שהסתכלו עליו, ואחרת הראשון שיש בו סחורה. נטען אחרי שהמסך כבר מוכן
     function picFirst() {
         var m = S.shelf && X.by[S.shelf] ? { place: S.shelf } : S.look && X.by[S.look] ? S.lookMark : null, o = m ? X.by[m.place] && X.by[m.place].parentId : S.look; if (!o || !rackOf(o)) { m = null; o = X.leaves.filter(function (l) { return l.parentId && (X.at[l.id] || []).length; })[0] || X.leaves[0]; o = o && o.parentId; }
@@ -454,6 +454,12 @@
     }
     function picKey(id, m) { return [id, m && m.place, m && m.pid, m && m.c].join('|'); }
     function mapLook(id) { var r = root(); if (!r) return; r.querySelectorAll('.kwmap .bay.look').forEach(function (b) { b.classList.remove('look'); }); var bay = r.querySelector('.kwmap .bay[data-bay="' + id + '"]'); if (bay) bay.classList.add('look'); }
+    // למה הקנטיליבר מיועד, לפי כללי הסידור השמורים (יורם 29.12: "ולמטה אפשר לרשום שקנטיליבר זה מיועד למי שזה מיועד"). כלל שהשתנה משנה גם את השורה
+    function meant(c) {
+        if (!S.rules) return ''; if (X.forId !== S.rulesId || !X.forC) { X.forId = S.rulesId; X.forC = rulesCtx(); }
+        var C = X.forC, inn = function (a) { return !!a && c.path.indexOf(a) >= 0; }, t = inn(C.long) ? ['למוטות ארוכים'] : inn(C.cust) ? ['לסחורה שחזרה מצביעה ומחכה ללקוח'] : inn(C.stor) ? ['לאחסון של מה שמעבר למדפים הקבועים'] : AREAS.filter(function (a) { return C.area[a[0]] && C.area[a[0]].indexOf(c) >= 0; }).map(function (a) { return 'ל' + a[1]; });
+        if (C.quick && C.quick.indexOf(c) >= 0 && !inn(C.long)) t.push('למה שיוצא הרבה'); return t.length ? 'הקנטיליבר הזה מיועד ' + t.join(', ') + '.' : '';
+    }
     // מה מונח על מדף: שורה לכל פרופיל בכל צבע
     function lots(l) { var by = {}, o = []; l.goods.forEach(function (g) { var k = g.pid + '|' + g.c; if (!by[k]) o.push(by[k] = { pid: g.pid, c: g.c, qty: 0 }); by[k].qty += g.qty; }); return o; }
     // mark = { place, pid, c }: המדף, ואם צריך גם הפרופיל והצבע שמסומנים עליו
@@ -471,7 +477,7 @@
         } else cap += at >= 0 ? 'מדף ' + esc(d.rows[at].name) + ', ' + (list[at].o.length ? fmt(list[at].o.reduce(function (s, k) { return s + k.qty; }, 0)) + ' מוטות' : 'פנוי') : all ? fmt(all) + ' מוטות' : 'כל המדפים פנויים';
         box.querySelector('.cap').innerHTML = cap + (est ? '. גודל החבילות לפי הערכה' : ''); box.setAttribute('aria-label', pathText(d.place) + ', ' + fmt(all) + ' מוטות');
         // הרשימה מסודרת כמו הקנטיליבר: הקומה העליונה למעלה, אי זוגי מימין
-        var tx = '', lv = d.shelves[d.shelves.length - 1].level; for (; lv >= 0; lv--) [0, 1].forEach(function (sd) { var i = d.shelves.findIndex(function (l) { return l.level === lv && l.side === sd; }); tx += '<div' + (i === at && i >= 0 ? ' class="on"' : '') + '>' + (i < 0 ? '' : list[i].h) + '</div>'; }); box.querySelector('.tx').innerHTML = tx;
+        var tx = '', lv = d.shelves[d.shelves.length - 1].level; for (; lv >= 0; lv--) [0, 1].forEach(function (sd) { var i = d.shelves.findIndex(function (l) { return l.level === lv && l.side === sd; }); tx += '<div' + (i === at && i >= 0 ? ' class="on"' : '') + '>' + (i < 0 ? '' : list[i].h) + '</div>'; }); box.querySelector('.tx').innerHTML = tx; box.querySelector('.for').textContent = meant(d.place);
         mapLook(id);
         return rackLoad().then(function (ok) { if (!ok || box._k !== picKey(id, mark)) return false; return window.KlilRack.show(box.querySelector('canvas'), d, { letter: d.place.name, nums: d.rows.map(function (p) { return p.name; }), mark: at >= 0 ? { shelf: at, pid: pid, c: mark.c } : null }); });
     }
@@ -1134,10 +1140,10 @@
                 var H = here(), side = H.length ? W.filter(function (p) { return H.some(function (q) { return beside(p, q); }); }) : [], next = best(side.filter(function (p) { return H.some(function (q) { return q.parentId === p.parentId; }); }), cost) || best(side, cost), p = next || best(W, cost);
                 if (!p || !put(p, 'free', next ? 'ליד המדף הראשון של הפרופיל' : say(p))) break;
             }
-            if (C.stor && !heavy) { same(G.stor); all(G.stor, function () { return 0; }, 'free', function () { return 'מעבר למדפים הקבועים, לכן באחסון'; }); }
+            if (C.stor && !heavy) { same(G.stor); all(G.stor, function () { return 0; }, 'free', function () { return 'מעבר למדפים הקבועים, לכן באחסון'; }); share(G.stor); } // אין שם מדף ריק: יחד עם עוד פרופיל אחד, ורק אחר כך בחזרה למחסן
             // עודף כבד לא עולה לאחסון: נשאר באזור שלו, רחוק מהיציאה ונמוך. עודף קל שאין לו מקום באחסון: למעלה
             var out = quick && !fast ? work.filter(rest) : work, more = function (L) { all(L, function (p) { return (heavy ? low(p) : 1 - lvl(p)) + 1 - far(p); }, 'free', function (p) { return !fast && inQ(p) ? say(p) : heavy ? 'עודף כבד, לכן לא באחסון למעלה' : 'עודף, במדף פנוי באזור שלו'; }); };
-            more(out); share(out); more(work); share(work); if (C.stor && !heavy) share(G.stor);
+            more(out); share(out); more(work); share(work);
             return o;
         });
     }
