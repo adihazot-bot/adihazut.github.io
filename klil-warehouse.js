@@ -462,7 +462,7 @@
             // כל שאר המקומות של אותו פרופיל, בלחיצה
             var more = []; Object.keys(X.bucket).forEach(function (k) { var b = X.bucket[k]; if (b.pid === String(pid)) b.rows.forEach(function (r) { if (r.place !== mark.place && r.qty > 0 && more.indexOf(r.place) < 0) more.push(r.place); }); }); more.sort(function (a, b) { return X.by[a].order - X.by[b].order; });
             cap += esc(pName(prof(pid))) + ' במדף ' + esc(d.rows[at].name) + ', ' + fmt(list[at].by[pid] || 0) + ' מוטות' + (more.length ? '. נמצא גם ב-' + more.slice(0, 6).map(function (q) { return '<a role="button" tabindex="0" class="pl" onclick="KlilWarehouse.onMap(' + q + ',\'' + jsq(pid) + '\')">' + esc(shortName(X.by[q])) + '</a>'; }).join(', ') + (more.length > 6 ? ' ועוד ' + (more.length - 6) : '') : '');
-        } else cap += at >= 0 ? 'מדף ' + esc(d.rows[at].name) : fmt(all) + ' מוטות';
+        } else cap += at >= 0 ? 'מדף ' + esc(d.rows[at].name) : all ? fmt(all) + ' מוטות' : 'כל המדפים פנויים';
         box.querySelector('.cap').innerHTML = cap + (est ? '. גודל החבילות לפי הערכה' : ''); box.setAttribute('aria-label', pathText(d.place) + ', ' + fmt(all) + ' מוטות');
         // הרשימה מסודרת כמו הקנטיליבר: הקומה העליונה למעלה, אי זוגי מימין
         var tx = '', lv = d.shelves[d.shelves.length - 1].level; for (; lv >= 0; lv--) [0, 1].forEach(function (sd) { var i = d.shelves.findIndex(function (l) { return l.level === lv && l.side === sd; }); tx += '<div' + (i === at && i >= 0 ? ' class="on"' : '') + '>' + (i < 0 ? '' : list[i].h) + '</div>'; }); box.querySelector('.tx').innerHTML = tx;
