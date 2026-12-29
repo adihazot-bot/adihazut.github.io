@@ -3,9 +3,9 @@
 //  * לשונית "📦 מלאי" בממשק הניהול.
 //  * כל שינוי במלאי = תנועה שנשמרת בשרת (טבלת stock_movements) ולא נמחקת.
 //    טעות מתקנים ב"ביטול" שרושם תנועה הפוכה.
-//  * מצבי מלאי: גולמי (raw), אצל הצבעי (painter, לפי צבע), צבוע במחסן (painted, לפי צבע).
+//  * מצבי מלאי: גולמי (raw), במצבעה (painter, לפי צבע), צבוע במחסן (painted, לפי צבע).
 //  * יחידת ספירה: מוטות, כל אורך נספר בנפרד (6 מ', 7 מ' וכו'). משקל מוט = משקל 6 מ' × אורך / 6.
-//  * אילו אורכים מחזיקים לכל פרופיל נקבע בכפתור "📏 אורכים" (נשמר בשרת).
+//  * האורכים שמוכרים לכל פרופיל נקבעים בכרטיס הפרופיל (KlilColors.lengthsFor).
 //  * דורש את supabase-inventory.sql בשרת וכניסת מנהל (טוקן מ-klil-auth.js).
 // =========================================================================
 (function (window, document) {
@@ -14,7 +14,7 @@
 
     var TOKEN_ADMIN = 'klil_auth_admin_token_v1';
     var CACHE_KEY = 'klil_inventory_cache_v2';
-    var STATE_LABEL = { raw: 'גולמי', painter: 'אצל הצבעי', painted: 'צבוע' };
+    var STATE_LABEL = { raw: 'גולמי', painter: 'במצבעה', painted: 'צבוע' };
     var TYPE_LABEL = {
         receipt: '📥 קבלת סחורה', to_painter: '🎨 נשלח לצבע', from_painter: '✅ חזר מצבע',
         issue: '📤 ניפוק', adjust: '🔢 ספירה / תיקון', cancel: '↩️ ביטול'
@@ -28,7 +28,9 @@
         loaded: false,
         loading: false,
         error: '',
-        filter: { q: '', onlyStock: false, onlyLow: false },
+        filter: { q: '', all: false, onlyLow: false },
+        mins: {}, minsOk: false, minEdits: {}, minBusy: false, minEdit: false, div: '',
+        shelf: {}, open: {}, ret: null, mark: '', // מדפים לפי שורה, שורות שנפתחו, ולאן חוזרים מ"מלאי לפי מיקום"
         view: 'stock' // stock | log
     };
 
@@ -218,6 +220,7 @@
             st.loaded = true;
             st.error = '';
             saveCache();
+            await Promise.all([loadMins(), loadShelves()]);
         } else {
             st.error = reasonText(r && r.reason);
             if (showErr) toast('⚠️ ' + st.error, 'error');
@@ -263,27 +266,6 @@
         if (done === group.length) toast('בוטל, והמלאי עודכן.', 'success');
         else toast('⚠️ בוטלו ' + done + ' מתוך ' + group.length + '. ' + lastErr, 'error');
     }
-    async function saveMin(pid, val) {
-        var v = Math.max(0, num(val));
-        var payload = {}; payload[pid] = v;
-        var r = await rpc('klil_stock_set_min', { p_token: token(), p: payload });
-        if (r && r.ok) { st.settings[pid] = v; saveCache(); render(); }
-        else toast('⚠️ ' + reasonText(r && r.reason), 'error');
-    }
-
-    async function editLengths(pid) {
-        var cur = profileLengths(pid, balances());
-        var v = window.prompt('אילו אורכים (במטרים) מחזיקים לפרופיל #' + pid + '?\nהפרד בפסיקים, למשל: 6, 7\n(אורך שיש לו מלאי יוצג תמיד)', cur.join(', '));
-        if (v === null) return;
-        var arr = String(v).split(/[,\s]+/).map(function (x) { return r2(String(x).replace(/[^0-9.]/g, '')); })
-            .filter(function (x) { return x > 0 && x <= 20; });
-        if (!arr.length) arr = [6];
-        var payload = {}; payload[pid] = arr;
-        var r = await rpc('klil_stock_set_lengths', { p_token: token(), p: payload });
-        if (r && r.ok) { st.lengths[pid] = arr.slice().sort(function (a, b) { return a - b; }); saveCache(); render(); toast('✔️ האורכים נשמרו.', 'success'); }
-        else toast('⚠️ ' + reasonText(r && r.reason), 'error');
-    }
-
     // ---------- עיצוב ----------
     function injectCss() {
         if (document.getElementById('klilInvCss')) return;
@@ -337,6 +319,14 @@
             '#klilInvDialog .x{background:#fee2e2;color:#b91c1c;border:none;border-radius:7px;padding:7px 9px;cursor:pointer;}',
             '#klilInvDialog .b{border:none;border-radius:8px;padding:9px 14px;font-weight:bold;cursor:pointer;}',
             '#klilInvDialog .b.ok{background:#15803d;color:#fff;}#klilInvDialog .b.no{background:#e2e8f0;}#klilInvDialog .b.add{background:#eef2ff;color:#1e3a8a;}',
+            '#mgrTabInventory.stk h3{margin:0 0 6px;color:#002060}#mgrTabInventory.stk .sum{color:#475569;font-size:0.88rem;margin:0 0 8px}#mgrTabInventory.stk .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}',
+            '#mgrTabInventory.stk .bar.find{position:sticky;top:0;z-index:6;background:var(--kn-bg,#f4f7fb);padding:6px 0;margin-bottom:4px}#mgrTabInventory.stk .bar.find input[type=text]{flex:0 1 340px;min-width:0;padding:6px 8px;font-size:0.9rem;font-family:inherit;box-sizing:border-box}',
+            '#mgrTabInventory.stk button{border-radius:8px;padding:7px 12px;font-size:0.88rem;font-weight:400;cursor:pointer;font-family:inherit}#mgrTabInventory.stk button.primary,#mgrTabInventory.stk button.klil-sr-on{font-weight:bold}#mgrTabInventory.stk button.sm{padding:4px 9px;font-size:0.8rem}',
+            '#mgrTabInventory.stk label.ck{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:0.88rem;color:#334155}',
+            '#mgrTabInventory.stk .ist{overflow:visible;border:0;border-radius:0;background:none}#mgrTabInventory.stk .ist table{table-layout:fixed;max-width:none;font-size:0.86rem;line-height:1.3;background:#fff;color:#1f2d3d}',
+            '#mgrTabInventory.stk .ist th{padding:6px;white-space:normal;vertical-align:bottom}#mgrTabInventory.stk .ist td{padding:3px 6px;border-bottom:1px solid #eef2f7;vertical-align:middle;overflow-wrap:anywhere;background:#fff}#mgrTabInventory.stk .ist tr.first td{border-top:1px solid #cbd5e1}',
+            '#mgrTabInventory.stk .d{color:#64748b;font-size:0.8rem}#mgrTabInventory.stk a.pl{color:#174a8b;cursor:pointer;text-decoration:underline}#mgrTabInventory.stk .nb{white-space:nowrap}#mgrTabInventory.stk .ist tr.mark td{background:#dfe9f6}#mgrTabInventory.stk .mn{width:62px;box-sizing:border-box;padding:2px 6px;font-size:0.86rem;font-family:inherit}',
+            '@media (max-width:760px){#mgrTabInventory.stk .ist table{width:auto!important}#mgrTabInventory.stk .ist table,#mgrTabInventory.stk .ist tbody,#mgrTabInventory.stk .ist tr,#mgrTabInventory.stk .ist td{display:block}#mgrTabInventory.stk .ist thead,#mgrTabInventory.stk .ist colgroup{display:none}#mgrTabInventory.stk .ist tr{background:#fff;border:1px solid #cbd5e1;border-radius:10px;margin:0 0 6px;padding:5px 10px}#mgrTabInventory.stk .ist td,#mgrTabInventory.stk .ist tr.first td{border:0;padding:2px 0}#mgrTabInventory.stk .ist td[data-l]{display:inline-block;margin-inline-end:14px}#mgrTabInventory.stk .ist td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#64748b;font-size:0.8rem}#mgrTabInventory.stk .ist td[data-l]:empty{display:none}#mgrTabInventory.stk button{min-height:40px}}',
             '@media (max-width:640px){#klilInvDialog .ln{grid-template-columns:1fr 1fr;}#klilInvDialog .ln .pcol{grid-column:1 / -1;}}'
         ].join('\n');
         document.head.appendChild(s);
@@ -380,6 +370,9 @@
         if (!st.loaded && !st.movements.length) loadCache();
         render();
         refresh(true);
+        // שמור ובדרך באים מהרכש. הטעינה שלו מציירת את המסך הזה שוב כשהיא נגמרת
+        var KP = window.KlilPurchase;
+        try { if (KP && KP._agentLoad) KP._agentLoad().then(function () { if (!KP._state.availLoaded) return KP.loadAvail(); }).then(function () { if (st.view !== 'log') render(); }); } catch (e) {}
     }
 
     function wrapSwitch() {
@@ -408,9 +401,193 @@
         el.textContent = st.loading ? '⏳ טוען נתוני מלאי מהשרת...' : (st.loaded ? '✔️ מעודכן מהשרת · ' + st.movements.length + ' תנועות ביומן' : '');
     }
 
+    // ---------- מצב מלאי ----------
+    // 29.12 (יורם): שורה לכל צבע, כדי שהפנוי לא יהיה סכום של צבעים שונים. הכול לבן ובטקסט רגיל, שורות צמודות,
+    // המק״ט והתיאור יחד, ואורך וצבע בלי עיגולים. מה שבדרך מופיע ליד הפנוי ולא נספר בו. טיוטה של הזמנת רכש לא נספרת
+    function minKey(pid, len, color) { return String(pid) + '|' + lenOf(len) + '|' + normColor(color); }
+    function catInfo() {
+        var m = {}, rows = document.querySelectorAll('.item-row');
+        for (var i = 0; i < rows.length; i++) { var d = rows[i].dataset || {}; if (d.id) m[d.id] = d; }
+        return m;
+    }
+    function incoming() {
+        var KP = window.KlilPurchase;
+        try { return KP && typeof KP._incoming === 'function' ? KP._incoming() : []; } catch (e) { return []; }
+    }
+    function stockRows() {
+        var sm = summary(), info = catInfo(), by = {}, out = [];
+        getProfiles().forEach(function (p) { if (!by[p.id]) by[p.id] = { p: p, r: {} }; });
+        function row(pid, len, color) {
+            pid = String(pid); len = lenOf(len); color = normColor(color);
+            var g = by[pid] || (by[pid] = { p: { id: pid, desc: 'פרופיל שלא נמצא בקטלוג', sku: '', weight6: 0 }, r: {} }), k = len + '|' + color;
+            return g.r[k] || (g.r[k] = { pid: pid, len: len, color: color, on: 0, res: 0, paint: 0, way: 0, wayStock: 0 });
+        }
+        Object.keys(sm.per).forEach(function (pid) {
+            Object.keys(sm.per[pid]).forEach(function (L) {
+                var s = sm.per[pid][L];
+                if (s.raw) row(pid, L, '').on += s.raw;
+                Object.keys(s.painted).forEach(function (c) { if (s.painted[c]) row(pid, L, c).on += s.painted[c]; });
+                Object.keys(s.painter).forEach(function (c) { if (s.painter[c]) row(pid, L, c).paint += s.painter[c]; });
+            });
+        });
+        var KP = window.KlilPurchase;
+        ((KP && KP._state && KP._state.avail) || []).forEach(function (a) {
+            if (a.state !== 'painter' && num(a.reserved)) row(a.profile_id, a.length_m, a.state === 'raw' ? '' : a.color).res += num(a.reserved);
+        });
+        incoming().forEach(function (x) { var r = row(x.pid, x.len, x.color); r.way += x.qty; if (!x.order) r.wayStock += x.qty; });
+        Object.keys(st.mins).forEach(function (k) { var a = k.split('|'); if (num(st.mins[k])) row(a[0], a[1], a.slice(2).join('|')); });
+        Object.keys(by).forEach(function (pid) {
+            var g = by[pid], d = info[pid] || {}, rows = Object.keys(g.r).map(function (k) { return g.r[k]; });
+            g.div = d.division || 'pergola'; g.off = d.inactive === 'true' || d.inactive === '1';
+            g.has = rows.length > 0;
+            if (!rows.length) rows = [{ pid: pid, len: 6, color: '', on: 0, res: 0, paint: 0, way: 0, wayStock: 0 }];
+            rows.forEach(function (r) {
+                r.on = r2(r.on); r.free = r2(r.on - r.res); r.kg = r2(r.on * (g.p.weight6 || 0) * r.len / 6);
+                r.min = num(st.mins[minKey(pid, r.len, r.color)]);
+                r.miss = missing(r);
+            });
+            g.rows = rows.sort(function (a, b) { return a.len - b.len || (a.color ? 1 : 0) - (b.color ? 1 : 0) || nat(colorText(a.color), colorText(b.color)); });
+            out.push(g);
+        });
+        return out;
+    }
+    // כמה להזמין: מינימום, פחות מה שפנוי, פחות מה שבדרך למלאי. מה שבדרך ללקוח מסוים לא נספר, כי הוא כבר שלו
+    function missing(r) { return r.min > 0 ? Math.max(0, r2(r.min - r.free - r.wayStock)) : 0; }
+    function nat(a, b) { return String(a).localeCompare(String(b), 'he', { numeric: true, sensitivity: 'base' }); }
+    function n0(v) { return v ? '<bdi dir="ltr">' + (v < 0 ? '-' : '') + fmt(Math.abs(v)) + '</bdi>' : '<span class="d">0</span>'; }
+    // הצבע במילים קודם, וקוד הספק אחריו, קטן
+    function colorCell(c) {
+        if (!c) return 'גולמי';
+        var name = ''; try { name = window.KlilColors.ofCode(c); } catch (e) {}
+        return name ? esc(name) + ' <span class="d" dir="ltr">' + esc(c) + '</span>' : esc(c);
+    }
+    function rowText(g, r) { return (g.p.sku + ' ' + g.p.desc + ' ' + (r.color ? 'צבוע ' + colorText(r.color) : 'גולמי מיל פיניש מילפיניש ללא ציפוי')).toLowerCase(); }
+    function divName(d) { if (d === 'pergola') return 'פרגולות'; if (d === 'windows') return 'סיסטמות'; try { return window.KlilDivisions.label(d) || d; } catch (e) { return d; } }
+
+    // על אילו מדפים הסחורה עומדת (יורם 29.12: "כן"). לחיצה פותחת את המדף ב"מלאי לפי מיקום", ומשם "חזור" מחזיר לאותה שורה
+    async function loadShelves() {
+        var r = await rpc('klil_wh_get', { p_token: token() }); if (!r || !r.ok) return;
+        var by = {}, m = {}; (r.places || []).forEach(function (p) { by[p.id] = p; });
+        (r.placed || []).forEach(function (x) {
+            if (!num(x.qty)) return;
+            var path = [], p = by[x.placeId]; while (p && path.length < 9) { path.unshift(p.name); p = by[p.parentId]; }
+            var k = minKey(x.profileId, x.lengthM, x.state === 'raw' ? '' : x.color), a = m[k] || (m[k] = []), old = a.filter(function (o) { return o.id === x.placeId; })[0];
+            if (old) old.q += num(x.qty); else a.push({ id: x.placeId, t: path.length > 1 ? path.slice(1).join('-') : path[0] || '', w: path.join(', '), q: num(x.qty) });
+        });
+        Object.keys(m).forEach(function (k) { m[k].sort(function (a, b) { return nat(a.w, b.w); }); });
+        st.shelf = m; st.shelfOk = true;
+    }
+    function shelfCell(r, k) {
+        if (!st.shelfOk) return '';
+        var a = st.shelf[k] || [], left = r2(r.on - a.reduce(function (t, o) { return t + o.q; }, 0)); if (!a.length) return r.on > 0 ? '<span class="d">בלי מדף</span>' : '';
+        var all = st.open[k], show = all || a.length < 4 ? a : a.slice(0, 2), one = a.length === 1;
+        return show.map(function (o) { return '<a role="button" tabindex="0" class="pl nb" title="' + esc(o.w) + ', ' + fmt(o.q) + ' מוטות" onclick="KlilInventory._shelf(' + Number(o.id) + ',\'' + jsq(k) + '\')"><bdi dir="ltr">' + esc(o.t) + '</bdi></a>' + (all && !one ? ' <span class="d">' + fmt(o.q) + '</span>' : ''); }).join(', ') +
+            (show.length < a.length ? ' <a role="button" tabindex="0" class="pl nb" onclick="KlilInventory._open(\'' + jsq(k) + '\')">ועוד ' + (a.length - show.length) + '</a>' : '') +
+            (left > 0 ? ' <span class="d">(' + fmt(left) + ' בלי מדף)</span>' : '');
+    }
+    function jsq(s) { return esc(String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
+    function toShelf(id, k) {
+        var root = document.getElementById('mgrTabInventory'), a = k.split('|'), c = a.slice(2).join('|'), W = window.KlilWarehouse;
+        if (!W || typeof W.openAt !== 'function') return;
+        var r = { q: st.filter.q, all: st.filter.all, onlyLow: st.filter.onlyLow, div: st.div, drawn: st.__drawn, top: root ? root.scrollTop : 0, key: k };
+        W.openAt(id, { profileId: a[0], state: c ? 'painted' : 'raw', color: c, back: { label: 'חזור למצב מלאי', restore: function () { back(r); } } });
+    }
+    function back(r) {
+        st.filter.q = r.q; st.filter.all = r.all; st.filter.onlyLow = r.onlyLow; st.div = r.div; st.__drawn = r.drawn; st.mark = r.key; render();
+        var root = document.getElementById('mgrTabInventory'); if (root) root.scrollTop = r.top;
+    }
+
+    var COLS = [['פרופיל', 262], ['אורך', 54], ['צבע', 205], ['במחסן', 62], ['שמור', 56], ['פנוי', 62], ['במצבעה', 68], ['בדרך', 60], ['מדף', 150], ['ק״ג', 66]];
+    var MIN_COLS = [['מינימום', 76], ['חסר להזמנה', 82]];
+    // המינימום מופיע רק אחרי שקבעו אחד לפחות, או בזמן שקובעים. בלי זה הטבלה נשארת נקייה
+    function minCols() { return st.minsOk && (st.minEdit || Object.keys(st.mins).some(function (k) { return num(st.mins[k]) > 0; })); }
+    function cols() { return minCols() ? COLS.concat(MIN_COLS) : COLS; }
+    function groupHtml(g) {
+        var h = '';
+        g.shown.forEach(function (r, i) {
+            var k = minKey(r.pid, r.len, r.color), link = function (v, t) { return v ? '<a role="button" tabindex="0" class="pl" title="' + t + '" onclick="KlilPurchase.profileStatus(\'' + esc(r.pid) + '\')">' + n0(v) + '</a>' : n0(0); };
+            h += '<tr class="' + (i ? '' : 'first') + (k === st.mark ? ' mark' : '') + '"><td>' + (i ? '<span class="d">' + esc(g.p.sku || g.p.desc) + ' ' + (g.p.sku ? esc(g.p.desc) : '') + '</span>' : '<b>' + esc(g.p.sku || g.p.desc) + '</b> ' + (g.p.sku ? esc(g.p.desc) : '') + (g.off ? ' <span class="d">לא פעיל</span>' : '')) + '</td>' +
+                '<td data-l="אורך">' + fmtLen(r.len) + '</td><td data-l="צבע">' + colorCell(r.color) + '</td>' +
+                '<td data-l="במחסן">' + n0(r.on) + '</td><td data-l="שמור">' + link(r.res, 'לאיזו הזמנה זה שמור') + '</td><td data-l="פנוי">' + n0(r.free) + '</td>' +
+                '<td data-l="במצבעה">' + n0(r.paint) + '</td><td data-l="בדרך">' + link(r.way, 'באיזו הזמנת רכש ומתי זה מגיע') + '</td>' +
+                '<td data-l="מדף">' + shelfCell(r, k) + '</td><td data-l="ק״ג">' + (g.p.weight6 ? n0(Math.round(r.kg)) : '<span class="d">אין משקל</span>') + '</td>' +
+                (minCols() ? '<td data-l="מינימום">' + (!st.minEdit ? (r.min ? n0(r.min) : '') : '<input type="text" inputmode="numeric" class="mn" data-k="' + esc(k) + '" aria-label="מינימום" value="' + esc(k in st.minEdits ? st.minEdits[k] : r.min || '') + '" oninput="KlilInventory._min(this)">') + '</td>' +
+                    '<td data-l="חסר להזמנה" data-miss="' + esc(k) + '">' + (r.min ? n0(r.miss) : '') + '</td>' : '') + '</tr>';
+        });
+        return h;
+    }
+    function stockHtml() {
+        var f = st.filter, all = stockRows(), q = f.q.toLowerCase().trim(), words = q.split(/\s+/).filter(Boolean), t = { on: 0, res: 0, free: 0, paint: 0, way: 0, kg: 0 }, divs = {};
+        all = all.filter(function (g) { return f.all || g.has; });
+        all.forEach(function (g) { divs[g.div] = 1; });
+        // פרגולות וסיסטמות לא מתערבבות: רשימה אחת בכל פעם, כמו ב"מלאי לפי מיקום"
+        var dk = Object.keys(divs).sort(function (a, b) { return (a === 'pergola' ? 0 : 1) - (b === 'pergola' ? 0 : 1) || nat(a, b); });
+        if (dk.indexOf(st.div) < 0) st.div = dk[0] || '';
+        var mine = all.filter(function (g) { return g.div === st.div; });
+        mine.forEach(function (g) { g.rows.forEach(function (r) { t.on += r.on; t.res += r.res; t.free += r.free; t.paint += r.paint; t.way += r.way; t.kg += r.kg; }); });
+        // חיפוש לפי צבע מחזיר רק את השורות בצבע הזה
+        var shown = mine.filter(function (g) {
+            g.shown = g.rows.filter(function (r) { if (f.onlyLow && !r.miss) return false; if (!q) return true; var x = rowText(g, r); return x.indexOf(q) >= 0 || words.every(function (w) { return x.indexOf(w) >= 0; }); });
+            return g.shown.length;
+        }).sort(function (a, b) { return (a.p.sku ? 0 : 1) - (b.p.sku ? 0 : 1) || nat(a.p.sku || a.p.desc, b.p.sku || b.p.desc); });
+        var h = '<h3>מצב מלאי</h3>';
+        if (dk.length > 1) h += '<div class="bar">' + dk.map(function (d) { return '<button type="button" class="' + (st.div === d ? 'primary' : '') + '" onclick="KlilInventory._div(\'' + esc(d) + '\')">' + esc(divName(d)) + '</button>'; }).join('') + '</div>';
+        h += '<div class="sum">' + fmt(t.on) + ' מוטות במחסן, מהם ' + fmt(t.res) + ' שמורים להזמנות ו-' + fmt(t.free) + ' פנויים. במצבעה ' + fmt(t.paint) + ', בדרך ' + fmt(t.way) + '. ' + fmt(Math.round(t.kg / 100) / 10) + ' טון במחסן.</div>';
+        if (st.error) h += '<div class="sum">' + esc(st.error) + '</div>'; else if (st.loading && !st.loaded && !st.movements.length) h += '<div class="sum">טוען…</div>';
+        h += '<div class="bar find klil-stk-own"><input type="text" id="invSearch" placeholder="מק״ט, תיאור או צבע" value="' + esc(f.q) + '" oninput="KlilInventory.setFilter(\'q\',this.value)">' +
+            (f.q ? '<button type="button" class="sm" onclick="KlilInventory.setFilter(\'q\',\'\')">נקה</button>' : '') +
+            '<label class="ck"><input type="checkbox"' + (f.all ? ' checked' : '') + ' onchange="KlilInventory.setFilter(\'all\',this.checked)">גם פרופילים בלי מלאי</label>' +
+            (minCols() ? '<label class="ck"><input type="checkbox"' + (f.onlyLow ? ' checked' : '') + ' onchange="KlilInventory.setFilter(\'onlyLow\',this.checked)">רק מה שחסר</label>' : '') +
+            (!st.minsOk ? '' : st.minEdit ? '<button type="button" id="invMinSave" onclick="KlilInventory._minSave()">שמור מינימום</button><button type="button" onclick="KlilInventory._minEdit(false)">סגור בלי לשמור</button>' : '<button type="button" id="invMinEdit" onclick="KlilInventory._minEdit(true)">קבע מינימום</button>') +
+            '<button type="button" onclick="KlilInventory.refresh(true)">רענן</button></div>';
+        st.__list = { shown: shown, rowHtml: groupHtml, drawn: 0, cols: cols().length };
+        if (!shown.length) return h + '<div class="sum">' + (st.movements.length ? 'לא נמצאו פרופילים.' : 'עוד אין תנועות מלאי.') + '</div>';
+        var C = cols(), n = Math.min(shown.length, Math.max(INV_CHUNK, st.__drawn || 0));
+        h += '<div class="inv-table-wrap ist"><table class="t" style="width:' + C.reduce(function (a, c) { return a + c[1]; }, 0) + 'px"><colgroup>' + C.map(function (c) { return '<col style="width:' + c[1] + 'px">'; }).join('') + '</colgroup><thead><tr>' + C.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>';
+        for (var i = 0; i < n; i++) h += groupHtml(shown[i]);
+        st.__list.drawn = n;
+        return h + '</tbody></table></div>';
+    }
+    // מינימום: מקלידים בכמה שורות ושומרים פעם אחת. הכפתור כחול רק כשיש שינוי
+    function minPaint() {
+        var b = document.getElementById('invMinSave'); if (!b) return;
+        var on = !st.minBusy && Object.keys(st.minEdits).length > 0;
+        b.disabled = !on; b.classList.toggle('klil-sr-on', on); b.classList.toggle('klil-sr-off', !on);
+        b.title = on ? 'יש שינוי שלא נשמר' : 'אין שינוי לשמור';
+    }
+    function minEdit(on) { st.minEdit = on; st.minEdits = {}; if (!minCols()) st.filter.onlyLow = false; render(); }
+    function minInput(el) {
+        var v = el.value.replace(/[^0-9]/g, ''), k = el.getAttribute('data-k'); if (v !== el.value) el.value = v;
+        if (num(v) === num(st.mins[k])) delete st.minEdits[k]; else st.minEdits[k] = v;
+        minPaint();
+    }
+    async function minSave() {
+        var ks = Object.keys(st.minEdits); if (!ks.length || st.minBusy) return;
+        st.minBusy = true; minPaint();
+        var r = await rpc('klil_stock_mins_save', { p_token: token(), p: ks.map(function (k) { var a = k.split('|'); return { profileId: a[0], lengthM: num(a[1]), color: a.slice(2).join('|'), qty: num(st.minEdits[k]), was: num(st.mins[k]) }; }) });
+        st.minBusy = false;
+        if (r && r.ok) { setMins(r.mins); st.minEdits = {}; st.minEdit = false; if (!minCols()) st.filter.onlyLow = false; render(); toast('המינימום נשמר.', 'success'); }
+        else { toast(r && r.reason === 'changed' ? 'מישהו שינה את המינימום בינתיים. לחצו רענן ונסו שוב.' : reasonText(r && r.reason), 'error'); minPaint(); }
+    }
+    function setMins(a) { st.mins = {}; (a || []).forEach(function (m) { st.mins[minKey(m.profileId, m.lengthM, m.color)] = num(m.qty); }); }
+    // מינימום לכל צבע: מוכן, ולא מופיע במסך עד שיורם יאשר אותו (29.12: "נחליט עליו בנפרד")
+    var MINS_ON = false;
+    async function loadMins() {
+        if (!MINS_ON) return;
+        var r = await rpc('klil_stock_mins_get', { p_token: token() });
+        st.minsOk = !!(r && r.ok); if (st.minsOk) setMins(r.mins);
+    }
+    function drawStock(root) {
+        var a = document.activeElement, had = a && root.contains(a) ? (a.id === 'invSearch' ? '#invSearch' : a.classList.contains('mn') ? '.mn[data-k="' + a.getAttribute('data-k').replace(/"/g, '\\"') + '"]' : '') : '', at = had ? a.selectionStart : 0;
+        root.classList.add('stk'); root.innerHTML = stockHtml(); st.__drawn = st.__list.drawn; moreRow(); minPaint();
+        if (had) { var el = root.querySelector(had); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(at, at); } catch (e) {} } }
+    }
+
     function render() {
         var root = document.getElementById('mgrTabInventory');
         if (!root) return;
+        if (st.view !== 'log') { drawStock(root); return; }
+        root.classList.remove('stk');
         var sm = summary();
         var profs = getProfiles(), pm = {};
         profs.forEach(function (p) { pm[p.id] = p; });
@@ -447,44 +624,12 @@
         var badge = document.getElementById('invLowTabBadge');
         if (badge) { badge.textContent = lowCount; badge.style.display = lowCount ? 'inline-block' : 'none'; }
 
-        var f = st.filter;
-        var q = f.q.toLowerCase().trim();
-        var shown = rows.filter(function (r) {
-            if (f.onlyStock && !(r.avail || r.painter)) return false;
-            if (f.onlyLow && !r.low) return false;
-            if (q && (r.p.id + ' ' + r.p.desc + ' ' + r.p.sku).toLowerCase().indexOf(q) === -1) return false;
-            return true;
-        }).sort(function (a, b) {
-            if (a.low !== b.low) return a.low ? -1 : 1;
-            return (parseFloat(a.p.id) || 0) - (parseFloat(b.p.id) || 0);
-        });
-
         var KP = window.KlilPurchase, hasRes = !!(KP && typeof KP.reservedFor === 'function');
-        if (hasRes && !KP._state.availLoaded && !st.__resReq) { st.__resReq = true; try { KP.loadAvail(); } catch (e) {} }
-        // "שמור" לכל פרופיל ואורך, במעבר אחד (אותו חישוב כמו KlilPurchase.reservedFor)
-        var resMap = null;
-        if (hasRes) {
-            try {
-                var av = KP._state && Array.isArray(KP._state.avail) ? KP._state.avail : null;
-                if (av) {
-                    resMap = {};
-                    av.forEach(function (a) {
-                        if (a.state === 'painter') return;
-                        var k = String(a.profile_id) + '|' + num(a.length_m || 6);
-                        resMap[k] = (resMap[k] || 0) + num(a.reserved);
-                    });
-                }
-            } catch (e) { resMap = null; }
-        }
-        var reservedOf = function (pid, len) {
-            if (resMap) return r2(resMap[String(pid) + '|' + num(len || 6)] || 0);
-            return num(window.KlilPurchase.reservedFor(pid, len));
-        };
         var html = '';
         html += '<div class="inv-kpis">' +
             '<div class="inv-kpi"><b>' + fmt(totAvail) + '</b><span>מוטות זמינים במחסן (כל האורכים)</span></div>' +
             '<div class="inv-kpi"><b>' + fmt(r2(totKg / 1000)) + '</b><span>טון במחסן (משוער)</span></div>' +
-            '<div class="inv-kpi"><b>' + fmt(totPainter) + '</b><span>מוטות אצל הצבעי</span></div>' +
+            '<div class="inv-kpi"><b>' + fmt(totPainter) + '</b><span>מוטות במצבעה</span></div>' +
             '<div class="inv-kpi"><b>' + withStock + '</b><span>פרופילים עם מלאי</span></div>' +
             '<div class="inv-kpi' + (lowCount ? ' warn' : '') + '"><b>' + lowCount + '</b><span>מתחת למינימום</span></div>' +
             '</div>';
@@ -499,67 +644,11 @@
             '</div>';
         html += '<div id="invStatusLine" class="inv-status"></div>';
 
-        if (st.view === 'log') {
-            html += renderLog(pm);
-        } else {
-            html += '<div class="inv-filters">' +
-                '<input type="text" id="invSearch" placeholder="🔍 חפש לפי מספר, שם או מק״ט..." value="' + esc(f.q) + '" oninput="KlilInventory.setFilter(\'q\', this.value)">' +
-                '<label><input type="checkbox" ' + (f.onlyStock ? 'checked' : '') + ' onchange="KlilInventory.setFilter(\'onlyStock\', this.checked)"> רק עם מלאי</label>' +
-                '<label><input type="checkbox" ' + (f.onlyLow ? 'checked' : '') + ' onchange="KlilInventory.setFilter(\'onlyLow\', this.checked)"> רק מתחת למינימום</label>' +
-                '</div>';
-            html += '<div class="inv-table-wrap"><table><thead><tr>' +
-                '<th>#</th><th>פרופיל</th><th>אורך</th><th>גולמי</th><th>צבוע (לפי צבע)</th><th>אצל הצבעי</th><th>זמין</th>' + (hasRes ? '<th title="שמור להזמנות לקוח">שמור</th><th title="זמין פחות שמור">פנוי</th>' : '') + '<th>ק״ג</th><th>מינימום</th><th>מצב</th>' +
-                '</tr></thead><tbody>';
-            if (!shown.length) {
-                html += '<tr><td colspan="' + (hasRes ? 12 : 10) + '" style="text-align:center;padding:18px;color:#64748b;">' +
-                    (st.movements.length ? 'אין פרופילים שמתאימים לסינון.' : 'עוד אין תנועות מלאי. התחל ב"' + (hasRes ? 'רכש וקליטה' : 'קבלת סחורה') + '" או ב"ספירה / תיקון" כדי להזין את המלאי הקיים.') +
-                    '</td></tr>';
-            }
-            function chipsOf(o, cls) {
-                return Object.keys(o).filter(function (c) { return o[c]; }).map(function (c) {
-                    var v = o[c];
-                    return '<span class="chip' + cls + (v < 0 ? ' neg' : '') + '">' + esc(colorText(c) || 'ללא צבע') + ': ' + fmt(v) + '</span>';
-                }).join(' ');
-            }
-            var rowHtml = function (r) {
-                var html = '';
-                var n = r.lines.length, span = n > 1 ? ' rowspan="' + n + '"' : '';
-                r.lines.forEach(function (ln, i) {
-                    var chips = chipsOf(ln.s.painted, ''), pchips = chipsOf(ln.s.painter, ' p');
-                    html += '<tr class="' + (r.low ? 'low ' : '') + (i ? '' : 'grp-first') + '">';
-                    if (!i) {
-                        html += '<td' + span + '>' + esc(r.p.id) + '</td>' +
-                            '<td' + span + '><b>' + esc(r.p.desc) + '</b>' + (r.p.sku ? '<div style="font-size:0.76rem;color:#64748b;">' + esc(r.p.sku) + '</div>' : '') +
-                            '<div><button type="button" class="len-btn" onclick="KlilInventory.editLengths(\'' + esc(r.p.id) + '\')">📏 אורכים</button></div></td>';
-                    }
-                    html += '<td><span class="len">' + fmtLen(ln.len) + '</span></td>' +
-                        '<td class="' + (ln.s.raw < 0 ? 'neg' : '') + '">' + (ln.s.raw ? fmt(ln.s.raw) : '–') + '</td>' +
-                        '<td>' + (chips || '–') + '</td>' +
-                        '<td>' + (pchips || '–') + '</td>' +
-                        '<td class="' + (ln.avail < 0 ? 'neg' : '') + '"><b>' + fmt(ln.avail) + '</b></td>' +
-                        (hasRes ? (function () { var rv = reservedOf(r.p.id, ln.len), fr = r2(ln.avail - rv);
-                            return '<td style="color:#9a3412;font-weight:bold;">' + (rv ? fmt(rv) : '–') + '</td><td class="' + (fr < 0 ? 'neg' : '') + '" style="color:#166534;font-weight:bold;">' + fmt(fr) + '</td>'; })() : '') +
-                        '<td>' + (r.p.weight6 ? fmt(ln.kg) : '–') + '</td>';
-                    if (!i) {
-                        html += '<td' + span + '><input class="min-in" type="number" min="0" step="1" value="' + (r.min || '') + '" placeholder="0" title="מינימום מוטות (כל האורכים יחד)" onchange="KlilInventory.saveMin(\'' + esc(r.p.id) + '\', this.value)">' +
-                            (n > 1 ? '<div style="font-size:0.74rem;color:#475569;">סה״כ ' + fmt(r.avail) + '</div>' : '') + '</td>' +
-                            '<td' + span + '>' + (r.low ? '<span class="badge-low">⚠️ חסר ' + fmt(r.min - r.avail) + '</span>' : (r.min ? '<span class="badge-ok">תקין</span>' : '')) + '</td>';
-                    }
-                    html += '</tr>';
-                });
-                return html;
-            };
-            // 28.12: מציירים קודם חלק מהטבלה ואת השאר בגלילה. המונים, החיפוש והסינון עובדים על כל הפרופילים
-            var drawN = Math.min(shown.length, Math.max(INV_CHUNK, st.__drawn || 0));
-            for (var di = 0; di < drawN; di++) html += rowHtml(shown[di]);
-            html += '</tbody></table></div>';
-            st.__list = { shown: shown, rowHtml: rowHtml, drawn: drawN, cols: hasRes ? 12 : 10 };
-        }
+        html += renderLog(pm);
         var hadFocus = document.activeElement && document.activeElement.id === 'invSearch';
         var caret = hadFocus ? document.activeElement.selectionStart : null;
         root.innerHTML = html;
-        st.__drawn = st.__list && st.view !== 'log' ? st.__list.drawn : 0;
-        if (st.view !== 'log') moreRow();
+        st.__drawn = 0;
         if (hadFocus) {
             var si = document.getElementById('invSearch');
             if (si) { si.focus(); try { si.setSelectionRange(caret, caret); } catch (e) {} }
@@ -649,12 +738,12 @@
         },
         to_painter: {
             title: '🎨 שליחת פרופילים לצבע',
-            help: 'מוריד מהמלאי הגולמי ומעביר ל"אצל הצבעי" עם הצבע שהוזמן.',
+            help: 'מוריד מהמלאי הגולמי ומעביר ל"במצבעה" עם הצבע שהוזמן.',
             fields: ['profile', 'qty', 'color'], refLabel: 'מספר תעודה לצבעי / הזמנת לקוח'
         },
         from_painter: {
             title: '✅ קבלה חזרה מהצבעי',
-            help: 'מעביר מ"אצל הצבעי" למלאי הצבוע. רשום את המשקל שנשקל בפועל (בדרך כלל כ-3% יותר מהגולמי).',
+            help: 'מעביר מ"במצבעה" למלאי הצבוע. רשום את המשקל שנשקל בפועל (בדרך כלל כ-3% יותר מהגולמי).',
             fields: ['profile', 'qty', 'color', 'weight'], refLabel: 'מספר תעודה מהצבעי'
         },
         adjust: {
@@ -692,7 +781,7 @@
         if (f.indexOf('target') !== -1) {
             h += '<div><label>סוג</label><select class="f-state" onchange="KlilInventory._hint(this)"><option value="raw">גולמי / מילפיניש</option><option value="painted">צבוע</option></select></div>';
         } else if (f.indexOf('bucket') !== -1) {
-            h += '<div><label>איפה</label><select class="f-state" onchange="KlilInventory._hint(this)"><option value="raw">גולמי במחסן</option><option value="painted">צבוע במחסן</option><option value="painter">אצל הצבעי</option></select></div>';
+            h += '<div><label>איפה</label><select class="f-state" onchange="KlilInventory._hint(this)"><option value="raw">גולמי במחסן</option><option value="painted">צבוע במחסן</option><option value="painter">במצבעה</option></select></div>';
         } else {
             h += '<div></div>';
         }
@@ -756,7 +845,7 @@
         var w1 = p.weight6 ? r2(p.weight6 * len / 6) : 0;
         var t = (p.sku ? p.sku + ' · ' : '') + (w1 ? fmt(w1) + ' ק״ג למוט ' + fmtLen(len) : '');
         if (type === 'to_painter') t += ' · גולמי במחסן: ' + fmt(bucketQty(bal, p.id, len, 'raw', ''));
-        if (type === 'from_painter') t += ' · אצל הצבעי' + (color ? ' (' + color + ')' : '') + ': ' + fmt(color ? bucketQty(bal, p.id, len, 'painter', color) : 0);
+        if (type === 'from_painter') t += ' · במצבעה' + (color ? ' (' + color + ')' : '') + ': ' + fmt(color ? bucketQty(bal, p.id, len, 'painter', color) : 0);
         if (type === 'adjust') {
             var s = lineState(ln, type);
             if (s === 'raw' || color) {
@@ -817,7 +906,7 @@
             } else if (type === 'from_painter') {
                 if (!color) { errs.push('שורה ' + n + ': ציין צבע'); return; }
                 var atP = bucketQty(bal, p.id, len, 'painter', color);
-                if (qty > atP) warns.push('שורה ' + n + ': אצל הצבעי רשומים רק ' + fmt(atP) + ' מוטות ' + fmtLen(len) + ' בצבע ' + color);
+                if (qty > atP) warns.push('שורה ' + n + ': במצבעה רשומים רק ' + fmt(atP) + ' מוטות ' + fmtLen(len) + ' בצבע ' + color);
                 var w = ln.querySelector('.f-weight') ? ln.querySelector('.f-weight').value : '';
                 out.push(Object.assign(base, { mtype: 'from_painter', qty: qty, fromState: 'painter', fromColor: color, toState: 'painted', toColor: color, weightKg: w === '' ? '' : num(w) }));
             }
@@ -933,6 +1022,8 @@
         else if (btn) { btn.disabled = false; btn.textContent = '📤 נפק מהמלאי'; }
     }
 
+    document.addEventListener('keydown', function (e) { var t = e.target; if ((e.key === 'Enter' || e.key === ' ') && t && t.matches && t.matches('#mgrTabInventory a[role=button]')) { e.preventDefault(); t.click(); } });
+
     // ---------- חשיפה ----------
     window.KlilInventory = {
         __init: true,
@@ -940,8 +1031,7 @@
         openIssue: openIssue,
         refresh: refresh,
         cancel: cancelMovement,
-        saveMin: saveMin,
-        editLengths: editLengths,
+        _min: minInput, _minSave: minSave, _minEdit: minEdit, _shelf: toShelf, _open: function (k) { st.open[k] = 1; render(); }, _div: function (d) { st.div = d; st.__drawn = 0; render(); },
         _issueLen: function (sel) {
             var tr = sel.closest('tr');
             var src = lenOf(sel.value), ol = num(tr.getAttribute('data-len')) || 6, oq = num(tr.getAttribute('data-oqty'));
@@ -952,8 +1042,8 @@
             var td = tr.querySelector('.i-have'); td.textContent = fmt(have);
             td.style.color = have < u ? '#dc2626' : ''; td.style.fontWeight = have < u ? 'bold' : '';
         },
-        setView: function (v) { st.view = v; st.filter.q = ''; st.__drawn = 0; render(); },
-        setFilter: function (k, v) { st.filter[k] = v; st.__drawn = 0; render(); },
+        setView: function (v) { st.view = v; st.filter.q = ''; st.filter.all = st.filter.onlyLow = false; st.open = {}; st.mark = ''; st.__drawn = 0; render(); },
+        setFilter: function (k, v) { st.filter[k] = v; st.__drawn = 0; st.mark = ''; render(); },
         _drawMore: function (n) { drawMore(n || INV_CHUNK); },
         balances: balances,
         summary: summary,

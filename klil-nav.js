@@ -294,6 +294,7 @@
                 S.pop();
                 var t = topScr(); if (!t) break;
                 restore(t.p.sig);
+                if (t.p.again) { try { t.p.again(); } catch (e) { note('return failed ' + e.message); } }
                 t.p.sig = scr();
                 restoreScroll(t.p);
                 savePlace(t.p.sig);
@@ -342,6 +343,8 @@
 
     // ---------- כפתורים ----------
     function back() { scan(); stepBack(1, false); scan(); }
+    // 29.12: מסך שרוצה לחזור בדיוק למצב שלו (חיפוש, סינון, גלילה) רושם כאן מה לעשות כשחוזרים אליו, ב"חזור" של הדפדפן ובכל כפתור חזור
+    function onReturn(fn) { scan(); var t = topScr(); if (t) t.p.again = fn; }
     function main() {
         scan();
         // "מסך ראשי": סוגר חלונות פתוחים ומביא ל"לקוחות", כמו לחיצה בתפריט
@@ -396,6 +399,7 @@
     window.KlilNav = {
         owns: function () { return adminOn(); },
         back: back,
+        onReturn: onReturn,
         main: main,
         atMain: atMain,
         windowOpen: windowOpen,

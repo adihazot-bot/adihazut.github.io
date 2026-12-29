@@ -15,7 +15,7 @@
     var PO_STATUS = ['טיוטה', 'נשלח לספק', 'אושר ע"י ספק', 'בדרך', 'התקבל חלקית', 'התקבל', 'נסגר ידנית', 'בוטל'];
     var SETTABLE = ['טיוטה', 'נשלח לספק', 'אושר ע"י ספק', 'בדרך', 'בוטל'];
     var OPEN = ['טיוטה', 'נשלח לספק', 'אושר ע"י ספק', 'בדרך', 'התקבל חלקית'];
-    var STATE_LABEL = { raw: 'גולמי', painter: 'אצל הצבעי', painted: 'צבוע' };
+    var STATE_LABEL = { raw: 'גולמי', painter: 'במצבעה', painted: 'צבוע' };
     var CUR_SIGN = { ILS: '₪', USD: '$', EUR: '€' };
 
     var st = {
@@ -256,7 +256,7 @@
         }
         return null;
     }
-    // סיכום לפי פרופיל + אורך (גולמי + צבוע, בלי אצל הצבעי) — למסך המלאי
+    // סיכום לפי פרופיל + אורך (גולמי + צבוע, בלי במצבעה) — למסך המלאי
     function reservedFor(pid, len) {
         var t = 0;
         st.avail.forEach(function (a) {
@@ -2269,7 +2269,7 @@
             h += '<tr><td>' + esc(a.profile_id) + '</td><td><b>' + esc(a.profile_desc || '') + '</b></td><td>' + fmt(a.length_m, 1) + ' מ׳</td>' +
                 '<td>' + esc(STATE_LABEL[a.state] || a.state) + '</td><td>' + esc(a.color || '') + '</td>' +
                 '<td>' + fmt(a.on_hand, 0) + '</td><td class="' + (num(a.reserved) ? 'resv' : '') + '">' + (num(a.reserved) ? fmt(a.reserved, 0) : '–') + '</td>' +
-                '<td class="' + (num(a.available) < 0 ? 'neg' : 'free') + '">' + (a.state === 'painter' ? '<span class="muted">אצל הצבעי</span>' : fmt(a.available, 0)) + '</td></tr>';
+                '<td class="' + (num(a.available) < 0 ? 'neg' : 'free') + '">' + (a.state === 'painter' ? '<span class="muted">במצבעה</span>' : fmt(a.available, 0)) + '</td></tr>';
         });
         h += '</tbody></table></div>';
         h = '<div class="muted" style="margin-bottom:6px">במחסן (גולמי + צבוע): <b>' + fmt(tot.on, 0) + '</b> · שמור: <b>' + fmt(tot.res, 0) + '</b> · פנוי: <b>' + fmt(tot.free, 0) + '</b></div>' + h;
@@ -2381,12 +2381,12 @@
             .sort(function (a, b) { return String(a.po.expected_date || '9').localeCompare(String(b.po.expected_date || '9')); });
         var tIn = 0, tSea = 0; inc.forEach(function (r) { tIn += r.left; r.sea.forEach(function (x) { tSea += x.qty; }); });
         h += '<div class="sum"><span>במחסן: <b>' + fmt(tot.on, 0) + '</b></span><span>שמור: <b>' + fmt(tot.res, 0) + '</b></span><span>פנוי: <b>' + fmt(tot.free, 0) + '</b></span>' +
-            (tot.painter ? '<span>אצל הצבעי: <b>' + fmt(tot.painter, 0) + '</b></span>' : '') +
+            (tot.painter ? '<span>במצבעה: <b>' + fmt(tot.painter, 0) + '</b></span>' : '') +
             '<span>בדרך: <b>' + fmt(tIn, 0) + '</b> (בים ' + fmt(tSea, 0) + ', אצל הספק ' + fmt(tIn - tSea, 0) + ')</span></div>';
         h += '<h4>מלאי עכשיו</h4>';
         if (!av.length) h += '<div class="muted">אין מלאי של הפרופיל הזה.</div>';
         else h += '<table><thead><tr><th>אורך</th><th>מצב</th><th>צבע</th><th>במחסן</th><th>שמור</th><th>פנוי</th></tr></thead><tbody>' + av.map(function (a) {
-            return '<tr><td>' + fmt(a.length_m, 1) + ' מ׳</td><td>' + esc(STATE_LABEL[a.state] || a.state) + '</td><td>' + esc(a.color || '') + '</td><td>' + fmt(a.on_hand, 0) + '</td><td>' + (num(a.reserved) ? fmt(a.reserved, 0) : '–') + '</td><td>' + (a.state === 'painter' ? '<span class="muted">אצל הצבעי</span>' : fmt(a.available, 0)) + '</td></tr>';
+            return '<tr><td>' + fmt(a.length_m, 1) + ' מ׳</td><td>' + esc(STATE_LABEL[a.state] || a.state) + '</td><td>' + esc(a.color || '') + '</td><td>' + fmt(a.on_hand, 0) + '</td><td>' + (num(a.reserved) ? fmt(a.reserved, 0) : '–') + '</td><td>' + (a.state === 'painter' ? '<span class="muted">במצבעה</span>' : fmt(a.available, 0)) + '</td></tr>';
         }).join('') + '</tbody></table>';
         var res = (st.reservations || []).filter(function (r) { return String(r.profile_id) === id && r.status === 'פעיל'; });
         if (res.length) h += '<h4>שמור להזמנות לקוח</h4><table><thead><tr><th>הזמנה</th><th>אורך</th><th>צבע</th><th>כמות</th><th>מקור</th></tr></thead><tbody>' + res.map(function (r) {
@@ -3436,6 +3436,8 @@
         },
         __init: true,
         refresh: refresh, loadAvail: loadAvail, reservedFor: reservedFor,
+        // 29.12: מה בדרך, ל"מצב מלאי". בלי טיוטות (יורם 26.12), והצבע באותו שם שבו הוא נקלט למלאי
+        _incoming: function () { return incomingRows().filter(function (r) { return r.po.status !== 'טיוטה'; }).map(function (r) { var c = isRawColor(r.it.color) ? '' : normColor(r.it.color), f = null; try { f = c && window.KlilColors.find(c); } catch (e) {} return { pid: String(r.it.itemId), len: num(r.it.length) || 6, color: f ? (f.group === 'A00' ? '' : f.name) : c, qty: r.left, order: r.po.customer_order_number || '' }; }); },
         view: function (v) { if (st.view === 'incoming' && v !== 'incoming' && window.KlilColFilter) window.KlilColFilter.reset('incoming'); st.view = v; renderTab(); if (v === 'stock') loadAvail(); if (v === 'sku' || !st.sku.loaded) loadSku(); },
         sortBy: function (k) { if (st.poSort.k === k) { if (st.poSort.dir > 0) st.poSort.dir = -1; else st.poSort = { k: '', dir: 1 }; } else st.poSort = { k: k, dir: 1 }; renderTab(); },
         search: function (v) {

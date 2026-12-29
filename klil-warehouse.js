@@ -409,7 +409,7 @@
     function stockMain(side) {
         var h = '<h3>מלאי לפי מיקום</h3>', mode = S.mode === 'map' && (side || !X.leaves.length) ? 'profile' : S.mode;
         if (S.prod) return h + prodHtml(prof(S.prod));
-        if (S.shelf) return h + shelfHtml(X.by[S.shelf]);
+        if (S.shelf) return h + (S.from && S.from.nav === navGet() ? '<div class="bar"><button type="button" id="whFrom" onclick="KlilWarehouse.goFrom()">' + esc(S.from.label) + '</button></div>' : '') + shelfHtml(X.by[S.shelf]);
         h += '<div class="bar seg">' + MODES.concat(side || !X.leaves.length ? [] : [['map', 'מפת המחסן']]).map(function (m) { return '<button type="button" class="' + (mode === m[0] ? 'primary' : '') + '" aria-pressed="' + (mode === m[0]) + '" onclick="KlilWarehouse.mode(\'' + m[0] + '\')">' + m[1] + '</button>'; }).join('') + '</div>';
         if (!X.leaves.length && mode === 'place') return h + '<div class="box">עוד אין מדפים. <button type="button" class="primary" onclick="KlilAdminNav.go(\'wh-build\')">לבניית המחסן</button></div>';
         return h + (mode === 'map' ? '<div class="kwmap">' + mapHtml() + '</div>' : mode === 'prod' ? prodsHtml() : mode === 'place' ? placesHtml() : profilesHtml());
@@ -473,7 +473,7 @@
     function picHtml(h, f, top) { return '<div class="pic" role="img" data-f="' + (f || '') + '"' + (top ? ' style="max-height:' + top + 'px"' : '') + '><div class="cap"></div><canvas style="height:' + h + 'px"></canvas><div class="tx"></div><div class="for"></div></div>'; }
     // בהתחלה: הקנטיליבר של המדף הפתוח, ואחרת האחרון שהסתכלו עליו, ואחרת הראשון שיש בו סחורה. נטען אחרי שהמסך כבר מוכן
     function picFirst() {
-        var m = S.shelf && X.by[S.shelf] ? { place: S.shelf } : S.look && X.by[S.look] ? S.lookMark : null, o = m ? X.by[m.place] && X.by[m.place].parentId : S.look; if (!o || !rackOf(o)) { m = null; o = X.leaves.filter(function (l) { return l.parentId && (X.at[l.id] || []).length; })[0] || X.leaves[0]; o = o && o.parentId; }
+        var m = S.shelf && X.by[S.shelf] ? S.aim && S.aim.place === S.shelf ? S.aim : { place: S.shelf } : S.look && X.by[S.look] ? S.lookMark : null, o = m ? X.by[m.place] && X.by[m.place].parentId : S.look; if (!o || !rackOf(o)) { m = null; o = X.leaves.filter(function (l) { return l.parentId && (X.at[l.id] || []).length; })[0] || X.leaves[0]; o = o && o.parentId; }
         var b = root().querySelector('.two>.pic'); if (b._x === X && b._k === picKey(o, m)) { mapLook(o); return; } if (window.KlilRack) picDraw(o, null, m); else setTimeout(function () { var e = root() && root().querySelector('.two>.pic'); if (e && !e._k) picDraw(o, null, m); }, 60);
     }
     function picKey(id, m) { return [id, m && m.place, m && m.pid, m && m.c].join('|'); }
@@ -663,8 +663,8 @@
         if (!o.rows.length) return h + '<div class="box">המקום ריק.</div>';
         h += table([['פרופיל', 260], ['אורך', 60], ['מצב', 120], X.sided && ['צד', 38], ['מוטות', 65], ['משקל (ק״ג)', 85], ['', 175]]);
         o.rows.slice().sort(function (a, b) { return a.side - b.side || nat(pName(prof(a.b.pid)), pName(prof(b.b.pid))); }).forEach(function (r) {
-            var pr = prof(r.b.pid);
-            h += '<tr><td><b>' + esc(pName(pr)) + '</b> <span class="d">' + esc(pr.desc) + '</span></td><td data-l="אורך">' + lenText(r.b.len) + '</td><td data-l="מצב">' + esc(stateText(r.b.state, r.b.color)) + '</td>' +
+            var pr = prof(r.b.pid), aim = S.aim && S.aim.place === p.id && S.aim.pid === r.b.pid && (S.aim.c === undefined || S.aim.c === tone(r.b));
+            h += '<tr' + (aim ? ' class="at"' : '') + '><td><b>' + esc(pName(pr)) + '</b> <span class="d">' + esc(pr.desc) + '</span></td><td data-l="אורך">' + lenText(r.b.len) + '</td><td data-l="מצב">' + esc(stateText(r.b.state, r.b.color)) + '</td>' +
                 sideCell(p, r.side) + '<td data-l="מוטות">' + fmt(r.qty) + '</td><td data-l="משקל">' + (pr.w6 ? fmt(r.qty * barKg(pr, r.b.len), 0) : 'אין משקל') + '</td>' +
                 '<td class="act"><button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(r.b.key) + '\',' + p.id + ',' + r.side + ')">העבר</button>' + (pr.code ? '<button type="button" class="sm" onclick="KlilWarehouse.sticker(\'' + jsq(r.b.pid) + '\')">הדפס מדבקה</button>' : '') + '</td></tr>';
         });
@@ -1595,6 +1595,16 @@
     // ---------- ניווט: כל מסך פנימי הוא צעד אחד ב"חזור" (klil-nav.js) ----------
     function top() { var el = root(); if (el) el.scrollTop = 0; }
     function go(fn) { fn(); S.drawn = 0; render(); top(); }
+    // מסך אחר פותח מדף: KlilWarehouse.openAt(מספר המקום, { profileId, state, color, back: { label, restore } }).
+    // המדף נפתח, והפרופיל מסומן בטבלה ובתמונה. כפתור החזרה מופיע רק כשמגיעים ככה (יורם 29.12: "רק כשאני מגיע אליו ככה יופיע לו כפתור חזור, למסך הקודם")
+    function openAt(id, o) {
+        o = o || {}; var N = window.KlilNav, b = o.back, on = N && N.onReturn; if (b && b.restore && on) N.onReturn(b.restore);
+        window.KlilAdminNav.go('wh-stock'); S.shelf = Number(id);
+        S.aim = { place: S.shelf, pid: o.profileId === undefined ? undefined : String(o.profileId), c: o.state ? tone({ state: o.state, color: o.color || '' }) : undefined };
+        var f = S.from = b ? { nav: navGet(), label: b.label || 'חזור למסך הקודם', restore: b.restore } : null; render(); top();
+        if (on) N.onReturn(function () { S.from = f; render(); });
+    }
+    function goFrom() { var f = S.from; if (window.KlilNav) window.KlilNav.back(); else { window.KlilAdminNav.go('stock'); if (f && f.restore) f.restore(); } }
     function navGet() { return S.view === 'build' ? (S.cur ? 'b' + S.cur : '') : S.prod ? 'p' + S.prod + '|' + (S.shelf || '') + ':' + S.mode : S.shelf ? 's' + S.shelf + ':' + S.mode : S.mode === 'profile' ? '' : S.mode; }
     function navSet(v) {
         v = String(v || '');
@@ -1604,7 +1614,7 @@
             var m = v.match(/^s(\d+):(\w+)$/); S.shelf = m ? Number(m[1]) : null; S.mode = m ? m[2] : v || 'profile';
         });
     }
-    function menu(v) { S.view = v; S.cur = null; S.shelf = null; S.prod = null; S.mode = 'profile'; S.q = S.pq = S.prq = ''; S.pf = 'all'; S.unplacedOnly = S.emptyOnly = false; S.drawn = 0; render(); top(); }
+    function menu(v) { S.view = v; S.from = S.aim = null; S.cur = null; S.shelf = null; S.prod = null; S.mode = 'profile'; S.q = S.pq = S.prq = ''; S.pf = 'all'; S.unplacedOnly = S.emptyOnly = false; S.drawn = 0; render(); top(); }
 
     // ---------- הלשונית ----------
     function ensure() {
@@ -1644,7 +1654,7 @@
     window.KlilWarehouse = {
         menu: menu, refresh: refresh, open: function (id) { go(function () { S.cur = id || null; }); }, mode: function (m) { go(function () { S.mode = m; S.shelf = null; S.prod = null; }); },
         shelf: function (id) { go(function () { S.shelf = id; S.prod = null; }); }, set: function (k, v) { S[k] = v; S.drawn = 0; render(); },
-        look: look, onMap: onMap, order: order, _held: heldOf, _heldText: heldText, _rack: rackOf, _pic: picDraw, edit: edit, quick: quick, rules: rulesOpen, rename: rename, sizes: sizes, del: del, move: move, put: put, mv: mv, rc: rc, ct: ct, container: container, _cont: contOpen, before: before, landed: landed, save: save, close: close, noteShut: noteShut,
+        look: look, onMap: onMap, openAt: openAt, goFrom: goFrom, order: order, _held: heldOf, _heldText: heldText, _rack: rackOf, _pic: picDraw, edit: edit, quick: quick, rules: rulesOpen, rename: rename, sizes: sizes, del: del, move: move, put: put, mv: mv, rc: rc, ct: ct, container: container, _cont: contOpen, before: before, landed: landed, save: save, close: close, noteShut: noteShut,
         prod: function (id) { go(function () { S.prod = String(id); planLoad(); }); }, sticker: sticker, placeSticker: placeSticker, plan: plan, planEdit: planEdit, planSave: planSave, planPick: planPick, planAuto: planAuto,
         navGet: navGet, navSet: navSet, _state: S, _fit: fit, _dims: dims, _barcode: barcode, _arrange: arrange, _suggest: suggest, _fitText: fitText, _advise: advise, _alike: alike, _room: roomFor, _ctx: rulesCtx, _names: names, _shelfRoom: room, _index: function () { return X; }
     };
