@@ -415,8 +415,8 @@
             at(d, true); Object.keys(tw[d]).forEach(function (k) { all = Math.max(all, tw[d][k]); }); w = cw - all - 40; all = 0;
             if (w >= (d ? 780 : 900)) { m = w >= 1200 ? 900 : Math.round(w * 0.58); q = picH(w - m); return withMap(h, m, q); }
         }
-        if (S.mode === 'map' && !S.shelf) { h = stockMain(false); q = Math.min(480, Math.round(cw * 0.36)); return q < 260 ? h : beside(h, cw - q - 20, q); }
-        for (d = 0; d < 3; d++) { w = at(d, false); q = cw - w - 20; if (q >= [380, 300, 250][d]) return beside(h, w, q); }
+        if (S.mode === 'map' && !S.shelf) { h = stockMain(false); q = Math.min(480, Math.round(cw * 0.36)); return q < 260 ? h : nearPic(h, cw - q - 20, q); }
+        for (d = 0; d < 3; d++) { w = at(d, false); q = cw - w - 20; if (q >= [380, 300, 250][d]) return nearPic(h, w, q); }
         DEN = 0; return stockMain(false);
     }
     function stockMain(side) {
@@ -568,7 +568,7 @@
     function withMap(h, m, q) {
         return '<div class="two"><div class="main">' + h + '</div><div class="kwmap side" style="flex:0 1 ' + m + 'px;max-height:' + top0() + 'px"><h3>מפת המחסן</h3>' + mapHtml() + '</div>' + picHtml(q, key0(q), top0()) + '</div>';
     }
-    function beside(h, w, p) { var q = picH(p); return '<div class="two by"><div class="main" style="flex:0 0 ' + w + 'px">' + h + '</div>' + picHtml(q, key0(q) + (S.mode === 'map' && !S.shelf), top0()) + '</div>'; }
+    function nearPic(h, w, p) { var q = picH(p); return '<div class="two by"><div class="main" style="flex:0 0 ' + w + 'px">' + h + '</div>' + picHtml(q, key0(q) + (S.mode === 'map' && !S.shelf), top0()) + '</div>'; }
     function mapMark() {
         var el = root(), id = S.shelf || S.pin, o; if (!el) return; el.querySelectorAll('.kwmap .sh.on').forEach(function (e) { e.classList.remove('on'); }); if (!id || !(o = el.querySelector('.kwmap [data-id="' + id + '"]'))) return;
         o.classList.add('on'); var m = o.closest('.side') || el, a = o.getBoundingClientRect(), b = m.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) m.scrollTop += a.top - b.top - b.height / 2;
