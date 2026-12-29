@@ -326,7 +326,7 @@
             '#mgrTabInventory.stk .ist{overflow:visible;border:0;border-radius:0;background:none}#mgrTabInventory.stk .ist table{table-layout:fixed;max-width:none;font-size:0.86rem;line-height:1.3;background:#fff;color:#1f2d3d}',
             '#mgrTabInventory.stk .ist th{padding:6px;white-space:normal;vertical-align:bottom}#mgrTabInventory.stk .ist td{padding:3px 6px;border-bottom:1px solid #eef2f7;vertical-align:middle;overflow-wrap:anywhere;background:#fff}#mgrTabInventory.stk .ist tr.first td{border-top:1px solid #cbd5e1}',
             '#mgrTabInventory.stk .d{color:#64748b;font-size:0.8rem}#mgrTabInventory.stk a.pl{color:#174a8b;cursor:pointer;text-decoration:underline}#mgrTabInventory.stk .nb{white-space:nowrap}#mgrTabInventory.stk .ist tr.mark td{background:#dfe9f6}#mgrTabInventory.stk .mn{width:62px;box-sizing:border-box;padding:2px 6px;font-size:0.86rem;font-family:inherit}',
-            '@media (max-width:760px){#mgrTabInventory.stk .ist table{width:auto!important}#mgrTabInventory.stk .ist table,#mgrTabInventory.stk .ist tbody,#mgrTabInventory.stk .ist tr,#mgrTabInventory.stk .ist td{display:block}#mgrTabInventory.stk .ist thead,#mgrTabInventory.stk .ist colgroup{display:none}#mgrTabInventory.stk .ist tr{background:#fff;border:1px solid #cbd5e1;border-radius:10px;margin:0 0 6px;padding:5px 10px}#mgrTabInventory.stk .ist td,#mgrTabInventory.stk .ist tr.first td{border:0;padding:2px 0}#mgrTabInventory.stk .ist td[data-l]{display:inline-block;margin-inline-end:14px}#mgrTabInventory.stk .ist td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#64748b;font-size:0.8rem}#mgrTabInventory.stk .ist td[data-l]:empty{display:none}#mgrTabInventory.stk button{min-height:40px}}',
+            '@media (max-width:1000px){#mgrTabInventory.stk .ist table{width:auto!important}#mgrTabInventory.stk .ist table,#mgrTabInventory.stk .ist tbody,#mgrTabInventory.stk .ist tr,#mgrTabInventory.stk .ist td{display:block}#mgrTabInventory.stk .ist thead,#mgrTabInventory.stk .ist colgroup{display:none}#mgrTabInventory.stk .ist tr{background:#fff;border:1px solid #cbd5e1;border-radius:10px;margin:0 0 6px;padding:5px 10px}#mgrTabInventory.stk .ist td,#mgrTabInventory.stk .ist tr.first td{border:0;padding:2px 0}#mgrTabInventory.stk .ist td[data-l]{display:inline-block;margin-inline-end:14px}#mgrTabInventory.stk .ist td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#64748b;font-size:0.8rem}#mgrTabInventory.stk .ist td[data-l]:empty{display:none}}@media (max-width:760px){#mgrTabInventory.stk button{min-height:40px}}',
             '@media (max-width:640px){#klilInvDialog .ln{grid-template-columns:1fr 1fr;}#klilInvDialog .ln .pcol{grid-column:1 / -1;}}'
         ].join('\n');
         document.head.appendChild(s);
@@ -499,6 +499,12 @@
 
     var COLS = [['פרופיל', 262], ['אורך', 54], ['צבע', 205], ['במחסן', 62], ['שמור', 56], ['פנוי', 62], ['במצבעה', 68], ['בדרך', 60], ['מדף', 150], ['ק״ג', 66]];
     var MIN_COLS = [['מינימום', 76], ['חסר להזמנה', 82]];
+    // במחשב נייד עמודות המספרים נשארות ברוחב שלהן, והפרופיל, הצבע והמדף מתחלקים במה שנשאר (232 = התפריט, 40 = שוליים ופס גלילה)
+    function colW(c, C) {
+        var W = { 'פרופיל': 1, 'צבע': 1, 'מדף': 1 }, fix = 0, flex = 0; if (!W[c[0]]) return c[1] + 'px';
+        C.forEach(function (x) { if (W[x[0]]) flex += x[1]; else fix += x[1]; });
+        return 'min(' + c[1] + 'px,calc((100vw - ' + (232 + 40 + fix) + 'px) * ' + (c[1] / flex).toFixed(3) + '))';
+    }
     // המינימום מופיע רק אחרי שקבעו אחד לפחות, או בזמן שקובעים. בלי זה הטבלה נשארת נקייה
     function minCols() { return st.minsOk && (st.minEdit || Object.keys(st.mins).some(function (k) { return num(st.mins[k]) > 0; })); }
     function cols() { return minCols() ? COLS.concat(MIN_COLS) : COLS; }
@@ -543,7 +549,7 @@
         st.__list = { shown: shown, rowHtml: groupHtml, drawn: 0, cols: cols().length };
         if (!shown.length) return h + '<div class="sum">' + (st.movements.length ? 'לא נמצאו פרופילים.' : 'עוד אין תנועות מלאי.') + '</div>';
         var C = cols(), n = Math.min(shown.length, Math.max(INV_CHUNK, st.__drawn || 0));
-        h += '<div class="inv-table-wrap ist"><table class="t" style="width:' + C.reduce(function (a, c) { return a + c[1]; }, 0) + 'px"><colgroup>' + C.map(function (c) { return '<col style="width:' + c[1] + 'px">'; }).join('') + '</colgroup><thead><tr>' + C.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>';
+        h += '<div class="inv-table-wrap ist"><table class="t" style="width:min(100%,' + C.reduce(function (a, c) { return a + c[1]; }, 0) + 'px)"><colgroup>' + C.map(function (c) { return '<col style="width:' + colW(c, C) + '">'; }).join('') + '</colgroup><thead><tr>' + C.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>';
         for (var i = 0; i < n; i++) h += groupHtml(shown[i]);
         st.__list.drawn = n;
         return h + '</tbody></table></div>';
@@ -700,7 +706,7 @@
         var list = st.movements.slice().sort(function (a, b) { return Number(b.id) - Number(a.id); });
         var q = st.filter.q.toLowerCase().trim();
         var html = '<div class="inv-filters"><input type="text" id="invSearch" placeholder="🔍 חפש ביומן: פרופיל, הזמנה, תעודה, הערה..." value="' + esc(st.filter.q) + '" oninput="KlilInventory.setFilter(\'q\', this.value)"></div>';
-        html += '<div class="inv-table-wrap"><table><thead><tr>' +
+        html += '<div class="inv-table-wrap kfit"><table><thead><tr>' +
             '<th>#</th><th>תאריך</th><th>סוג</th><th>פרופיל</th><th>אורך</th><th>כמות</th><th>מ-</th><th>אל</th><th>ק״ג</th><th>אסמכתא</th><th>הערה</th><th>מנהל</th><th></th>' +
             '</tr></thead><tbody>';
         var n = 0;
