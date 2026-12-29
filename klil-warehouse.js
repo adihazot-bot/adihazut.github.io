@@ -597,7 +597,7 @@
         return h;
     }
     // כל המקומות של פרופיל אחד
-    function placeHead() { return [['אורך', d3(52, 48)], ['מצב', d3(124, 98, 92)]].concat(DEN > 1 && X.cols.length ? [['מקום', 104]] : X.cols.length || X.sided ? X.cols.map(function (c) { return [c, d3(68, 62)]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', d3(54, 52)], ['', d3(158, 104)]]); }
+    function placeHead() { return [['אורך', d3(52, 48)], ['מצב', d3(124, 98, 92)]].concat(DEN > 1 && X.cols.length ? [['מקום', 104]] : X.cols.length || X.sided ? X.cols.map(function (c) { return [c, d3(68, 65)]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', d3(54, 52)], ['', d3(158, 104)]]); }
     function groupRows(g) {
         var out = '', first = true, cols = X.cols, one = S.prod === g.p.id;
         g.b.sort(function (a, b) { return a.len - b.len || nat(a.state, b.state) * -1 || nat(a.color, b.color); }).forEach(function (b) {
