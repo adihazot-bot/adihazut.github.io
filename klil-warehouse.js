@@ -271,7 +271,7 @@
             '.kwh .big{font-size:1.1rem;font-weight:bold;color:#002060;margin:0 0 6px}',
             '.kwh .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin-bottom:10px;align-items:end}.kwh .grid label{display:flex;flex-direction:column;gap:3px;font-size:0.82rem;color:#334155;min-width:0}',
             '.kwh input[type=number]{appearance:textfield;-moz-appearance:textfield}.kwh input[type=number]::-webkit-inner-spin-button,.kwh input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}',
-            '.kwh .grid.ru{grid-template-columns:125px repeat(3,minmax(0,145px))}.kwh .grid.ru>div{align-self:center}',
+            '.kwh .grid.ru{grid-template-columns:125px repeat(2,minmax(0,145px))}.kwh .grid.ru>div{align-self:center}',
             '.kwh .grid input,.kwh .grid select{width:100%}.kwh .wide{grid-column:1/-1}.kwh [hidden]{display:none!important}',
             '#klilWhDlg{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:100000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px 14px;overflow:auto}',
             '#klilWhDlg .dlg{background:#f8fafc;border-radius:12px;max-width:620px;width:100%;padding:16px;position:relative;box-sizing:border-box;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
@@ -931,7 +931,7 @@
     }
     var WHY = { same: 'כבר יש שם מהפרופיל הזה', free: 'מדף ריק', part: 'יש שם עוד סחורה ונשאר מקום', own: 'בחירה שלך' };
     // ---------- כללי סידור: התשובות של החברה, פעם אחת, ואפשר לשנות תמיד. ההמלצה על מדף הולכת לפיהן ----------
-    var AREAS = [['perg', 'פרגולות'], ['rail', 'מאחזי יד ומעקות'], ['sys', 'סיסטמות']];
+    var AREAS = [['perg', 'פרגולות'], ['rail', 'מאחזי יד'], ['sys', 'סיסטמות']];
     function parentsOfShelves(skip) {
         var seen = {}, out = []; X.leaves.forEach(function (l) { var c = X.by[l.parentId]; if (!c || seen[c.id] || (skip || []).some(function (a) { return a && l.path.indexOf(a) >= 0; })) return; seen[c.id] = 1; out.push(c); });
         return out.sort(function (a, b) { return a.order - b.order; });
@@ -941,16 +941,21 @@
         C.cols = parentsOfShelves([C.stor, C.cust]); if (R.near === 'last') C.cols.reverse();
         var run = C.cols.filter(function (c) { return c !== C.long; }), at = function (id) { return C.cols.indexOf(X.by[id]); };
         run.forEach(function (c, i) { C.pos[c.id] = run.length > 1 ? i / (run.length - 1) : 0; });
-        AREAS.forEach(function (a) { var z = (R.areas || {})[a[0]] || {}, f = at(z.from), t = at(z.to); if (f < 0 && t < 0) return; if (f < 0) f = t; if (t < 0) t = f; C.area[a[0]] = C.cols.slice(Math.min(f, t), Math.max(f, t) + 1); });
+        var range = function (z) { var f = at((z || {}).from), t = at((z || {}).to); if (f < 0 && t < 0) return null; if (f < 0) f = t; if (t < 0) t = f; return C.cols.slice(Math.min(f, t), Math.max(f, t) + 1); };
+        AREAS.forEach(function (a) { var z = range((R.areas || {})[a[0]]); if (z) C.area[a[0]] = z; });
+        // יורם 29.12: למה שיוצא הרבה בוחרים קנטיליברים, מאיזה עד איזה. בלי בחירה: קרוב ליציאה, כמו קודם
+        C.quick = R.fast ? range(R.fastArea) : null;
+        // ולפרופילים כבדים בוחרים מדפים, ממדף עד מדף (מקום המדף בקנטיליבר, 1 הוא הראשון). בלי בחירה: עדיף נמוך, כמו קודם
+        var hs = R.heavy && R.heavyShelves, up = R.bottom === false ? -1 : 1; C.deep = hs && hs.from && hs.to ? { lo: Math.min(up * hs.from, up * hs.to), hi: Math.max(up * hs.from, up * hs.to), up: up } : null;
         // יוצא הרבה: הרבע העליון של מה שהוזמן ב-90 הימים האחרונים, לפי מספר ההזמנות ואז לפי כמות. לפחות שתי הזמנות
         var o = Object.keys(S.ordered).sort(function (a, b) { return S.ordered[b][0] - S.ordered[a][0] || S.ordered[b][1] - S.ordered[a][1]; });
         o.slice(0, Math.ceil(o.length / 4)).forEach(function (id) { if (S.ordered[id][0] > 1) C.fast[id] = 1; });
         C.any = o.length > 0;
         var had = {}; buckets().forEach(function (b) { var w = prof(b.pid).w6; if (b.total > 0 && w > 0 && !had[b.pid]) { had[b.pid] = 1; C.w.push(w); } }); C.w.sort(function (a, b) { return a - b; });
-        C.codes = String(R.railCodes || '').split(/[\s,;]+/).filter(Boolean).map(function (x) { return x.toUpperCase(); });
         return C;
     }
-    function areaKey(C, p) { var k = pName(p).toUpperCase(), c = String(p.code || '').toUpperCase(); return p.div !== 'pergola' ? 'sys' : C.codes.some(function (x) { return k.indexOf(x) === 0 || c.indexOf(x) === 0; }) ? 'rail' : 'perg'; }
+    // יורם 29.12: מאחז יד ומעקה זה אותו דבר, ומזהים אותם לפי התיאור. פרופיל של סיסטמות נשאר בסיסטמות
+    function areaKey(p) { return p.div !== 'pergola' ? 'sys' : /מאחז|מסעד\s*יד|מעק(ה|ות)/.test(p.desc || '') ? 'rail' : 'perg'; }
     function weightRank(C, w) { if (!(w > 0) || C.w.length < 4) return null; var n = 0; while (n < C.w.length && C.w[n] < w) n++; return n / C.w.length; }
     // גובה המדף בקנטיליבר: 0 למטה, 1 למעלה
     function level(C, p) { var k = kidsOf(p.parentId), i = k.length > 1 ? k.indexOf(p) / (k.length - 1) : 0; return C.R.bottom === false ? 1 - i : i; }
@@ -959,8 +964,8 @@
         var G = { cust: [], stor: [], long: [], main: [] }; open.forEach(function (p) { G[inn(p, C.cust) ? 'cust' : inn(p, C.stor) ? 'stor' : inn(p, C.long) ? 'long' : 'main'].push(p); });
         return items.map(function (it) {
             var b = saved(it.pid), pr = prof(it.pid), o = { it: it, b: b, lines: [], left: it.qty }; if (!b) { o.why = 'bundle'; return o; }
-            var rm = {}, nr0 = {}, wr = weightRank(C, pr.w6), heavy = !!R.heavy && wr != null && wr >= 0.75, fast = !!R.fast && !!C.fast[it.pid], slow = C.any && !S.ordered[it.pid], key = areaKey(C, pr), mine = C.area[key];
-            var name = AREAS.filter(function (a) { return a[0] === key; })[0][1], isLong = slotLen(it.len) >= 7;
+            var rm = {}, nr0 = {}, wr = weightRank(C, pr.w6), heavy = !!R.heavy && wr != null && wr >= 0.75, fast = !!R.fast && !!C.fast[it.pid], slow = C.any && !S.ordered[it.pid], key = areaKey(pr), mine = C.area[key];
+            var name = AREAS.filter(function (a) { return a[0] === key; })[0][1], isLong = slotLen(it.len) >= 7, quick = null;
             function room(p) { return rm[p.id] === undefined ? (rm[p.id] = roomFor(p, it, b, ex)) : rm[p.id]; }
             function near(p) { return nr0[p.id] === undefined ? (nr0[p.id] = nearAlike(p, it.pid, ex)) : nr0[p.id]; }
             function used(p) { return o.lines.some(function (l) { return l.place === p.id; }); }
@@ -981,32 +986,44 @@
             function far(p) { return C.pos[p.parentId] || 0; }
             function lvl(p) { return level(C, p); }
             // מה שיוצא הרבה: קרוב ונמוך. כל השאר: ככל שהפרופיל כבד יותר כך נמוך יותר, ומשאירים את הקרוב למה שיוצא הרבה
-            function cost(p) { return fast ? far(p) + lvl(p) : (R.heavy && wr != null ? Math.abs(lvl(p) - (1 - wr)) : 0) + (R.fast ? 0.5 * (1 - far(p)) : 0.5 * far(p)); }
+            function cost(p) { return fast ? far(p) + lvl(p) + (quick ? 10 * away(p) : 0) + (heavy && C.deep ? 10 * steps(p) : 0) : (heavy && C.deep ? low(p) : (R.heavy && wr != null ? Math.abs(lvl(p) - (1 - wr)) : 0) + (steps(p) === 0 ? 0.5 : 0)) + (quick ? (inQ(p) ? 0.5 : 0.25 * far(p)) : R.fast ? 0.5 * (1 - far(p)) : 0.5 * far(p)); }
+            // המדפים שנבחרו לכבדים: 0. כשהם מלאים, המדף שמעליהם, ורק בסוף מתחתיהם
+            function steps(p) { var D = C.deep, v; if (!D) return null; v = D.up * (kidsOf(p.parentId).indexOf(p) + 1); return v > D.hi ? v - D.hi : v < D.lo ? 100 + D.lo - v : 0; }
+            function low(p) { return C.deep ? 10 * steps(p) + lvl(p) : lvl(p); }
+            // בתוך הקנטיליברים שנבחרו למה שיוצא הרבה: 0. כשהם מלאים, הבא אחריהם, ורק בסוף מה שלפניהם
+            function inQ(p) { return !!quick && quick.indexOf(X.by[p.parentId]) >= 0; }
+            function away(p) { var i = C.cols.indexOf(X.by[p.parentId]), a = C.cols.indexOf(C.quick[0]), z = a + C.quick.length - 1; return i > z ? i - z : i < a ? C.cols.length + a - i : 0; }
             function say(p) {
-                var low = lvl(p) <= 0.35, by = far(p) <= 0.35, t = fast ? (low && by ? 'יוצא הרבה, לכן קרוב ליציאה ובמדף נמוך' : low ? 'יוצא הרבה, לכן במדף נמוך' : by ? 'יוצא הרבה, לכן קרוב ליציאה' : '') : heavy && low ? 'פרופיל כבד, לכן במדף נמוך' : '';
+                if (heavy && C.deep && !fast) return steps(p) ? 'פרופיל כבד, והמדפים שנבחרו לכבדים מלאים' : 'פרופיל כבד, לכן במדפים שנבחרו לכבדים';
+                var low = lvl(p) <= 0.35, by = far(p) <= 0.35, t = fast && quick ? (inQ(p) ? 'יוצא הרבה, לכן בקנטיליברים שנבחרו לזה' + (low ? ' ובמדף נמוך' : '') : 'יוצא הרבה, והקנטיליברים שנבחרו לזה מלאים') : fast ? (low && by ? 'יוצא הרבה, לכן קרוב ליציאה ובמדף נמוך' : low ? 'יוצא הרבה, לכן במדף נמוך' : by ? 'יוצא הרבה, לכן קרוב ליציאה' : '') : heavy && low ? 'פרופיל כבד, לכן במדף נמוך' : '';
                 return t || 'מדף ריק' + (mine ? ' באזור של ' + name : '');
             }
             // סחורה צבועה שמחכה ללקוח עומדת בנפרד מהמלאי
             if (it.state === 'painted' && C.cust) {
-                same(G.cust); all(G.cust, function (p) { return heavy ? lvl(p) : 0; }, 'free', function () { return 'סחורה שחזרה מצביעה, בנפרד מהמלאי'; }); share(G.cust); return o;
+                same(G.cust); all(G.cust, function (p) { return heavy ? low(p) : 0; }, 'free', function () { return 'סחורה שחזרה מצביעה, בנפרד מהמלאי'; }); share(G.cust); return o;
             }
             function share(list) {
                 if (R.kinds === 1) return;
                 list.forEach(function (p) { if (o.left > 0 && !used(p) && pids(p).length === 1 && !has(p) && !near(p) && room(p) > 0) put(p, 'part', 'אין מדף ריק מתאים, ולכן יחד עם עוד פרופיל אחד'); });
             }
             var work = mine ? G.main.filter(function (p) { return mine.indexOf(X.by[p.parentId]) >= 0; }) : G.main.filter(function (p) { var c = X.by[p.parentId]; return !AREAS.some(function (a) { return C.area[a[0]] && C.area[a[0]].indexOf(c) >= 0; }); });
-            if (isLong && C.long) { same(G.long); all(G.long, function (p) { return heavy ? lvl(p) : cost(p); }, 'free', function () { return 'המקום של המוטות הארוכים'; }); }
+            // האזור של הסוג קודם: אם אין בו אף קנטיליבר שנבחר למה שיוצא הרבה, נשארים באזור, קרוב ליציאה ונמוך
+            quick = C.quick && work.some(function (p) { return C.quick.indexOf(X.by[p.parentId]) >= 0; }) ? C.quick : null;
+            if (isLong && C.long) { same(G.long); all(G.long, function (p) { return heavy ? low(p) : cost(p); }, 'free', function () { return 'המקום של המוטות הארוכים'; }); }
             var K = num(R.shelves) || 99, here = function () { return G.main.filter(has).concat(o.lines.map(function (l) { return X.by[l.place]; }).filter(function (p) { return G.main.indexOf(p) >= 0 && !has(p); })); };
             same(G.main);
             // מה שעוד לא הוזמן ולא כבד הולך קודם לאחסון, ומה שלא נכנס שם חוזר לאזור שלו
             if (C.stor && slow && !heavy && !here().length) { same(G.stor); all(G.stor, function () { return 0; }, 'free', function () { return 'עוד לא הוזמן באסקור, לכן באחסון'; }); }
             while (o.left > 0 && here().length < K) {
-                var H = here(), side = H.length ? work.filter(function (p) { return H.some(function (q) { return beside(p, q); }); }) : [], next = best(side.filter(function (p) { return H.some(function (q) { return q.parentId === p.parentId; }); }), cost) || best(side, cost), p = next || best(work, cost);
+                // קודם בתוך הקנטיליברים והמדפים שנבחרו
+                var W = work, keep = function (f) { var q = W.filter(function (p) { return f(p) && !used(p) && !pids(p).length && room(p) > 0; }); if (q.length) W = q; };
+                if (fast && quick) keep(inQ); if (heavy && C.deep) keep(function (p) { return steps(p) === 0; });
+                var H = here(), side = H.length ? W.filter(function (p) { return H.some(function (q) { return beside(p, q); }); }) : [], next = best(side.filter(function (p) { return H.some(function (q) { return q.parentId === p.parentId; }); }), cost) || best(side, cost), p = next || best(W, cost);
                 if (!p || !put(p, 'free', next ? 'ליד המדף הראשון של הפרופיל' : say(p))) break;
             }
             if (C.stor && !heavy) { same(G.stor); all(G.stor, function () { return 0; }, 'free', function () { return 'מעבר למדפים הקבועים, לכן באחסון'; }); }
             // עודף כבד לא עולה לאחסון: נשאר באזור שלו, רחוק מהיציאה ונמוך. עודף קל שאין לו מקום באחסון: למעלה
-            all(work, function (p) { return (heavy ? lvl(p) : 1 - lvl(p)) + 1 - far(p); }, 'free', function () { return heavy ? 'עודף כבד, לכן לא באחסון למעלה' : 'עודף, במדף פנוי באזור שלו'; });
+            all(work, function (p) { return (heavy ? low(p) : 1 - lvl(p)) + 1 - far(p); }, 'free', function () { return heavy ? 'עודף כבד, לכן לא באחסון למעלה' : 'עודף, במדף פנוי באזור שלו'; });
             share(work); if (C.stor && !heavy) share(G.stor);
             return o;
         });
@@ -1029,24 +1046,30 @@
             pickSel('ruBottom', 'מדף 1 הוא', [none, ['1', 'התחתון'], ['0', 'העליון']], R.bottom == null ? '' : R.bottom ? '1' : '0') +
             (cols.length > 1 ? pickSel('ruNear', 'הכי קרוב ליציאה', [none, ['first', label(first)], ['last', label(last)]], R.near) : '') +
             pickSel('ruLong', 'למוטות של 7 ו-8 מטר', [none].concat(all.map(col)), R.long) + '</div><h4>מה שמים איפה</h4><div class="grid">' +
-            pickSel('ruFast', 'מה שיוצא הרבה', [none, ['1', 'קרוב ליציאה ונמוך']], R.fast ? '1' : '') +
-            pickSel('ruHeavy', 'פרופילים כבדים', [none, ['1', 'עדיף נמוך']], R.heavy ? '1' : '') +
             pickSel('ruKinds', 'פרופילים על מדף אחד', [none, ['1', 'תמיד אחד'], ['2', 'אחד, ובמקרה חריג שניים']], R.kinds) +
             pickSel('ruShelves', 'מדפים קבועים לפרופיל', [none, ['1', 'אחד'], ['2', 'עד 2 סמוכים'], ['3', 'עד 3 סמוכים'], ['4', 'עד 4 סמוכים']], R.shelves) +
             (many ? pickSel('ruStorage', 'עודף ומה שיוצא מעט', [none].concat(tops.map(place)), R.storage) + pickSel('ruCustomer', 'חזר מצביעה ומחכה ללקוח', [none].concat(tops.map(place)), R.customer) : '') + '</div>';
-        if (cols.length > 1) h += '<h4>אזורים</h4>' + AREAS.map(function (a) { var z = A[a[0]] || {}; return '<div class="grid ru"><div>' + a[1] + '</div>' + pickSel('ruF_' + a[0], 'מ', [none].concat(cols.map(col)), z.from) + pickSel('ruT_' + a[0], 'עד', [none].concat(cols.map(col)), z.to) + (a[0] === 'rail' ? f('ruCodes', 'המק״ט מתחיל ב', R.railCodes, 'type="text" maxlength="120" autocomplete="off"') : '') + '</div>'; }).join('');
+        // שורה של "מאיזה עד איזה". מי ששמר קודם "קרוב ליציאה" רואה את זה עד שהוא בוחר קנטיליברים
+        var row = function (k, t, z, L, zero) { z = z || {}; return '<div class="grid ru"><div>' + t + '</div>' + pickSel('ruF_' + k, 'מ', [zero || none].concat(L), z.from) + pickSel('ruT_' + k, 'עד', [none].concat(L), z.to) + '</div>'; };
+        var C = cols.map(col), tall = cols.slice().sort(function (a, b) { return kidsOf(b.id).length - kidsOf(a.id).length; })[0], M = tall ? kidsOf(tall.id).map(function (p, i) { return [i + 1, label(p)]; }) : [], rows = '';
+        if (C.length > 1) rows += row('fast', 'מה שיוצא הרבה', R.fastArea, C, old('fast', 'fastArea') ? ['', 'קרוב ליציאה'] : null);
+        if (M.length > 1) rows += row('heavy', 'פרופילים כבדים', R.heavyShelves, M, old('heavy', 'heavyShelves') ? ['', 'עדיף נמוך'] : null);
+        if (C.length > 1) rows += AREAS.map(function (a) { return row(a[0], a[1], A[a[0]], C); }).join('');
+        if (rows) h += '<h4>מאיפה עד איפה</h4>' + rows;
         return h + foot();
     }
+    function old(k, z) { var R = S.rules || {}; return !!R[k] && !R[z]; }
     function rulesRead() {
-        var n = function (id) { var v = val(id); return v ? Number(v) : null; }, R = { bottom: val('ruBottom') ? val('ruBottom') === '1' : null, near: val('ruNear') || null, long: n('ruLong'), fast: !!val('ruFast'), heavy: !!val('ruHeavy'), kinds: n('ruKinds'), shelves: n('ruShelves'), storage: n('ruStorage'), customer: n('ruCustomer'), areas: {}, railCodes: val('ruCodes') };
-        AREAS.forEach(function (a) { var x = n('ruF_' + a[0]), y = n('ruT_' + a[0]); if (x || y) R.areas[a[0]] = { from: x || y, to: y || x }; }); return R;
+        var n = function (id) { var v = val(id); return v ? Number(v) : null; }, R = { bottom: val('ruBottom') ? val('ruBottom') === '1' : null, near: val('ruNear') || null, long: n('ruLong'), fast: old('fast', 'fastArea'), heavy: old('heavy', 'heavyShelves'), kinds: n('ruKinds'), shelves: n('ruShelves'), storage: n('ruStorage'), customer: n('ruCustomer'), areas: {} };
+        var two = function (k) { var x = n('ruF_' + k), y = n('ruT_' + k); return x || y ? { from: x || y, to: y || x } : null; }, z = two('fast'); if (z) { R.fast = true; R.fastArea = z; } z = two('heavy'); if (z) { R.heavy = true; R.heavyShelves = z; }
+        AREAS.forEach(function (a) { var q = two(a[0]); if (q) R.areas[a[0]] = q; }); return R;
     }
     // סוגים שונים לא חולקים קנטיליבר, והאחסון והמקום של הלקוחות הם שני מקומות
     function rulesBad(R) {
         if (R.storage && R.storage === R.customer) return 'האחסון והסחורה שמחכה ללקוח לא יכולים להיות באותו מקום.';
         var o = parentsOfShelves(), at = function (id) { return o.indexOf(X.by[id]); }, hit = '', busy = {};
         AREAS.forEach(function (a) { var z = R.areas[a[0]]; if (!z) return; for (var i = Math.min(at(z.from), at(z.to)); i <= Math.max(at(z.from), at(z.to)); i++) { if (busy[i] && !hit) hit = label(o[i]) + ' נמצא גם ב' + busy[i] + ' וגם ב' + a[1] + '.'; busy[i] = a[1]; } });
-        if (!hit && R.areas.rail && !R.railCodes) hit = 'כדי שאסקור יזהה מאחזי יד ומעקות, צריך לכתוב במה מתחיל המק״ט שלהם.'; return hit;
+        return hit;
     }
     function rulesLive() {
         // רשימות הקנטיליברים בלי האחסון ובלי המקום של הלקוחות, ולכן הן מתעדכנות כשבוחרים אותם
@@ -1126,10 +1149,10 @@
     async function fresh() { while (S.loading) await new Promise(function (k) { setTimeout(k, 60); }); await refresh(); }
     async function ready() { css(); await fresh(); return S.loaded && !!X && X.leaves.length > 0; }
     async function before() { try { css(); await fresh(); if (S.error || !S.loaded || !X.leaves.length) return null; var o = {}; buckets().forEach(function (b) { o[b.key] = b.un; }); return o; } catch (e) { return null; } }
-    async function landed(was, title) {
+    async function landed(was, title, lead) {
         if (!was) return; await fresh(); if (S.error) return;
         var L = buckets().map(function (b) { return { pid: b.pid, len: b.len, state: b.state, color: b.color, qty: Math.min(r2(b.un - num(was[b.key])), b.un) }; }).filter(function (x) { return x.qty > 0; });
-        if (L.length) contOpen(L, title, true);
+        if (L.length) contOpen(L, title, true, '', lead);
     }
     async function container(list, title, note) {
         if (!(await ready())) return toast(S.error || 'עוד אין מדפים. קודם בונים את המחסן ב"בניית מחסן".', 'error');
@@ -1137,8 +1160,8 @@
         list.forEach(function (x) { if (!(num(x.qty) > 0)) return; var k = [x.pid, num(x.len), x.color || ''].join('|'), o = m[k]; if (!o) L.push(o = m[k] = { pid: String(x.pid), len: num(x.len), state: x.color ? 'painted' : 'raw', color: x.color || '', qty: 0, per: 0 }); o.qty = r2(o.qty + num(x.qty)); if (num(x.per) > 0) o.per = Math.floor(num(x.per)); });
         contOpen(L, title, false, note);
     }
-    function contOpen(L, title, real, note) {
-        openDlg({ kind: 'cont', items: L, title: title, real: real, note: note || '', always: true, ed: null, fill: {} }, ''); dlgEl().firstChild.style.maxWidth = '980px'; dlgEl().style.zIndex = 1000012;
+    function contOpen(L, title, real, note, lead) {
+        openDlg({ kind: 'cont', items: L, title: title, real: real, lead: lead, note: note || '', always: true, ed: null, fill: {} }, ''); dlgEl().firstChild.style.maxWidth = '980px'; dlgEl().style.zIndex = 1000012;
         contCalc(); contDraw();
     }
     // הגדולים קודם, כדי שיקבלו מדף ריק, והמעטים משלימים. מה שכבר אושר לא מחושב שוב
@@ -1158,7 +1181,7 @@
     function contDraw() {
         var d = S.dlg, R = d.real, miss = [], seen = {}, on = 0, q = 0, open = 0, rest = 0, pl = {};
         d.items.forEach(function (it) { if (it.rec.why === 'bundle' && !it.done) { if (!seen[it.pid]) { seen[it.pid] = 1; miss.push(it); } } if (it.done) return; q += it.qty; var s = 0; it.rec.lines.forEach(function (l) { s += num(l.qty); if (l.place) pl[l.place] = 1; }); on += s; rest += Math.max(0, it.qty - s); if (it.rec.lines.length) open++; });
-        var h = '<h3>איפה לשים · ' + esc(d.title) + '</h3><div class="sub">' + (R ? 'הסחורה נכנסה למלאי ועוד אין לה מקום. ' : 'המלצה בלבד, לפני שהסחורה הגיעה. המקומות נרשמים אחרי הקליטה. ') +
+        var h = '<h3>איפה לשים · ' + esc(d.title) + '</h3><div class="sub">' + (R ? d.lead || 'הסחורה נכנסה למלאי ועוד אין לה מקום. ' : 'המלצה בלבד, לפני שהסחורה הגיעה. המקומות נרשמים אחרי הקליטה. ') +
             (q ? fmt(q) + ' מוטות' + (on ? ', מהם ' + fmt(on) + ' מומלצים ב-' + fmt(Object.keys(pl).length) + ' מדפים' : '') + (rest > 0 ? '. ' + fmt(rest) + ' בלי המלצה' : '') + '.' : 'הכול נרשם.') + (d.note ? ' ' + esc(d.note) : '') + '</div>';
         if (miss.length) {
             h += '<h4>חסר גודל חבילה</h4>' + table([['פרופיל', 330], ['מוטות בחבילה', 120], ['רוחב, ס״מ', 100], ['גובה, ס״מ', 100]]);

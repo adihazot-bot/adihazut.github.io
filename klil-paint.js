@@ -201,12 +201,14 @@
             if (!lines.length) { toast('לא סומנו מוטות לקליטה', 'error'); return; }
         }
         st.busy = true; renderDlg();
+        var wh = window.KlilWarehouse, was = wh && wh.before ? await wh.before() : null; // יורם 29.12: מה שחזר מצביעה הולך לחצר. מיד אחרי הקליטה מוצגת ההמלצה
         var r = await rpc('klil_paint_receive', { p_token: token(), p_number: d.no, p_lines: lines });
         st.busy = false;
         if (!r || !r.ok) { toast('הקליטה לא נשמרה: ' + reasonText(r), 'error'); renderDlg(); return; }
         st.dlg = null; renderDlg();
         toast(d.no + ': ' + r.status + '. הכמות עברה במלאי ל"צבוע".', 'success');
         refresh();
+        if (was) wh.landed(was, 'תעודה ' + d.no, 'הסחורה חזרה מהמצבעה ועוד אין לה מקום. ');
     }
     async function cancel(no) {
         if (st.busy) return;
