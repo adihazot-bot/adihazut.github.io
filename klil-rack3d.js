@@ -194,5 +194,5 @@
         } catch (e) { broken = true; try { console.warn('klil-rack3d', e); } catch (x) {} return false; }
         finally { if (B) B.free(); }
     }
-    window.KlilRack = { show: show, supported: supported, stop: function () { job++; }, load: load };
+    window.KlilRack = { show: show, supported: supported, stop: function () { job++; }, load: load, _last: function () { return show.last; } };
 })(window, document);
