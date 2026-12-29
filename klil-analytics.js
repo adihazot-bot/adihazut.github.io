@@ -534,7 +534,7 @@
             '<div class="a-kpi"><b>' + dTxt(avg(tot)) + '</b><span>ממוצע מהזמנה עד אספקה (' + tot.length + ' הזמנות שסופקו)</span></div>' +
             '<div class="a-kpi"><b>' + dTxt(median(tot)) + '</b><span>חציון מהזמנה עד אספקה</span></div>' +
             '<div class="a-kpi"><b>' + dTxt(avg(start)) + '</b><span>ממוצע עד שמתחילים לטפל</span></div>' +
-            '<div class="a-kpi"><b>' + dTxt(avg(paint)) + '</b><span>ממוצע אצל הצבעי (' + paint.length + ')</span></div>' +
+            '<div class="a-kpi"><b>' + dTxt(avg(paint)) + '</b><span>ממוצע במצבעה (' + paint.length + ')</span></div>' +
             '<div class="a-kpi' + (open.length ? '' : '') + '"><b>' + open.length + '</b><span>הזמנות פתוחות עכשיו</span></div>' +
             '</div>' +
             '<div class="a-note" style="font-size:0.78rem;color:#64748b;margin:-6px 0 10px;">הזמנים נמדדים מרגע שינוי הסטטוס בממשק. המדידה התחילה ב-11.12.26, אז בהזמנות ישנות יותר חלק מהזמנים חסרים.</div>';
@@ -557,7 +557,7 @@
         h += '<div class="a-card"><h3>✅ הזמנות שסופקו בתקופה, מהאיטית למהירה</h3>';
         if (!done.length) h += '<div class="empty">אין עדיין הזמנות שסופקו בתקופה הזאת.</div>';
         else {
-            h += '<div class="tbl-wrap"><table><thead><tr><th>הזמנה</th><th>לקוח</th><th>נפתחה</th><th>עד שהתחילו לטפל</th><th>אצל הצבעי</th><th>סה״כ עד אספקה</th></tr></thead><tbody>';
+            h += '<div class="tbl-wrap"><table><thead><tr><th>הזמנה</th><th>לקוח</th><th>נפתחה</th><th>עד שהתחילו לטפל</th><th>במצבעה</th><th>סה״כ עד אספקה</th></tr></thead><tbody>';
             done.forEach(function (r) {
                 h += '<tr><td><b>' + esc(r.o.orderNumber) + '</b></td><td>' + esc(r.o.businessName || '') + '</td><td>' + dShort(r.c) + '</td>' +
                     '<td>' + dTxt(r.toStart) + '</td><td>' + dTxt(r.atPainter) + '</td><td><b>' + dTxt(r.total) + '</b></td></tr>';
