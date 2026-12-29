@@ -98,6 +98,7 @@
     if (window.__noLinks && /rpc\/klil_wh_(paint|paint_send|order_ship)$/.test(U)) return J({ code: 'PGRST202', message: 'Could not find the function public.klil_wh in the schema cache' }, 404);
     if (window.__noLinks && /rpc\/klil_paint_send/.test(U)) { window.__oldCalls = (window.__oldCalls || 0) + 1; return J({ ok: true, dispatch_number: 'GS-9099' }); }
     // back from the paint shop: from "at the shop" to painted, with no place, as in the live function
+    if (/rpc\/klil_supplier_colors_get/.test(U)) return J({ ok: true, customers: {}, codes: [['0097', 'GJH7887G25'], ['9007', 'GJH7887G25'], ['1013', 'GCG1096G55'], ['9005', 'GCG9942G25'], ['9016', 'GCG9084G68']].map(function (x) { return { supplier_id: 1, color_key: x[0], color_set: 'regular', supplier_code: x[1] }; }) });
     if (/rpc\/klil_paint_receive/.test(U)) { load(); (D.paint || []).forEach(function (x) { if (x.note === window.__paintRows[0].dispatch_number) { D.stock.push({ profileId: x.profileId, desc: x.desc, lengthM: x.lengthM, state: 'painted', color: x.color, qty: x.qty }); x.qty = 0; } }); D.paint = D.paint.filter(function (x) { return x.qty; }); save(); return J({ ok: true, status: 'התקבל' }); }
     if (/rpc\/klil_paint_list/.test(String(u && u.url || u))) return Promise.resolve(new Response(JSON.stringify({ ok: true, rows: window.__paintRows || [], shops: SHOPS }), { status: 200, headers: { 'content-type': 'application/json' } })); return F.apply(this, arguments); };
   // stock leaves with no place recorded (what happens today when an order ships)

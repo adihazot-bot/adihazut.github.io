@@ -301,11 +301,30 @@
     return { P: P, Q: Q, rows: rows };
   }
   window.addEventListener('pagehide', function () { try { localStorage.setItem('wh_dump', out.textContent.slice(-1500) + ' || state ' + JSON.stringify(history.state) + ' len ' + history.length + ' || ' + JSON.stringify(W.KlilNav._state())); } catch (e) {} });
+  // the map (29.12): map = checks, then the list with the map beside it; mapshelf = a shelf open; mapfull = the map as a screen of its own
+  async function mapT(v) {
+    if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; var K = W.KlilWarehouse, X; K.close(); W.KlilAdminNav.go('wh-stock'); await wait(700); X = K._index();
+    var side = function () { return tab().querySelector('.kwmap.side'); }, big = tab().clientWidth >= 1230; ok('map beside the table only when there is room', !!side() === big, tab().clientWidth); ok('its own button only when there is no room', !!btn(tab(), 'מפת המחסן') === !big);
+    if (!big) await press(tab(), 'מפת המחסן'); var M = function () { return tab().querySelector('.kwmap'); };
+    ok('every shelf is on the map', M().querySelectorAll('.sh').length === X.leaves.length, M().querySelectorAll('.sh').length); var bay = M().querySelector('.bay').querySelectorAll('.sh i'); ok('shelf 1 is at the bottom', bay[bay.length - 1].textContent === '1', bay[0].textContent);
+    var bad = X.leaves.filter(function (p) { var e = M().querySelector('[data-id="' + p.id + '"]'), r = K._shelfRoom(p), w = parseFloat(e.querySelector('s').style.width); return e.querySelector('em').textContent !== r.t || w !== (r.free === null ? 0 : 100 - r.free); }); ok('fill and number agree on every shelf', !bad.length, bad.length);
+    var full = X.leaves.filter(function (p) { return (X.at[p.id] || []).length; }), p = full[0], b = X.at[p.id][0].b, keep = K._state.bundles[b.pid]; 
+    var kg = function (q) { return q.maxKg ? 1 - X.at[q.id].reduce(function (s, r) { return s + r.qty * 1; }, 0) * 0 / q.maxKg : 1; }; var t0 = K._shelfRoom(p); p.maxKg = 1; ok('the tighter of volume and weight counts', K._shelfRoom(p).t === 'מלא מדי', K._shelfRoom(p).t); p.maxKg = 1500; ok('back', K._shelfRoom(p).t === t0.t);
+    var d0 = p.depthCm; p.depthCm = null; ok('no sizes: says it is not known, no guess', K._shelfRoom(p).t === 'לא ידוע' && K._shelfRoom(p).free === null, K._shelfRoom(p).t); p.depthCm = d0;
+    var e = M().querySelector('[data-id="' + p.id + '"]'); e.focus(); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(300); ok('a press on a shelf shows what is on it', /שים כאן סחורה/.test(T()) && T().indexOf(p.path[p.path.length - 1].name) >= 0, T().slice(0, 200)); if (big) ok('the map stays, the shelf is marked', !!side().querySelector('.sh.on[data-id="' + p.id + '"]'));
+    if (v === 'mapshelf') { document.title = 'VIEW ' + v; return; }
+    history.back(); await wait(500); ok('Back: one step', !/שים כאן סחורה/.test(T())); K.mode('profile'); await wait(300);
+    b.state = 'painted'; b.color = 'GJH7887G25'; var g = Object.keys(X.bucket).map(function (k) { return X.bucket[k]; }).filter(function (x) { return x.pid !== b.pid && x.rows.length; })[0]; g.state = 'painted'; g.color = 'ZZZ123'; await W.KlilColors.load(); W.KlilColors.ofCode('GJH7887G25'); await wait(600);
+    K.set('pq', '9007'); await wait(300); ok('the colour beside the code, and found by the colour', /צבוע GJH7887G25\u200f? \(9007 מטאלי\)/.test(T()), T().slice(0, 600)); K.set('pq', 'ZZZ'); await wait(200); ok('a code with no colour stays as it is', /צבוע ZZZ123 (?!\()/.test(T()), T().slice(0, 600)); ok('white, black, 1013', W.KlilColors.withColor('GCG9084G68') + W.KlilColors.withColor('GCG9942G25') + W.KlilColors.withColor('GCG1096G55') === 'GCG9084G68\u200f (9016 לבן)GCG9942G25\u200f (9005 שחור)GCG1096G55\u200f (1013)'); ok('a plain colour is not touched', W.KlilColors.withColor('9007 מטאלי') === '9007 מטאלי');
+    K.set('pq', ''); if (v === 'mapfull' && !big) K.mode('map'); if (v === 'mapplace') K.mode('place'); if (v === 'mapcolor') K.set('pq', '9007'); await wait(300);
+    ok('no sideways scroll', tab().scrollWidth <= tab().clientWidth + 1, tab().scrollWidth + '/' + tab().clientWidth); document.title = 'MAP ' + pass + '/' + fail; if (location.hash.indexOf('pic') >= 0 && !fail) out.remove();
+  }
   async function view() {
     var v = (location.hash.match(/view=(\w+)/) || [])[1], K = W.KlilWarehouse, X; if (!v) return; document.title = 'WAIT';
     if (/^links/.test(v)) return links(v).catch(function (e) { document.title = 'LINKS CRASH ' + e.message; });
     if (v === 'dump') { document.body.innerHTML = '<pre id=dump>DUMP ' + (localStorage.getItem('wh_dump') || '').replace(/</g, '&lt;') + '</pre>'; return; }
     if (/^rules/.test(v)) return rulesT(v).catch(function (e) { document.title = 'RULES CRASH ' + e.message; });
+    if (/^map/.test(v)) return mapT(v).catch(function (e) { document.title = 'MAP CRASH ' + e.message; });
     if (v === 'smoke') return smoke().catch(function (e) { document.title = 'SMOKE CRASH ' + e.message; });
     if (/^(new|root|add|cant|quick|edit|sizes|leaf|gal)$/.test(v)) { K.close(); W.KlilAdminNav.go('wh-build'); await wait(300);
       if (v === 'new') await press(tab(), 'הוסף מחסן');
