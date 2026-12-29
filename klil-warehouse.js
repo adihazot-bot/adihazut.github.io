@@ -462,18 +462,18 @@
             // כל שאר המקומות של אותו פרופיל, בלחיצה
             var more = []; Object.keys(X.bucket).forEach(function (k) { var b = X.bucket[k]; if (b.pid === String(pid)) b.rows.forEach(function (r) { if (r.place !== mark.place && r.qty > 0 && more.indexOf(r.place) < 0) more.push(r.place); }); }); more.sort(function (a, b) { return X.by[a].order - X.by[b].order; });
             cap += esc(pName(prof(pid))) + ' במדף ' + esc(d.rows[at].name) + ', ' + fmt(list[at].by[pid] || 0) + ' מוטות' + (more.length ? '. נמצא גם ב-' + more.slice(0, 6).map(function (q) { return '<a role="button" tabindex="0" class="pl" onclick="KlilWarehouse.onMap(' + q + ',\'' + jsq(pid) + '\')">' + esc(shortName(X.by[q])) + '</a>'; }).join(', ') + (more.length > 6 ? ' ועוד ' + (more.length - 6) : '') : '');
-        } else cap += at >= 0 ? 'מדף ' + esc(d.rows[at].name) : all ? fmt(all) + ' מוטות' : 'כל המדפים פנויים';
+        } else cap += at >= 0 ? 'מדף ' + esc(d.rows[at].name) + ', ' + (list[at].o.length ? fmt(list[at].o.reduce(function (s, k) { return s + list[at].by[k]; }, 0)) + ' מוטות' : 'פנוי') : all ? fmt(all) + ' מוטות' : 'כל המדפים פנויים';
         box.querySelector('.cap').innerHTML = cap + (est ? '. גודל החבילות לפי הערכה' : ''); box.setAttribute('aria-label', pathText(d.place) + ', ' + fmt(all) + ' מוטות');
         // הרשימה מסודרת כמו הקנטיליבר: הקומה העליונה למעלה, אי זוגי מימין
         var tx = '', lv = d.shelves[d.shelves.length - 1].level; for (; lv >= 0; lv--) [0, 1].forEach(function (sd) { var i = d.shelves.findIndex(function (l) { return l.level === lv && l.side === sd; }); tx += '<div' + (i === at && i >= 0 ? ' class="on"' : '') + '>' + (i < 0 ? '' : list[i].h) + '</div>'; }); box.querySelector('.tx').innerHTML = tx;
         mapLook(id);
         return rackLoad().then(function (ok) { if (!ok || box._k !== picKey(id, mark)) return false; return window.KlilRack.show(box.querySelector('canvas'), d, { letter: d.place.name, nums: d.rows.map(function (p) { return p.name; }), mark: at >= 0 ? { shelf: at, pid: pid } : null }); });
     }
-    // מצביעים על קנטיליבר במפה: כולו. על שורה של פרופיל או מדף בטבלה: הקנטיליבר שלו, והמקום מסומן
+    // מצביעים על שם של קנטיליבר במפה: כולו. על מדף שלו במפה: אותו מדף מואר בתמונה (יורם 29.12). על שורה של פרופיל או מדף בטבלה: הקנטיליבר שלו, והמקום מסומן
     var hoverT = 0;
     function point(e) {
         var t = e.target, b = t.closest && (t.closest('.kwmap.side .bay[data-bay]') || t.closest('.kwh .two tr[data-at]')); if (!b) return null;
-        if (b.dataset.bay) return { id: Number(b.dataset.bay), m: null }; var p = X && X.by[b.dataset.at]; return p && p.parentId ? { id: p.parentId, m: { place: p.id, pid: b.dataset.pid } } : null;
+        if (b.dataset.bay) { var h = t.closest('.sh[data-id]'); return { id: Number(b.dataset.bay), m: h ? { place: Number(h.dataset.id) } : null }; } var p = X && X.by[b.dataset.at]; return p && p.parentId ? { id: p.parentId, m: { place: p.id, pid: b.dataset.pid } } : null;
     }
     document.addEventListener('mouseover', function (e) { var q = point(e); clearTimeout(hoverT); if (!q) return; if (picKey(q.id, q.m) !== picKey(S.look, S.lookMark)) hoverT = setTimeout(function () { picDraw(q.id, null, q.m); }, 90); });
     document.addEventListener('focusin', function (e) { if (e.target.matches && !e.target.matches(':focus-visible')) return; var q = point(e); if (q && picKey(q.id, q.m) !== picKey(S.look, S.lookMark)) picDraw(q.id, null, q.m); });
