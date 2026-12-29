@@ -335,7 +335,7 @@
         else {
             if (S.cur && !X.by[S.cur]) S.cur = null;
             if (S.shelf && !X.by[S.shelf]) S.shelf = null;
-            h += S.view === 'build' ? buildHtml() : stockHtml();
+            fitW = window.innerWidth > 760 && el.clientWidth ? el.clientWidth - 40 : 0; h += S.view === 'build' ? buildHtml() : stockHtml();
         }
         var sm = el.querySelector('.kwmap.side'), st0 = sm ? sm.scrollTop : 0;
         var pic = el.querySelector('.two>.pic'), now; el.innerHTML = h;
@@ -358,8 +358,10 @@
     }
     function allUnder(p) { var out = []; (function w(id) { kidsOf(id).forEach(function (k) { out.push(k); w(k.id); }); })(p ? p.id : 0); return out; }
     // טבלה ברוחב התוכן: לכל טור רוחב קבוע
+    // fitW = כמה רוחב יש במסך כשהטבלה עומדת לבד. טבלה רחבה יותר מצטמצמת ולא יוצאת מהמסך
+    var fitW = 0;
     function table(cols, id) {
-        cols = cols.filter(Boolean);
+        cols = cols.filter(Boolean); var sum = cols.reduce(function (a, c) { return a + c[1]; }, 0); if (fitW && sum > fitW) cols = cols.map(function (c) { return [c[0], Math.floor(c[1] * fitW / sum)]; });
         return '<table class="t" style="width:' + cols.reduce(function (a, c) { return a + c[1]; }, 0) + 'px"><colgroup>' + cols.map(function (c) { return '<col style="width:' + c[1] + 'px">'; }).join('') + '</colgroup><thead><tr>' +
             cols.map(function (c) { return '<th>' + esc(c[0]) + '</th>'; }).join('') + '</tr></thead><tbody' + (id ? ' id="' + id + '"' : '') + '>';
     }
@@ -410,14 +412,15 @@
     function d3(a, b, c) { return DEN === 0 ? a : DEN === 1 || c === undefined ? b : c; }
     function stockHtml() {
         DEN = 0; var el = root(), cw = el.clientWidth - 24, h, d, m, q, w, all = 0; if (S.prod || !X.leaves.length || cw < 520 || window.innerWidth <= 760) return stockMain(false);
-        function at(k, side) { DEN = k; h = stockMain(side); var key = S.shelf ? 'shelf' : S.mode, t = h.match(/class="t" style="width:\d+px/g); if (t) tw[k][key] = Math.max.apply(null, t.map(function (x) { return +x.match(/\d+/)[0]; })); return tw[k][key] || [760, 640, 520][k]; }
+        var room0 = fitW; fitW = 0; function at(k, side) { DEN = k; h = stockMain(side); var key = S.shelf ? 'shelf' : S.mode, t = h.match(/class="t" style="width:\d+px/g); if (t) tw[k][key] = Math.max.apply(null, t.map(function (x) { return +x.match(/\d+/)[0]; })); return tw[k][key] || [760, 640, 520][k]; }
         for (d = 0; d < 2; d++) {
             at(d, true); Object.keys(tw[d]).forEach(function (k) { all = Math.max(all, tw[d][k]); }); w = cw - all - 40; all = 0;
             if (w >= (d ? 780 : 900)) { m = w >= 1200 ? 900 : Math.round(w * 0.58); q = picH(w - m); return withMap(h, m, q); }
         }
         if (S.mode === 'map' && !S.shelf) { h = stockMain(false); q = Math.min(480, Math.round(cw * 0.36)); return q < 260 ? h : nearPic(h, cw - q - 20, q); }
-        for (d = 0; d < 3; d++) { w = at(d, false); q = cw - w - 20; if (q >= [380, 300, 250][d]) return nearPic(h, w, q); }
-        DEN = 0; return stockMain(false);
+        for (d = 0; d < 3; d++) { w = at(d, false); q = cw - w - 20; if (q >= [380, 300, 245][d]) return nearPic(h, w, q); }
+        // אין מקום לקנטיליבר ליד הטבלה: הוא נפתח בחלון בלחיצה, והטבלה בצפיפות הקטנה שנכנסת
+        for (d = 0; d < 2 && at(d, false) > room0; d++); DEN = d; fitW = room0; return stockMain(false);
     }
     function stockMain(side) {
         var h = '<h3>מלאי לפי מיקום</h3>', mode = S.mode === 'map' && (side || !X.leaves.length) ? 'profile' : S.mode;
@@ -592,12 +595,12 @@
         h += find('whPq', 'pq', 'מק״ט, תיאור או צבע', '<label class="ck"><input type="checkbox" id="whUn" ' + (S.unplacedOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'unplacedOnly\',this.checked)">רק ללא מיקום</label>');
         if (!list.length) return h + '<div class="box">לא נמצאו פרופילים.</div>';
         var cols = X.cols, den = DEN;
-        h += table([['פרופיל', d3(186, 160)], !DEN && ['ברקוד', 132]].concat(placeHead()), 'whBody') + '</tbody></table>';
+        h += table([['פרופיל', d3(186, 160, 152)], !DEN && ['ברקוד', 132]].concat(placeHead()), 'whBody') + '</tbody></table>';
         S.list = { items: list, cols: (den > 1 ? 1 : cols.length) + 6 - (den ? 1 : 0) + (X.sided ? 1 : 0), row: groupRows };
         return h;
     }
     // כל המקומות של פרופיל אחד
-    function placeHead() { return [['אורך', d3(52, 48)], ['מצב', d3(124, 98, 92)]].concat(DEN > 1 && X.cols.length ? [['מקום', 104]] : X.cols.length || X.sided ? X.cols.map(function (c) { return [c, d3(68, 65)]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', d3(54, 52)], ['', d3(158, 104)]]); }
+    function placeHead() { return [['אורך', d3(52, 48)], ['מצב', d3(124, 98, 92)]].concat(DEN > 1 && X.cols.length ? [['מקום', 96]] : X.cols.length || X.sided ? X.cols.map(function (c) { return [c, d3(68, 65)]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', d3(54, 52)], ['', d3(158, 104)]]); }
     function groupRows(g) {
         var out = '', first = true, cols = X.cols, one = S.prod === g.p.id;
         g.b.sort(function (a, b) { return a.len - b.len || nat(a.state, b.state) * -1 || nat(a.color, b.color); }).forEach(function (b) {
