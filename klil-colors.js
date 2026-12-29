@@ -59,6 +59,24 @@
         if (!c || typeof c.rpc !== 'function') return null;
         try { var r = await c.rpc(name, args || {}); return r.error ? null : r.data; } catch (e) { return null; }
     }
+    // יורם 29.12: ליד קוד צבע של ספק מציגים גם את הצבע עצמו. מה שנשמר במלאי לא משתנה, זו תצוגה בלבד
+    var sup = {}, supAt = 0;
+    async function loadSup() {
+        var t = tokens().admin; if (!t) return;
+        supAt = Date.now();
+        var r = await rpc('klil_supplier_colors_get', { p_token: t }), m = {};
+        if (!r || !r.ok) return;
+        (r.codes || []).forEach(function (x) { var k = norm(x.supplier_code), f = find(x.color_key); if (k && (!m[k] || (f && !find(m[k])))) m[k] = String(x.color_key); });
+        if (JSON.stringify(m) === JSON.stringify(sup)) return;
+        sup = m; try { window.dispatchEvent(new CustomEvent('klil-color-codes')); } catch (e) {}
+    }
+    function ofCode(color) {
+        if (!color || find(color)) return '';
+        if (Date.now() - supAt > 300000) loadSup();
+        var k = sup[norm(color)], f = k && find(k); return f ? f.name : k || '';
+    }
+    // הסימן הסמוי אחרי הקוד שומר על סדר הקריאה בעברית
+    function withColor(color) { var n = ofCode(color); return n ? color + '\u200f (' + n + ')' : String(color || ''); }
     function changed() {
         try { window.dispatchEvent(new CustomEvent('klil-colors-changed')); } catch (e) {}
     }
@@ -139,6 +157,8 @@
         list: function () { return colors.filter(function (c) { return c.pick !== false; }); },
         all: function () { return colors.slice(); },
         find: find,
+        ofCode: ofCode,
+        withColor: withColor,
         group: function (color) { var c = find(color); return c ? c.group : null; },
         groupLabel: function (g) {
             if (GROUP_LABEL[g]) return GROUP_LABEL[g];

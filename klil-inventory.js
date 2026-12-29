@@ -518,7 +518,7 @@
             function chipsOf(o, cls) {
                 return Object.keys(o).filter(function (c) { return o[c]; }).map(function (c) {
                     var v = o[c];
-                    return '<span class="chip' + cls + (v < 0 ? ' neg' : '') + '">' + esc(c || 'ללא צבע') + ': ' + fmt(v) + '</span>';
+                    return '<span class="chip' + cls + (v < 0 ? ' neg' : '') + '">' + esc(colorText(c) || 'ללא צבע') + ': ' + fmt(v) + '</span>';
                 }).join(' ');
             }
             var rowHtml = function (r) {
@@ -600,9 +600,12 @@
         moreRow();
     }
 
+    // ליד קוד צבע של ספק מופיע גם הצבע עצמו (29.12)
+    function colorText(c) { try { return window.KlilColors.withColor(c); } catch (e) { return c; } }
+    window.addEventListener('klil-color-codes', function () { var r = document.getElementById('mgrTabInventory'); if (r && r.style.display !== 'none' && r.offsetParent && !(document.activeElement && r.contains(document.activeElement))) render(); });
     function bucketText(state, color) {
         if (!state) return '–';
-        return STATE_LABEL[state] + (state !== 'raw' && color ? ' · ' + color : '');
+        return STATE_LABEL[state] + (state !== 'raw' && color ? ' · ' + colorText(color) : '');
     }
     function renderLog(pm) {
         var list = st.movements.slice().sort(function (a, b) { return Number(b.id) - Number(a.id); });
@@ -614,7 +617,7 @@
         var n = 0;
         list.forEach(function (m) {
             var desc = m.profileDesc || (pm[m.profileId] && pm[m.profileId].desc) || '';
-            if (q && (m.profileId + ' ' + desc + ' ' + m.ref + ' ' + m.note + ' ' + (m.toColor || '') + ' ' + (m.fromColor || '')).toLowerCase().indexOf(q) === -1) return;
+            if (q && (m.profileId + ' ' + desc + ' ' + m.ref + ' ' + m.note + ' ' + colorText(m.toColor || '') + ' ' + colorText(m.fromColor || '')).toLowerCase().indexOf(q) === -1) return;
             n++;
             var d = '';
             try { d = new Date(m.createdAt).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { d = m.createdAt; }
