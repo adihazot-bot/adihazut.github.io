@@ -409,6 +409,33 @@
     K.set('pq', '9007'); await wait(300); K.set('pq', ''); ok('no sideways scroll', tab().scrollWidth <= tab().clientWidth + 1); ok('no script errors', !W.__testErrors || !W.__testErrors.length, (W.__testErrors || []).join());
     log('SUMMARY ' + pass + ' pass, ' + fail + ' fail'); document.title = 'HELD ' + pass + '/' + fail; var t = out.textContent; document.body.innerHTML = ''; out.style.cssText = 'font-size:15px;direction:rtl;padding:10px;white-space:pre-wrap'; out.textContent = t; document.body.appendChild(out);
   }
+  // every screen size (29.12): #...&view=fit | fitprofile | fitmap | fitplace | fitshelf
+  async function fitT(v) {
+    if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; W.__confirmAnswer = true; var K = W.KlilWarehouse, S = K._state, sz = W.innerWidth + 'x' + W.innerHeight + ' ', X, el = tab();
+    K.close(); W.KlilAdminNav.go('wh-stock'); await wait(400); X = K._index(); K.set('q', ''); K.set('pq', ''); K.set('prq', ''); K.set('emptyOnly', false); K.set('unplacedOnly', false);
+    var sh = X.leaves.filter(function (p) { return (X.at[p.id] || []).length; })[0], pic = function () { return el.querySelector('.two>.pic'); }, desk = el.clientWidth - 24 >= 830;
+    var flat = function (n) { ok(sz + n + ': nothing past the side', el.scrollWidth <= el.clientWidth + 1, el.scrollWidth + '/' + el.clientWidth); };
+    var seen = async function (n) { flat(n); if (!desk) return; await wait(700); var p = pic(), c = p && p.querySelector('canvas'), a = c && c.getBoundingClientRect(), b = el.getBoundingClientRect(); ok(sz + n + ': cantilever in view', !!a && a.width >= 240 && a.height >= 195 && a.left >= b.left - 1 && a.right <= b.right + 1 && a.bottom <= b.bottom + 1, a ? [a.width, a.height, a.top, a.bottom, b.bottom].map(Math.round).join() : 'none');
+      var m = el.querySelector('.two>.main'), q = m.getBoundingClientRect(), z = m.querySelector('table.t'); ok(sz + n + ': table and picture do not cover each other', !p || p.getBoundingClientRect().right <= q.left + 1 && (!z || z.getBoundingClientRect().left >= q.left - 1), [p && p.getBoundingClientRect().right, q.left, z && z.getBoundingClientRect().left].join()); };
+    K.mode('profile'); await wait(300); await seen('by profile'); log('layout ' + (el.querySelector('.kwmap.side') ? 'three' : pic() ? 'two' : 'one') + ', table ' + (el.querySelector('table.t') || {}).offsetWidth + ', picture ' + (pic() || {}).offsetWidth); if (v === 'fitprofile') { out.remove(); document.title = 'VIEW ' + v; return; }
+    if (desk) { var tr = el.querySelector('tr[data-at]'); tr.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); await wait(500); ok(sz + 'standing on a row shows its shelf in the picture', S.lookMark && S.lookMark.place === Number(tr.dataset.at)); }
+    ok(sz + 'barcodes are still there', !!el.querySelector('tr[data-at] svg')); if (desk) { el.scrollTop = 600; await wait(200); await seen('by profile, scrolled'); el.scrollTop = 0; }
+    var n0 = el.querySelectorAll('#whBody tr').length; ok(sz + 'rows drawn', n0 > 20, n0); var th = el.querySelectorAll('table.t th').length, bad = Array.prototype.filter.call(el.querySelectorAll('#whBody tr'), function (r) { return Array.prototype.reduce.call(r.children, function (s, c) { return s + c.colSpan; }, 0) !== th; }).length; ok(sz + 'each row has a cell for each column', !bad, bad + ' of ' + n0 + ', ' + th);
+    K.mode('place'); await wait(300); await seen('by shelf'); if (v === 'fitplace') { out.remove(); document.title = 'VIEW ' + v; return; }
+    K.mode('prod'); await wait(300); flat('bundle plans'); K.shelf(sh.id); await wait(300); await seen('one shelf'); if (v === 'fitshelf') { out.remove(); document.title = 'VIEW ' + v; return; }
+    K.mode('profile'); await wait(200); var a1 = el.querySelector('td a.pl'); a1.click(); await wait(700); ok(sz + 'a click on a place marks it on the map', !!el.querySelector('.kwmap .sh.on')); await seen('map');
+    if (desk) { var bay = el.querySelectorAll('.two .bay[data-bay]')[3], s7 = bay.querySelectorAll('.sh')[1]; s7.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); await wait(500); ok(sz + 'standing on a shelf in the map lights it', S.look === Number(bay.dataset.bay) && S.lookMark.place === Number(s7.dataset.id)); }
+    if (v === 'fitmap') { out.remove(); document.title = 'VIEW ' + v; return; }
+    K.prod(X.at[sh.id][0].b.pid); await wait(400); flat('one profile'); K.mode('profile'); await wait(200);
+    var win = async function (n, open) { await open(); await wait(400); var o = dlg(), d = o && o.querySelector('.dlg'); if (!d) return ok(sz + n + ': opens', false); var a = d.getBoundingClientRect(), f = d.querySelector('.foot'), x = d.querySelector('.x').getBoundingClientRect(), g = f && f.getBoundingClientRect(), H = W.innerHeight;
+      ok(sz + n + ': window inside the screen', a.left >= -1 && a.right <= W.innerWidth + 1 && o.scrollWidth <= o.clientWidth + 1 && d.scrollWidth <= d.clientWidth + 1, [a.left, a.right, d.scrollWidth, d.clientWidth].map(Math.round).join()); if (W.innerWidth <= 760) { K.close(); await wait(150); return; }
+      ok(sz + n + ': its buttons are in view', (!g || g.top >= 0 && g.bottom <= H + 1) && x.top >= -1, [g && g.top, g && g.bottom, x.top, H].join()); o.scrollTop = 99999; await wait(120); g = f && f.getBoundingClientRect(); x = d.querySelector('.x').getBoundingClientRect(); a = d.getBoundingClientRect(); ok(sz + n + ': also at the end of the window', a.bottom <= H + 1 && (!g || g.bottom <= H + 1 && g.top >= 0) && (H > 820 || x.top >= -1), [a.bottom, g && g.bottom, x.top, H].map(Math.round).join()); K.close(); await wait(150); };
+    var bk = X.at[sh.id][0].b.key; K.shelf(sh.id); await wait(200); await win('add goods', function () { K.put(); }); await win('move goods', function () { K.move(bk, sh.id, 1); }); K.shelf(sh.id); await wait(150);
+    W.KlilAdminNav.go('wh-build'); await wait(400); K.open(null); await wait(200); flat('build'); await win('new warehouse', function () { K.edit(0); }); await win('arrangement rules', function () { K.rules(); });
+    K.open(sh.path[0].id); await wait(300); flat('build, a warehouse'); await win('quick creation', function () { K.quick(); }); await win('sizes', function () { K.sizes(); }); await win('names', function () { K.rename(); }); await win('edit a cantilever', function () { K.edit(sh.path[1].id); }); K.open(sh.path[1].id); await wait(300); flat('build, a cantilever');
+    var C = contSetup(); W.KlilPoImport._fromRows(C.rows, 'packing.xlsx', false, 'cont'); await wait(500); await win('container', async function () { var b = btn(document.getElementById('klilPoImp'), 'איפה לשים'); if (b) b.click(); });
+    log('SUMMARY ' + pass + '/' + fail); document.title = 'FIT ' + pass + '/' + fail; out.textContent = 'RESULT ' + pass + ' pass, ' + fail + ' fail\n' + out.textContent.split('\n').filter(function (x) { return /FAIL|SUMMARY|layout/.test(x); }).join('\n');
+  }
   // goods straight from a shelf (29.12): #...&view=put | putpic | putother
   async function putT(v) {
     if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; var K = W.KlilWarehouse, X; K.close(); W.KlilAdminNav.go('wh-stock'); await wait(500); await K.refresh(); X = K._index();
@@ -447,6 +474,7 @@
     if (/^rules/.test(v)) return rulesT(v).catch(function (e) { document.title = 'RULES CRASH ' + e.message; });
     if (/^pic/.test(v)) return picT(v).catch(function (e) { document.title = 'PIC CRASH ' + e.message; });
     if (/^held/.test(v)) return heldT(v).catch(function (e) { document.title = 'HELD CRASH ' + e.message; });
+    if (/^fit/.test(v)) return fitT(v).catch(function (e) { document.title = 'FIT CRASH ' + e.message; });
     if (/^put/.test(v)) return putT(v).catch(function (e) { document.title = 'PUT CRASH ' + e.message; });
     if (/^from/.test(v)) return fromT().catch(function (e) { document.title = 'FROM CRASH ' + e.message; });
     if (/^map/.test(v)) return mapT(v).catch(function (e) { document.title = 'MAP CRASH ' + e.message; });
