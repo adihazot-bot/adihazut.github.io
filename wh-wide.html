@@ -1,0 +1,5 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>WIDE</title><style>body{margin:0;overflow:hidden;background:#fff}iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}</style></head><body><script>
+// a wider window than the test browser allows: ?w=2549&h=1130&p=<query and hash of test-harness.html>
+var q=new URLSearchParams(location.search),w=+q.get('w')||2549,h=+q.get('h')||1130,f=document.createElement('iframe');f.style.width=w+'px';f.style.height=h+'px';f.style.transform='scale('+(innerWidth/w)+')';
+f.src='test-harness.html?'+q.get('r')+'#'+location.hash.slice(1);document.body.appendChild(f);onhashchange=function(){var z=(location.hash.match(/sz=(\d+)x(\d+)/)||[]);if(z[1]){f.style.width=z[1]+'px';f.style.height=z[2]+'px';f.style.transform='scale('+(innerWidth/z[1])+')'}f.contentWindow.location.hash=location.hash};setInterval(function(){try{document.title=f.contentDocument.title}catch(e){}},300);
+</script></body></html>

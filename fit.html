@@ -1,0 +1,9 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>FIT</title><style>body{margin:0;background:#fff;font:12px monospace}iframe{border:1px solid #999;display:block}pre{margin:6px;white-space:pre-wrap}</style></head><body><pre id="o"></pre><script>
+// TEST PAGE ONLY. The stock screens and the windows that open from them, at laptop sizes: nothing cut, nothing that needs scrolling sideways, every button reachable. ?w=&h=&go= shows one size and one screen, for a look
+var q=new URLSearchParams(location.search),S=q.get('w')?[[+q.get('w'),+q.get('h')]]:[[1920,950],[1536,730],[1366,625],[1280,585],[1093,500],[1024,560],[820,560],[390,740]],o=document.getElementById('o'),f=document.createElement('iframe');
+f.style.width=S[0][0]+'px';f.style.height=S[0][1]+'px';if(q.get('w')){f.style.border=0;o.remove()}document.body.appendChild(f);f.src='test-harness.html?r='+(q.get('r')||1)+'#run=inv&fit=1';
+var w=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+(async function(){for(var i=0;i<200&&!/^READY/.test((f.contentDocument||{}).title||'');i++)await w(300);var W=f.contentWindow;if(q.get('go')){await W.__fitOpen(q.get('go'));if(q.get('down'))W.__fitDown(+q.get('down'));document.title='SHOWN';return}
+var bad=0;for(i=0;i<S.length;i++){f.style.width=S[i][0]+'px';f.style.height=S[i][1]+'px';await w(500);var r=await W.__fit();r.forEach(function(x){if(x.bad.length)bad++;o.textContent+=(x.bad.length?'BAD ':'OK  ')+S[i].join('x')+' '+x.k+(x.bad.length?' :: '+x.bad.join(' ; '):'')+'\n'})}
+o.textContent+='SUMMARY bad '+bad+' errors '+((W.__testErrors||[]).join('|')||0)+'\n';document.title='DONE bad '+bad})();
+</script></body></html>
