@@ -570,7 +570,10 @@
         else { toast(r && r.reason === 'changed' ? 'מישהו שינה את המינימום בינתיים. לחצו רענן ונסו שוב.' : reasonText(r && r.reason), 'error'); minPaint(); }
     }
     function setMins(a) { st.mins = {}; (a || []).forEach(function (m) { st.mins[minKey(m.profileId, m.lengthM, m.color)] = num(m.qty); }); }
+    // מינימום לכל צבע: מוכן, ולא מופיע במסך עד שיורם יאשר אותו (29.12: "נחליט עליו בנפרד")
+    var MINS_ON = false;
     async function loadMins() {
+        if (!MINS_ON) return;
         var r = await rpc('klil_stock_mins_get', { p_token: token() });
         st.minsOk = !!(r && r.ok); if (st.minsOk) setMins(r.mins);
     }
