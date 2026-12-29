@@ -277,12 +277,13 @@
             '#klilWhDlg .x{position:absolute;top:8px;left:8px;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%!important;font-size:18px;line-height:1}#klilWhDlg h3{padding-left:44px}',
             '#klilWhDlg .foot,#klilWhNote .foot{display:flex;gap:8px;margin-top:10px}#klilWhDlg .msg{margin-top:8px}',
             '.kwh .two{display:flex;gap:20px;align-items:flex-start}.kwh .two .main{flex:0 0 auto;max-width:calc(100% - 300px)}.kwh .kwmap.side{flex:1 1 280px;min-width:0;max-width:900px;position:sticky;top:0;overflow-y:auto}',
-            '.kwmap section{margin:0 0 14px}.kwh .kwmap .sub{margin-bottom:6px}.kwmap .bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}',
-            '.kwmap .bay{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:5px 6px 3px}.kwmap .nm{text-align:center;color:#002060;padding-top:3px;font-size:0.86rem}',
-            '.kwmap .sh{display:grid;grid-template-columns:14px minmax(0,1fr) 44px;gap:4px;align-items:end;height:19px;cursor:pointer;color:#1f2d3d;font-size:0.72rem;line-height:15px;border-radius:4px}.kwmap .sh:hover,.kwmap .sh.on{background:#e6eef8}.kwmap .sh.on{outline:2px solid #174a8b}',
-            '.kwmap .sh i,.kwmap .sh em{font-style:normal;white-space:nowrap;overflow:hidden}.kwmap .sh i{color:#64748b;text-align:center}',
-            '.kwmap .sh b{display:block;height:13px;background:#f4f7fb;border:1px solid #cbd5e1;border-bottom:2px solid #7f93ad;box-sizing:border-box}.kwmap .sh s{display:block;height:100%;background:#4a7ab8;text-decoration:none}',
-            '@media(max-width:760px){.kwmap .bays{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}.kwmap .sh{height:30px;font-size:0.8rem;align-items:center}.kwmap .sh b{height:18px}.kwh table.t{width:auto!important}.kwh table.t,.kwh table.t tbody,.kwh table.t tr,.kwh table.t td{display:block}.kwh table.t{background:none}.kwh table.t thead,.kwh table.t colgroup{display:none}',
+            '.kwmap section{margin:0 0 16px}.kwh .kwmap .sub{margin-bottom:6px}.kwmap .bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:12px 14px}',
+            // קנטיליבר: שלט למעלה, שני עמודים בצדדים ומדפים ביניהם
+            '.kwmap .nm{text-align:center;color:#fff;background:#174a8b;border-radius:5px 5px 0 0;padding:2px 4px;font-size:0.84rem;line-height:1.35}.kwmap .bay>div.arms{background:#fff;border:solid #9fb0c6;border-width:0 3px 3px;padding:3px 2px 0}',
+            '.kwmap .sh{display:grid;grid-template-columns:13px minmax(0,1fr) 42px;gap:3px;align-items:end;height:21px;cursor:pointer;color:#1f2d3d;font-size:0.74rem;line-height:17px}.kwmap .sh:hover,.kwmap .sh.on{background:#dfe9f6}.kwmap .sh.on{outline:2px solid #174a8b}.kwmap .sh:focus-visible{outline:2px solid #174a8b}',
+            '.kwmap .sh i,.kwmap .sh em{font-style:normal;white-space:nowrap;overflow:hidden}.kwmap .sh i,.kwmap .sh.free em{color:#64748b}.kwmap .sh i{text-align:center}',
+            '.kwmap .sh b{display:block;height:18px;border-bottom:2px solid #7f93ad;box-sizing:border-box}.kwmap .sh s{display:block;height:100%;background:#4a7ab8;border-radius:2px 2px 0 0;text-decoration:none}',
+            '@media(max-width:760px){.kwmap .bays{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.kwmap .sh{height:32px;font-size:0.82rem}.kwmap .sh b{height:26px}.kwh table.t{width:auto!important}.kwh table.t,.kwh table.t tbody,.kwh table.t tr,.kwh table.t td{display:block}.kwh table.t{background:none}.kwh table.t thead,.kwh table.t colgroup{display:none}',
             '.kwh table.t tr{background:#fff;border:1px solid #cbd5e1;border-radius:10px;margin:0 0 8px;padding:6px 10px}.kwh table.t td,.kwh table.t tr.first td{border:0;padding:3px 0}',
             '.kwh table.t td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#64748b;font-size:0.8rem}.kwh table.t td[data-l]{display:inline-block;margin-inline-end:16px}.kwh table.t td.e{display:none}.kwh table.t td.act{padding:6px 0 4px}',
             '.kwh .grid.ru{grid-template-columns:1fr 1fr}.kwh .grid.ru>div{grid-column:1/-1}.kwh button{min-height:40px}#mgrTabWarehouse{padding:8px}#klilWhDlg{padding:8px 6px}#klilWhDlg .dlg{padding:12px}}'
@@ -402,10 +403,10 @@
             return '<section><h4>' + esc(label(w)) + '</h4><div class="sub">' + fmt(L.length) + ' ' + many(L) + ', ' + fmt(L.length - used) + ' פנויים</div><div class="bays">' + bays.map(function (b) {
                 // המדף הראשון הוא התחתון, כמו שהם עומדים
                 var up = (S.rules || {}).bottom === false ? b.L : b.L.slice().reverse();
-                return '<div class="bay">' + up.map(function (p) {
+                return '<div class="bay"><div class="nm">' + esc(b.p === w ? label(w) : b.p.path.slice(1).map(function (q) { return q.name; }).join('-')) + '</div><div class="arms">' + up.map(function (p) {
                     var r = room(p), name = pathText(p) + ': ' + r.full;
-                    return '<a role="button" tabindex="0" class="sh" data-id="' + p.id + '" title="' + esc(name) + '" aria-label="' + esc(name) + '" onclick="KlilWarehouse.shelf(' + p.id + ')"><i>' + esc(p.name) + '</i><b><s style="width:' + (r.free === null ? 0 : 100 - r.free) + '%"></s></b><em>' + r.t + '</em></a>';
-                }).join('') + '<div class="nm">' + esc(b.p === w ? label(w) : b.p.path.slice(1).map(function (q) { return q.name; }).join('-')) + '</div></div>';
+                    return '<a role="button" tabindex="0" class="sh' + (r.full === 'ריק' ? ' free' : '') + '" data-id="' + p.id + '" title="' + esc(name) + '" aria-label="' + esc(name) + '" onclick="KlilWarehouse.shelf(' + p.id + ')"><i>' + esc(p.name) + '</i><b><s style="width:' + (r.free === null ? 0 : 100 - r.free) + '%"></s></b><em>' + r.t + '</em></a>';
+                }).join('') + '</div></div>';
             }).join('') + '</div></section>';
         }).join('');
         return '<div class="sub">הכחול הוא מה שתפוס, והמספר הוא כמה נשאר. לחיצה על מדף מראה מה יש בו.</div>' + X.map;
