@@ -136,22 +136,38 @@
     // הצבע של סחורה שעל מדף, במילים (יורם 29.12: "הוא לא אומר לי באיזה צבע זה על המדף, אם זה במיל פיניש... או אם זה בצבע")
     function tone(b) { return b.state === 'raw' ? 'מיל פיניש' : colorText(b.color) || 'צבוע'; }
     // חיפוש: כל המילים צריכות להיות בפרופיל או בצבע של אותה שורה. חיפוש לפי צבע מביא רק את השורות בצבע הזה, ולא את כל הצבעים של הפרופיל (יורם 29.12)
-    function rowHit(b, q) { var p = prof(b.pid), t = (pName(p) + ' ' + p.desc + ' ' + p.id + ' ' + stateText(b.state, b.color) + (b.state === 'raw' ? ' מיל פיניש מילפיניש ללא ציפוי' : '')).toLowerCase(); return t.indexOf(q) >= 0 || q.split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; }); }
+    function rowHit(b, q) { if (scans()[q] === 2) return codeOf(b).toLowerCase() === q; var p = prof(b.pid), t = (pName(p) + ' ' + p.desc + ' ' + p.id + ' ' + stateText(b.state, b.color) + (b.state === 'raw' ? ' מיל פיניש מילפיניש ללא ציפוי' : '')).toLowerCase(); return t.indexOf(q) >= 0 || q.split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; }); }
     function lenText(l) { return fmt(l) + ' מ׳'; }
 
-    // ---------- ברקוד של פרופיל: Code 128 של המק״ט. המק״ט נעול, ולכן הברקוד קבוע ----------
+    // ---------- ברקוד: Code 128 של מק״ט, אורך וגימור, למשל KGA6001-6-MF (יורם 29.12: "הברקוד צריך להכיל גם את האורך וגם המצב") ----------
+    // Code 128 לא מקבל עברית, ולכן לכל גימור יש קוד לטיני קבוע: מיל פיניש MF, ראל לפי המספר שלו, קוד של ספק כמו שהוא. הרשימה נעולה: מדבקה שהודפסה נשארת נכונה
+    var FIN = { 'עץ כהה': 'WD', 'עץ בהיר': 'WL', 'עץ מקומי': 'WLOC', 'עץ יבוא': 'WIMP', 'פסיבציה': 'PASS', 'אנודייז שחור': 'ANB', 'ברונזה': 'BRZ', 'טבעי משי': 'NATS', 'לבן': '9016', 'שחור': '9005' };
+    function finOf(b) {
+        if (b.state === 'raw') return 'MF';
+        var c = String(b.color || '').replace(/\s+/g, ' ').trim(), m, n = 0, i; if (!c) return 'P'; if (FIN[c]) return FIN[c];
+        m = c.match(/^(?:RAL ?)?(\d{4})(?: ?-? ?(מט|MAT|מגורען|לבן|לבן שבור|שחור|חום|שמנת|מטאלי|אפור אנטרציט|אפור גרפיט))?$/i);
+        if (m) return m[1] + (/^(מט|MAT)$/i.test(m[2] || '') ? 'M' : m[2] === 'מגורען' ? 'G' : '');
+        if (/^[\w.\/+-]+$/.test(c)) return c.toUpperCase();
+        for (i = 0; i < c.length; i++) n = (n * 31 + c.charCodeAt(i)) % 1679616; return 'X' + ('000' + n.toString(36)).slice(-4).toUpperCase(); // צבע שאין לו קוד ברשימה: קוד קבוע שנגזר מהשם
+    }
+    function codeOf(b) { var c = prof(b.pid).code; return c && /^[!-~]+$/.test(c) ? c + '-' + String(b.len) + '-' + finOf(b) : ''; }
+    // מה סורק יכול להביא: 2 = שורה אחת (מק״ט, אורך וגימור), 1 = מק״ט בלבד, ממדבקה ישנה
+    function scans() { if (!X.scan) { X.scan = {}; Object.keys(X.bucket).forEach(function (k) { var b = X.bucket[k], c = prof(b.pid).code; if (c) { X.scan[c.toLowerCase()] = 1; X.scan[codeOf(b).toLowerCase()] = 2; } }); } return X.scan; }
+    // סורק עובד כמו מקלדת: כשהמקלדת על עברית האותיות יוצאות בעברית, ואסקור מחזיר אותן
+    var KEYS = { 'ש': 'a', 'נ': 'b', 'ב': 'c', 'ג': 'd', 'ק': 'e', 'כ': 'f', 'ע': 'g', 'י': 'h', 'ן': 'i', 'ח': 'j', 'ל': 'k', 'ך': 'l', 'צ': 'm', 'מ': 'n', 'ם': 'o', 'פ': 'p', 'ר': 'r', 'ד': 's', 'א': 't', 'ו': 'u', 'ה': 'v', 'ס': 'x', 'ט': 'y', 'ז': 'z', 'ץ': '.', '/': 'q', "'": 'w' };
+    function typed(v) { var q = v.trim().toLowerCase(), e; if (/[א-ת]/.test(q) && scans()[e = q.replace(/[א-ת\/']/g, function (c) { return KEYS[c] || c; })]) return e; return q; }
     var C128 = ('212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 ' +
         '212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 ' +
         '314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 ' +
         '214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112').split(' ');
-    function barcode(p, h, mod) {
-        var t = p.code; if (!t || !/^[ -~]+$/.test(t)) return '';
+    function barcode(t, h, mod, most) {
+        if (!t || !/^[ -~]+$/.test(t)) return '';
         var c = [104], sum = 104, x = 10, d = '';
         for (var i = 0; i < t.length; i++) { var v = t.charCodeAt(i) - 32; c.push(v); sum += v * (i + 1); }
         c.push(sum % 103, 106);
         c.forEach(function (k) { C128[k].split('').forEach(function (w, n) { if (n % 2 === 0) d += 'M' + x + ' 0h' + w + 'v10h-' + w + 'z'; x += +w; }); });
         x += 10;
-        return '<svg role="img" aria-label="ברקוד ' + esc(t) + '" viewBox="0 0 ' + x + ' 10" preserveAspectRatio="none" shape-rendering="crispEdges" style="display:block;background:#fff;width:' + (mod.replace(/[\d.]+/, function (m) { return r2(m * x); })) + ';height:' + h + '"><path fill="#000" d="' + d + '"/></svg>';
+        if (most) mod = r2(Math.min(parseFloat(mod), most / x)) + 'mm'; return '<svg role="img" aria-label="ברקוד ' + esc(t) + '" viewBox="0 0 ' + x + ' 10" preserveAspectRatio="none" shape-rendering="crispEdges" style="display:block;background:#fff;width:' + (mod.replace(/[\d.]+/, function (m) { return r2(m * x); })) + ';height:' + h + '"><path fill="#000" d="' + d + '"/></svg>';
     }
     // מדבקות 100 על 50 מ״מ, אחת בכל עמוד: לוגו, שם גדול, תיאור וברקוד
     function printStickers(list) {
@@ -159,11 +175,11 @@
         var logo = ''; try { logo = window.klilLogoBrandHtml(30); } catch (e) {}
         w.document.write('<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"><title>' + esc(list.length === 1 ? 'מדבקה ' + list[0].big : fmt(list.length) + ' מדבקות') + '</title><style>@page{size:100mm 50mm;margin:0}body{margin:0;font-family:Arial,sans-serif;color:#000}' +
             '.s{width:100mm;height:50mm;box-sizing:border-box;padding:3mm 4mm;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;break-after:page;break-inside:avoid}.s:last-child{break-after:auto}.t{display:flex;justify-content:space-between;align-items:flex-start}.c{font-size:26pt;font-weight:700;line-height:1;white-space:nowrap}.d{font-size:12pt}.n{font-size:9pt;direction:ltr}</style></head><body>' +
-            list.map(function (x) { return '<div class="s"><div class="t"><div class="c"' + (/^[ -~]+$/.test(x.big) ? ' dir="ltr"' : '') + (x.big.length > 11 ? ' style="font-size:18pt"' : '') + '>' + esc(x.big) + '</div>' + logo + '</div><div class="d">' + esc(x.text) + '</div><div style="direction:ltr">' + barcode(x, '18mm', '0.5mm') + (x.big === x.code ? '' : '<div class="n">' + esc(x.code) + '</div>') + '</div></div>'; }).join('') + '</body></html>');
+            list.map(function (x) { return '<div class="s"><div class="t"><div class="c"' + (/^[ -~]+$/.test(x.big) ? ' dir="ltr"' : '') + (x.big.length > 11 ? ' style="font-size:18pt"' : '') + '>' + esc(x.big) + '</div>' + logo + '</div><div class="d">' + esc(x.text) + '</div>' + (x.sub ? '<div class="d" style="font-weight:700">' + esc(x.sub) + '</div>' : '') + '<div style="direction:ltr">' + barcode(x.code, x.sub ? '15mm' : '18mm', '0.5mm', 92) + (x.big === x.code ? '' : '<div class="n">' + esc(x.code) + '</div>') + '</div></div>'; }).join('') + '</body></html>');
         w.document.close();
         setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 700);
     }
-    function sticker(id) { var p = prof(id); printStickers([{ code: p.code, big: p.code, text: p.desc }]); }
+    function sticker(key) { var b = X.bucket[key], p = prof(b.pid); printStickers([{ code: codeOf(b), big: p.code, text: p.desc, sub: 'אורך ' + lenText(b.len) + ', ' + tone(b) }]); }
     // מדבקה של מדף: הברקוד הוא הקוד הקבוע, ולכן הוא נשאר נכון גם אחרי שינוי שם. "3-12" = קנטיליבר 3, מדף 12
     function oneName(p) { return p.path.map(function (q) { return q.name; }).join(' '); }
     function shortName(p) { return (p.path.length > 1 ? p.path.slice(1) : p.path).map(function (q) { return q.name; }).join('-'); }
@@ -293,6 +309,7 @@
             // טורים צמודים ברוחב קבוע: הטבלה לא נמתחת על כל החלון, ושורות שמצטיירות בגלילה לא מזיזות טורים (24.12)
             '.kwh table{table-layout:fixed;max-width:100%;border-collapse:collapse;font-size:0.86rem;background:#fff}.kwh td{overflow-wrap:anywhere}.kwh td svg{max-width:100%}',
             '.kwh th{background:#eef3f9;color:#002060;padding:7px 6px;text-align:right}.kwh td{padding:6px;border-bottom:1px solid #eef2f7;vertical-align:middle}',
+            '.kwh tr.up td:not([rowspan]){border-bottom:0;padding-bottom:0}.kwh tr.bc td{padding:3px 0 6px}.kwh tr.bc div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.kwh tr.bc svg{flex:0 0 auto}.kwh tr.bc span{font-size:0.72rem}',
             '.kwh tr.first td{border-top:1px solid #cbd5e1}.kwh td.act button{margin:1px 0 1px 5px;overflow-wrap:normal}',
             '.kwh .d{color:#64748b;font-size:0.8rem}.kwh .box{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;max-width:900px;box-sizing:border-box}',
             '.kwh .err{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin:0 0 10px}',
@@ -308,7 +325,7 @@
             '.kwh .two{display:flex;gap:20px;align-items:flex-start}.kwh .two .main{flex:0 0 auto;max-width:calc(100% - 300px)}.kwh .two.by .main{max-width:none;min-width:0}.kwh .kwmap.side{flex:1 1 280px;min-width:0;max-width:900px;position:sticky;top:0;overflow-y:auto}',
             // תמונת הקנטיליבר: ברצועה שנשארה פנויה מעבר למפה. הטבלה והמפה לא זזות בשבילה (יורם 29.12)
             '.kwh .two>.pic{flex:1 1 0;min-width:0;max-width:560px;position:sticky;top:0;overflow-y:auto}.pic{color:#1f2d3d}.pic .cap{min-height:36px;margin:0 0 6px;color:#64748b;font-size:0.8rem;line-height:1.4}.pic .cap span.h{display:block;color:#002060;font-size:1rem}.pic canvas{display:block;width:100%;border-radius:10px;background:#d5d9de}',
-            '.kwh .free{max-height:max(170px,min(290px,36vh));overflow-y:auto;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 10px;background:#fff}.kwh .free table{max-width:100%}.kwh .free th{position:sticky;top:0;z-index:2}.kwh .ch .bar{margin-bottom:8px}.kwh .ch .pic{margin-bottom:10px}',
+            '.kwh .free{max-height:max(170px,min(290px,36vh));overflow-y:auto;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 10px;background:#fff}.kwh .free table{width:100%!important}.kwh .free th{position:sticky;top:0;z-index:2}.kwh .ch .bar{margin-bottom:8px}.kwh .ch .pic{margin-bottom:10px}',
             '.pic .tx{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-top:8px;font-size:0.76rem;line-height:1.35}.pic .tx>div{display:flex;gap:6px;min-width:0}.pic .tx i{font-style:normal;flex:0 0 20px;color:#64748b}.pic .tx span span{display:block}.pic .tx>div[data-s]{cursor:pointer}.pic .tx .it{border-radius:3px}.pic .det:empty{display:none}.pic .det{position:relative;margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;font-size:0.8rem;line-height:1.45}.pic .det .p{display:flex;gap:8px;align-items:center;margin-top:4px}.pic .det .p+.p{border-top:1px solid #eef2f7;padding-top:6px;margin-top:6px}.pic .det img{flex:0 0 52px;width:52px;height:44px;object-fit:contain}.kwh .pic .det .dx{position:absolute;top:4px;left:4px;width:26px;height:26px;min-height:26px;padding:0;font-size:13px;line-height:1;border-radius:50%}.pic .tx .it:hover,.pic .tx .it:focus-visible{background:#eef4fb;outline:none}.pic .tx .on{background:#dfe9f6}.pic .for{margin-top:8px;font-size:0.8rem}.pic .for:empty{display:none}#klilWhTip{position:fixed;z-index:1000030;box-sizing:border-box;width:230px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.22);direction:rtl;text-align:right;color:#1f2d3d;font-size:0.84rem;line-height:1.4;pointer-events:none}#klilWhTip img{display:block;max-width:100%;height:96px;margin:0 auto 6px;object-fit:contain}#klilWhTip.many .p{display:flex;gap:10px;align-items:center}#klilWhTip.many .p+.p{border-top:1px solid #eef2f7;margin-top:6px;padding-top:6px}#klilWhTip.many img{flex:0 0 72px;width:72px;height:56px;margin:0}#klilWhDlg .pic .cap .h{display:none}.kwmap .bay.look>div.arms{border-color:#174a8b}.kwmap .nm[role=button]{cursor:pointer}.kwh tr.at td{background:#eef4fb}',
             '.kwmap section{margin:0 0 16px}.kwh .kwmap .sub{margin-bottom:6px}.kwmap .bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px 14px}',
             // קנטיליבר: שלט למעלה, שני עמודים בצדדים ומדפים ביניהם
@@ -320,7 +337,7 @@
             '@media(max-height:820px) and (min-width:761px){#klilWhDlg{padding-top:12px}#klilWhDlg .foot{position:sticky;bottom:-14px;z-index:5;background:#f8fafc;padding:8px 0 12px;margin-bottom:-12px}#klilWhDlg .x{position:sticky;top:-4px;float:left;z-index:6;margin:-8px 0 0 -8px}}',
             '@media(max-width:760px){.kwmap .bays{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.kwmap .sh{height:32px;font-size:0.82rem}.kwmap .sh b{height:26px}.kwh table.t{width:auto!important}.kwh table.t,.kwh table.t tbody,.kwh table.t tr,.kwh table.t td{display:block}.kwh table.t{background:none}.kwh table.t thead,.kwh table.t colgroup{display:none}',
             '.kwh table.t tr{background:#fff;border:1px solid #cbd5e1;border-radius:10px;margin:0 0 8px;padding:6px 10px}.kwh table.t td,.kwh table.t tr.first td{border:0;padding:3px 0}',
-            '.kwh table.t td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#64748b;font-size:0.8rem}.kwh table.t td[data-l]{display:inline-block;margin-inline-end:16px}.kwh table.t td.e{display:none}.kwh table.t td.act{padding:6px 0 4px}',
+            '.kwh table.t td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#64748b;font-size:0.8rem}.kwh table.t td[data-l]{display:inline-block;margin-inline-end:16px}.kwh table.t td.e{display:none}.kwh table.t td.act{padding:6px 0 4px}.kwh table.t tr.up{margin:0;border-bottom:0;border-radius:10px 10px 0 0;padding-bottom:0}.kwh table.t tr.bc{border-top:0;border-radius:0 0 10px 10px;padding-top:0}',
             '.kwh .grid.ru{grid-template-columns:1fr 1fr}.kwh .grid.ru>div{grid-column:1/-1}.kwh button{min-height:40px}#mgrTabWarehouse{padding:8px}#klilWhDlg{padding:8px 6px}#klilWhDlg .dlg{padding:12px}}'
         ].join('\n');
         document.head.appendChild(s);
@@ -613,7 +630,7 @@
         // פרגולות וסיסטמות לא מתערבבות: רשימה אחת בכל פעם
         var dk = Object.keys(divs).sort(function (a, b) { return (a === 'pergola' ? 0 : 1) - (b === 'pergola' ? 0 : 1) || nat(a, b); });
         if (dk.indexOf(S.div) < 0) S.div = dk[0] || '';
-        var q = S.pq.trim().toLowerCase();
+        var q = typed(S.pq); if (scans()[q]) Object.keys(by).some(function (k) { if (String(by[k].p.code).toLowerCase() !== q && !by[k].b.some(function (b) { return codeOf(b).toLowerCase() === q; })) return false; S.div = by[k].p.div; return true; }); // סריקה מביאה את הפרופיל גם אם הוא בתחום השני
         var list = Object.keys(by).map(function (k) { return by[k]; }).filter(function (g) { return g.p.div === S.div; });
         list.forEach(function (g) { g.b.forEach(function (b) { tot += Math.max(0, b.total); un += Math.max(0, b.un); }); });
         list = list.filter(function (g) {
@@ -626,14 +643,14 @@
         h += find('whPq', 'pq', 'מק״ט, תיאור או צבע', '<label class="ck"><input type="checkbox" id="whUn" ' + (S.unplacedOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'unplacedOnly\',this.checked)">רק ללא מיקום</label>');
         if (!list.length) return h + '<div class="box">לא נמצאו פרופילים.</div>';
         var cols = X.cols, den = DEN;
-        h += table([['פרופיל', d3(186, 160, 152)], !DEN && ['ברקוד', 132]].concat(placeHead()), 'whBody') + '</tbody></table>';
-        S.list = { items: list, cols: (den > 1 ? 1 : cols.length) + 6 - (den ? 1 : 0) + (X.sided ? 1 : 0), row: groupRows };
+        h += table([['פרופיל', d3(186, 160, 152)]].concat(placeHead()), 'whBody') + '</tbody></table>';
+        S.list = { items: list, cols: (den > 1 ? 1 : cols.length) + 5 + (X.sided ? 1 : 0), row: groupRows };
         return h;
     }
     // כל המקומות של פרופיל אחד
     // השם הארוך ביותר בסוג המקום הזה, כדי שגם מתחת לכותרת לא תישבר מילה
     function longName(c) { var t = ''; S.places.forEach(function (p) { if (p.kind === c) String(p.name).split(/\s+/).forEach(function (w) { if (w.length > t.length && w.length < 13) t = w; }); }); return t ? ['<span>' + esc(t) + '</span>'] : []; }
-    function placeHead() { return [['אורך', d3(52, 48), [LEN]], ['מצב', d3(124, 98, 92), [TONE]]].concat(DEN > 1 && X.cols.length ? [['מקום', 96]] : X.cols.length || X.sided ? X.cols.map(function (c) { return [c, d3(68, 65), longName(c)]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', d3(54, 52), [QTY]], ['', d3(158, 104), [BTN.move, BTN.plan]]]); }
+    function placeHead(one) { return [['אורך', d3(52, 48), [LEN]], ['גימור', d3(124, 98, 92), [TONE]]].concat(DEN > 1 && X.cols.length ? [['מקום', 96]] : X.cols.length || X.sided ? X.cols.map(function (c) { return [c, d3(68, 65), longName(c)]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', d3(54, 52), [QTY]], ['', d3(158, 104), [BTN.move, one ? BTN.stick : BTN.plan]]]); }
     function groupRows(g) {
         var out = '', first = true, cols = X.cols, one = S.prod === g.p.id;
         g.b.sort(function (a, b) { return a.len - b.len || nat(a.state, b.state) * -1 || nat(a.color, b.color); }).forEach(function (b) {
@@ -641,8 +658,10 @@
             if (b.un) rows.push({ un: true });
             rows.forEach(function (o, i) {
                 var act = '', mid;
-                out += '<tr class="' + (first ? 'first' : '') + '"' + (o.un ? '' : ' data-at="' + o.pl.id + '" data-pid="' + esc(b.pid) + '" data-c="' + esc(tone(b)) + '"') + '>' + (one ? '' : '<td' + (first ? '' : ' class="d"') + '>' + (first ? '<b>' + esc(pName(g.p)) + '</b> ' : esc(pName(g.p)) + ' ') + '<span class="d">' + esc(g.p.desc) + '</span>' + (DEN ? '<div>' : '</td><td' + (first ? '' : ' class="e"') + '>') + (first ? barcode(g.p, '26px', '1px') || '<span class="d">אין מק״ט</span>' : '') + (DEN ? '</div>' : '') + '</td>') +
-                    '<td data-l="אורך">' + lenText(b.len) + '</td><td data-l="מצב">' + esc(stateText(b.state, b.color)) + '</td>';
+                // הברקוד בשורה משלו, מתחת לאורך, לגימור ולמקום: כך הוא נשאר ברוחב מלא וקריא לסורק גם במחשב נייד
+                var code = codeOf(b), two = code ? ' rowspan="2"' : '', at = o.un ? '' : ' data-at="' + o.pl.id + '" data-pid="' + esc(b.pid) + '" data-c="' + esc(tone(b)) + '"';
+                out += '<tr class="' + (first ? 'first' : '') + (code ? ' up' : '') + '"' + at + '>' + (one ? '' : '<td' + two + (first ? '' : ' class="d"') + '>' + (first ? '<b>' + esc(pName(g.p)) + '</b> ' : esc(pName(g.p)) + ' ') + '<span class="d">' + esc(g.p.desc) + '</span>' + (code || !first ? '' : '<div class="d">אין מק״ט, ולכן אין ברקוד</div>') + '</td>') +
+                    '<td data-l="אורך">' + lenText(b.len) + '</td><td data-l="גימור">' + esc(stateText(b.state, b.color)) + '</td>';
                 if (o.un) {
                     var t = b.un > 0 ? 'ללא מיקום' : b.placed > 0 ? 'במקומות רשומים ' + fmt(-b.un) + ' יותר ממה שיש במלאי. צריך להוריד אותם מהמדף שממנו יצאו' : 'יתרה שלילית במלאי. צריך ספירה';
                     mid = '<td colspan="' + ((DEN > 1 ? 1 : cols.length) + (X.sided ? 1 : 0) || 1) + '">' + t + '</td>';
@@ -653,7 +672,9 @@
                     act = '<button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(b.key) + '\',' + o.pl.id + ',' + o.r.side + ')">העבר</button>';
                 }
                 if (first && !one) act += '<button type="button" class="sm" onclick="KlilWarehouse.prod(\'' + jsq(g.p.id) + '\')">תכנון חבילה</button>';
-                out += '<td class="act">' + act + '</td></tr>';
+                if (one && code) act += '<button type="button" class="sm" onclick="KlilWarehouse.sticker(\'' + jsq(b.key) + '\')">הדפס מדבקה</button>';
+                out += '<td class="act"' + two + '>' + act + '</td></tr>';
+                if (code) out += '<tr class="bc"' + at + '><td colspan="' + ((DEN > 1 ? 1 : cols.length || 1) + 3 + (X.sided ? 1 : 0)) + '"><div>' + barcode(code, '26px', '1px') + '<span class="d" dir="ltr">' + esc(code) + '</span></div></td></tr>';
                 first = false;
             });
         });
@@ -673,7 +694,7 @@
     }
     function placesHtml() {
         // "קנטיליבר 3 מדף 12": כל מילה שהיא סוג של מקום פותחת חלק, והמספר שאחריה שייך רק לה
-        var q = S.q.trim().toLowerCase(), parts = [], shut = {}, shutN = 0, kinds = X.cols.map(function (c) { return c.toLowerCase(); });
+        var q = typed(S.q), parts = [], shut = {}, shutN = 0, kinds = X.cols.map(function (c) { return c.toLowerCase(); });
         q.split(/[\s,·]+/).filter(Boolean).forEach(function (w) { if (kinds.indexOf(w) >= 0 || !parts.length || !parts[parts.length - 1].kind) parts.push(kinds.indexOf(w) >= 0 ? { kind: w, name: '' } : { kind: '', name: w }); else { var l = parts[parts.length - 1]; l.name = (l.name + ' ' + w).trim(); } });
         var list = X.leaves.filter(function (p) {
             var rows = X.at[p.id] || [];
@@ -710,12 +731,12 @@
         if (p.shut) h += '<div class="d">לא מוצע כמקום ריק: ' + esc(p.shut.note || label(p.shut)) + '</div>';
         h += '</div><div class="bar"><button type="button" class="primary" onclick="KlilWarehouse.put()">שים כאן סחורה</button></div>';
         if (!o.rows.length) return h + '<div class="box">המקום ריק.</div>';
-        h += table([['פרופיל', d3(260, 180, 150)], ['אורך', d3(60, 50), [LEN]], ['מצב', d3(120, 100, 92), [TONE]], X.sided && ['צד', 38], ['מוטות', d3(65, 54), [QTY]], ['משקל (ק״ג)', d3(85, 66)], ['', d3(175, 112), [BTN.move, BTN.stick]]]);
+        h += table([['פרופיל', d3(260, 180, 150)], ['אורך', d3(60, 50), [LEN]], ['גימור', d3(120, 100, 92), [TONE]], X.sided && ['צד', 38], ['מוטות', d3(65, 54), [QTY]], ['משקל (ק״ג)', d3(85, 66)], ['', d3(175, 112), [BTN.move, BTN.stick]]]);
         o.rows.slice().sort(function (a, b) { return a.side - b.side || nat(pName(prof(a.b.pid)), pName(prof(b.b.pid))); }).forEach(function (r) {
             var pr = prof(r.b.pid), aim = S.aim && S.aim.place === p.id && S.aim.pid === r.b.pid && (S.aim.c === undefined || S.aim.c === tone(r.b));
-            h += '<tr' + (aim ? ' class="at"' : '') + '><td><b>' + esc(pName(pr)) + '</b> <span class="d">' + esc(pr.desc) + '</span></td><td data-l="אורך">' + lenText(r.b.len) + '</td><td data-l="מצב">' + esc(stateText(r.b.state, r.b.color)) + '</td>' +
+            h += '<tr' + (aim ? ' class="at"' : '') + '><td><b>' + esc(pName(pr)) + '</b> <span class="d">' + esc(pr.desc) + '</span></td><td data-l="אורך">' + lenText(r.b.len) + '</td><td data-l="גימור">' + esc(stateText(r.b.state, r.b.color)) + '</td>' +
                 sideCell(p, r.side) + '<td data-l="מוטות">' + fmt(r.qty) + '</td><td data-l="משקל">' + (pr.w6 ? fmt(r.qty * barKg(pr, r.b.len), 0) : 'אין משקל') + '</td>' +
-                '<td class="act"><button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(r.b.key) + '\',' + p.id + ',' + r.side + ')">העבר</button>' + (pr.code ? '<button type="button" class="sm" onclick="KlilWarehouse.sticker(\'' + jsq(r.b.pid) + '\')">הדפס מדבקה</button>' : '') + '</td></tr>';
+                '<td class="act"><button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(r.b.key) + '\',' + p.id + ',' + r.side + ')">העבר</button>' + (pr.code ? '<button type="button" class="sm" onclick="KlilWarehouse.sticker(\'' + jsq(r.b.key) + '\')">הדפס מדבקה</button>' : '') + '</td></tr>';
         });
         return h + '</tbody></table>';
     }
@@ -803,7 +824,7 @@
         var c = S.pl, types = shelfTypes(), L = S.bundles[p.id] || [];
         var g = { p: p, b: buckets().filter(function (b) { return b.pid === p.id; }) };
         function f(id, k, l, v, step) { return '<label>' + l + '<input id="' + id + '" type="number" inputmode="' + (step ? 'numeric' : 'decimal') + '" min="0" step="' + (step || 'any') + '" value="' + esc(v) + '" oninput="KlilWarehouse.plan(\'' + k + '\',this.value)"></label>'; }
-        var h = '<div class="big">' + esc(pName(p)) + ' <span style="font-weight:400">' + esc(p.desc) + '</span></div>' + (p.code ? '<div class="bar">' + barcode(p, '34px', '1.4px') + '<button type="button" class="sm" onclick="KlilWarehouse.sticker(\'' + jsq(p.id) + '\')">הדפס מדבקה</button></div>' : '<div class="d">אין מק״ט בקטלוג, ולכן אין ברקוד.</div>') + '<h4>החבילה</h4><div class="box">';
+        var h = '<div class="big">' + esc(pName(p)) + ' <span style="font-weight:400">' + esc(p.desc) + '</span></div>' + (p.code ? '' : '<div class="d">אין מק״ט בקטלוג, ולכן אין ברקוד.</div>') + '<h4>החבילה</h4><div class="box">';
         if (L.length > 1) h += '<div class="bar seg">' + L.map(function (b) { return '<button type="button" class="sm" onclick="KlilWarehouse.planPick(' + b.bars + ')">' + fmt(b.bars) + ' מוטות</button>'; }).join('') + '</div>';
         h += '<div id="whPst"></div><div class="grid">' + f('whCb', 'bars', 'מוטות בחבילה', c.bars, '1');
         h += f('whCw', 'w', 'רוחב חבילה (ס״מ)', c.w) + f('whCh', 'h', 'גובה חבילה (ס״מ)', c.h) + '</div>' +
@@ -819,7 +840,7 @@
         }
         h += '<h4>איפה הוא נמצא</h4>';
         if (!g.b.length) return h + '<div class="box">אין ממנו עכשיו במלאי.</div>';
-        return h + table(placeHead()) + groupRows(g) + '</tbody></table>';
+        return h + table(placeHead(true)) + groupRows(g) + '</tbody></table>';
     }
     function planVals() {
         var c = S.pl, v = { bars: Math.floor(num(c.bars)), w: num(c.w), h: num(c.h), measured: !!c.measured, lengths: LENS.slice() };
@@ -1826,7 +1847,7 @@
         shelf: function (id) { go(function () { S.shelf = id; S.prod = null; }); }, set: function (k, v) { S[k] = v; S.drawn = 0; render(); },
         look: look, det: det, onMap: onMap, openAt: openAt, goFrom: goFrom, order: order, _held: heldOf, _heldText: heldText, _rack: rackOf, _pic: picDraw, edit: edit, quick: quick, rules: rulesOpen, rename: rename, sizes: sizes, del: del, move: move, put: put, mv: mv, rc: rc, ct: ct, container: container, _cont: contOpen, before: before, landed: landed, save: save, close: close, noteShut: noteShut,
         prod: function (id) { go(function () { S.prod = String(id); planLoad(); }); }, sticker: sticker, placeSticker: placeSticker, plan: plan, planEdit: planEdit, planSave: planSave, planPick: planPick, planAuto: planAuto,
-        navGet: navGet, navSet: navSet, _state: S, _fit: fit, _dims: dims, _barcode: barcode, _arrange: arrange, _suggest: suggest, _fitText: fitText, _advise: advise, _alike: alike, _room: roomFor, _fitIn: fitIn, _free: freeList, _pack: packOf, _ctx: rulesCtx, _names: names, _shelfRoom: room, _index: function () { return X; }
+        navGet: navGet, navSet: navSet, _state: S, _fit: fit, _dims: dims, _barcode: barcode, _c128: C128, _fin: finOf, _code: codeOf, _arrange: arrange, _suggest: suggest, _fitText: fitText, _advise: advise, _alike: alike, _room: roomFor, _fitIn: fitIn, _free: freeList, _pack: packOf, _ctx: rulesCtx, _names: names, _shelfRoom: room, _index: function () { return X; }
     };
     // שינוי רוחב החלון: המפה עוברת מהצד למסך משלה, ולהפך. וכשמגיעים שמות הצבעים מציירים שוב
     var was = null, tick = 0;

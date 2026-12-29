@@ -2263,7 +2263,7 @@
             return !q || [a.profile_id, a.profile_desc, a.color, STATE_LABEL[a.state]].join(' ').toLowerCase().indexOf(q) >= 0;
         }).sort(function (a, b) { return (parseFloat(a.profile_id) || 0) - (parseFloat(b.profile_id) || 0) || num(a.length_m) - num(b.length_m) || String(a.state).localeCompare(String(b.state)); });
         var tot = { on: 0, res: 0, free: 0 };
-        var h = '<div class="wrap kfit"><table><thead><tr><th>#</th><th>פרופיל</th><th>אורך</th><th>מצב</th><th>צבע</th><th>במחסן</th><th>שמור</th><th>פנוי</th></tr></thead><tbody>';
+        var h = '<div class="wrap kfit"><table><thead><tr><th>#</th><th>פרופיל</th><th>אורך</th><th>גימור</th><th>צבע</th><th>במחסן</th><th>שמור</th><th>פנוי</th></tr></thead><tbody>';
         if (!rows.length) h += '<tr><td colspan="8" class="empty">אין מלאי שמתאים לחיפוש</td></tr>';
         rows.forEach(function (a) {
             if (a.state !== 'painter') { tot.on += num(a.on_hand); tot.res += num(a.reserved); tot.free += num(a.available); }
@@ -2386,7 +2386,7 @@
             '<span>בדרך: <b>' + fmt(tIn, 0) + '</b> (בים ' + fmt(tSea, 0) + ', אצל הספק ' + fmt(tIn - tSea, 0) + ')</span></div>';
         h += '<h4>מלאי עכשיו</h4>';
         if (!av.length) h += '<div class="muted">אין מלאי של הפרופיל הזה.</div>';
-        else h += '<div class="kfit"><table><thead><tr><th>אורך</th><th>מצב</th><th>צבע</th><th>במחסן</th><th>שמור</th><th>פנוי</th></tr></thead><tbody>' + av.map(function (a) {
+        else h += '<div class="kfit"><table><thead><tr><th>אורך</th><th>גימור</th><th>צבע</th><th>במחסן</th><th>שמור</th><th>פנוי</th></tr></thead><tbody>' + av.map(function (a) {
             return '<tr><td>' + fmt(a.length_m, 1) + ' מ׳</td><td>' + esc(STATE_LABEL[a.state] || a.state) + '</td><td>' + esc(a.color || '') + '</td><td>' + fmt(a.on_hand, 0) + '</td><td>' + (num(a.reserved) ? fmt(a.reserved, 0) : '–') + '</td><td>' + (a.state === 'painter' ? '<span class="muted">במצבעה</span>' : fmt(a.available, 0)) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
         var res = (st.reservations || []).filter(function (r) { return String(r.profile_id) === id && r.status === 'פעיל'; });
@@ -2468,7 +2468,7 @@
     })();
     function resTable(list, showOrder) {
         if (!list.length) return '<div class="empty">אין שמירות</div>';
-        var h = '<div class="wrap' + (showOrder ? ' kfit' : '') + '"><table><thead><tr>' + (showOrder ? '<th>הזמנה</th>' : '') + '<th>פרופיל</th><th>אורך</th><th>מצב</th><th>צבע</th><th>כמות</th><th>מקור</th><th>סטטוס</th><th></th></tr></thead><tbody>';
+        var h = '<div class="wrap' + (showOrder ? ' kfit' : '') + '"><table><thead><tr>' + (showOrder ? '<th>הזמנה</th>' : '') + '<th>פרופיל</th><th>אורך</th><th>גימור</th><th>צבע</th><th>כמות</th><th>מקור</th><th>סטטוס</th><th></th></tr></thead><tbody>';
         list.forEach(function (r) {
             h += '<tr>' + (showOrder ? '<td>' + esc(r.order_number) + '</td>' : '') +
                 '<td><b>' + esc(r.profile_id) + '</b> <span class="muted">' + esc(r.profile_desc || '') + '</span></td><td>' + fmt(r.length_m, 1) + ' מ׳</td>' +
