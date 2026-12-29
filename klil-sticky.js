@@ -21,8 +21,8 @@
         /* 29.12 (יורם: "אנחנו עושים התאמות לכל המסכים"): טבלה בתוך kfit נכנסת לרוחב המסך בלי גלילה הצידה.
            במחשב נייד הטקסט יורד שורה, ובמסך צר כל שורה היא כרטיס, כמו ב"מצב מלאי". כפתורי הסינון של הכותרות נשארים */
         '.kfit{overflow:visible !important}',
-        '@media (min-width:1001px){.kfit table{width:100%}.kfit :is(th,td){white-space:normal !important}}',
-        '@media (max-width:1000px){.kfit{border:0 !important;background:none !important}.kfit :is(table,thead,tbody,tr){display:block}.kfit table{width:auto !important;background:none !important}',
+        '@media (min-width:1081px){.kfit table{width:100%}.kfit :is(th,td){white-space:normal !important}}@media (min-width:1081px) and (max-width:1180px){.kfit :is(th,td){padding-left:4px !important;padding-right:4px !important}}',
+        '@media (max-width:1080px){.kfit{border:0 !important;background:none !important}.kfit :is(table,thead,tbody,tr){display:block}.kfit table{width:auto !important;background:none !important}',
         '.kfit thead tr{display:flex;flex-wrap:wrap;gap:6px;background:none !important}.kfit thead th{display:none}.kfit thead th:has(.cf-btn){display:block;position:static !important;padding:4px 8px !important;border-radius:8px;margin-bottom:6px}',
         '.kfit tbody tr{background:#fff;border:1px solid #cbd5e1;border-radius:10px;margin:0 0 6px;padding:5px 10px}.kfit tbody td{display:inline-block;border:0 !important;padding:2px 0 !important;margin-inline-end:14px;background:none !important;text-align:start;vertical-align:top;white-space:normal !important}',
         '.kfit tbody td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#64748b;font-size:0.8rem;font-weight:normal}.kfit tbody td:empty{display:none}.kfit tbody td .muted{display:inline}}'
