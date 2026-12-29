@@ -59,6 +59,7 @@
     }
     if (name === 'klil_wh_leaves_save') { var L = tree(a.p_id).filter(function (i) { return i !== a.p_id && !kids(i).length; }); D.places.forEach(function (x) { if (L.indexOf(x.id) >= 0) Object.keys(p).forEach(function (k) { x[k] = n(p, k); }); }); save(); return { ok: true, changed: L.length }; }
     if (name === 'klil_wh_place_delete') { var t = tree(a.p_id); if (has(t)) return no('has_stock'); D.places = D.places.filter(function (x) { return t.indexOf(x.id) < 0; }); save(); return { ok: true, deleted: t.length }; }
+    if (name === 'test_bundle_forget') { delete D.bundles[a.p_profile]; save(); return { ok: true }; }
     if (name === 'klil_wh_bundle_save') { if (!(p.w > 0 && p.h > 0 && p.bars > 0) || !(p.lengths || []).length || p.lengths.some(function (l) { return [5, 6, 7, 8].indexOf(l) < 0; })) return { ok: false, reason: 'bad_number' }; var nb = Object.assign({ rows: null, perRow: null, lie: null, stand: null, extra: 0 }, p, { by: 'בודק', at: new Date().toISOString() }); D.bundles[a.p_profile] = [nb].concat((D.bundles[a.p_profile] || []).filter(function (x) { return x.bars !== nb.bars; })); save(); return { ok: true, bundle: JSON.parse(JSON.stringify(nb)) }; }
     if (name === 'klil_wh_move') {
       var same = function (x) { return x.profileId === p.profileId && x.lengthM === p.lengthM && x.state === p.state && (x.color || '') === (p.color || ''); }, sum = function (l) { return l.reduce(function (s, x) { return s + x.qty; }, 0); };
