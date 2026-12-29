@@ -59,6 +59,7 @@
         { id: 'klilPoImpBusy', name: 'קורא קובץ (המתנה)', busy: true },
         { id: 'klilProfStat', name: 'בדיקת מלאי', close: function () { if (typeof P().profileStatusClose === 'function') P().profileStatusClose(); } },
         { id: 'klilWhDlg', name: 'חלון מחסן (מקום, יצירה מהירה, מידות, העברה)', close: function () { if (window.KlilWarehouse) window.KlilWarehouse.close(); } },
+        { id: 'klilWhNote', name: 'הודעה: חומר גולמי בחצר', close: function () { if (window.KlilWarehouse) window.KlilWarehouse.noteShut(); } },
         { id: 'klilImgZoom', name: 'הגדלת תמונה', close: function (el) { el.click(); } },
         { id: 'klilInvDialog', name: 'חלון מלאי (ספירה, קבלה, יציאה ללקוח, ניפוק)' },
         { id: 'klilPaintDlg', name: 'חלון מצבעה (שליחה, קליטה)' },
