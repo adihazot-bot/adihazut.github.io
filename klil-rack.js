@@ -126,7 +126,12 @@
         // ---------- סימון: המדף והפרופיל בולטים, וכל השאר נחלש ----------
         var k = o.mark, ms = k && S.shelves[k.shelf];
         if (ms) {
-            var on = function (c) { return k.pid === undefined || String(c.g.pid) === String(k.pid); }; g.fillStyle = 'rgba(240,244,249,.62)'; g.fillRect(0, 0, w, h); body(ms, on); front(ms, on);
+            var on = function (c) { return k.pid === undefined || String(c.g.pid) === String(k.pid) && (k.c === undefined || c.g.c === k.c); }, off = function (c) { return !on(c); };
+            // הסחורה המסומנת מצוירת בנפרד, יחד עם הזרועות שלה, ונחתכת לפי מה שעומד לפניה: היא נשארת מונחת על המדף ומאחורי העמוד
+            var main = g, lay = document.createElement('canvas'); lay.width = w; lay.height = h; g = lay.getContext('2d'); g.imageSmoothingQuality = 'high';
+            back.forEach(function (x) { arm(x, ms); }); body(ms); g.globalCompositeOperation = 'destination-out'; if (k.pid !== undefined) body(ms, off);
+            order.slice(order.indexOf(ms) + 1).forEach(function (s) { body(s); }); column(S.xs[0]); g.globalCompositeOperation = 'source-over'; arm(S.xs[0], ms); front(ms, on);
+            g = main; g.fillStyle = 'rgba(240,244,249,.62)'; g.fillRect(0, 0, w, h); if (!ms.level) { g.save(); g.beginPath(); var fx = px(X0, 0); g.rect(ms.side ? 0 : fx, 0, ms.side ? fx : w, h); g.clip(); foot(S.xs[0]); part([FOOT[0] + FOOT[2] * 0.384, FOOT[1], FOOT[2] * 0.232, FOOT[3]], S.xs[0] + B / 2 + 0.03, 0.24, -0.24, 0.43, 0); g.restore(); } g.drawImage(lay, 0, 0);
             // קו סביב הטורים המסומנים, במדרגות לפי הגובה של כל טור
             var run = ms.cols.filter(on).sort(function (p, q) { return zs(ms, q)[0] - zs(ms, p)[0]; }); if (run.length) { g.beginPath(); g.moveTo(px(0, zs(ms, run[0])[0]), py(0, ms.y)); run.forEach(function (c) { var z = zs(ms, c), y = py(0, ms.y + c.b.length * c.g.h * c.f); g.lineTo(px(0, z[0]), y); g.lineTo(px(0, z[1]), y); }); g.lineTo(px(0, zs(ms, run[run.length - 1])[1]), py(0, ms.y)); g.closePath(); g.strokeStyle = '#002060'; g.lineWidth = 2.5 * dpr; g.lineJoin = 'round'; g.stroke(); }
         }
