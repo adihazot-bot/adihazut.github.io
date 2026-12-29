@@ -364,12 +364,33 @@
     ok('a rectangle lies on its wide side', X.leaves.every(function (p) { return !p.parentId || K._rack(p.parentId).shelves.every(function (l) { return l.goods.every(function (g) { return g.stand <= g.lie + 1e-9; }); }); })); ok('no sideways scroll', tab().scrollWidth <= tab().clientWidth + 1, tab().scrollWidth + '/' + tab().clientWidth); document.title = 'PIC ' + pass + '/' + fail; document.body.innerHTML = '<pre>' + out.textContent.replace(/</g, '&lt;') + '</pre>';
     function S0(b, el) { return el.querySelectorAll('.bay.look').length === 1; } function done(v) { document.title = 'VIEW ' + v + ' ' + pass + '/' + fail; if (location.hash.indexOf('nolog') >= 0) out.remove(); }
   }
+  // arriving at a shelf from the stock-status screen, and the way back to it
+  async function fromT() {
+    if (!out.parentNode) document.body.appendChild(out); out.textContent = ''; pass = fail = 0; var K = W.KlilWarehouse, go = W.KlilAdminNav.go, X, n = 0, inv = function () { return $('#mgrTabInventory'); }, key = function () { return (W.KlilNav._state().slice ? '' : '') + document.title; };
+    var shown = function (e) { return !!e && getComputedStyle(e).display !== 'none' && e.offsetHeight > 0; }, B = function () { return $('#whFrom'); }, scr = function () { return shown(tab()) ? 'wh' : shown(inv()) ? 'inv' : '?'; };
+    K.close(); go('wh-stock'); await wait(700); X = K._index(); var l = X.leaves.filter(function (p) { return p.parentId && (X.at[p.id] || []).length > 1; })[0] || X.leaves.filter(function (p) { return (X.at[p.id] || []).length; })[0], r = X.at[l.id][0].b, l2 = X.leaves.filter(function (p) { return p !== l && (X.at[p.id] || []).length; })[0];
+    K.shelf(l.id); await wait(300); ok('from the menu: no back button on a shelf', !B()); history.back(); await wait(300);
+    var open = async function () { go('stock'); await wait(600); ok('stock status is open', scr() === 'inv', scr()); K.openAt(l.id, { profileId: r.pid, state: r.state, color: r.color, back: { label: 'חזור למצב מלאי', restore: function () { n++; } } }); await wait(700); };
+    n = 0; await open(); ok('the shelf opened', scr() === 'wh' && T().indexOf(l.name) >= 0 && K._state.shelf === l.id, T().slice(0, 160)); ok('the button is there with its words', B() && B().textContent === 'חזור למצב מלאי', B() && B().textContent);
+    var at = tab().querySelectorAll('tr.at'); ok('its row is marked, only it', at.length >= 1 && at.length === X.at[l.id].filter(function (q) { return q.b.pid === r.pid && q.b.state === r.state && q.b.color === r.color; }).length, at.length);
+    var pic = tab().querySelector('.two>.pic'); await wait(900); ok('the picture points at the same profile', !pic || (tab().querySelector('.two>.pic')._k || '').indexOf(l.id + '|' + r.pid) > 0, pic && tab().querySelector('.two>.pic')._k);
+    var o = Array.prototype.filter.call(tab().querySelectorAll('button'), function (b) { return b !== B() && b.offsetHeight > 0 && !b.classList.contains('sm'); })[0], cs = o && getComputedStyle(o), cb = getComputedStyle(B()); ok('same button style as the others', !o || (cs.borderRadius === cb.borderRadius && cs.fontSize === cb.fontSize && cs.paddingTop === cb.paddingTop && cs.height === cb.height), o && [cs.borderRadius, cb.borderRadius, cs.fontSize, cb.fontSize, cs.height, cb.height].join());
+    if (/view=fromlook/.test(location.hash)) { out.remove(); document.title = 'VIEW fromlook'; return; }
+    B().click(); await wait(500); ok('the button: one step, to stock status', scr() === 'inv', scr()); ok('the row he left is put back once', n === 1, n);
+    n = 0; await open(); history.back(); await wait(500); ok('browser Back: the same one step', scr() === 'inv' && n === 1, scr() + n);
+    n = 0; await open(); K.shelf(l2.id); await wait(400); ok('on another shelf the button is gone', !B()); history.back(); await wait(500); ok('back on the first shelf it is there again', scr() === 'wh' && K._state.shelf === l.id && B(), scr() + K._state.shelf); ok('and nothing was put back yet', n === 0, n); B() && B().click(); await wait(500); ok('then one step to stock status', scr() === 'inv' && n === 1, scr() + n);
+    n = 0; await open(); await K.refresh(); await wait(300); ok('it stays after the data is read again', !!B()); go('wh-stock'); await wait(400); ok('from the menu it is gone', !B() && !tab().querySelector('tr.at')); K.shelf(l.id); await wait(300); ok('and the same shelf has no button', !B());
+    var F = document.documentElement; ok('no sideways scroll', F.scrollWidth <= F.clientWidth + 1, F.scrollWidth + '/' + F.clientWidth);
+    K.openAt(l.id, {}); await wait(400); ok('opened without a way back: no button, no error', K._state.shelf === l.id && !B()); ok('no script errors', !W.__testErrors || !W.__testErrors.length, (W.__testErrors || []).join());
+    log('SUMMARY ' + pass + ' pass, ' + fail + ' fail'); document.title = 'FROM ' + pass + '/' + fail; var tx = out.textContent; document.body.innerHTML = ''; out.style.cssText = 'font-size:15px;direction:rtl;padding:10px'; out.textContent = tx; document.body.appendChild(out);
+  }
   async function view() {
     var v = (location.hash.match(/view=(\w+)/) || [])[1], K = W.KlilWarehouse, X; if (!v) return; document.title = 'WAIT';
     if (/^links/.test(v)) return links(v).catch(function (e) { document.title = 'LINKS CRASH ' + e.message; });
     if (v === 'dump') { document.body.innerHTML = '<pre id=dump>DUMP ' + (localStorage.getItem('wh_dump') || '').replace(/</g, '&lt;') + '</pre>'; return; }
     if (/^rules/.test(v)) return rulesT(v).catch(function (e) { document.title = 'RULES CRASH ' + e.message; });
     if (/^pic/.test(v)) return picT(v).catch(function (e) { document.title = 'PIC CRASH ' + e.message; });
+    if (/^from/.test(v)) return fromT().catch(function (e) { document.title = 'FROM CRASH ' + e.message; });
     if (/^map/.test(v)) return mapT(v).catch(function (e) { document.title = 'MAP CRASH ' + e.message; });
     if (v === 'smoke') return smoke().catch(function (e) { document.title = 'SMOKE CRASH ' + e.message; });
     if (/^(new|root|add|cant|quick|edit|sizes|leaf|gal)$/.test(v)) { K.close(); W.KlilAdminNav.go('wh-build'); await wait(300);
