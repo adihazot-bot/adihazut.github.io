@@ -372,7 +372,9 @@
     var MODES = [['profile', 'לפי פרופיל'], ['place', 'לפי מדף'], ['prod', 'תכנון חבילה']];
     function stockHtml() {
         if (S.prod || !wide()) return stockMain(false);
-        return withMap(stockMain(true));
+        var h = stockMain(true);
+        (h.match(/class="t" style="width:\d+px/g) || []).forEach(function (m) { tableW = Math.max(tableW, +m.match(/\d+/)[0]); });
+        return wide() ? withMap(h) : stockMain(false);
     }
     function stockMain(side) {
         var h = '<h3>מלאי לפי מיקום</h3>', mode = S.mode === 'map' && (side || !X.leaves.length) ? 'profile' : S.mode;
@@ -412,7 +414,9 @@
         return '<div class="sub">הכחול הוא מה שתפוס, והמספר הוא כמה נשאר. לחיצה על מדף מראה מה יש בו.</div>' + X.map;
     }
     // המפה עומדת בחלק הריק ליד הטבלה. כשאין שם מקום היא מסך בפני עצמו
-    function wide() { var el = root(); return !!el && !!X && X.leaves.length > 0 && el.clientWidth >= 1230; }
+    // הטבלה לא נחתכת בשביל המפה: צריך מקום לשתיהן, 280 למפה ו-52 לרווחים
+    var tableW = 0;
+    function wide() { var el = root(); return !!el && !!X && X.leaves.length > 0 && el.clientWidth >= Math.max(1230, tableW + 332); }
     function withMap(h) {
         return '<div class="two"><div class="main">' + h + '</div><div class="kwmap side" style="max-height:' + Math.max(300, root().clientHeight - 24) + 'px"><h3>מפת המחסן</h3>' + mapHtml() + '</div></div>';
     }
