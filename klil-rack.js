@@ -21,11 +21,72 @@
     function rgb(c, k, a) { return 'rgba(' + c.map(function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); }).join(',') + ',' + (a === undefined ? 1 : a) + ')'; }
     function hex(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
 
+    // ---------- הצורה של הפרופיל, מתוך תמונת הקטלוג שלו (יורם 29.12: "שהנראות תהיה בדיוק כמו של הפרופילים האלה") ----------
+    // a = כמה כהה כל נקודה (0..255), w על h. מחזיר את הקו ואת החללים הסגורים בתיבה הדוקה, כשהצד הרחב שוכב, ואיך מוטות משתלבים זה בזה. null = לא חתך
+    function trace(a, w, h, small) { // small = תמונה קטנה או מטושטשת: הקו בה חלש יותר
+        var i, x, y, n = w * h, hist = new Uint32Array(256), dark = 0; for (i = 0; i < n; i++) if (a[i] > 60) { hist[a[i]]++; dark++; } // קו אפור נחשב כמו קו שחור
+        for (i = 255, x = 0; i > 60 && x + hist[i] < dark * 0.3; i--) x += hist[i]; if (i > 60 && i < 235) { x = 255 / i; a = a.map(function (v) { return Math.min(255, v * x); }); } 
+        var id = new Int32Array(n), st = [], box = [], k = 0, X0 = w, X1 = 0, Y0 = h, Y1 = 0, T = small ? 22 : 46;
+        for (i = 0; i < n; i++) if (a[i] > T && !id[i]) {
+            var b = [w, 0, h, 0, 0]; id[i] = ++k; st.push(i);
+            while (st.length) { var p = st.pop(), px = p % w, py = (p - px) / w; b[0] = Math.min(b[0], px); b[1] = Math.max(b[1], px); b[2] = Math.min(b[2], py); b[3] = Math.max(b[3], py); b[4]++; for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { var qx = px + dx, qy = py + dy, q = qy * w + qx; if (qx >= 0 && qy >= 0 && qx < w && qy < h && a[q] > T && !id[q]) { id[q] = k; st.push(q); } } }
+            box[k] = b; if (b[4] > 5) { X0 = Math.min(X0, b[0]); X1 = Math.max(X1, b[1]); Y0 = Math.min(Y0, b[2]); Y1 = Math.max(Y1, b[3]); }
+        }
+        var bw = X1 - X0 + 1, bh = Y1 - Y0 + 1; if (!k || Math.max(bw, bh) < 24) return null;
+        // כיתוב קטן בתוך החלל אינו חלק מהפרופיל
+        var big = Math.max(bw, bh), drop = box.map(function (b) { return b && Math.max(b[1] - b[0], b[3] - b[2]) < big * 0.14 && b[0] > X0 + big * 0.04 && b[1] < X1 - big * 0.04 && b[2] > Y0 + big * 0.04 && b[3] < Y1 - big * 0.04; });
+        var turn = bh > bw * 1.04, W = turn ? bh : bw, H = turn ? bw : bh, m = new Uint8Array(W * H), ink = 0, mid = 0;
+        for (y = 0; y < bh; y++) for (x = 0; x < bw; x++) { i = (y + Y0) * w + x + X0; var v = drop[id[i]] ? 0 : a[i]; m[turn ? (W - 1 - y) + x * W : y * W + x] = v; if (v > T) ink++; }
+        for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) { i = y * W + x; if (m[i] > T && m[i] < 200 && m[i - 1] > T && m[i + 1] > T && m[i - W] > T && m[i + W] > T) mid++; }
+        if (!small && mid > ink * 0.06) return null; // צילום ולא שרטוט
+        // מה שמגיעים אליו מבחוץ פתוח, והשאר חלל סגור
+        var out = new Uint8Array(W * H), wall = T + 14; function go(q) { if (!out[q] && m[q] <= wall) { out[q] = 1; st.push(q); } }
+        for (x = 0; x < W; x++) { go(x); go((H - 1) * W + x); } for (y = 0; y < H; y++) { go(y * W); go(y * W + W - 1); }
+        while (st.length) { i = st.pop(); x = i % W; if (x) go(i - 1); if (x < W - 1) go(i + 1); if (i >= W) go(i - W); if (i < W * (H - 1)) go(i + W); }
+        // לכל עמודה: הנקודה הגבוהה והנמוכה של המוט, מהתחתית. מזה יודעים כמה מוט שמונח עליו יורד
+        var top = new Int16Array(W).fill(-1), bot = new Int16Array(W).fill(-1);
+        for (x = 0; x < W; x++) for (y = 0; y < H; y++) if (m[y * W + x] > wall) { if (top[x] < 0) top[x] = H - y; bot[x] = H - 1 - y; }
+        function side(o) { var t = new Int16Array(W), e = new Int16Array(W); for (var c = 0; c < W; c++) { var s = o & 1 ? W - 1 - c : c; if (top[s] < 0) { t[c] = -1; e[c] = -1; } else if (o & 2) { t[c] = H - bot[s]; e[c] = H - top[s]; } else { t[c] = top[s]; e[c] = bot[s]; } } return { t: t, b: e }; }
+        function lift(p, q, d) { var r = 0; for (var c = 0; c < W; c++) { var e = c - d; if (e >= 0 && e < W && p.t[c] >= 0 && q.b[e] >= 0) r = Math.max(r, p.t[c] - q.b[e]); } return r; }
+        var A = side(0), self = Math.max(lift(A, A, 0), 1), best = { o: 0, d: 0, p: self, q: self }, sum = self * 2 * 0.86; // מתהפכים לסירוגין רק כשזה באמת חוסך מקום
+        for (var o = 1; o < 4; o++) { var B = side(o), own = Math.max(self, lift(B, B, 0)); for (var d = -Math.round(W * 0.12); d <= W * 0.12; d++) { var p1 = Math.max(1, lift(A, B, d)), p2 = Math.max(1, lift(B, A, -d)), s2 = Math.max(p1 + p2, own) + Math.abs(d) * H / W * 0.5; if (s2 < sum - 0.5) { sum = s2; best = { o: o, d: d, p: p1, q: Math.max(p1 + p2, own) - p1 }; } } }
+        return { w: W, h: H, line: sheet(W, H, function (q) { return Math.max(0, Math.min(255, (m[q] - 30) * 1.5)); }), hole: sheet(W, H, function (q) { return out[q] ? 0 : 255; }), o: best.o, d: best.d / W, p: best.p / W, q: best.q / W };
+    }
+    function sheet(w, h, f) { var c = document.createElement('canvas'), x, d, i; c.width = w; c.height = h; x = c.getContext('2d'); d = x.createImageData(w, h); for (i = 0; i < w * h; i++) { d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = 255; d.data[i * 4 + 3] = f(i); } x.putImageData(d, 0, 0); return c; }
+    // כל תמונה נקראת פעם אחת בלבד, ורק כשהפרופיל נמצא על קנטיליבר שמסתכלים עליו
+    var asked = {}, shapes = {};
+    function shape(src) {
+        return asked[src] || (asked[src] = new Promise(function (ok) {
+            var i = new Image(), web = /^https?:/i.test(src); if (web) i.crossOrigin = 'anonymous';
+            i.onerror = function () { shapes[src] = null; ok(); };
+            i.onload = function () {
+                try {
+                    var big = Math.max(i.naturalWidth, i.naturalHeight), small = big < 150, k = small ? 440 / big : Math.min(1, 440 / big), w = Math.max(1, Math.round(i.naturalWidth * k)), h = Math.max(1, Math.round(i.naturalHeight * k)), c = document.createElement('canvas'), x, d, a = new Uint8Array(w * h), n;
+                    c.width = w; c.height = h; x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(i, 0, 0, w, h); d = x.getImageData(0, 0, w, h).data;
+                    for (n = 0; n < w * h; n++) a[n] = 255 - (d[n * 4] * 0.3 + d[n * 4 + 1] * 0.59 + d[n * 4 + 2] * 0.11);
+                    shapes[src] = trace(a, w, h, small);
+                } catch (e) { shapes[src] = null; }
+                ok();
+            };
+            i.src = web ? src + (src.indexOf('?') < 0 ? '?' : '&') + 'rack=1' : src;
+        }));
+    }
+    // כמה מוטות זה ליד זה וזה על זה: הסידור שתופס הכי פחות. חבילה ששמורה בתכנון חבילה נשארת במידות שלה, והצורה נכנסת בתוכה בלי להימתח
+    function dress(g) {
+        var s = g.src && shapes[g.src]; if (!s) return; var hs = s.h / s.w, wide = 1 + Math.abs(s.d);
+        function high(rows) { return hs + Math.floor((rows - 1) / 2) * (s.p + s.q) + ((rows - 1) % 2 ? s.p : 0); }
+        if (g.est) {
+            var best = null; for (var c = 1; c <= g.per; c++) if (g.per % c === 0) { var W = c * wide * g.lie + 0.01, H = high(g.per / c) * g.lie + 0.01, v = W * H * (W < H * 0.75 ? 3 : W > H * 4 ? 2 : 1); if (!best || v < best.v - 1e-6) best = { v: v, c: c, W: W, H: H }; }
+            g.cols = best.c; g.rows = g.per / best.c; g.w = best.W; g.h = best.H; g.len1 = g.lie;
+        } else g.len1 = Math.min((g.w - 0.004) / g.cols / wide, (g.h - 0.004) / high(g.rows));
+        g.s = s; g.high = high;
+    }
+
     // d: { depth, shelves: [{ level, side, h, use, goods: [{ pid, qty, per, cols, rows, lie, stand, w, h, len, shape, color, kind }] }] }, במטרים.
     // level = הקומה מלמטה (0 = הרגליים), side = 0 מימין, 1 משמאל
     function plan(d) {
         var H = [], Y = [], y = FH, len = 6, min = 8, two = [false, false], i;
-        d.shelves.forEach(function (l) { H[l.level] = Math.max(H[l.level] || 0, l.h); two[l.side] = true; l.goods.forEach(function (g) { len = Math.max(len, g.len); min = Math.min(min, g.len); }); });
+        d.shelves.forEach(function (l) { l.goods.forEach(dress); H[l.level] = Math.max(H[l.level] || 0, l.h); two[l.side] = true; l.goods.forEach(function (g) { len = Math.max(len, g.len); min = Math.min(min, g.len); }); });
         for (i = 0; i < H.length; i++) { Y.push(y); y += H[i] || 0.8; }
         var top = Y[Y.length - 1], gap = Math.min(2.55, (min - 0.6) / 2), S = { D: d.depth, Y: Y, H: H, two: two, len: len, total: top + Math.max(0.6, H[H.length - 1] * 0.95), xs: [-0.32, -0.32 - gap, -0.32 - 2 * gap] };
         S.shelves = d.shelves.map(function (lv, li) {
@@ -104,13 +165,32 @@
             else { m.fillStyle = '#c6cbd1'; m.fillRect(0, 0, a, e); m.fillStyle = 'rgba(255,255,255,.5)'; m.fillRect(0, 0, a, t * 0.45); m.fillStyle = 'rgba(40,48,60,.55)'; m.fillRect(0, e - 1, a, 1); m.fillRect(a - 1, 0, 1, e); hole(function () { m.rect(t, t, a - 2 * t, e - 2 * t); }); }
             return (cells[k] = c);
         }
+        // מוט אחד מלפנים לפי הצורה שלו: חתך האלומיניום בהיר, ובחללים הסגורים רואים את הדפנות הפנימיות
+        function face(G, cw, dx, dy, o) {
+            var s = G.s, k = ['s', G.src, G.kind, G.color, Math.round(cw * 4), dx, dy, o].join('|'); if (cells[k]) return cells[k];
+            var a = Math.max(8, Math.round(cw * 3)), e = Math.max(4, Math.round(a * s.h / s.w)), c = document.createElement('canvas'), t = document.createElement('canvas'), m = t.getContext('2d'), C = G.kind === 'raw' ? [205, 209, 214] : hex(G.color), dark = C[0] + C[1] + C[2] < 240, i; if (!dx && !dy) dx = dy = 0.25; c.width = t.width = a; c.height = t.height = e;
+            var G2 = m.createLinearGradient(a / 2 + dx * a * 0.5, e / 2 + dy * e * 0.5, a / 2 - dx * a * 0.42, e / 2 - dy * e * 0.42); G2.addColorStop(0, rgb(C, dark ? 0.95 : 0.62)); G2.addColorStop(0.45, rgb(C, dark ? 0.45 : 0.3)); G2.addColorStop(1, rgb(C, 0.12));
+            function flip(x) { x.setTransform(o & 1 ? -1 : 1, 0, 0, o & 2 ? -1 : 1, o & 1 ? a : 0, o & 2 ? e : 0); x.imageSmoothingQuality = 'high'; }
+            m.fillStyle = G2; m.fillRect(0, 0, a, e); m.globalCompositeOperation = 'destination-in'; flip(m); m.drawImage(s.hole, 0, 0, a, e);
+            var x = c.getContext('2d'); x.drawImage(t, 0, 0); m.globalCompositeOperation = 'source-over'; m.clearRect(0, 0, a, e); // הקו תמיד לפחות פיקסל וחצי על המסך
+            var z = Math.max(0, Math.min(1.1, 2.2 - 0.014 * a)); [[0, 0], [z, 0], [-z, 0], [0, z], [0, -z], [0, 0], [0, 0]].forEach(function (q) { m.drawImage(s.line, q[0], q[1], a, e); });
+            m.setTransform(1, 0, 0, 1, 0, 0); m.globalCompositeOperation = 'source-in'; m.fillStyle = '#d3d8de'; m.fillRect(0, 0, a, e); x.drawImage(t, 0, 0);
+            return (cells[k] = c);
+        }
         function front(s, on) {
             s.cols.forEach(function (c) {
-                if (on && !on(c)) return; var z = zs(s, c), G = c.g, st = G.stand * c.f, li = G.lie * c.f, H = G.h * c.f, pad = Math.max(0.006, H - G.rows * st), y0 = s.y;
+                if (on && !on(c)) return; var z = zs(s, c), G = c.g, st = G.stand * c.f, li = G.lie * c.f, H = G.h * c.f, pad = Math.max(0.006, H - (G.s ? G.high(G.rows) * G.len1 * c.f : G.rows * st)), y0 = s.y;
                 rect(-0.1, z[0], z[1], y0 + c.b.length * H - 0.004, y0, 'rgba(22,27,36,.92)'); // הרווחים בין החבילות
                 c.b.forEach(function (q, k) {
                     var yb = y0 + k * H, sc = K / (EX - q.x), cw = li * sc, ch = st * sc, L = px(q.x, z[0]), T = py(q.x, yb + pad), left = q.n; rect(-0.09, z[0], z[1], yb + pad * 0.95, yb, '#8d6b45');
-                    var mx = L + cw * G.cols / 2 - ox, my = T - ch * G.rows / 2 - oy, dx = Math.round(Math.max(-1, Math.min(1, mx / (K / EX) / 0.5)) * 2) / 2, dy = Math.round(Math.max(-1, Math.min(1, my / (K / EX) / 0.9)) * 2) / 2, im = cell(G, cw, ch, dx, dy);
+                    var mx = L + cw * G.cols / 2 - ox, my = T - (G.s ? H * sc : ch * G.rows) / 2 - oy, dx = Math.round(Math.max(-1, Math.min(1, mx / (K / EX) / 0.5)) * 2) / 2, dy = Math.round(Math.max(-1, Math.min(1, my / (K / EX) / 0.9)) * 2) / 2, im = G.s ? null : cell(G, cw, ch, dx, dy);
+                    if (G.s) {
+                        var u = G.len1 * c.f * sc, d = G.s.d * u, step = u + Math.abs(d), wl = step * G.cols, hh = G.high(Math.ceil(q.n / G.cols)) * u, two = [face(G, u, dx, dy, 0), G.s.o ? face(G, u, dx, dy, G.s.o) : null], X = L + (px(q.x, z[1]) - L - wl) / 2, eh = u * G.s.h / G.s.w;
+                        g.fillStyle = rgb(base(c), 0.17); g.fillRect(X, T - hh, Math.min(q.n, G.cols) * step, hh);
+                        for (var r = 0; r < G.rows && left > 0; r++) for (var v = 0; v < G.cols && left > 0; v++, left--) g.drawImage(r % 2 && two[1] || two[0], X + v * step + (r % 2 ? Math.max(0, d) : Math.max(0, -d)), T - (Math.floor(r / 2) * (G.s.p + G.s.q) + (r % 2 ? G.s.p : 0)) * u - eh, u, eh);
+                        if (q.s !== 1) { g.fillStyle = q.s > 1 ? 'rgba(255,255,255,' + (q.s - 1) * 1.6 + ')' : 'rgba(0,0,0,' + (1 - q.s) * 1.6 + ')'; g.fillRect(X, T - hh, Math.min(q.n, G.cols) * step, hh); }
+                        return;
+                    }
                     g.fillStyle = 'rgba(14,18,26,.45)'; g.fillRect(L + cw * 0.04, T - ch * Math.ceil(q.n / G.cols), cw * Math.min(q.n, G.cols) + 1.2 * dpr, ch * Math.ceil(q.n / G.cols) + 1.2 * dpr);
                     for (var i = 0; i < G.rows && left > 0; i++) for (var j = 0; j < G.cols && left > 0; j++, left--) g.drawImage(im, L + j * cw, T - (i + 1) * ch, cw, ch);
                     if (q.s !== 1) { g.fillStyle = q.s > 1 ? 'rgba(255,255,255,' + (q.s - 1) * 1.6 + ')' : 'rgba(0,0,0,' + (1 - q.s) * 1.6 + ')'; g.fillRect(L, T - ch * Math.ceil(q.n / G.cols), cw * Math.min(q.n, G.cols), ch * Math.ceil(q.n / G.cols)); }
@@ -151,5 +231,5 @@
     }
     // cv = הקנבס, d = הקנטיליבר, o = { letter, nums, mark: { shelf, pid } }. מחזיר הבטחה: true כשהתמונה מוכנה
     function show(cv, d, o) { var id = cv._rk = (cv._rk || 0) + 1; return load().then(function (ok) { if (!ok || cv._rk !== id) return false; var t = performance.now(), r = draw(cv, plan(d), o || {}); API.ms = Math.round((performance.now() - t) * 10) / 10; return r; }); }
-    var API = window.KlilRack = { show: show, load: load, ms: 0 };
+    var API = window.KlilRack = { show: show, load: load, shape: shape, shapes: shapes, ms: 0 };
 })(window, document);
