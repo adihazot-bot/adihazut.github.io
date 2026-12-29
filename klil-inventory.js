@@ -475,13 +475,15 @@
             if (old) old.q += num(x.qty); else a.push({ id: x.placeId, t: path.length > 1 ? path.slice(1).join('-') : path[0] || '', w: path.join(', '), q: num(x.qty) });
         });
         Object.keys(m).forEach(function (k) { m[k].sort(function (a, b) { return nat(a.w, b.w); }); });
-        st.shelf = m;
+        st.shelf = m; st.shelfOk = true;
     }
     function shelfCell(r, k) {
-        var a = st.shelf[k] || []; if (!a.length) return r.on > 0 ? '<span class="d">לא רשום</span>' : '';
+        if (!st.shelfOk) return '';
+        var a = st.shelf[k] || [], left = r2(r.on - a.reduce(function (t, o) { return t + o.q; }, 0)); if (!a.length) return r.on > 0 ? '<span class="d">בלי מדף</span>' : '';
         var all = st.open[k], show = all || a.length < 4 ? a : a.slice(0, 2), one = a.length === 1;
         return show.map(function (o) { return '<a role="button" tabindex="0" class="pl nb" title="' + esc(o.w) + ', ' + fmt(o.q) + ' מוטות" onclick="KlilInventory._shelf(' + Number(o.id) + ',\'' + jsq(k) + '\')"><bdi dir="ltr">' + esc(o.t) + '</bdi></a>' + (all && !one ? ' <span class="d">' + fmt(o.q) + '</span>' : ''); }).join(', ') +
-            (show.length < a.length ? ' <a role="button" tabindex="0" class="pl nb" onclick="KlilInventory._open(\'' + jsq(k) + '\')">ועוד ' + (a.length - show.length) + '</a>' : '');
+            (show.length < a.length ? ' <a role="button" tabindex="0" class="pl nb" onclick="KlilInventory._open(\'' + jsq(k) + '\')">ועוד ' + (a.length - show.length) + '</a>' : '') +
+            (left > 0 ? ' <span class="d">(' + fmt(left) + ' בלי מדף)</span>' : '');
     }
     function jsq(s) { return esc(String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
     function toShelf(id, k) {
