@@ -76,6 +76,7 @@
         var s = g.src && shapes[g.src]; if (!s) return; var hs = s.h / s.w, wide = 1 + Math.abs(s.d);
         function high(rows) { return hs + Math.floor((rows - 1) / 2) * (s.p + s.q) + ((rows - 1) % 2 ? s.p : 0); }
         if (g.est) {
+            if (s.o && g.per < 4) g.per = 4; // צורה שמשתלבת נארזת בזוגות
             var best = null; for (var c = 1; c <= g.per; c++) if (g.per % c === 0) { var W = c * wide * g.lie + 0.01, H = high(g.per / c) * g.lie + 0.01, v = W * H * (W < H * 0.75 ? 3 : W > H * 4 ? 2 : 1); if (!best || v < best.v - 1e-6) best = { v: v, c: c, W: W, H: H }; }
             g.cols = best.c; g.rows = g.per / best.c; g.w = best.W; g.h = best.H; g.len1 = g.lie;
         } else g.len1 = Math.min((g.w - 0.004) / g.cols / wide, (g.h - 0.004) / high(g.rows));
@@ -95,8 +96,10 @@
             function sum() { return list.reduce(function (s, q) { return s + q.c * q.g.w; }, 0); }
             function tall(q) { return Math.ceil(q.n / q.c) * q.g.h; }
             for (var more = true; more;) more = list.slice().sort(function (p, q) { return tall(q) - tall(p); }).some(function (q) { if (q.c < q.n && sum() + q.g.w <= room) { q.c++; return true; } return false; });
-            // רשום יותר ממה שנכנס: הכול קטן באותה מידה, והצורה של המוט נשמרת
-            var z = 0.035, r = rnd(li * 97 + 5), f = Math.min(1, room / Math.max(0.01, sum()), lv.use * 1.06 / Math.max.apply(null, list.map(tall).concat(0.01))), cols = [];
+            // רשום יותר ממה שנכנס: הכול קטן באותה מידה, והצורה של המוט נשמרת. קודם מחפשים את מספר הטורים שבו מקטינים הכי פחות
+            function fits() { return Math.min(1, room / Math.max(0.01, sum()), lv.use * 1.06 / Math.max.apply(null, list.map(tall).concat(0.01))); }
+            for (var now = fits(), got = true; got && now < 1;) { got = null; list.forEach(function (q) { if (q.c < 2) return; q.c--; var v = fits(); q.c++; if (v > now + 1e-6) { now = v; got = q; } }); if (got) got.c--; }
+            var z = 0.035, r = rnd(li * 97 + 5), f = fits(), cols = [];
             list.forEach(function (q) {
                 var g = q.g, left = g.qty, C = [];
                 for (var b = 0; b < q.n; b++) { var c = b % q.c, here = Math.min(g.per, left); left -= here; (C[c] || (C[c] = { g: g, z: z + c * g.w * f, w: g.w * f, f: f, b: [] })).b.push({ n: here, x: -r() * 0.07, s: 0.93 + r() * 0.12 }); }
