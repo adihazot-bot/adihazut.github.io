@@ -103,7 +103,7 @@
     var N = function (n) { return Array.from({ length: n }, function (_, i) { return String(i + 1); }); }, first = [];
     for (var i = 0; i < g.length; i++) { var z = g[i]; await q('klil_wh_build', { p: { parentId: par[i], levels: [{ kind: 'קנטיליבר', names: rich && !i ? N(z[0]).map(function (n) { return String.fromCharCode(64 + Number(n)); }) : N(z[0]) }, { kind: 'מדף', names: N(z[1]) }], leaf: { lengthCm: z[2], depthCm: z[3], heightCm: z[4], liftCm: 20, maxKg: z[5], barsInLength: z[6] } } }); }
     var d = await q('klil_wh_get', {}), sh = d.places.filter(function (p) { return p.kind === 'מדף'; }), put = d.stock.filter(function (s) { return s.qty > 20; }).slice(0, rich ? 170 : 60);
-    for (i = 0; i < put.length; i++) { var s = put[i], t = sh[rich ? Math.floor(i / 1.6) % sh.length : Math.floor(i / 2) * 3]; if (!d.bundles[s.profileId]) await q('klil_wh_bundle_save', { p_profile: s.profileId, p: { w: 18, h: 16, bars: 8, lengths: [5, 6, 7, 8] } });
+    for (i = 0; i < put.length; i++) { var s = put[i], t = sh[rich ? Math.floor(i / 1.6) % sh.length : Math.floor(i / 2) * 3]; if (!d.bundles[s.profileId] && !/&real/.test(location.hash)) await q('klil_wh_bundle_save', { p_profile: s.profileId, p: { w: 18, h: 16, bars: 8, lengths: [5, 6, 7, 8] } });
       await q('klil_wh_move', { p: { profileId: s.profileId, lengthM: s.lengthM, state: s.state, color: s.color, qty: i % 4 === 1 ? Math.floor(s.qty / 2) : s.qty, toPlace: t.id, toSide: 1 } }); }
     W.KlilAdminNav.go('wh-build'); await wait(400); document.title = 'DEMO READY';
     window.addEventListener('hashchange', view);
