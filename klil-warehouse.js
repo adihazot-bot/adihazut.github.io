@@ -309,7 +309,7 @@
             // טורים צמודים ברוחב קבוע: הטבלה לא נמתחת על כל החלון, ושורות שמצטיירות בגלילה לא מזיזות טורים (24.12)
             '.kwh table{table-layout:fixed;max-width:100%;border-collapse:collapse;font-size:0.86rem;background:#fff}.kwh td{overflow-wrap:anywhere}.kwh td svg{max-width:100%}',
             '.kwh th{background:#eef3f9;color:#002060;padding:7px 6px;text-align:right}.kwh td{padding:6px;border-bottom:1px solid #eef2f7;vertical-align:middle}',
-            '.kwh tr.up td:not([rowspan]){border-bottom:0;padding-bottom:0}.kwh tr.bc td{padding:3px 0 6px}.kwh tr.bc div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.kwh tr.bc svg{flex:0 0 auto}.kwh tr.bc span{font-size:0.72rem}',
+            '.kwh tr.up td:not([rowspan]){border-bottom:0;padding-bottom:0}.kwh tr.bc td{padding:3px 0 6px}.kwh tr.bc div{display:flex;align-items:center;gap:0 6px;flex-wrap:wrap;padding-left:4px}.kwh tr.bc svg{flex:0 0 auto}.kwh tr.bc span{font-size:0.72rem}',
             '.kwh tr.first td{border-top:1px solid #cbd5e1}.kwh td.act button{margin:1px 0 1px 5px;overflow-wrap:normal}',
             '.kwh .d{color:#64748b;font-size:0.8rem}.kwh .box{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;max-width:900px;box-sizing:border-box}',
             '.kwh .err{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin:0 0 10px}',
@@ -1089,6 +1089,13 @@
         return Math.abs(Math.max(x.a, x.b) - Math.max(y.a, y.b)) <= 10 && Math.abs(Math.min(x.a, x.b) - Math.min(y.a, y.b)) <= 10;
     }
     function rowsAt(p, ex) { return (X.at[p.id] || []).concat(ex[p.id] || []); }
+    // יורם 29.12: "צבע אחד במדף". עד שני פרופילים, ושניהם באותו גימור. 9007 שלנו ו-9007 בקוד של ספק הם אותו צבע. מחזיר את הגימור האחר שכבר שם, או כלום
+    function hue(b) { var c = b.color; if (b.state !== 'raw') try { c = window.KlilColors.ofCode(c) || c; } catch (e) {} return finOf({ state: b.state, color: c }); }
+    function mixed(p, b, ex) {
+        var net = {}, h = hue(b), k; rowsAt(p, ex || {}).forEach(function (r) { var z = hue(r.b); if (z === h) return; (net[z] || (net[z] = { q: 0, t: tone(r.b) })).q += num(r.qty); });
+        for (k in net) if (net[k].q > 0.001) return net[k].t; return '';
+    }
+    function mixText(t) { return t ? 'יש שם סחורה בגימור אחר (' + t + '). הכלל הוא צבע אחד במדף.' : ''; }
     // פרופיל דומה על אותו מדף או על מדף שכן
     function nearAlike(p, pid, ex) {
         var k = kidsOf(p.parentId), i = k.indexOf(p), hit = null;
@@ -1133,7 +1140,7 @@
         var K = num((S.rules || {}).kinds) === 1 ? 1 : 2, L = [], most = null, blind = false, pid = String(b.pid);
         shelves(X.by[top]).forEach(function (p) {
             if (p.id === from || p.shut) return; var on = {}, ids, same, f, o; rowsAt(p, ex).forEach(function (r) { if (r.qty > 0) on[r.b.pid] = num(on[r.b.pid]) + r.qty; });
-            ids = Object.keys(on); same = ids.indexOf(pid) >= 0; if (!same && ids.length >= K) return; f = fitIn(p, b, ex); if (f.n == null) { blind = true; return; } if (!(f.n > 0)) return;
+            ids = Object.keys(on); same = ids.indexOf(pid) >= 0; if (!same && ids.length >= K || mixed(p, b, ex)) return; f = fitIn(p, b, ex); if (f.n == null) { blind = true; return; } if (!(f.n > 0)) return;
             o = { p: p, on: on, ids: ids, f: f, mis: same ? '' : misfit(p, b), g: same ? 0 : ids.length ? 2 : 1 }; if (!most || f.n > most.f.n) most = o; if (f.n >= q) L.push(o);
         });
         L.sort(function (a, c) { return (a.mis ? 1 : 0) - (c.mis ? 1 : 0) || a.g - c.g || a.p.order - c.p.order; }); return { rows: L, most: most, blind: blind };
@@ -1189,7 +1196,7 @@
         return items.map(function (it) {
             var b = saved(it.pid), o = { it: it, b: b, lines: [], left: it.qty }, all = every.filter(function (p) { return it.state !== 'raw' || !isOut(p); }); if (!b) { o.why = 'bundle'; return o; }
             var rm = {}, nr0 = {};
-            function room(p) { return rm[p.id] === undefined ? (rm[p.id] = roomFor(p, it, b, ex)) : rm[p.id]; }
+            function room(p) { return rm[p.id] === undefined ? (rm[p.id] = mixed(p, it, ex) ? 0 : roomFor(p, it, b, ex)) : rm[p.id]; }
             function near(p) { return nr0[p.id] === undefined ? (nr0[p.id] = nearAlike(p, it.pid, ex)) : nr0[p.id]; }
             function put(p, why) {
                 var c = room(p); if (c < 1) return false;
@@ -1253,7 +1260,7 @@
             var G = it.state === 'raw' ? roof : any, b = saved(it.pid), pr = prof(it.pid), o = { it: it, b: b, lines: [], left: it.qty }; if (!b) { o.why = 'bundle'; return o; }
             var rm = {}, nr0 = {}, wr = weightRank(C, pr.w6), heavy = !!R.heavy && wr != null && wr >= 0.75, fast = !!R.fast && !!C.fast[it.pid], key = areaKey(pr), mine = C.area[key];
             var name = AREAS.filter(function (a) { return a[0] === key; })[0][1], isLong = slotLen(it.len) >= 7, quick = null;
-            function room(p) { return rm[p.id] === undefined ? (rm[p.id] = roomFor(p, it, b, ex)) : rm[p.id]; }
+            function room(p) { return rm[p.id] === undefined ? (rm[p.id] = mixed(p, it, ex) ? 0 : roomFor(p, it, b, ex)) : rm[p.id]; }
             function near(p) { return nr0[p.id] === undefined ? (nr0[p.id] = nearAlike(p, it.pid, ex)) : nr0[p.id]; }
             function used(p) { return o.lines.some(function (l) { return l.place === p.id; }); }
             function pids(p) { var m = {}; rowsAt(p, ex).forEach(function (r) { if (r.qty > 0) m[r.b.pid] = 1; }); return Object.keys(m); }
@@ -1335,7 +1342,7 @@
             pickSel('ruBottom', 'מדף 1 הוא', [none, ['1', 'התחתון'], ['0', 'העליון']], R.bottom == null ? '' : R.bottom ? '1' : '0') +
             (cols.length > 1 ? pickSel('ruNear', 'הכי קרוב ליציאה', [none, ['first', label(first)], ['last', label(last)]], R.near) : '') +
             pickSel('ruLong', 'למוטות של 7 ו-8 מטר', [none].concat(all.map(col)), R.long) + '</div><h4>מה שמים איפה</h4><div class="grid">' +
-            pickSel('ruKinds', 'פרופילים על מדף אחד', [none, ['1', 'תמיד אחד'], ['2', 'אחד, ובמקרה חריג שניים']], R.kinds) +
+            pickSel('ruKinds', 'פרופילים על מדף אחד', [none, ['1', 'תמיד אחד'], ['2', 'אחד, ובמקרה חריג שניים באותו צבע']], R.kinds) +
             pickSel('ruShelves', 'מדפים קבועים לפרופיל', [none, ['1', 'אחד'], ['2', 'עד 2 סמוכים'], ['3', 'עד 3 סמוכים'], ['4', 'עד 4 סמוכים']], R.shelves) +
             (many ? pickSel('ruStorage', 'עודף של פרופיל', [none].concat(tops.map(place)), R.storage) + pickSel('ruCustomer', 'חזר מצביעה ומחכה ללקוח', [none].concat(tops.map(place)), R.customer) : '') + '</div>';
         // שורה של "מאיזה עד איזה". מי ששמר קודם "קרוב ליציאה" רואה את זה עד שהוא בוחר קנטיליברים
@@ -1387,6 +1394,7 @@
                 var t = l.place && X.by[l.place], c = t && l.why === 'own' ? roomFor(t, { pid: d.b.pid, len: d.b.len }, R.b, {}) : null, n = [];
                 if (l.why !== 'own') n.push(l.txt || WHY[l.why]);
                 if (t && c != null && Math.ceil(num(l.qty) / R.b.bars - 1e-9) > c) n.push(c > 0 ? 'לפי החישוב נכנסות שם רק ' + bundles(c * R.b.bars, R.b) : 'לפי החישוב אין שם מקום');
+                if (t && l.why === 'own' && mixed(t, d.b, {})) n.push(mixText(mixed(t, d.b, {})).slice(0, -1));
                 var nr = t && nearAlike(t, d.b.pid, {}); if (nr) n.push('שים לב: ' + (nr.p === t ? 'על המדף' : 'במדף ליד') + ' יש פרופיל דומה, ' + pName(prof(nr.pid)));
                 h += '<tr><td><b>' + (t ? esc(pathText(t)) : 'עוד לא נבחר מדף') + '</b>' + (n.length ? '<div class="d">' + esc(n.join('. ')) + '</div>' : '') + '</td><td data-l="כמה">' + (num(l.qty) > 0 ? bundles(num(l.qty), R.b) : '') + '</td>' +
                     '<td class="act">' + (d.ed === i ? '' : '<button type="button" class="sm" onclick="KlilWarehouse.rc(\'ed\',' + i + ')">שנה</button>') + '</td></tr>';
@@ -1495,7 +1503,7 @@
                     s += num(l.qty); var t = l.place && X.by[l.place], n = [], ed = d.ed && d.ed[0] === it && d.ed[1] === j;
                     if (!it.done && t) {
                         if (l.why !== 'own') n.push(l.txt || WHY[l.why]);
-                        else { var c = roomFor(t, it, b, contEx(l)); if (Math.ceil(num(l.qty) / b.bars - 1e-9) > c) n.push(c > 0 ? 'לפי החישוב נכנסות שם רק ' + bundles(c * b.bars, b) : 'לפי החישוב אין שם מקום'); }
+                        else { var c = roomFor(t, it, b, contEx(l)); if (Math.ceil(num(l.qty) / b.bars - 1e-9) > c) n.push(c > 0 ? 'לפי החישוב נכנסות שם רק ' + bundles(c * b.bars, b) : 'לפי החישוב אין שם מקום'); var mx = mixed(t, it, contEx(l)); if (mx) n.push(mixText(mx).slice(0, -1)); }
                         var nr = nearAlike(t, it.pid, contEx(l)); if (nr) n.push('שים לב: ' + (nr.p === t ? 'על המדף' : 'במדף ליד') + ' יש פרופיל דומה, ' + pName(prof(nr.pid)));
                     }
                     h += head(j === 0) + '<td data-l="כמה">' + (num(l.qty) > 0 ? bundles(num(l.qty), b) : '') + '</td><td data-l="לאן">' + (t ? esc(pathText(t)) : 'עוד לא נבחר מדף') + (n.length ? '<div class="d">' + esc(n.join('. ')) + '</div>' : '') + '</td><td class="act">' +
@@ -1680,6 +1688,7 @@
                 if (sl * 100 > num(t.lengthCm)) w.push('המוט ארוך מדי. שם נכנס מוט עד ' + fmt(num(t.lengthCm) / 100) + ' מטר.');
             }
             var sorts = {}; (X.at[t.id] || []).forEach(function (r) { if (r.qty > 0) sorts[r.b.pid] = 1; }); if (!sorts[d.b.pid] && Object.keys(sorts).length > 1) w.push('יש שם כבר ' + Object.keys(sorts).length + ' סוגי פרופילים. הכלל הוא עד שניים במדף.');
+            var mx = mixText(mixed(t, d.b, ex)); if (mx) w.push(mx);
             var mis = misfit(t, d.b); if (mis) w.push(mis);
             if (t.shut) w.push(pathText(t.shut) + ': ' + (t.shut.note || 'סומן שלא להציע שם מקום') + '.');
         }
@@ -1847,7 +1856,7 @@
         shelf: function (id) { go(function () { S.shelf = id; S.prod = null; }); }, set: function (k, v) { S[k] = v; S.drawn = 0; render(); },
         look: look, det: det, onMap: onMap, openAt: openAt, goFrom: goFrom, order: order, _held: heldOf, _heldText: heldText, _rack: rackOf, _pic: picDraw, edit: edit, quick: quick, rules: rulesOpen, rename: rename, sizes: sizes, del: del, move: move, put: put, mv: mv, rc: rc, ct: ct, container: container, _cont: contOpen, before: before, landed: landed, save: save, close: close, noteShut: noteShut,
         prod: function (id) { go(function () { S.prod = String(id); planLoad(); }); }, sticker: sticker, placeSticker: placeSticker, plan: plan, planEdit: planEdit, planSave: planSave, planPick: planPick, planAuto: planAuto,
-        navGet: navGet, navSet: navSet, _state: S, _fit: fit, _dims: dims, _barcode: barcode, _c128: C128, _fin: finOf, _code: codeOf, _arrange: arrange, _suggest: suggest, _fitText: fitText, _advise: advise, _alike: alike, _room: roomFor, _fitIn: fitIn, _free: freeList, _pack: packOf, _ctx: rulesCtx, _names: names, _shelfRoom: room, _index: function () { return X; }
+        navGet: navGet, navSet: navSet, _state: S, _fit: fit, _dims: dims, _barcode: barcode, _c128: C128, _fin: finOf, _code: codeOf, _arrange: arrange, _suggest: suggest, _fitText: fitText, _advise: advise, _alike: alike, _room: roomFor, _fitIn: fitIn, _mixed: mixed, _free: freeList, _pack: packOf, _ctx: rulesCtx, _names: names, _shelfRoom: room, _index: function () { return X; }
     };
     // שינוי רוחב החלון: המפה עוברת מהצד למסך משלה, ולהפך. וכשמגיעים שמות הצבעים מציירים שוב
     var was = null, tick = 0;
