@@ -137,6 +137,11 @@
         }
         var sc = K / (EX - X0), sz = Math.max(NW * sc, 20 * dpr); sign(o.letter, px(X0, 0.16), py(X0, S.total - 0.1), 0.32 * sc, 0.34 * sc, false, 0.84);
         S.shelves.forEach(function (s, i) { var n = (o.nums || [])[i], z = (s.side ? 1 : -1) * (W / 2 + S.D + 0.05), x = px(X0, z), y = py(X0, s.y - 0.05); sign(n, s.side ? x - sz : x, y - sz / 2, sz, sz, k && k.shelf === i, 0.72); });
+        // איפה עומד כל מדף בתמונה, בפיקסלים של המסך: מי שמצביע על התמונה יודע על איזה מדף הוא
+        cv._zones = S.shelves.map(function (s) {
+            var a = (s.side ? 1 : -1) * W / 2, e = (s.side ? 1 : -1) * (W / 2 + S.D + 0.3), up = S.Y[s.level + 1], x = [px(X0, a), px(X0, e)].sort(function (p, q) { return p - q; });
+            return { l: x[0] / dpr, r: x[1] / dpr, t: py(X0, up === undefined ? S.total + 0.1 : up - 0.1) / dpr, b: py(X0, s.level ? s.y - 0.1 : 0) / dpr };
+        });
         return true;
     }
     // cv = הקנבס, d = הקנטיליבר, o = { letter, nums, mark: { shelf, pid } }. מחזיר הבטחה: true כשהתמונה מוכנה

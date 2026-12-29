@@ -279,7 +279,7 @@
             '.kwh .two{display:flex;gap:20px;align-items:flex-start}.kwh .two .main{flex:0 0 auto;max-width:calc(100% - 300px)}.kwh .kwmap.side{flex:1 1 280px;min-width:0;max-width:900px;position:sticky;top:0;overflow-y:auto}',
             // תמונת הקנטיליבר: ברצועה שנשארה פנויה מעבר למפה. הטבלה והמפה לא זזות בשבילה (יורם 29.12)
             '.kwh .two>.pic{flex:1 1 0;min-width:0;max-width:560px;position:sticky;top:0;overflow-y:auto}.pic{color:#1f2d3d}.pic .cap{min-height:36px;margin:0 0 6px;color:#64748b;font-size:0.8rem;line-height:1.4}.pic .cap span.h{display:block;color:#002060;font-size:1rem}.pic canvas{display:block;width:100%;border-radius:10px;background:#d5d9de}',
-            '.pic .tx{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-top:8px;font-size:0.76rem;line-height:1.35}.pic .tx>div{display:flex;gap:6px;min-width:0}.pic .tx i{font-style:normal;flex:0 0 20px;color:#64748b}.pic .tx span span{display:block}.pic .tx .it{cursor:help;border-radius:3px}.pic .tx .it:hover,.pic .tx .it:focus-visible{background:#eef4fb;outline:none}.pic .tx .on{background:#dfe9f6}#klilWhTip{position:fixed;z-index:1000030;box-sizing:border-box;width:230px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.22);direction:rtl;text-align:right;color:#1f2d3d;font-size:0.84rem;line-height:1.4;pointer-events:none}#klilWhTip img{display:block;max-width:100%;height:96px;margin:0 auto 6px;object-fit:contain}#klilWhTip .d{color:#64748b;font-size:0.8rem}#klilWhDlg .pic .cap .h{display:none}.kwmap .bay.look>div.arms{border-color:#174a8b}.kwmap .nm[role=button]{cursor:pointer}.kwh tr.at td{background:#eef4fb}',
+            '.pic .tx{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-top:8px;font-size:0.76rem;line-height:1.35}.pic .tx>div{display:flex;gap:6px;min-width:0}.pic .tx i{font-style:normal;flex:0 0 20px;color:#64748b}.pic .tx span span{display:block}.pic .tx .it{cursor:help;border-radius:3px}.pic .tx .it:hover,.pic .tx .it:focus-visible{background:#eef4fb;outline:none}.pic .tx .on{background:#dfe9f6}#klilWhTip{position:fixed;z-index:1000030;box-sizing:border-box;width:230px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.22);direction:rtl;text-align:right;color:#1f2d3d;font-size:0.84rem;line-height:1.4;pointer-events:none}#klilWhTip img{display:block;max-width:100%;height:96px;margin:0 auto 6px;object-fit:contain}#klilWhTip.many .p{display:flex;gap:10px;align-items:center}#klilWhTip.many .p+.p{border-top:1px solid #eef2f7;margin-top:6px;padding-top:6px}#klilWhTip.many img{flex:0 0 72px;width:72px;height:56px;margin:0}#klilWhDlg .pic .cap .h{display:none}.kwmap .bay.look>div.arms{border-color:#174a8b}.kwmap .nm[role=button]{cursor:pointer}.kwh tr.at td{background:#eef4fb}',
             '.kwmap section{margin:0 0 16px}.kwh .kwmap .sub{margin-bottom:6px}.kwmap .bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px 14px}',
             // קנטיליבר: שלט למעלה, שני עמודים בצדדים ומדפים ביניהם
             '.kwmap .nm{text-align:center;color:#fff;background:#174a8b;border-radius:5px 5px 0 0;padding:2px 4px;font-size:0.84rem;line-height:1.35}.kwmap .bay>div.arms{background:#fff;border:solid #9fb0c6;border-width:0 3px 3px;padding:3px 2px 0}',
@@ -441,7 +441,7 @@
     }
     // הציור עצמו בקובץ נפרד, שנטען רק כשצריך תמונה (יורם: "אסור שזה יכביד על המערכת")
     var rackJs = null;
-    function rackLoad() { return rackJs || (rackJs = new Promise(function (ok) { var s = document.createElement('script'); s.src = 'klil-rack.js?v=20261229_1'; s.onload = function () { ok(true); }; s.onerror = function () { rackJs = null; ok(false); }; document.head.appendChild(s); })); }
+    function rackLoad() { return rackJs || (rackJs = new Promise(function (ok) { var s = document.createElement('script'); s.src = 'klil-rack.js?v=20261229_2'; s.onload = function () { ok(true); }; s.onerror = function () { rackJs = null; ok(false); }; document.head.appendChild(s); })); }
     function picHtml(h, f, top) { return '<div class="pic" role="img" data-f="' + (f || '') + '"' + (top ? ' style="max-height:' + top + 'px"' : '') + '><div class="cap"></div><canvas style="height:' + h + 'px"></canvas><div class="tx"></div></div>'; }
     // בהתחלה: הקנטיליבר של המדף הפתוח, ואחרת האחרון שהסתכלו עליו, ואחרת הראשון שיש בו סחורה. נטען אחרי שהמסך כבר מוכן
     function picFirst() {
@@ -477,15 +477,26 @@
     }
     document.addEventListener('mouseover', function (e) { var q = point(e); clearTimeout(hoverT); if (!q) return; if (picKey(q.id, q.m) !== picKey(S.look, S.lookMark)) hoverT = setTimeout(function () { picDraw(q.id, null, q.m); }, 90); });
     document.addEventListener('focusin', function (e) { if (e.target.matches && !e.target.matches(':focus-visible')) return; var q = point(e); if (q && picKey(q.id, q.m) !== picKey(S.look, S.lookMark)) picDraw(q.id, null, q.m); });
-    // עומדים על מק״ט ברשימה שמתחת לתמונה: התיאור והתמונה מהקטלוג. בטלפון בנגיעה (יורם 29.12: "אני לא יכול לדעת מה זה המק״ט")
-    function tip(it) {
-        var o = document.getElementById('klilWhTip'); if (!it) { if (o) o.remove(); return; }
-        if (o && o._p === it) return; if (o) o.remove(); var p = prof(it.dataset.p), row = document.querySelector('.item-row[data-id="' + p.id + '"] .item-img'), src = row && (row.currentSrc || row.getAttribute('src')) || '';
-        o = document.createElement('div'); o.id = 'klilWhTip'; o._p = it; o.setAttribute('role', 'tooltip'); o.innerHTML = (src ? '<img alt="" decoding="async">' : '') + '<b><bdi>' + esc(pName(p)) + '</bdi></b><div>' + esc(p.desc || 'אין תיאור בקטלוג') + '</div>';
-        var im = o.querySelector('img'); if (im) { im.onerror = function () { im.remove(); }; im.src = src; } document.body.appendChild(o);
-        var a = it.getBoundingClientRect(), b = o.getBoundingClientRect(); o.style.left = Math.max(8, Math.min(window.innerWidth - b.width - 8, a.left + a.width / 2 - b.width / 2)) + 'px'; o.style.top = (a.top - b.height - 6 >= 8 ? a.top - b.height - 6 : Math.min(window.innerHeight - b.height - 8, a.bottom + 6)) + 'px';
+    // עומדים על מק״ט ברשימה שמתחת לתמונה, או על מדף בתמונה עצמה: התיאור והתמונה מהקטלוג. בטלפון בנגיעה
+    // (יורם 29.12: "אני לא יכול לדעת מה זה המק״ט", "כשאני עומד על המדף, גם אז הוא נותן לי את התיאור של הפרופיל")
+    // key = על מה עומדים, a = המקום שלו במסך, out = הקצה של התמונה כשההסבר עומד לידה
+    function tip(key, pids, a, out) {
+        var o = document.getElementById('klilWhTip'); if (!key) { if (o) o.remove(); return; } if (o && o._k === key) return; if (o) o.remove(); if (!pids.length) return;
+        o = document.createElement('div'); o.id = 'klilWhTip'; o._k = key; o.setAttribute('role', 'tooltip'); if (pids.length > 1) o.className = 'many';
+        o.innerHTML = pids.slice(0, 4).map(function (id) { var p = prof(id), im = document.querySelector('.item-row[data-id="' + p.id + '"] .item-img'), src = im && im.getAttribute('src') || ''; return '<div class="p">' + (src ? '<img alt="" decoding="async" src="' + esc(src) + '" onerror="this.remove()">' : '') + '<div><b><bdi>' + esc(pName(p)) + '</bdi></b><br>' + esc(p.desc || 'אין תיאור בקטלוג') + '</div></div>'; }).join('') + (pids.length > 4 ? '<div>ועוד ' + (pids.length - 4) + '</div>' : '');
+        document.body.appendChild(o); var b = o.getBoundingClientRect(), x = a.left + a.width / 2 - b.width / 2, y = a.top - b.height - 6;
+        if (out && out.right + 8 + b.width < window.innerWidth) { x = out.right + 8; y = a.top; } else if (y < 8) y = a.bottom + 6;
+        o.style.left = Math.max(8, Math.min(window.innerWidth - b.width - 8, x)) + 'px'; o.style.top = Math.max(8, Math.min(window.innerHeight - b.height - 8, y)) + 'px';
     }
-    ['mouseover', 'focusin', 'click'].forEach(function (n) { document.addEventListener(n, function (e) { var it = e.target.closest && e.target.closest('.pic .tx .it'); if (it || document.getElementById('klilWhTip')) tip(it); }); });
+    function tipAt(e) {
+        var t = e.target, box = t.closest && t.closest('.pic'), it = box && t.closest('.tx .it'), c, z, i, d, pids = [];
+        if (it) return tip('it' + box._k + it.dataset.p + it.parentNode.parentNode.textContent, [it.dataset.p], it.getBoundingClientRect());
+        if (!box || t.tagName !== 'CANVAS' || !t._zones || e.type === 'focusin') return tip(null);
+        c = t.getBoundingClientRect(); i = t._zones.findIndex(function (q) { var x = e.clientX - c.left, y = e.clientY - c.top; return x >= q.l && x <= q.r && y >= q.t && y <= q.b; }); d = i >= 0 && rackOf(S.look); if (!d || !d.rows[i]) return tip(null);
+        z = t._zones[i]; d.shelves[i].goods.forEach(function (g) { if (pids.indexOf(g.pid) < 0) pids.push(g.pid); });
+        tip('sh' + d.rows[i].id, pids, { left: c.left + z.l, top: c.top + z.t, bottom: c.top + z.b, width: z.r - z.l }, c); if (!S.lookMark || S.lookMark.place !== d.rows[i].id) picDraw(S.look, box, { place: d.rows[i].id });
+    }
+    ['mouseover', 'mousemove', 'focusin', 'click'].forEach(function (n) { document.addEventListener(n, function (e) { if (document.getElementById('klilWhTip') || e.target.closest && e.target.closest('.pic')) tipAt(e); }); });
     document.addEventListener('scroll', function () { tip(null); }, true);
     // בטלפון, ובמחשב בלי רצועה פנויה: לחיצה על שם הקנטיליבר פותחת את התמונה
     function look(id, mark) { var el = root(); if (el && el.querySelector('.two>.pic')) return picDraw(id, null, mark); if (!rackOf(id)) return; openDlg({ kind: 'look', always: true }, '<h3>' + esc(pathText(X.by[id])) + '</h3>' + picHtml(Math.round(Math.min(window.innerHeight * 0.66, 760)))); return picDraw(id, dlgEl().querySelector('.pic'), mark); }
