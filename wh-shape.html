@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>WAIT</title><body style="margin:0;overflow:hidden;background:#fff;font:14px sans-serif"><canvas id=c></canvas><pre id=o style="margin:4px"></pre>
+<script src="klil-rack.js"></script><script>
+// catalog pictures only, made-up quantities. ?s=154:70:150:2:raw,...  (id:qty:long side mm:bars in a bundle:colour), one entry per shelf, "+" = two on a shelf
+var O=document.getElementById('o'),log=function(){O.textContent+=[].map.call(arguments,String).join(' ')+'\n'};window.onerror=function(m,f,l){log(m,l)};window.addEventListener('unhandledrejection',function(e){log('REJ '+(e.reason&&e.reason.stack))});
+var q=new URLSearchParams(location.search),c=document.getElementById('c');c.style.cssText='display:block;width:'+(q.get('w')||620)+'px;height:'+(q.get('h')||800)+'px';
+var U='https://ovmtaeqstvrmmecyskka.supabase.co/storage/v1/object/public/profile-pictures/sys/perg/',src=[];
+var sh=q.get('s').split(',').map(function(t,i){return{level:i>>1,side:i%2,h:.9,use:.7,goods:t?t.split('+').map(function(x){x=x.split(':');var n=+x[3]||2,a=(+x[2]||100)/1000,u=U+x[0]+'.webp';src.push(u);return{pid:x[0],c:'',qty:+x[1],per:n,cols:1,rows:n,lie:a,stand:a*.4,w:a+.01,h:n*a*.4+.01,len:6,shape:'box',kind:x[4]&&x[4]!=='raw'?'paint':'raw',color:x[4]&&x[4]!=='raw'?'#'+x[4]:'',est:!x[5],src:u}}):[]}});
+(async function(){await KlilRack.load();var t=performance.now(),each=[];for(var u of src){var t1=performance.now();await KlilRack.shape(u);each.push(Math.round(performance.now()-t1))}log('shapes ms',Math.round(performance.now()-t),'each',each.join(' '),'none:',src.filter(function(u){return!KlilRack.shapes[u]}).map(function(u){return u.split('/').pop()}).join(' ')||'-');
+var R=[],ok;for(var i=0;i<4;i++){ok=await KlilRack.show(c,{depth:.8,shelves:sh},{letter:'N',nums:[1,2,3,4,5,6,7,8],mark:q.get('m')?{shelf:+q.get('m')-1}:null});R.push(KlilRack.ms)}log('ok',ok,'draw ms',R.join(' '));document.title=ok?'DONE':'FAIL'})();
+</script>
