@@ -360,8 +360,25 @@
     // טבלה ברוחב התוכן: לכל טור רוחב קבוע
     // fitW = כמה רוחב יש במסך כשהטבלה עומדת לבד. טבלה רחבה יותר מצטמצמת ולא יוצאת מהמסך
     var fitW = 0;
+    // יורם 29.12: "קנטיליבר" ו"מדף" התחברו במחשב נייד. האותיות רחבות יותר במחשב אחד מאשר באחר, ולכן מודדים אותן במסך עצמו:
+    // אף טור לא צר מהמילה הארוכה שבו (כותרת, או דוגמה של תוכן בחלק השלישי של הטור), ועוד רווח
+    var wordPx = {}, wordKey = '';
+    function words(list) {
+        var el = root(); if (!el || !el.clientWidth) return;
+        var c = getComputedStyle(el), k = c.fontFamily + c.fontSize + c.letterSpacing + window.devicePixelRatio; if (k !== wordKey) { wordKey = k; wordPx = {}; }
+        list = list.filter(function (t, i) { return t && wordPx[t] === undefined && list.indexOf(t) === i; }); if (!list.length) return;
+        var d = document.createElement('div'); d.className = 'kwh'; d.style.cssText = 'position:absolute;visibility:hidden;top:0;width:3000px;height:0;overflow:hidden';
+        d.innerHTML = list.map(function (t) { var g = t.charAt(0) === '<' ? 'td' : 'th'; return '<table style="table-layout:auto;width:1px;max-width:none"><tr><' + g + ' style="overflow-wrap:normal">' + t + '</' + g + '></tr></table>'; }).join('');
+        el.appendChild(d); Array.prototype.forEach.call(d.querySelectorAll('th,td'), function (x, i) { wordPx[list[i]] = Math.ceil(x.getBoundingClientRect().width) + 4; }); d.remove();
+    }
+    function least(c) { return [esc(c[0])].concat(c[2] || []).reduce(function (m, t) { return Math.max(m, wordPx[t] || 0); }, 0); }
+    var BTN = { move: '<button type="button" class="sm">העבר</button>', open: '<button type="button" class="sm">פתח</button>', plan: '<button type="button" class="sm">תכנון חבילה</button>', stick: '<button type="button" class="sm">הדפס מדבקה</button>' };
+    var QTY = '<span>10,000</span>', LEN = '<span style="white-space:nowrap">7.5 מ׳</span>', TONE = '<span>מטאלי GJH7887G25</span>';
     function table(cols, id) {
-        cols = cols.filter(Boolean); var sum = cols.reduce(function (a, c) { return a + c[1]; }, 0); if (fitW && sum > fitW) cols = cols.map(function (c) { return [c[0], Math.floor(c[1] * fitW / sum)]; });
+        cols = cols.filter(Boolean); words(cols.reduce(function (a, c) { return a.concat(esc(c[0]), c[2] || []); }, []));
+        cols = cols.map(function (c) { var m = least(c); return [c[0], Math.max(c[1], m), m || 40]; });
+        var sum = cols.reduce(function (a, c) { return a + c[1]; }, 0), slack = cols.reduce(function (a, c) { return a + c[1] - c[2]; }, 0);
+        if (fitW && sum > fitW && slack > 0) { var f = Math.min(1, (sum - fitW) / slack); cols = cols.map(function (c) { return [c[0], Math.floor(c[1] - (c[1] - c[2]) * f)]; }); }
         return '<table class="t" style="width:' + cols.reduce(function (a, c) { return a + c[1]; }, 0) + 'px"><colgroup>' + cols.map(function (c) { return '<col style="width:' + c[1] + 'px">'; }).join('') + '</colgroup><thead><tr>' +
             cols.map(function (c) { return '<th>' + esc(c[0]) + '</th>'; }).join('') + '</tr></thead><tbody' + (id ? ' id="' + id + '"' : '') + '>';
     }
@@ -383,7 +400,7 @@
         if (!list.length) return h + '<div class="box">' + (!p ? 'עוד לא הוגדר מחסן.' : stock ? 'יש כאן ' + fmt(qtyOf(X.at[p.id])) + ' מוטות.' : 'עוד אין כאן מקומות.') + '</div>';
         // טור של מידה מופיע רק כשיש בו משהו
         var cols = [['מוט עד', 'lengthCm', 'מטר'], ['עומק', 'depthCm', 'ס״מ'], ['גובה', 'heightCm', 'ס״מ'], ['משקל מרבי', 'maxKg', 'ק״ג']].filter(function (c) { return list.some(function (q) { return q[c[1]]; }); });
-        h += table([['מקום', 190]].concat(cols.map(function (c) { return [c[0] + ' (' + c[2] + ')', c[1] === 'maxKg' ? 125 : 85]; }), [['מה יש בו', 230], ['', 230]]));
+        h += table([['מקום', 190]].concat(cols.map(function (c) { return [c[0] + ' (' + c[2] + ')', c[1] === 'maxKg' ? 125 : 85]; }), [['מה יש בו', 230], ['', 230, [BTN.stick]]]));
         list.forEach(function (q) {
             var inside = allUnder(q), rows = stockIn(q), t = [], hold = holds(q);
             if (inside.length) t.push(countKinds(inside));
@@ -419,6 +436,7 @@
         }
         if (S.mode === 'map' && !S.shelf) { h = stockMain(false); q = Math.min(480, Math.round(cw * 0.36)); return q < 260 ? h : nearPic(h, cw - q - 20, q); }
         for (d = 0; d < 3; d++) { w = at(d, false); q = cw - w - 20; if (q >= [380, 300, 245][d]) return nearPic(h, w, q); }
+        fitW = cw - 265; w = at(2, false); fitW = 0; if (w <= cw - 265) return nearPic(h, w, cw - w - 20); // עוד קצת צפוף, ועדיין בלי לשבור מילים
         // אין מקום לקנטיליבר ליד הטבלה: הוא נפתח בחלון בלחיצה, והטבלה בצפיפות הקטנה שנכנסת
         for (d = 0; d < 2 && at(d, false) > room0; d++); DEN = d; fitW = room0; return stockMain(false);
     }
@@ -600,7 +618,9 @@
         return h;
     }
     // כל המקומות של פרופיל אחד
-    function placeHead() { return [['אורך', d3(52, 48)], ['מצב', d3(124, 98, 92)]].concat(DEN > 1 && X.cols.length ? [['מקום', 96]] : X.cols.length || X.sided ? X.cols.map(function (c) { return [c, d3(68, 65)]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', d3(54, 52)], ['', d3(158, 104)]]); }
+    // השם הארוך ביותר בסוג המקום הזה, כדי שגם מתחת לכותרת לא תישבר מילה
+    function longName(c) { var t = ''; S.places.forEach(function (p) { if (p.kind === c) String(p.name).split(/\s+/).forEach(function (w) { if (w.length > t.length && w.length < 13) t = w; }); }); return t ? ['<span>' + esc(t) + '</span>'] : []; }
+    function placeHead() { return [['אורך', d3(52, 48), [LEN]], ['מצב', d3(124, 98, 92), [TONE]]].concat(DEN > 1 && X.cols.length ? [['מקום', 96]] : X.cols.length || X.sided ? X.cols.map(function (c) { return [c, d3(68, 65), longName(c)]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', d3(54, 52), [QTY]], ['', d3(158, 104), [BTN.move, BTN.plan]]]); }
     function groupRows(g) {
         var out = '', first = true, cols = X.cols, one = S.prod === g.p.id;
         g.b.sort(function (a, b) { return a.len - b.len || nat(a.state, b.state) * -1 || nat(a.color, b.color); }).forEach(function (b) {
@@ -658,7 +678,7 @@
             find('whQ', 'q', 'קנטיליבר 3 מדף 12, מק״ט או צבע', '<label class="ck"><input type="checkbox" id="whEm" ' + (S.emptyOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'emptyOnly\',this.checked)">רק ריקים</label>');
         if (shutN) h += '<div class="sub">' + fmt(shutN) + ' מקומות ריקים לא מוצעים: ' + esc(Object.keys(shut).map(function (k) { return pathText(shut[k]) + (shut[k].note ? ' (' + shut[k].note + ')' : ''); }).join(', ')) + '.</div>';
         if (!list.length) return h + '<div class="box">לא נמצאו מקומות.</div>';
-        h += table((DEN > 1 ? [['מקום', 104]] : X.cols.map(function (c) { return [c, d3(72, 62)]; })).concat([['מה יש', d3(230, 170, 150)], ['משקל', d3(205, 130, 120)], ['נפח', d3(200, 130, 110)], ['', 62]]), 'whBody') + '</tbody></table>';
+        h += table((DEN > 1 ? [['מקום', 104]] : X.cols.map(function (c) { return [c, d3(72, 62), longName(c)]; })).concat([['מה יש', d3(230, 170, 150)], ['משקל', d3(205, 130, 120)], ['נפח', d3(200, 130, 110)], ['', 62, [BTN.open]]]), 'whBody') + '</tbody></table>';
         S.list = { items: list, cols: (DEN > 1 ? 1 : X.cols.length) + 4, row: function (p) {
             var o = load(p), ids = {}; o.rows.forEach(function (r) { ids[r.b.pid] = 1; });
             var tones = {}; o.rows.forEach(function (r) { var c = tone(r.b); tones[c] = 1; ids[r.b.pid + '|' + c] = c; delete ids[r.b.pid]; }); var one = Object.keys(tones).length === 1;
@@ -677,7 +697,7 @@
         if (p.shut) h += '<div class="d">לא מוצע כמקום ריק: ' + esc(p.shut.note || label(p.shut)) + '</div>';
         h += '</div><div class="bar"><button type="button" class="primary" onclick="KlilWarehouse.put()">שים כאן סחורה</button></div>';
         if (!o.rows.length) return h + '<div class="box">המקום ריק.</div>';
-        h += table([['פרופיל', d3(260, 180, 150)], ['אורך', d3(60, 50)], ['מצב', d3(120, 100, 92)], X.sided && ['צד', 38], ['מוטות', d3(65, 54)], ['משקל (ק״ג)', d3(85, 66)], ['', d3(175, 112)]]);
+        h += table([['פרופיל', d3(260, 180, 150)], ['אורך', d3(60, 50), [LEN]], ['מצב', d3(120, 100, 92), [TONE]], X.sided && ['צד', 38], ['מוטות', d3(65, 54), [QTY]], ['משקל (ק״ג)', d3(85, 66)], ['', d3(175, 112), [BTN.move, BTN.stick]]]);
         o.rows.slice().sort(function (a, b) { return a.side - b.side || nat(pName(prof(a.b.pid)), pName(prof(b.b.pid))); }).forEach(function (r) {
             var pr = prof(r.b.pid), aim = S.aim && S.aim.place === p.id && S.aim.pid === r.b.pid && (S.aim.c === undefined || S.aim.c === tone(r.b));
             h += '<tr' + (aim ? ' class="at"' : '') + '><td><b>' + esc(pName(pr)) + '</b> <span class="d">' + esc(pr.desc) + '</span></td><td data-l="אורך">' + lenText(r.b.len) + '</td><td data-l="מצב">' + esc(stateText(r.b.state, r.b.color)) + '</td>' +
@@ -758,7 +778,7 @@
         h += '<div class="sub">מאושרים: ' + fmt(n.ok) + '. מחושבים לבד: ' + fmt(n.sug) + '. מחכים לתשובה: ' + fmt(n.ask) + (waitStock ? ', מהם ' + fmt(waitStock) + ' שיש במלאי' : '') + '.</div>';
         h += find('whRq', 'prq', 'מק״ט או תיאור', '<select id="whPf" aria-label="מה להציג" onchange="KlilWarehouse.set(\'pf\',this.value)">' + [['all', 'הכול'], ['ask', 'מחכים לתשובה'], ['sug', 'מחושבים לבד'], ['ok', 'מאושרים']].map(function (o) { return '<option value="' + o[0] + '"' + (S.pf === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>');
         if (!list.length) return h + '<div class="box">לא נמצאו פרופילים.</div>';
-        h += table([['פרופיל', d3(260, 200, 170)], ['במלאי', d3(70, 60)], ['החבילה', d3(330, 260, 190)], ['מצב', d3(110, 90, 80)], ['', 62 + d3(3, 0)]], 'whBody') + '</tbody></table>';
+        h += table([['פרופיל', d3(260, 200, 170)], ['במלאי', d3(70, 60), [QTY]], ['החבילה', d3(330, 260, 190)], ['מצב', d3(110, 90, 80)], ['', 62 + d3(3, 0), [BTN.open]]], 'whBody') + '</tbody></table>';
         S.list = { items: list, cols: 5, row: function (p) {
             return '<tr><td><b>' + esc(pName(p)) + '</b> <span class="d">' + esc(p.desc) + '</span></td><td data-l="במלאי">' + (qty[p.id] ? fmt(qty[p.id]) : 'אין') + '</td><td data-l="החבילה">' + esc(planText(p)) + '</td><td data-l="מצב">' + STATES[p.st] + '</td>' +
                 '<td class="act"><button type="button" class="sm" onclick="KlilWarehouse.prod(\'' + jsq(p.id) + '\')">פתח</button></td></tr>';
