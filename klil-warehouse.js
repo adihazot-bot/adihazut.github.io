@@ -493,7 +493,7 @@
     function picH() { var w = root().clientWidth - tableW - 964; return w < 300 ? 0 : Math.round(Math.max(320, Math.min(root().clientHeight - 230, 760, w * 1.8))); }
     function wide() { var el = root(); return !!el && !!X && X.leaves.length > 0 && el.clientWidth >= Math.max(1230, tableW + 332); }
     function withMap(h) {
-        var top = Math.max(300, root().clientHeight - 24), q = picH(); return '<div class="two"><div class="main">' + h + '</div><div class="kwmap side" style="max-height:' + top + 'px"><h3>מפת המחסן</h3>' + mapHtml() + '</div>' + (q ? picHtml(q, q + 'x' + root().clientWidth, top) : '') + '</div>';
+        var top = Math.max(300, root().clientHeight - 24), q = picH(); return '<div class="two"><div class="main">' + h + '</div><div class="kwmap side" style="' + (q ? 'flex:0 1 900px;' : '') + 'max-height:' + top + 'px"><h3>מפת המחסן</h3>' + mapHtml() + '</div>' + (q ? picHtml(q, q + 'x' + root().clientWidth, top) : '') + '</div>';
     }
     function mapMark() {
         var el = root(), id = S.shelf || S.pin, o; if (!el) return; el.querySelectorAll('.kwmap .sh.on').forEach(function (e) { e.classList.remove('on'); }); if (!id || !(o = el.querySelector('.kwmap [data-id="' + id + '"]'))) return;
