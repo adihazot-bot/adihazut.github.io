@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>WAIT</title><body style="margin:0;background:#fff;font:14px sans-serif"><canvas id=c></canvas><pre id=o style="margin:4px"></pre>
+<script>var O=document.getElementById('o'),log=function(){O.textContent+=[].map.call(arguments,function(x){return x&&x.stack||x}).join(' ')+'\n'};console.warn=console.error=log;window.onerror=function(m,f,l){log(m,l)};</script>
+<script src="klil-rack3d.js"></script><script>
+var q=new URLSearchParams(location.search),W=+q.get('w')||620,H=+q.get('h')||800,c=document.getElementById('c');c.style.cssText='display:block;width:'+W+'px;height:'+H+'px';
+var g=function(qty,per,cols,lie,stand,len,shape,color,kind){var rows=Math.ceil(per/cols);return{qty:qty,per:per,cols:cols,rows:rows,lie:lie/1000,stand:stand/1000,w:cols*lie/1000+.01,h:rows*stand/1000+.01,len:len,shape:shape||'box',wall:.002,color:color||'#ccc',kind:kind||'raw'}},E=[],L=function(a,h){return{h:h||1,use:(h||1)-.2,goods:a}};
+var D={A:[L([g(60,2,1,200,100,8)]),L([g(96,2,1,120,40,6)]),L([g(320,8,2,70,20,6),g(120,8,2,40,20,6)]),L([g(140,4,2,80,40,7,'U')]),L([g(180,8,2,60,40,6,'box','#383e42','paint')]),L(E),L([g(90,4,2,60,60,6,'box','#f1f0ea','paint')]),L([g(220,8,2,40,40,6)])],
+ B:[L([g(24,1,1,250,150,8,'beam')],1),L([g(30,2,1,150,50,6)],.8),L(E,.8),L([g(150,8,2,50,50,6,'round')],.8),L([g(40,8,2,40,20,6,'L')],.8),L(E,.8),L([g(64,4,2,100,40,7,'beam','#8b5a2b','paint')],.8),L(E,.8)]}[q.get('d')||'A'];
+(async function(){var t=performance.now();try{var gl=document.createElement('canvas').getContext('webgl2'),e=gl&&gl.getExtension('WEBGL_debug_renderer_info');log('gl',!!gl,e&&gl.getParameter(e.UNMASKED_RENDERER_WEBGL),gl&&!!gl.getExtension('EXT_color_buffer_float'));}catch(e){log(e)}
+var ok=await KlilRack.show(c,{depth:.8,levels:D},{key:'t',side:+q.get('side')||0,passes:+q.get('n')||60,max:40000,place:function(a){log(JSON.stringify(a.map(function(x){return[x.x|0,x.y|0,x.top|0]})))}});log('ok',ok,JSON.stringify(KlilRack._last&&KlilRack._last()),Math.round(performance.now()-t));document.title=(ok?'DONE ':'FAIL ')+Math.round(performance.now()-t);})();
+</script>
