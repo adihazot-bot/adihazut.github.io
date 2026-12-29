@@ -253,8 +253,11 @@
     async function loadHeld() {
         var r = await rpc('klil_stock_available_list'); if (!r || !r.ok) return; var by = {};
         (r.reservations || []).forEach(function (x) { if (x.status !== 'פעיל' || x.state === 'painter' || !(num(x.qty) > 0)) return; var k = [x.profile_id, num(x.length_m), x.state, x.color || ''].join('|'), m = by[k] || (by[k] = {}); m[x.order_number] = r2(num(m[x.order_number]) + num(x.qty)); });
-        if (JSON.stringify(by) === JSON.stringify(S.held)) return; S.held = by; var b = root() && root().querySelector('.two>.pic'); if (b && b._k) picDraw(S.look, b, S.lookMark);
+        if (JSON.stringify(by) === JSON.stringify(S.held)) return; S.held = by; heldShow();
+        // אחרי רענון ההזמנות מגיעות רגע אחרי המלאי: שמות הלקוחות נכתבים כשהם מגיעים
+        var no = Object.keys(by).reduce(function (a, k) { return a.concat(Object.keys(by[k])); }, []), n = 0, t = no.some(clientOf) ? 0 : setInterval(function () { if (no.some(clientOf)) heldShow(); else if (++n < 20) return; clearInterval(t); }, 1000);
     }
+    function heldShow() { var b = root() && root().querySelector('.two>.pic'); if (b && b._k) picDraw(S.look, b, S.lookMark); }
     function clientOf(no) { try { var o = ordersRepository.find(function (x) { return x.orderNumber === no; }); return o && o.businessName ? String(o.businessName).trim() : ''; } catch (e) { return ''; } }
     // bs = השורות במלאי של אותו פרופיל וצבע שמונחות על המדף
     function heldOf(bs) {
