@@ -423,6 +423,8 @@
     }
     // ---------- תמונה של הקנטיליבר (יורם 29.12): מצביעים על קנטיליבר במפה, ורואים איך הסחורה שרשומה בו מונחת עליו ----------
     // פרופיל שעוד אין לו גודל חבילה מצויר לפי הערכה מהמידות שבתיאור, וזה כתוב ליד
+    // תמונת הקטלוג של הפרופיל. ממנה נלקחת הצורה של כל מוט בחבילה, חוץ ממלבן ועגול שהמידה שלהם ידועה
+    function picOf(id) { var im = document.querySelector('.item-row[data-id="' + id + '"] .item-img'), s = im && im.getAttribute('src') || ''; return /^data:image\/svg/i.test(s) ? '' : s; }
     function drawPack(p) {
         var b = saved(p.id), d = dims(p), t = String(p.desc || ''), a, c, n, w = p.w6, m;
         if (d) { a = Math.max(d.a, d.b); c = Math.min(d.a, d.b); }
@@ -432,7 +434,7 @@
         lie = Math.min(lie, (W - 0.4) * 10 / g[0]); st = Math.min(st, (H - 0.4) * 10 / g[1]);
         if (st > lie) { m = st; st = lie; lie = m; } // הצד הרחב תמיד שוכב
         var th = (t.match(/[xX*×]\s*(\d(?:\.\d+)?)\s*$/) || [])[1], shape = /עגול/.test(t) ? 'round' : /זווית/.test(t) ? 'L' : /תעלה|(^|\s)[UC]\d/.test(t) ? 'U' : d && d.sure ? 'box' : /קורה|תאורה|הקפית|מסגרת|(^|\s)T|T(\s|$)|מרזב|קודקוד|פינה|עמוד/.test(t) ? 'beam' : 'box';
-        return { per: n, cols: g[0], rows: g[1], lie: lie / 1000, stand: st / 1000, w: W / 100, h: H / 100, shape: shape, wall: Math.max(0.002, num(th) / 1000 || 0.0022), est: !b };
+        return { per: n, cols: g[0], rows: g[1], lie: lie / 1000, stand: st / 1000, w: W / 100, h: H / 100, shape: shape, wall: Math.max(0.002, num(th) / 1000 || 0.0022), est: !b, src: d && d.sure || shape === 'round' ? '' : picOf(p.id) };
     }
     var RAL = { '9016': '#f1f0ea', '9010': '#f1ece1', '9005': '#101114', '7016': '#383e42', '7024': '#45494e', '8017': '#44322d', '1015': '#e6d2b5', '1013': '#e3d9c6', '9006': '#a5a8a6', '9007': '#8f8f8c', '1035': '#7c705f' };
     function paintOf(c) { var t = colorText(c), k = (t.match(/\d{4}(?!\d)/g) || []).filter(function (x) { return RAL[x]; })[0]; return { color: k ? RAL[k] : /כהה/.test(t) ? '#6b3f22' : /בהיר/.test(t) ? '#b5824a' : /עץ/.test(t) ? '#8b5a2b' : /שחור/.test(t) ? '#17181a' : '#c9ced3', kind: k === '9006' || k === '9007' || k === '1035' ? 'metal' : 'paint' }; }
@@ -445,7 +447,7 @@
     }
     // הציור עצמו בקובץ נפרד, שנטען רק כשצריך תמונה (יורם: "אסור שזה יכביד על המערכת")
     var rackJs = null;
-    function rackLoad() { return rackJs || (rackJs = new Promise(function (ok) { var s = document.createElement('script'); s.src = 'klil-rack.js?v=20261229_3'; s.onload = function () { ok(true); }; s.onerror = function () { rackJs = null; ok(false); }; document.head.appendChild(s); })); }
+    function rackLoad() { return rackJs || (rackJs = new Promise(function (ok) { var s = document.createElement('script'); s.src = 'klil-rack.js?v=20261229_4'; s.onload = function () { ok(true); }; s.onerror = function () { rackJs = null; ok(false); }; document.head.appendChild(s); })); }
     function picHtml(h, f, top) { return '<div class="pic" role="img" data-f="' + (f || '') + '"' + (top ? ' style="max-height:' + top + 'px"' : '') + '><div class="cap"></div><canvas style="height:' + h + 'px"></canvas><div class="tx"></div><div class="for"></div></div>'; }
     // בהתחלה: הקנטיליבר של המדף הפתוח, ואחרת האחרון שהסתכלו עליו, ואחרת הראשון שיש בו סחורה. נטען אחרי שהמסך כבר מוכן
     function picFirst() {
@@ -479,7 +481,12 @@
         // הרשימה מסודרת כמו הקנטיליבר: הקומה העליונה למעלה, אי זוגי מימין
         var tx = '', lv = d.shelves[d.shelves.length - 1].level; for (; lv >= 0; lv--) [0, 1].forEach(function (sd) { var i = d.shelves.findIndex(function (l) { return l.level === lv && l.side === sd; }); tx += '<div' + (i === at && i >= 0 ? ' class="on"' : '') + '>' + (i < 0 ? '' : list[i].h) + '</div>'; }); box.querySelector('.tx').innerHTML = tx; box.querySelector('.for').textContent = meant(d.place);
         mapLook(id);
-        return rackLoad().then(function (ok) { if (!ok || box._k !== picKey(id, mark)) return false; return window.KlilRack.show(box.querySelector('canvas'), d, { letter: d.place.name, nums: d.rows.map(function (p) { return p.name; }), mark: at >= 0 ? { shelf: at, pid: pid, c: mark.c } : null }); });
+        return rackLoad().then(function (ok) { if (!ok || box._k !== picKey(id, mark)) return false; 
+            var R = window.KlilRack, ask = [], late = false, show = function () { return box._k !== picKey(id, mark) ? false : R.show(box.querySelector('canvas'), d, { letter: d.place.name, nums: d.rows.map(function (p) { return p.name; }), mark: at >= 0 ? { shelf: at, pid: pid, c: mark.c } : null }); };
+            d.shelves.forEach(function (l) { l.goods.forEach(function (g) { if (g.src && !(g.src in R.shapes) && ask.indexOf(g.src) < 0) ask.push(g.src); }); }); if (!ask.length) return show();
+            // בפעם הראשונה מחכים רגע לצורות. מה שמתעכב מצטרף כשהוא מגיע, והתמונה לא מחכה לו
+            var all = Promise.all(ask.map(R.shape)); all.then(function () { if (late) show(); });
+            return Promise.race([all, new Promise(function (ok) { setTimeout(function () { late = true; ok(); }, 350); })]).then(show); });
     }
     // מצביעים על שם של קנטיליבר במפה: כולו. על מדף שלו במפה: אותו מדף מואר בתמונה (יורם 29.12). על שורה של פרופיל או מדף בטבלה: הקנטיליבר שלו, והמקום מסומן
     var hoverT = 0;
