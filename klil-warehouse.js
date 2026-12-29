@@ -995,14 +995,16 @@
             function far(p) { return C.pos[p.parentId] || 0; }
             function lvl(p) { return level(C, p); }
             // מה שיוצא הרבה: קרוב ונמוך. כל השאר: ככל שהפרופיל כבד יותר כך נמוך יותר, ומשאירים את הקרוב למה שיוצא הרבה
-            function cost(p) { return fast ? far(p) + lvl(p) + (quick ? 10 * away(p) : 0) + (heavy && C.deep ? 10 * steps(p) : 0) : (heavy && C.deep ? low(p) : (R.heavy && wr != null ? Math.abs(lvl(p) - (1 - wr)) : 0) + (steps(p) === 0 ? 0.5 : 0)) + (quick ? (inQ(p) ? 0.5 : 0.25 * far(p)) : R.fast ? 0.5 * (1 - far(p)) : 0.5 * far(p)); }
+            function cost(p) { return fast ? far(p) + lvl(p) + (quick ? 10 * away(p) : 0) + (heavy && C.deep ? 10 * steps(p) : 0) : (heavy && C.deep ? low(p) : (R.heavy && wr != null ? Math.abs(lvl(p) - (1 - wr)) : 0) + (steps(p) === 0 ? 0.5 : 0)) + (quick ? (inQ(p) ? (heavy ? 0.5 : 3 * (1 - lvl(p)) + 1 - far(p)) : 0.25 * far(p)) : R.fast ? 0.5 * (1 - far(p)) : 0.5 * far(p)); }
             // המדפים שנבחרו לכבדים: 0. כשהם מלאים, המדף שמעליהם, ורק בסוף מתחתיהם
             function steps(p) { var D = C.deep, v; if (!D) return null; v = D.up * (kidsOf(p.parentId).indexOf(p) + 1); return v > D.hi ? v - D.hi : v < D.lo ? 100 + D.lo - v : 0; }
             function low(p) { return C.deep ? 10 * steps(p) + lvl(p) : lvl(p); }
             // בתוך הקנטיליברים שנבחרו למה שיוצא הרבה: 0. כשהם מלאים, הבא אחריהם, ורק בסוף מה שלפניהם
             function inQ(p) { return !!quick && quick.indexOf(X.by[p.parentId]) >= 0; }
+            function rest(p) { return !inQ(p); }
             function away(p) { var i = C.cols.indexOf(X.by[p.parentId]), a = C.cols.indexOf(C.quick[0]), z = a + C.quick.length - 1; return i > z ? i - z : i < a ? C.cols.length + a - i : 0; }
             function say(p) {
+                if (!fast && inQ(p)) return 'שאר האזור מלא, לכן בקנטיליבר של מה שיוצא הרבה';
                 if (heavy && C.deep && !fast) return steps(p) ? 'פרופיל כבד, והמדפים שנבחרו לכבדים מלאים' : 'פרופיל כבד, לכן במדפים שנבחרו לכבדים';
                 var low = lvl(p) <= 0.35, by = far(p) <= 0.35, t = fast && quick ? (inQ(p) ? 'יוצא הרבה, לכן בקנטיליברים שנבחרו לזה' + (low ? ' ובמדף נמוך' : '') : 'יוצא הרבה, והקנטיליברים שנבחרו לזה מלאים') : fast ? (low && by ? 'יוצא הרבה, לכן קרוב ליציאה ובמדף נמוך' : low ? 'יוצא הרבה, לכן במדף נמוך' : by ? 'יוצא הרבה, לכן קרוב ליציאה' : '') : heavy && low ? 'פרופיל כבד, לכן במדף נמוך' : '';
                 return t || 'מדף ריק' + (mine ? ' באזור של ' + name : '');
@@ -1025,14 +1027,15 @@
             while (o.left > 0 && here().length < K) {
                 // קודם בתוך הקנטיליברים והמדפים שנבחרו
                 var W = work, keep = function (f) { var q = W.filter(function (p) { return f(p) && !used(p) && !pids(p).length && room(p) > 0; }); if (q.length) W = q; };
-                if (fast && quick) keep(inQ); if (heavy && C.deep) keep(function (p) { return steps(p) === 0; });
+                // יורם 29.12: בקנטיליברים שנבחרו למה שיוצא הרבה עומד רק מה שיוצא הרבה, גם אם הוא כבד. כל השאר בהמשך האזור
+                if (quick) keep(fast ? inQ : rest); if (heavy && C.deep) keep(function (p) { return steps(p) === 0; });
                 var H = here(), side = H.length ? W.filter(function (p) { return H.some(function (q) { return beside(p, q); }); }) : [], next = best(side.filter(function (p) { return H.some(function (q) { return q.parentId === p.parentId; }); }), cost) || best(side, cost), p = next || best(W, cost);
                 if (!p || !put(p, 'free', next ? 'ליד המדף הראשון של הפרופיל' : say(p))) break;
             }
             if (C.stor && !heavy) { same(G.stor); all(G.stor, function () { return 0; }, 'free', function () { return 'מעבר למדפים הקבועים, לכן באחסון'; }); }
             // עודף כבד לא עולה לאחסון: נשאר באזור שלו, רחוק מהיציאה ונמוך. עודף קל שאין לו מקום באחסון: למעלה
-            all(work, function (p) { return (heavy ? low(p) : 1 - lvl(p)) + 1 - far(p); }, 'free', function () { return heavy ? 'עודף כבד, לכן לא באחסון למעלה' : 'עודף, במדף פנוי באזור שלו'; });
-            share(work); if (C.stor && !heavy) share(G.stor);
+            var out = quick && !fast ? work.filter(rest) : work, more = function (L) { all(L, function (p) { return (heavy ? low(p) : 1 - lvl(p)) + 1 - far(p); }, 'free', function (p) { return !fast && inQ(p) ? say(p) : heavy ? 'עודף כבד, לכן לא באחסון למעלה' : 'עודף, במדף פנוי באזור שלו'; }); };
+            more(out); share(out); more(work); share(work); if (C.stor && !heavy) share(G.stor);
             return o;
         });
     }
