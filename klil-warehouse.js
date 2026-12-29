@@ -279,7 +279,7 @@
             '.kwh .two{display:flex;gap:20px;align-items:flex-start}.kwh .two .main{flex:0 0 auto;max-width:calc(100% - 300px)}.kwh .kwmap.side{flex:1 1 280px;min-width:0;max-width:900px;position:sticky;top:0;overflow-y:auto}',
             // תמונת הקנטיליבר: ברצועה שנשארה פנויה מעבר למפה. הטבלה והמפה לא זזות בשבילה (יורם 29.12)
             '.kwh .two>.pic{flex:1 1 0;min-width:0;max-width:560px;position:sticky;top:0;overflow-y:auto}.pic{color:#1f2d3d}.pic .cap{min-height:36px;margin:0 0 6px;color:#64748b;font-size:0.8rem;line-height:1.4}.pic .cap span.h{display:block;color:#002060;font-size:1rem}.pic canvas{display:block;width:100%;border-radius:10px;background:#d5d9de}',
-            '.pic .tx{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-top:8px;font-size:0.76rem;line-height:1.35}.pic .tx>div{display:flex;gap:6px;min-width:0}.pic .tx i{font-style:normal;flex:0 0 20px;color:#64748b}.pic .tx .on{background:#dfe9f6}#klilWhDlg .pic .cap .h{display:none}.kwmap .bay.look>div.arms{border-color:#174a8b}.kwmap .nm[role=button]{cursor:pointer}.kwh tr.at td{background:#eef4fb}',
+            '.pic .tx{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-top:8px;font-size:0.76rem;line-height:1.35}.pic .tx>div{display:flex;gap:6px;min-width:0}.pic .tx i{font-style:normal;flex:0 0 20px;color:#64748b}.pic .tx span span{display:block}.pic .tx .it{cursor:help;border-radius:3px}.pic .tx .it:hover,.pic .tx .it:focus-visible{background:#eef4fb;outline:none}.pic .tx .on{background:#dfe9f6}#klilWhTip{position:fixed;z-index:1000030;box-sizing:border-box;width:230px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.22);direction:rtl;text-align:right;color:#1f2d3d;font-size:0.84rem;line-height:1.4;pointer-events:none}#klilWhTip img{display:block;max-width:100%;height:96px;margin:0 auto 6px;object-fit:contain}#klilWhTip .d{color:#64748b;font-size:0.8rem}#klilWhDlg .pic .cap .h{display:none}.kwmap .bay.look>div.arms{border-color:#174a8b}.kwmap .nm[role=button]{cursor:pointer}.kwh tr.at td{background:#eef4fb}',
             '.kwmap section{margin:0 0 16px}.kwh .kwmap .sub{margin-bottom:6px}.kwmap .bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px 14px}',
             // קנטיליבר: שלט למעלה, שני עמודים בצדדים ומדפים ביניהם
             '.kwmap .nm{text-align:center;color:#fff;background:#174a8b;border-radius:5px 5px 0 0;padding:2px 4px;font-size:0.84rem;line-height:1.35}.kwmap .bay>div.arms{background:#fff;border:solid #9fb0c6;border-width:0 3px 3px;padding:3px 2px 0}',
@@ -455,7 +455,7 @@
         box = box || (root() && root().querySelector('.two>.pic')); if (!box || !id) return Promise.resolve(false); var d = rackOf(id); if (!d) return Promise.resolve(false); S.look = id; S.lookMark = mark || null; box._x = X; box._k = picKey(id, mark);
         var est = false, all = 0, at = -1, list = d.shelves.map(function (l, i) {
             var by = {}, o = []; l.goods.forEach(function (g) { all += g.qty; if (g.est) est = true; if (by[g.pid] === undefined) { by[g.pid] = 0; o.push(g.pid); } by[g.pid] += g.qty; }); if (mark && d.rows[i].id === mark.place) at = i;
-            return { by: by, o: o, h: '<i>' + esc(d.rows[i].name) + '</i><span>' + (o.length ? o.slice(0, 3).map(function (k) { return '<bdi>' + esc(pName(prof(k))) + '</bdi> ' + fmt(by[k]) + ' מוטות'; }).join('<br>') + (o.length > 3 ? '<br>ועוד ' + (o.length - 3) : '') : 'פנוי') + '</span>' };
+            return { by: by, o: o, h: '<i>' + esc(d.rows[i].name) + '</i><span>' + (o.length ? o.slice(0, 3).map(function (k) { return '<span class="it" role="button" tabindex="0" data-p="' + esc(k) + '"><bdi>' + esc(pName(prof(k))) + '</bdi> ' + fmt(by[k]) + ' מוטות</span>'; }).join('') + (o.length > 3 ? '<span>ועוד ' + (o.length - 3) + '</span>' : '') : 'פנוי') + '</span>' };
         });
         var cap = '<span class="h">' + esc(pathText(d.place)) + '</span>', pid = mark && mark.pid;
         if (at >= 0 && pid !== undefined) {
@@ -477,6 +477,16 @@
     }
     document.addEventListener('mouseover', function (e) { var q = point(e); clearTimeout(hoverT); if (!q) return; if (picKey(q.id, q.m) !== picKey(S.look, S.lookMark)) hoverT = setTimeout(function () { picDraw(q.id, null, q.m); }, 90); });
     document.addEventListener('focusin', function (e) { if (e.target.matches && !e.target.matches(':focus-visible')) return; var q = point(e); if (q && picKey(q.id, q.m) !== picKey(S.look, S.lookMark)) picDraw(q.id, null, q.m); });
+    // עומדים על מק״ט ברשימה שמתחת לתמונה: התיאור והתמונה מהקטלוג. בטלפון בנגיעה (יורם 29.12: "אני לא יכול לדעת מה זה המק״ט")
+    function tip(it) {
+        var o = document.getElementById('klilWhTip'); if (!it) { if (o) o.remove(); return; }
+        if (o && o._p === it) return; if (o) o.remove(); var p = prof(it.dataset.p), row = document.querySelector('.item-row[data-id="' + p.id + '"] .item-img'), src = row && (row.currentSrc || row.getAttribute('src')) || '';
+        o = document.createElement('div'); o.id = 'klilWhTip'; o._p = it; o.setAttribute('role', 'tooltip'); o.innerHTML = (src ? '<img alt="" decoding="async">' : '') + '<b><bdi>' + esc(pName(p)) + '</bdi></b><div>' + esc(p.desc || 'אין תיאור בקטלוג') + '</div>';
+        var im = o.querySelector('img'); if (im) { im.onerror = function () { im.remove(); }; im.src = src; } document.body.appendChild(o);
+        var a = it.getBoundingClientRect(), b = o.getBoundingClientRect(); o.style.left = Math.max(8, Math.min(window.innerWidth - b.width - 8, a.left + a.width / 2 - b.width / 2)) + 'px'; o.style.top = (a.top - b.height - 6 >= 8 ? a.top - b.height - 6 : Math.min(window.innerHeight - b.height - 8, a.bottom + 6)) + 'px';
+    }
+    ['mouseover', 'focusin', 'click'].forEach(function (n) { document.addEventListener(n, function (e) { var it = e.target.closest && e.target.closest('.pic .tx .it'); if (it || document.getElementById('klilWhTip')) tip(it); }); });
+    document.addEventListener('scroll', function () { tip(null); }, true);
     // בטלפון, ובמחשב בלי רצועה פנויה: לחיצה על שם הקנטיליבר פותחת את התמונה
     function look(id, mark) { var el = root(); if (el && el.querySelector('.two>.pic')) return picDraw(id, null, mark); if (!rackOf(id)) return; openDlg({ kind: 'look', always: true }, '<h3>' + esc(pathText(X.by[id])) + '</h3>' + picHtml(Math.round(Math.min(window.innerHeight * 0.66, 760)))); return picDraw(id, dlgEl().querySelector('.pic'), mark); }
     // לחיצה על מקום של פרופיל: המפה מגיעה למדף ומסמנת אותו, והתמונה נפתחת עליו
