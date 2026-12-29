@@ -70,7 +70,7 @@
         }, column = function (x) {
             var c = x + B / 2, y = FH + 0.12;
             quad([[c, 0, W / 2], [c, S.total, W / 2], [x - B / 2, S.total, W / 2], [x - B / 2, 0, W / 2]], '#1a4fa3');
-            for (; y < S.total; y += 0.4) { var e = Math.min(0.4, S.total - y); part([COL[0], COL[1] + COL[3] * (1 - e / 0.4), COL[2], COL[3] * e / 0.4], c, W / 2, -W / 2, y + e, y); }
+            for (; y < S.total; y += 0.4) { var e = Math.min(0.4, S.total - y); part([COL[0], COL[1] + COL[3] * (1 - e / 0.4), COL[2], COL[3] * e / 0.4], c, W / 2, -W / 2, y + e, y - 0.007); }
             if (S.total > EY) quad([[c + 0.01, S.total, W / 2 + 0.01], [c + 0.01, S.total, -W / 2 - 0.01], [x - B / 2, S.total, -W / 2], [x - B / 2, S.total, W / 2]], '#143f86'); rect(c + 0.01, W / 2 + 0.01, -W / 2 - 0.01, S.total + 0.012, S.total - 0.012, '#2f74cf');
         }, arm = function (x, s) {
             if (!s.level) return; var c = x + 0.055, sg = s.side ? 1 : -1, y = s.y, a = sg * W / 2, e = sg * (W / 2 + S.D + 0.02), A = ARM[s.side ? 1 : 0], k = EAR / 0.945, up = y > EY;
@@ -97,7 +97,7 @@
         function cell(G, cw, ch, dx, dy) {
             var k = [G.shape, G.kind, G.color, Math.round(cw * 4), Math.round(ch * 4), dx, dy].join('|'); if (cells[k]) return cells[k];
             var q = 4, c = document.createElement('canvas'), m = c.getContext('2d'), a = Math.max(4, Math.round(cw * q)), e = Math.max(4, Math.round(ch * q)), t = Math.max(2.6, Math.min(a, e) * 0.07, 0.003 * K / EX * q), C = G.kind === 'raw' ? [205, 209, 214] : hex(G.color), dark = C[0] + C[1] + C[2] < 240; c.width = a; c.height = e;
-            var hole = function (path) { m.save(); m.beginPath(); path(); m.clip(); var ax = a / 2 + dx * a * 0.5, ay = e / 2 + dy * e * 0.5, bx = a / 2 - dx * a * 0.42, by = e / 2 - dy * e * 0.42, G2 = m.createLinearGradient(ax, ay, bx, by); G2.addColorStop(0, rgb(C, dark ? 0.95 : 0.66)); G2.addColorStop(0.42, rgb(C, dark ? 0.45 : 0.3)); G2.addColorStop(1, rgb(C, 0.12)); m.fillStyle = G2; m.fillRect(0, 0, a, e); m.restore(); };
+            if (!dx && !dy) dx = dy = 0.25; var hole = function (path) { m.save(); m.beginPath(); path(); m.clip(); var ax = a / 2 + dx * a * 0.5, ay = e / 2 + dy * e * 0.5, bx = a / 2 - dx * a * 0.42, by = e / 2 - dy * e * 0.42, G2 = m.createLinearGradient(ax, ay, bx, by); G2.addColorStop(0, rgb(C, dark ? 0.95 : 0.66)); G2.addColorStop(0.42, rgb(C, dark ? 0.45 : 0.3)); G2.addColorStop(1, rgb(C, 0.12)); m.fillStyle = G2; m.fillRect(0, 0, a, e); m.restore(); };
             m.fillStyle = 'rgba(20,26,36,.9)';
             if (G.shape === 'round') { m.fillRect(0, 0, a, e); m.fillStyle = '#c3c8ce'; m.beginPath(); m.ellipse(a / 2, e / 2, a / 2 - 0.4, e / 2 - 0.4, 0, 0, 7); m.fill(); hole(function () { m.ellipse(a / 2, e / 2, a / 2 - t, e / 2 - t, 0, 0, 7); }); }
             else if (G.shape === 'L' || G.shape === 'U') { m.fillRect(0, 0, a, e); hole(function () { m.rect(0, 0, a, e); }); m.fillStyle = '#c3c8ce'; m.fillRect(0, e - t * 1.3, a, t * 1.3); m.fillRect(0, 0, t * 1.3, e); if (G.shape === 'U') m.fillRect(a - t * 1.3, 0, t * 1.3, e); }
@@ -137,7 +137,6 @@
         }
         var sc = K / (EX - X0), sz = Math.max(NW * sc, 20 * dpr); sign(o.letter, px(X0, 0.16), py(X0, S.total - 0.1), 0.32 * sc, 0.34 * sc, false, 0.84);
         S.shelves.forEach(function (s, i) { var n = (o.nums || [])[i], z = (s.side ? 1 : -1) * (W / 2 + S.D + 0.05), x = px(X0, z), y = py(X0, s.y - 0.05); sign(n, s.side ? x - sz : x, y - sz / 2, sz, sz, k && k.shelf === i, 0.72); });
-        // הרצפה מבריקה מעט
         return true;
     }
     // cv = הקנבס, d = הקנטיליבר, o = { letter, nums, mark: { shelf, pid } }. מחזיר הבטחה: true כשהתמונה מוכנה

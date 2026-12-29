@@ -276,16 +276,17 @@
             '#klilWhDlg .dlg,#klilWhNote .dlg{background:#f8fafc;border-radius:12px;max-width:620px;width:100%;padding:16px;position:relative;box-sizing:border-box;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
             '#klilWhDlg .x{position:absolute;top:8px;left:8px;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%!important;font-size:18px;line-height:1}#klilWhDlg h3{padding-left:44px}',
             '#klilWhDlg .foot,#klilWhNote .foot{display:flex;gap:8px;margin-top:10px}#klilWhDlg .msg{margin-top:8px}',
-            '.kwh .two{display:flex;gap:20px;align-items:flex-start}.kwh .two .main{flex:0 0 auto;max-width:calc(100% - 300px)}.kwh .kwmap.side{flex:1 1 280px;min-width:0;max-width:900px;position:sticky;top:0;display:flex;gap:18px;align-items:flex-start}.kwmap .mp{flex:1 1 260px;min-width:0;max-height:inherit;overflow-y:auto}',
-            '.kwmap .pic{flex:1.25 1 330px;min-width:0;max-width:620px}.pic{position:relative;color:#1f2d3d}.pic .cap{min-height:34px;margin:0 0 6px;color:#64748b;font-size:0.8rem}.pic .cap b{display:block;color:#002060;font-size:1rem}.pic canvas{display:block;width:100%;border-radius:10px;background:#e3e8ec}',
-            '.pic .tx{position:absolute;right:0;width:33%;font-size:0.76rem;line-height:1.3;pointer-events:none}.pic .tx>div{position:absolute;right:8px;left:0;display:flex;gap:6px;align-items:center;overflow:hidden}.pic .tx i{font-style:normal;flex:0 0 18px;height:18px;line-height:18px;text-align:center;border-radius:4px;background:#174a8b;color:#fff}.pic .tx em{font-style:normal;color:#51606f}.kwmap .bay.look>div.arms{border-color:#174a8b}.kwmap .nm[role=button]{cursor:pointer}',
-            '.kwmap section{margin:0 0 16px}.kwh .kwmap .sub{margin-bottom:6px}.kwmap .bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:12px 14px}',
+            '.kwh .two{display:flex;gap:20px;align-items:flex-start}.kwh .two .main{flex:0 0 auto;max-width:calc(100% - 300px)}.kwh .kwmap.side{flex:1 1 280px;min-width:0;max-width:980px;position:sticky;top:0;display:flex;gap:18px;align-items:flex-start}.kwmap .mp{flex:1 1 290px;min-width:0;max-height:inherit;overflow-y:auto}.kwh td.act button{white-space:nowrap}',
+            // תמונת הקנטיליבר: ליד המפה כשיש מקום לשתיהן, ואחרת מעליה
+            '.kwmap .pic{flex:0 1 420px;min-width:0}.kwmap.side.col{flex-direction:column;gap:10px}.kwmap.side.col .pic{flex:none;width:100%;order:-1}.kwmap.side.col .mp{flex:1 1 auto;width:100%;min-height:0;max-height:none}.pic{color:#1f2d3d}.pic .cap{min-height:36px;margin:0 0 6px;color:#64748b;font-size:0.8rem;line-height:1.4}.pic .cap span.h{display:block;color:#002060;font-size:1rem}.pic canvas{display:block;width:100%;border-radius:10px;background:#d5d9de}',
+            '.pic .tx{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-top:8px;font-size:0.76rem;line-height:1.35}.pic .tx>div{display:flex;gap:6px;min-width:0}.pic .tx i{font-style:normal;flex:0 0 20px;color:#64748b}.pic .tx .on{background:#dfe9f6}.kwmap.side.col .tx{display:none}.kwmap .bay.look>div.arms{border-color:#174a8b}.kwmap .nm[role=button]{cursor:pointer}.kwh tr.at td{background:#eef4fb}',
+            '.kwmap section{margin:0 0 16px}.kwh .kwmap .sub{margin-bottom:6px}.kwmap .bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px 14px}',
             // קנטיליבר: שלט למעלה, שני עמודים בצדדים ומדפים ביניהם
             '.kwmap .nm{text-align:center;color:#fff;background:#174a8b;border-radius:5px 5px 0 0;padding:2px 4px;font-size:0.84rem;line-height:1.35}.kwmap .bay>div.arms{background:#fff;border:solid #9fb0c6;border-width:0 3px 3px;padding:3px 2px 0}',
-            '.kwmap .sh{display:grid;grid-template-columns:13px minmax(0,1fr) 42px;gap:3px;align-items:end;height:21px;cursor:pointer;color:#1f2d3d;font-size:0.74rem;line-height:17px}.kwmap .sh:hover,.kwmap .sh.on{background:#dfe9f6}.kwmap .sh.on{outline:2px solid #174a8b}.kwmap .sh:focus-visible{outline:2px solid #174a8b}',
+            '.kwmap .sh{display:grid;grid-template-columns:13px minmax(0,1fr) 62px;gap:3px;align-items:end;height:21px;cursor:pointer;color:#1f2d3d;font-size:0.74rem;line-height:17px}.kwmap .sh:hover,.kwmap .sh.on{background:#dfe9f6}.kwmap .sh.on{outline:2px solid #174a8b}.kwmap .sh:focus-visible{outline:2px solid #174a8b}',
             '.kwmap .sh i,.kwmap .sh em{font-style:normal;white-space:nowrap;overflow:hidden}.kwmap .sh i,.kwmap .sh.free em{color:#64748b}.kwmap .sh i{text-align:center}',
             '.kwmap .sh b{display:block;height:18px;border-bottom:2px solid #7f93ad;box-sizing:border-box}.kwmap .sh s{display:block;height:100%;background:#4a7ab8;border-radius:2px 2px 0 0;text-decoration:none}',
-            '@media(max-width:760px){.kwmap .bays{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.kwmap .sh{height:32px;font-size:0.82rem}.kwmap .sh b{height:26px}.kwh table.t{width:auto!important}.kwh table.t,.kwh table.t tbody,.kwh table.t tr,.kwh table.t td{display:block}.kwh table.t{background:none}.kwh table.t thead,.kwh table.t colgroup{display:none}',
+            '@media(max-width:760px){.kwmap .bays{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.kwmap .sh{height:32px;font-size:0.82rem}.kwmap .sh b{height:26px}.kwh table.t{width:auto!important}.kwh table.t,.kwh table.t tbody,.kwh table.t tr,.kwh table.t td{display:block}.kwh table.t{background:none}.kwh table.t thead,.kwh table.t colgroup{display:none}',
             '.kwh table.t tr{background:#fff;border:1px solid #cbd5e1;border-radius:10px;margin:0 0 8px;padding:6px 10px}.kwh table.t td,.kwh table.t tr.first td{border:0;padding:3px 0}',
             '.kwh table.t td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#64748b;font-size:0.8rem}.kwh table.t td[data-l]{display:inline-block;margin-inline-end:16px}.kwh table.t td.e{display:none}.kwh table.t td.act{padding:6px 0 4px}',
             '.kwh .grid.ru{grid-template-columns:1fr 1fr}.kwh .grid.ru>div{grid-column:1/-1}.kwh button{min-height:40px}#mgrTabWarehouse{padding:8px}#klilWhDlg{padding:8px 6px}#klilWhDlg .dlg{padding:12px}}'
@@ -308,9 +309,10 @@
             h += S.view === 'build' ? buildHtml() : stockHtml();
         }
         var sm = el.querySelector('.kwmap.side .mp'), st0 = sm ? sm.scrollTop : 0;
-        el.innerHTML = h;
+        var pic = el.querySelector('.kwmap.side .pic'), now; el.innerHTML = h;
+        if (pic && pic._x === X && (now = el.querySelector('.kwmap.side .pic')) && now.dataset.f === pic.dataset.f) now.replaceWith(pic); // מה שכבר מצויר לא מצויר שוב
         if (st0 && (sm = el.querySelector('.kwmap.side .mp'))) sm.scrollTop = st0;
-        if (S.loaded) { more(); mapMark(); if (el.querySelector('.kwmap.side .pic')) picDraw(picFirst()); }
+        if (S.loaded) { more(); mapMark(); if (el.querySelector('.kwmap.side .pic')) picFirst(); }
         if (fid) { var f = document.getElementById(fid); if (f) { f.focus(); try { f.setSelectionRange(a, a); } catch (e) {} } }
         if (S.view === 'stock' && S.prod && S.loaded) planPaint();
     }
@@ -391,13 +393,13 @@
     // כל מדף מתמלא לפי מה שתופס בו יותר, נפח או משקל. גוון אחד לכולם: זה כמה תפוס, לא סטטוס
     function room(p) {
         var o = load(p), v = null, k = p.maxKg ? (1 - o.kg / p.maxKg) * 100 : null;
-        if (!o.rows.length) return { free: 100, t: 'פנוי', full: 'ריק' };
+        if (!o.rows.length) return { free: 100, bar: 0, t: 'פנוי', full: 'ריק' };
         if (o.sides) v = o.sides.reduce(function (a, b) { return Math.min(a, b); });
-        // בלי גודל חבילה או בלי מידות אי אפשר לדעת כמה נפח נשאר, אלא אם המשקל כבר נגמר
-        var f = v === null ? (k !== null && k <= 0 ? k : null) : k === null ? v : Math.min(v, k);
+        // בלי גודל חבילה או בלי מידות: לפי המשקל בלבד, וזה כתוב ליד המספר. מדף עם סחורה אף פעם לא נראה ריק (יורם 29.12)
+        var f = v === null ? k : k === null ? v : Math.min(v, k), only = v === null && k !== null;
         var full = fmt(o.qty) + ' מוטות. נפח: ' + spaceText(p, o) + '. משקל: ' + weightText(p, o) + (o.noKg.length ? ' (חסר משקל בקטלוג)' : '');
-        if (f === null) return { free: null, t: 'לא ידוע', full: full };
-        f = Math.round(f); return { free: Math.max(0, Math.min(100, f)), t: f < 0 ? 'מלא מדי' : f === 0 ? 'מלא' : f + '%', full: full };
+        if (f === null) return { free: null, bar: 6, t: 'יש סחורה', full: full };
+        f = Math.min(99, Math.round(f)); var fr = Math.max(0, f); return { free: fr, bar: Math.max(6, 100 - fr), kg: only, t: f < 0 ? 'מלא מדי' : f === 0 ? 'מלא' : f + '%' + (only ? ' משקל' : ''), full: full };
     }
     function mapHtml() {
         if (!X.map) X.map = kidsOf(0).map(function (w) {
@@ -407,13 +409,13 @@
             return '<section><h4>' + esc(label(w)) + '</h4><div class="sub">' + fmt(L.length) + ' ' + many(L) + ', ' + fmt(L.length - used) + ' פנויים</div><div class="bays">' + bays.map(function (b) {
                 // המדף הראשון הוא התחתון, כמו שהם עומדים
                 var up = (S.rules || {}).bottom === false ? b.L : b.L.slice().reverse();
-                var tap = b.p !== w && canPic(); return '<div class="bay"' + (tap ? ' data-bay="' + b.p.id + '"' : '') + '><div class="nm"' + (tap ? ' role="button" tabindex="0" onclick="KlilWarehouse.look(' + b.p.id + ')"' : '') + '>' + esc(b.p === w ? label(w) : b.p.path.slice(1).map(function (q) { return q.name; }).join('-')) + '</div><div class="arms">' + up.map(function (p) {
+                var tap = b.p !== w; return '<div class="bay"' + (tap ? ' data-bay="' + b.p.id + '"' : '') + '><div class="nm"' + (tap ? ' role="button" tabindex="0" onclick="KlilWarehouse.look(' + b.p.id + ')"' : '') + '>' + esc(b.p === w ? label(w) : b.p.path.slice(1).map(function (q) { return q.name; }).join('-')) + '</div><div class="arms">' + up.map(function (p) {
                     var r = room(p), name = pathText(p) + ': ' + r.full;
-                    return '<a role="button" tabindex="0" class="sh' + (r.full === 'ריק' ? ' free' : '') + '" data-id="' + p.id + '" title="' + esc(name) + '" aria-label="' + esc(name) + '" onclick="KlilWarehouse.shelf(' + p.id + ')"><i>' + esc(p.name) + '</i><b><s style="width:' + (r.free === null ? 0 : 100 - r.free) + '%"></s></b><em>' + r.t + '</em></a>';
+                    return '<a role="button" tabindex="0" class="sh' + (r.full === 'ריק' ? ' free' : '') + '" data-id="' + p.id + '" title="' + esc(name) + '" aria-label="' + esc(name) + '" onclick="KlilWarehouse.shelf(' + p.id + ')"><i>' + esc(p.name) + '</i><b><s style="width:' + r.bar + '%"></s></b><em>' + r.t + '</em></a>';
                 }).join('') + '</div></div>';
             }).join('') + '</div></section>';
         }).join('');
-        return '<div class="sub">הכחול הוא מה שתפוס, והמספר הוא כמה נשאר. לחיצה על מדף מראה מה יש בו.</div>' + X.map;
+        return '<div class="sub">הכחול הוא מה שתפוס, והמספר הוא כמה נשאר. לחיצה על מדף מראה מה יש בו.' + (X.map.indexOf(' משקל</em>') > 0 ? ' "משקל" ליד המספר: אין עוד גודל חבילה, ולכן החישוב לפי המשקל בלבד.' : '') + '</div>' + X.map;
     }
     // ---------- תמונה של הקנטיליבר (יורם 29.12): מצביעים על קנטיליבר במפה, ורואים איך הסחורה שרשומה בו מונחת עליו ----------
     // פרופיל שעוד אין לו גודל חבילה מצויר לפי הערכה מהמידות שבתיאור, וזה כתוב ליד
@@ -424,48 +426,77 @@
         n = b ? b.bars : a >= 100 ? 2 : a >= 60 && c > 25 ? 4 : 8; var g = b && b.rows && b.perRow ? [b.perRow, b.rows] : arrange(n) || [1, n]; if (!b && g[1] * c > g[0] * a) g = [g[1], g[0]];
         var lie = b && b.lie || a, st = b && b.stand || c, W = b ? num(b.w) : g[0] * lie / 10 + EXTRA, H = b ? num(b.h) : g[1] * st / 10 + EXTRA;
         lie = Math.min(lie, (W - 0.4) * 10 / g[0]); st = Math.min(st, (H - 0.4) * 10 / g[1]);
+        if (st > lie) { m = st; st = lie; lie = m; } // הצד הרחב תמיד שוכב
         var th = (t.match(/[xX*×]\s*(\d(?:\.\d+)?)\s*$/) || [])[1], shape = /עגול/.test(t) ? 'round' : /זווית/.test(t) ? 'L' : /תעלה|(^|\s)[UC]\d/.test(t) ? 'U' : d && d.sure ? 'box' : /קורה|תאורה|הקפית|מסגרת|(^|\s)T|T(\s|$)|מרזב|קודקוד|פינה|עמוד/.test(t) ? 'beam' : 'box';
         return { per: n, cols: g[0], rows: g[1], lie: lie / 1000, stand: st / 1000, w: W / 100, h: H / 100, shape: shape, wall: Math.max(0.002, num(th) / 1000 || 0.0022), est: !b };
     }
     var RAL = { '9016': '#f1f0ea', '9010': '#f1ece1', '9005': '#101114', '7016': '#383e42', '7024': '#45494e', '8017': '#44322d', '1015': '#e6d2b5', '1013': '#e3d9c6', '9006': '#a5a8a6', '9007': '#8f8f8c', '1035': '#7c705f' };
     function paintOf(c) { var t = colorText(c), k = (t.match(/\d{4}(?!\d)/g) || []).filter(function (x) { return RAL[x]; })[0]; return { color: k ? RAL[k] : /כהה/.test(t) ? '#6b3f22' : /בהיר/.test(t) ? '#b5824a' : /עץ/.test(t) ? '#8b5a2b' : /שחור/.test(t) ? '#17181a' : '#c9ced3', kind: k === '9006' || k === '9007' || k === '1035' ? 'metal' : 'paint' }; }
+    // שני צדדים (יורם 29.12): אי זוגי מימין, זוגי משמאל. 1 ו-2 על הרגליים, ומשם למעלה. גובה כל קומה לפי הרישום שלה
     function rackOf(id) {
-        var c = X.by[id], L = c ? kidsOf(id).filter(holds) : [], up; if (!L.length) return null; up = (S.rules || {}).bottom === false ? L.slice().reverse() : L;
-        return { place: c, shelves: up, depth: Math.max.apply(null, up.map(function (p) { return num(p.depthCm) || 80; })) / 100, levels: up.map(function (p) {
-            return { h: (num(p.heightCm) || 100) / 100, use: (usableH(p) || 80) / 100, goods: (X.at[p.id] || []).filter(function (r) { return r.qty > 0; }).map(function (r) { var g = drawPack(prof(r.b.pid)), q = r.b.state === 'raw' ? { kind: 'raw', color: '' } : paintOf(r.b.color); g.qty = Math.ceil(r.qty); g.len = r.b.len; g.kind = q.kind; g.color = q.color; g.pid = r.b.pid; return g; }) };
+        var c = X.by[id], L = c ? kidsOf(id).filter(holds) : [], up; if (!L.length) return null; up = (S.rules || {}).bottom === false ? L.slice().reverse() : L; var two = up.length > 1;
+        return { place: c, rows: up, depth: Math.max.apply(null, up.map(function (p) { return num(p.depthCm) || 80; })) / 100, shelves: up.map(function (p, i) {
+            return { level: two ? Math.floor(i / 2) : i, side: two ? i % 2 : 0, h: (num(p.heightCm) || 100) / 100, use: (usableH(p) || 80) / 100, goods: (X.at[p.id] || []).filter(function (r) { return r.qty > 0; }).map(function (r) { var g = drawPack(prof(r.b.pid)), q = r.b.state === 'raw' ? { kind: 'raw', color: '' } : paintOf(r.b.color); g.qty = Math.ceil(r.qty); g.len = r.b.len; g.kind = q.kind; g.color = q.color; g.pid = r.b.pid; return g; }) };
         }) };
     }
-    function canPic() { return !!window.KlilRack && window.KlilRack.supported(); }
-    function picHtml() { return canPic() ? '<div class="pic" role="img"><div class="cap"></div><canvas></canvas><div class="tx"></div></div>' : ''; }
-    // בהתחלה: הקנטיליבר של המדף הפתוח, ואחרת הראשון שיש בו סחורה
-    function picFirst() { var o = S.shelf && X.by[S.shelf] ? X.by[S.shelf].parentId : S.look; if (o && rackOf(o)) return o; var p = X.leaves.filter(function (l) { return l.parentId && (X.at[l.id] || []).length; })[0] || X.leaves[0]; return p && p.parentId; }
-    function picDraw(id, box) {
-        box = box || (root() && root().querySelector('.pic')); if (!box || !id) return; var d = rackOf(id); if (!d) return; S.look = id;
-        var est = false, all = 0, tx = box.querySelector('.tx'), rows = d.levels.map(function (l, i) {
-            var by = {}, o = []; l.goods.forEach(function (g) { all += g.qty; if (g.est) est = true; if (by[g.pid] === undefined) { by[g.pid] = 0; o.push(g.pid); } by[g.pid] += g.qty; });
-            return '<div data-id="' + d.shelves[i].id + '"><i>' + esc(d.shelves[i].name) + '</i><span>' + (o.length ? o.slice(0, 3).map(function (k) { return '<bdi>' + esc(pName(prof(k))) + '</bdi> <em>' + fmt(by[k]) + ' מוטות</em>'; }).join('<br>') + (o.length > 3 ? '<br><em>ועוד ' + (o.length - 3) + '</em>' : '') : '<em>פנוי</em>') + '</span></div>';
-        });
-        box.querySelector('.cap').innerHTML = '<b>' + esc(pathText(d.place)) + '</b> <span>' + fmt(all) + ' מוטות' + (est ? '. גודל החבילות בתמונה לפי הערכה' : '') + '</span>';
-        box.setAttribute('aria-label', pathText(d.place) + ', ' + fmt(all) + ' מוטות'); tx.innerHTML = rows.join(''); tx.style.visibility = 'hidden';
-        var r = root(); if (r) r.querySelectorAll('.kwmap .bay.look').forEach(function (b) { b.classList.remove('look'); }); var bay = r && r.querySelector('.kwmap .bay[data-bay="' + id + '"]'); if (bay) bay.classList.add('look');
-        return window.KlilRack.show(box.querySelector('canvas'), d, { key: JSON.stringify([id, d.depth, d.levels]), side: 0.33, place: function (at) { [].forEach.call(tx.children, function (e, i) { var h = at[i].y - at[i].top; e.style.top = (at[i].top + h * 0.28) + 'px'; e.style.height = (h * 0.72) + 'px'; }); tx.style.visibility = ''; } }).then(function (ok) { if (!canPic() && box.parentNode) box.parentNode.removeChild(box); return ok; });
+    // הציור עצמו בקובץ נפרד, שנטען רק כשצריך תמונה (יורם: "אסור שזה יכביד על המערכת")
+    var rackJs = null;
+    function rackLoad() { return rackJs || (rackJs = new Promise(function (ok) { var s = document.createElement('script'); s.src = 'klil-rack.js?v=20261229_1'; s.onload = function () { ok(true); }; s.onerror = function () { rackJs = null; ok(false); }; document.head.appendChild(s); })); }
+    function picHtml(h, f) { return '<div class="pic" role="img" data-f="' + (f || '') + '"><div class="cap"></div><canvas style="height:' + h + 'px"></canvas><div class="tx"></div></div>'; }
+    // בהתחלה: הקנטיליבר של המדף הפתוח, ואחרת האחרון שהסתכלו עליו, ואחרת הראשון שיש בו סחורה. נטען אחרי שהמסך כבר מוכן
+    function picFirst() {
+        var m = S.shelf && X.by[S.shelf] ? { place: S.shelf } : S.look && X.by[S.look] ? S.lookMark : null, o = m ? X.by[m.place] && X.by[m.place].parentId : S.look; if (!o || !rackOf(o)) { m = null; o = X.leaves.filter(function (l) { return l.parentId && (X.at[l.id] || []).length; })[0] || X.leaves[0]; o = o && o.parentId; }
+        var b = root().querySelector('.kwmap.side .pic'); if (b._x === X && b._k === picKey(o, m)) { mapLook(o); return; } if (window.KlilRack) picDraw(o, null, m); else setTimeout(function () { var e = root() && root().querySelector('.kwmap.side .pic'); if (e && !e._k) picDraw(o, null, m); }, 60);
     }
+    function picKey(id, m) { return [id, m && m.place, m && m.pid].join('|'); }
+    function mapLook(id) { var r = root(); if (!r) return; r.querySelectorAll('.kwmap .bay.look').forEach(function (b) { b.classList.remove('look'); }); var bay = r.querySelector('.kwmap .bay[data-bay="' + id + '"]'); if (bay) bay.classList.add('look'); }
+    // mark = { place, pid }: המדף, ואם צריך גם הפרופיל שמסומן עליו
+    function picDraw(id, box, mark) {
+        box = box || (root() && root().querySelector('.kwmap.side .pic')); if (!box || !id) return Promise.resolve(false); var d = rackOf(id); if (!d) return Promise.resolve(false); S.look = id; S.lookMark = mark || null; box._x = X; box._k = picKey(id, mark);
+        var est = false, all = 0, at = -1, list = d.shelves.map(function (l, i) {
+            var by = {}, o = []; l.goods.forEach(function (g) { all += g.qty; if (g.est) est = true; if (by[g.pid] === undefined) { by[g.pid] = 0; o.push(g.pid); } by[g.pid] += g.qty; }); if (mark && d.rows[i].id === mark.place) at = i;
+            return { by: by, o: o, h: '<i>' + esc(d.rows[i].name) + '</i><span>' + (o.length ? o.slice(0, 3).map(function (k) { return '<bdi>' + esc(pName(prof(k))) + '</bdi> ' + fmt(by[k]) + ' מוטות'; }).join('<br>') + (o.length > 3 ? '<br>ועוד ' + (o.length - 3) : '') : 'פנוי') + '</span>' };
+        });
+        var cap = '<span class="h">' + esc(pathText(d.place)) + '</span>', pid = mark && mark.pid;
+        if (at >= 0 && pid !== undefined) {
+            // כל שאר המקומות של אותו פרופיל, בלחיצה
+            var more = []; Object.keys(X.bucket).forEach(function (k) { var b = X.bucket[k]; if (b.pid === String(pid)) b.rows.forEach(function (r) { if (r.place !== mark.place && r.qty > 0 && more.indexOf(r.place) < 0) more.push(r.place); }); }); more.sort(function (a, b) { return X.by[a].order - X.by[b].order; });
+            cap += esc(pName(prof(pid))) + ' במדף ' + esc(d.rows[at].name) + ', ' + fmt(list[at].by[pid] || 0) + ' מוטות' + (more.length ? '. נמצא גם ב-' + more.slice(0, 6).map(function (q) { return '<a role="button" tabindex="0" class="pl" onclick="KlilWarehouse.onMap(' + q + ',\'' + jsq(pid) + '\')">' + esc(shortName(X.by[q])) + '</a>'; }).join(', ') + (more.length > 6 ? ' ועוד ' + (more.length - 6) : '') : '');
+        } else cap += at >= 0 ? 'מדף ' + esc(d.rows[at].name) : fmt(all) + ' מוטות';
+        box.querySelector('.cap').innerHTML = cap + (est ? '. גודל החבילות לפי הערכה' : ''); box.setAttribute('aria-label', pathText(d.place) + ', ' + fmt(all) + ' מוטות');
+        // הרשימה מסודרת כמו הקנטיליבר: הקומה העליונה למעלה, אי זוגי מימין
+        var tx = '', lv = d.shelves[d.shelves.length - 1].level; for (; lv >= 0; lv--) [0, 1].forEach(function (sd) { var i = d.shelves.findIndex(function (l) { return l.level === lv && l.side === sd; }); tx += '<div' + (i === at && i >= 0 ? ' class="on"' : '') + '>' + (i < 0 ? '' : list[i].h) + '</div>'; }); box.querySelector('.tx').innerHTML = tx;
+        mapLook(id);
+        return rackLoad().then(function (ok) { if (!ok || box._k !== picKey(id, mark)) return false; return window.KlilRack.show(box.querySelector('canvas'), d, { letter: d.place.name, nums: d.rows.map(function (p) { return p.name; }), mark: at >= 0 ? { shelf: at, pid: pid } : null }); });
+    }
+    // מצביעים על קנטיליבר במפה: כולו. על שורה של פרופיל או מדף בטבלה: הקנטיליבר שלו, והמקום מסומן
     var hoverT = 0;
-    document.addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.kwmap.side .bay'); if (!b) return clearTimeout(hoverT); var id = Number(b.dataset.bay); if (id === S.look) return; clearTimeout(hoverT); hoverT = setTimeout(function () { picDraw(id); }, 90); });
-    document.addEventListener('focusin', function (e) { var b = e.target.closest && e.target.closest('.kwmap.side .bay'); if (b && Number(b.dataset.bay) !== S.look) picDraw(Number(b.dataset.bay)); });
+    function point(e) {
+        var t = e.target, b = t.closest && (t.closest('.kwmap.side .bay[data-bay]') || t.closest('.kwh .two tr[data-at]')); if (!b) return null;
+        if (b.dataset.bay) return { id: Number(b.dataset.bay), m: null }; var p = X && X.by[b.dataset.at]; return p && p.parentId ? { id: p.parentId, m: { place: p.id, pid: b.dataset.pid } } : null;
+    }
+    document.addEventListener('mouseover', function (e) { var q = point(e); clearTimeout(hoverT); if (!q) return; if (picKey(q.id, q.m) !== picKey(S.look, S.lookMark)) hoverT = setTimeout(function () { picDraw(q.id, null, q.m); }, 90); });
+    document.addEventListener('focusin', function (e) { if (e.target.matches && !e.target.matches(':focus-visible')) return; var q = point(e); if (q && picKey(q.id, q.m) !== picKey(S.look, S.lookMark)) picDraw(q.id, null, q.m); });
     // בטלפון ובמסך צר: לחיצה על שם הקנטיליבר פותחת את התמונה
-    function look(id) { var el = root(); if (el && el.querySelector('.kwmap.side .pic')) return picDraw(id); if (!canPic() || !rackOf(id)) return; openDlg({ kind: 'look', always: true }, '<h3>' + esc(pathText(X.by[id])) + '</h3>' + picHtml()); picDraw(id, dlgEl().querySelector('.pic')); }
+    function look(id, mark) { var el = root(); if (el && el.querySelector('.kwmap.side .pic')) return picDraw(id, null, mark); if (!rackOf(id)) return; openDlg({ kind: 'look', always: true }, '<h3>' + esc(label(X.by[id])) + '</h3>' + picHtml(Math.round(Math.min(window.innerHeight * 0.66, 760)))); return picDraw(id, dlgEl().querySelector('.pic'), mark); }
+    // לחיצה על מקום של פרופיל: המפה מגיעה למדף ומסמנת אותו, והתמונה נפתחת עליו
+    function onMap(id, pid) {
+        var p = X.by[id]; if (!p) return; var side = root().querySelector('.kwmap.side'), m = { place: id, pid: pid === '' ? undefined : pid };
+        if (!side) { if (S.dlg && S.dlg.kind === 'look') shut(); if (S.mode !== 'map' || S.shelf || S.prod) go(function () { S.mode = 'map'; S.shelf = null; S.prod = null; }); }
+        S.pin = id; mapMark(); return p.parentId && look(p.parentId, m);
+    }
 
     // המפה עומדת בחלק הריק ליד הטבלה. כשאין שם מקום היא מסך בפני עצמו
     // הטבלה לא נחתכת בשביל המפה: צריך מקום לשתיהן, 280 למפה ו-52 לרווחים
     var tableW = 0;
+    function picH() { var w = root().clientWidth - tableW - 44; return w < 640 ? { col: true, h: Math.round(Math.max(260, (root().clientHeight - 24) * 0.52)) } : { h: Math.round(Math.max(320, Math.min(root().clientHeight - 230, 760))) }; }
     function wide() { var el = root(); return !!el && !!X && X.leaves.length > 0 && el.clientWidth >= Math.max(1230, tableW + 332); }
     function withMap(h) {
-        return '<div class="two"><div class="main">' + h + '</div><div class="kwmap side" style="max-height:' + Math.max(300, root().clientHeight - 24) + 'px"><div class="mp"><h3>מפת המחסן</h3>' + mapHtml() + '</div>' + picHtml() + '</div></div>';
+        var q = picH(); return '<div class="two"><div class="main">' + h + '</div><div class="kwmap side' + (q.col ? ' col' : '') + '" style="' + (q.col ? 'height' : 'max-height') + ':' + Math.max(300, root().clientHeight - 24) + 'px"><div class="mp"><h3>מפת המחסן</h3>' + mapHtml() + '</div>' + picHtml(q.h, q.h + (q.col ? 'c' : '') + root().clientWidth) + '</div></div>';
     }
     function mapMark() {
-        var el = root(), o = el && S.shelf && el.querySelector('.kwmap [data-id="' + S.shelf + '"]'); if (!o) return;
-        o.classList.add('on'); var m = o.closest('.mp'); if (m) { var a = o.getBoundingClientRect(), b = m.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) m.scrollTop += a.top - b.top - b.height / 2; }
+        var el = root(), id = S.shelf || S.pin, o; if (!el) return; el.querySelectorAll('.kwmap .sh.on').forEach(function (e) { e.classList.remove('on'); }); if (!id || !(o = el.querySelector('.kwmap [data-id="' + id + '"]'))) return;
+        o.classList.add('on'); var m = o.closest('.side') ? o.closest('.mp') : el, a = o.getBoundingClientRect(), b = m.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) m.scrollTop += a.top - b.top - b.height / 2;
     }
     function profilesHtml() {
         var bs = buckets(), tot = 0, un = 0, by = {}, divs = {};
@@ -501,7 +532,7 @@
             if (b.un) rows.push({ un: true });
             rows.forEach(function (o, i) {
                 var act = '', mid;
-                out += '<tr class="' + (first ? 'first' : '') + '">' + (one ? '' : '<td' + (first ? '' : ' class="d"') + '>' + (first ? '<b>' + esc(pName(g.p)) + '</b> ' : esc(pName(g.p)) + ' ') + '<span class="d">' + esc(g.p.desc) + '</span></td><td' + (first ? '' : ' class="e"') + '>' + (first ? barcode(g.p, '26px', '1px') || '<span class="d">אין מק״ט</span>' : '') + '</td>') +
+                out += '<tr class="' + (first ? 'first' : '') + '"' + (o.un ? '' : ' data-at="' + o.pl.id + '" data-pid="' + esc(b.pid) + '"') + '>' + (one ? '' : '<td' + (first ? '' : ' class="d"') + '>' + (first ? '<b>' + esc(pName(g.p)) + '</b> ' : esc(pName(g.p)) + ' ') + '<span class="d">' + esc(g.p.desc) + '</span></td><td' + (first ? '' : ' class="e"') + '>' + (first ? barcode(g.p, '26px', '1px') || '<span class="d">אין מק״ט</span>' : '') + '</td>') +
                     '<td data-l="אורך">' + lenText(b.len) + '</td><td data-l="מצב">' + esc(stateText(b.state, b.color)) + '</td>';
                 if (o.un) {
                     var t = b.un > 0 ? 'ללא מיקום' : b.placed > 0 ? 'במקומות רשומים ' + fmt(-b.un) + ' יותר ממה שיש במלאי. צריך להוריד אותם מהמדף שממנו יצאו' : 'יתרה שלילית במלאי. צריך ספירה';
@@ -509,7 +540,7 @@
                     if (b.un > 0 && X.leaves.length) act = '<button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(b.key) + '\',0,0)">שים במקום</button>';
                     out += mid + '<td data-l="מוטות">' + signed(b.un) + '</td>';
                 } else {
-                    out += placeCells(o.pl) + sideCell(o.pl, o.r.side) + '<td data-l="מוטות">' + fmt(o.r.qty) + '</td>';
+                    out += placeCells(o.pl, b.pid) + sideCell(o.pl, o.r.side) + '<td data-l="מוטות">' + fmt(o.r.qty) + '</td>';
                     act = '<button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(b.key) + '\',' + o.pl.id + ',' + o.r.side + ')">העבר</button>';
                 }
                 if (first && !one) act += '<button type="button" class="sm" onclick="KlilWarehouse.prod(\'' + jsq(g.p.id) + '\')">תכנון חבילה</button>';
@@ -523,10 +554,11 @@
     function prodLink(p) { return '<a role="button" tabindex="0" class="pl" onclick="KlilWarehouse.prod(\'' + jsq(p.id) + '\')">' + esc(pName(p)) + '</a>'; }
     function divName(d) { if (d === 'pergola') return 'פרגולות'; if (d === 'windows') return 'סיסטמות'; try { return window.KlilDivisions.label(d) || d; } catch (e) { return d; } }
     function jsq(s) { return esc(String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
-    function placeCells(p) {
+    // המקום של פרופיל הוא קישור: הוא מראה אותו במפה (יורם 29.12: "אפשרות ללחוץ על N, והוא יראה לי את זה במפה")
+    function placeCells(p, pid) {
         return X.cols.map(function (c) {
             var t = p.path.filter(function (q) { return q.kind === c; }).map(function (q) { return q.name; }).join(' / ');
-            return '<td data-l="' + esc(c) + '"' + (t ? '' : ' class="e"') + '>' + esc(t) + '</td>';
+            return '<td data-l="' + esc(c) + '"' + (t ? '' : ' class="e"') + '>' + (t && pid !== undefined ? '<a role="button" tabindex="0" class="pl" onclick="KlilWarehouse.onMap(' + p.id + ',\'' + jsq(pid) + '\')">' + esc(t) + '</a>' : esc(t)) + '</td>';
         }).join('');
     }
     function placesHtml() {
@@ -554,7 +586,7 @@
             var o = load(p), ids = {}; o.rows.forEach(function (r) { ids[r.b.pid] = 1; });
             var names = Object.keys(ids).map(function (k) { return pName(prof(k)); });
             var what = !names.length ? 'ריק' : fmt(o.qty) + ' מוטות: ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' ועוד ' + (names.length - 3) : '');
-            return '<tr>' + placeCells(p) + '<td data-l="יש">' + esc(what) + '</td><td data-l="משקל">' + esc(weightText(p, o)) + '</td><td data-l="נפח">' + esc(o.rows.length ? spaceText(p, o) : 'פנוי') + '</td>' +
+            return '<tr data-at="' + p.id + '">' + placeCells(p) + '<td data-l="יש">' + esc(what) + '</td><td data-l="משקל">' + esc(weightText(p, o)) + '</td><td data-l="נפח">' + esc(o.rows.length ? spaceText(p, o) : 'פנוי') + '</td>' +
                 '<td class="act"><button type="button" class="sm" onclick="KlilWarehouse.shelf(' + p.id + ')">פתח</button></td></tr>';
         } };
         return h;
@@ -1550,7 +1582,7 @@
     window.KlilWarehouse = {
         menu: menu, refresh: refresh, open: function (id) { go(function () { S.cur = id || null; }); }, mode: function (m) { go(function () { S.mode = m; S.shelf = null; S.prod = null; }); },
         shelf: function (id) { go(function () { S.shelf = id; S.prod = null; }); }, set: function (k, v) { S[k] = v; S.drawn = 0; render(); },
-        look: look, _rack: rackOf, _pic: picDraw, edit: edit, quick: quick, rules: rulesOpen, rename: rename, sizes: sizes, del: del, move: move, put: put, mv: mv, rc: rc, ct: ct, container: container, _cont: contOpen, before: before, landed: landed, save: save, close: close, noteShut: noteShut,
+        look: look, onMap: onMap, _rack: rackOf, _pic: picDraw, edit: edit, quick: quick, rules: rulesOpen, rename: rename, sizes: sizes, del: del, move: move, put: put, mv: mv, rc: rc, ct: ct, container: container, _cont: contOpen, before: before, landed: landed, save: save, close: close, noteShut: noteShut,
         prod: function (id) { go(function () { S.prod = String(id); planLoad(); }); }, sticker: sticker, placeSticker: placeSticker, plan: plan, planEdit: planEdit, planSave: planSave, planPick: planPick, planAuto: planAuto,
         navGet: navGet, navSet: navSet, _state: S, _fit: fit, _dims: dims, _barcode: barcode, _arrange: arrange, _suggest: suggest, _fitText: fitText, _advise: advise, _alike: alike, _room: roomFor, _ctx: rulesCtx, _names: names, _shelfRoom: room, _index: function () { return X; }
     };
