@@ -29,7 +29,7 @@
         loading: false,
         error: '',
         filter: { q: '', all: false, onlyLow: false },
-        mins: {}, minsOk: false, minEdits: {}, minBusy: false, div: '',
+        mins: {}, minsOk: false, minEdits: {}, minBusy: false, minEdit: false, div: '',
         shelf: {}, open: {}, ret: null, mark: '', // מדפים לפי שורה, שורות שנפתחו, ולאן חוזרים מ"מלאי לפי מיקום"
         view: 'stock' // stock | log
     };
@@ -495,9 +495,11 @@
         var root = document.getElementById('mgrTabInventory'); if (root) root.scrollTop = r.top;
     }
 
-    var COLS = [['פרופיל', 262], ['אורך', 54], ['צבע', 172], ['במחסן', 62], ['שמור', 56], ['פנוי', 62], ['במצבעה', 68], ['בדרך', 60], ['מדף', 150], ['ק״ג', 66]];
+    var COLS = [['פרופיל', 262], ['אורך', 54], ['צבע', 205], ['במחסן', 62], ['שמור', 56], ['פנוי', 62], ['במצבעה', 68], ['בדרך', 60], ['מדף', 150], ['ק״ג', 66]];
     var MIN_COLS = [['מינימום', 76], ['חסר להזמנה', 82]];
-    function cols() { return st.minsOk ? COLS.concat(MIN_COLS) : COLS; }
+    // המינימום מופיע רק אחרי שקבעו אחד לפחות, או בזמן שקובעים. בלי זה הטבלה נשארת נקייה
+    function minCols() { return st.minsOk && (st.minEdit || Object.keys(st.mins).some(function (k) { return num(st.mins[k]) > 0; })); }
+    function cols() { return minCols() ? COLS.concat(MIN_COLS) : COLS; }
     function groupHtml(g) {
         var h = '';
         g.shown.forEach(function (r, i) {
@@ -507,7 +509,7 @@
                 '<td data-l="במחסן">' + n0(r.on) + '</td><td data-l="שמור">' + link(r.res, 'לאיזו הזמנה זה שמור') + '</td><td data-l="פנוי">' + n0(r.free) + '</td>' +
                 '<td data-l="במצבעה">' + n0(r.paint) + '</td><td data-l="בדרך">' + link(r.way, 'באיזו הזמנת רכש ומתי זה מגיע') + '</td>' +
                 '<td data-l="מדף">' + shelfCell(r, k) + '</td><td data-l="ק״ג">' + (g.p.weight6 ? n0(Math.round(r.kg)) : '<span class="d">אין משקל</span>') + '</td>' +
-                (st.minsOk ? '<td data-l="מינימום"><input type="text" inputmode="numeric" class="mn" data-k="' + esc(k) + '" aria-label="מינימום" value="' + esc(k in st.minEdits ? st.minEdits[k] : r.min || '') + '" oninput="KlilInventory._min(this)"></td>' +
+                (minCols() ? '<td data-l="מינימום">' + (!st.minEdit ? (r.min ? n0(r.min) : '') : '<input type="text" inputmode="numeric" class="mn" data-k="' + esc(k) + '" aria-label="מינימום" value="' + esc(k in st.minEdits ? st.minEdits[k] : r.min || '') + '" oninput="KlilInventory._min(this)">') + '</td>' +
                     '<td data-l="חסר להזמנה" data-miss="' + esc(k) + '">' + (r.min ? n0(r.miss) : '') + '</td>' : '') + '</tr>';
         });
         return h;
@@ -525,7 +527,7 @@
         var shown = mine.filter(function (g) {
             g.shown = g.rows.filter(function (r) { if (f.onlyLow && !r.miss) return false; if (!q) return true; var x = rowText(g, r); return x.indexOf(q) >= 0 || words.every(function (w) { return x.indexOf(w) >= 0; }); });
             return g.shown.length;
-        }).sort(function (a, b) { return nat(a.p.sku || a.p.desc, b.p.sku || b.p.desc); });
+        }).sort(function (a, b) { return (a.p.sku ? 0 : 1) - (b.p.sku ? 0 : 1) || nat(a.p.sku || a.p.desc, b.p.sku || b.p.desc); });
         var h = '<h3>מצב מלאי</h3>';
         if (dk.length > 1) h += '<div class="bar">' + dk.map(function (d) { return '<button type="button" class="' + (st.div === d ? 'primary' : '') + '" onclick="KlilInventory._div(\'' + esc(d) + '\')">' + esc(divName(d)) + '</button>'; }).join('') + '</div>';
         h += '<div class="sum">' + fmt(t.on) + ' מוטות במחסן, מהם ' + fmt(t.res) + ' שמורים להזמנות ו-' + fmt(t.free) + ' פנויים. במצבעה ' + fmt(t.paint) + ', בדרך ' + fmt(t.way) + '. ' + fmt(Math.round(t.kg / 100) / 10) + ' טון במחסן.</div>';
@@ -533,8 +535,8 @@
         h += '<div class="bar find klil-stk-own"><input type="text" id="invSearch" placeholder="מק״ט, תיאור או צבע" value="' + esc(f.q) + '" oninput="KlilInventory.setFilter(\'q\',this.value)">' +
             (f.q ? '<button type="button" class="sm" onclick="KlilInventory.setFilter(\'q\',\'\')">נקה</button>' : '') +
             '<label class="ck"><input type="checkbox"' + (f.all ? ' checked' : '') + ' onchange="KlilInventory.setFilter(\'all\',this.checked)">גם פרופילים בלי מלאי</label>' +
-            (st.minsOk ? '<label class="ck"><input type="checkbox"' + (f.onlyLow ? ' checked' : '') + ' onchange="KlilInventory.setFilter(\'onlyLow\',this.checked)">רק מה שחסר</label>' +
-                '<button type="button" id="invMinSave" onclick="KlilInventory._minSave()">שמור מינימום</button>' : '') +
+            (minCols() ? '<label class="ck"><input type="checkbox"' + (f.onlyLow ? ' checked' : '') + ' onchange="KlilInventory.setFilter(\'onlyLow\',this.checked)">רק מה שחסר</label>' : '') +
+            (!st.minsOk ? '' : st.minEdit ? '<button type="button" id="invMinSave" onclick="KlilInventory._minSave()">שמור מינימום</button><button type="button" onclick="KlilInventory._minEdit(false)">סגור בלי לשמור</button>' : '<button type="button" id="invMinEdit" onclick="KlilInventory._minEdit(true)">קבע מינימום</button>') +
             '<button type="button" onclick="KlilInventory.refresh(true)">רענן</button></div>';
         st.__list = { shown: shown, rowHtml: groupHtml, drawn: 0, cols: cols().length };
         if (!shown.length) return h + '<div class="sum">' + (st.movements.length ? 'לא נמצאו פרופילים.' : 'עוד אין תנועות מלאי.') + '</div>';
@@ -551,6 +553,7 @@
         b.disabled = !on; b.classList.toggle('klil-sr-on', on); b.classList.toggle('klil-sr-off', !on);
         b.title = on ? 'יש שינוי שלא נשמר' : 'אין שינוי לשמור';
     }
+    function minEdit(on) { st.minEdit = on; st.minEdits = {}; if (!minCols()) st.filter.onlyLow = false; render(); }
     function minInput(el) {
         var v = el.value.replace(/[^0-9]/g, ''), k = el.getAttribute('data-k'); if (v !== el.value) el.value = v;
         if (num(v) === num(st.mins[k])) delete st.minEdits[k]; else st.minEdits[k] = v;
@@ -561,7 +564,7 @@
         st.minBusy = true; minPaint();
         var r = await rpc('klil_stock_mins_save', { p_token: token(), p: ks.map(function (k) { var a = k.split('|'); return { profileId: a[0], lengthM: num(a[1]), color: a.slice(2).join('|'), qty: num(st.minEdits[k]), was: num(st.mins[k]) }; }) });
         st.minBusy = false;
-        if (r && r.ok) { setMins(r.mins); st.minEdits = {}; render(); toast('המינימום נשמר.', 'success'); }
+        if (r && r.ok) { setMins(r.mins); st.minEdits = {}; st.minEdit = false; if (!minCols()) st.filter.onlyLow = false; render(); toast('המינימום נשמר.', 'success'); }
         else { toast(r && r.reason === 'changed' ? 'מישהו שינה את המינימום בינתיים. לחצו רענן ונסו שוב.' : reasonText(r && r.reason), 'error'); minPaint(); }
     }
     function setMins(a) { st.mins = {}; (a || []).forEach(function (m) { st.mins[minKey(m.profileId, m.lengthM, m.color)] = num(m.qty); }); }
@@ -1023,7 +1026,7 @@
         openIssue: openIssue,
         refresh: refresh,
         cancel: cancelMovement,
-        _min: minInput, _minSave: minSave, _shelf: toShelf, _open: function (k) { st.open[k] = 1; render(); }, _div: function (d) { st.div = d; st.__drawn = 0; render(); },
+        _min: minInput, _minSave: minSave, _minEdit: minEdit, _shelf: toShelf, _open: function (k) { st.open[k] = 1; render(); }, _div: function (d) { st.div = d; st.__drawn = 0; render(); },
         _issueLen: function (sel) {
             var tr = sel.closest('tr');
             var src = lenOf(sel.value), ol = num(tr.getAttribute('data-len')) || 6, oq = num(tr.getAttribute('data-oqty'));
