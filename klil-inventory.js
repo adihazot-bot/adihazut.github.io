@@ -485,15 +485,12 @@
     }
     function jsq(s) { return esc(String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
     function toShelf(id, k) {
-        var root = document.getElementById('mgrTabInventory'), a = k.split('|'), c = a.slice(2).join('|'), tone = c ? colorText(c) : 'מיל פיניש', W = window.KlilWarehouse, N = window.KlilAdminNav;
-        if (!W || !N) return;
-        st.ret = { q: st.filter.q, all: st.filter.all, onlyLow: st.filter.onlyLow, div: st.div, drawn: st.__drawn, top: root ? root.scrollTop : 0, key: k };
-        // KlilWarehouse.fromStock: בבנייה בקובץ של המחסן. מקבל מדף, פרופיל, צבע ופונקציית חזרה
-        if (typeof W.fromStock === 'function') { W.fromStock(id, a[0], tone, back); return; }
-        N.go('wh-stock'); Promise.resolve(W.refresh()).then(function () { W.onMap(id, a[0], tone); });
+        var root = document.getElementById('mgrTabInventory'), a = k.split('|'), c = a.slice(2).join('|'), W = window.KlilWarehouse;
+        if (!W || typeof W.openAt !== 'function') return;
+        var r = { q: st.filter.q, all: st.filter.all, onlyLow: st.filter.onlyLow, div: st.div, drawn: st.__drawn, top: root ? root.scrollTop : 0, key: k };
+        W.openAt(id, { profileId: a[0], state: c ? 'painted' : 'raw', color: c, back: { label: 'חזור למצב מלאי', restore: function () { back(r); } } });
     }
-    function back() {
-        var r = st.ret; st.ret = null; window.KlilAdminNav.go('stock'); if (!r) return;
+    function back(r) {
         st.filter.q = r.q; st.filter.all = r.all; st.filter.onlyLow = r.onlyLow; st.div = r.div; st.__drawn = r.drawn; st.mark = r.key; render();
         var root = document.getElementById('mgrTabInventory'); if (root) root.scrollTop = r.top;
     }
@@ -1026,7 +1023,7 @@
         openIssue: openIssue,
         refresh: refresh,
         cancel: cancelMovement,
-        _min: minInput, _minSave: minSave, _shelf: toShelf, _open: function (k) { st.open[k] = 1; render(); }, back: back, _div: function (d) { st.div = d; st.__drawn = 0; render(); },
+        _min: minInput, _minSave: minSave, _shelf: toShelf, _open: function (k) { st.open[k] = 1; render(); }, _div: function (d) { st.div = d; st.__drawn = 0; render(); },
         _issueLen: function (sel) {
             var tr = sel.closest('tr');
             var src = lenOf(sel.value), ol = num(tr.getAttribute('data-len')) || 6, oq = num(tr.getAttribute('data-oqty'));
