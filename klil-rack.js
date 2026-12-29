@@ -126,7 +126,7 @@
         // ---------- סימון: המדף והפרופיל בולטים, וכל השאר נחלש ----------
         var k = o.mark, ms = k && S.shelves[k.shelf];
         if (ms) {
-            var on = function (c) { return k.pid === undefined || String(c.g.pid) === String(k.pid); }; g.fillStyle = 'rgba(240,244,249,.62)'; g.fillRect(0, 0, w, h); body(ms, on); arm(S.xs[0], ms); front(ms, on);
+            var on = function (c) { return k.pid === undefined || String(c.g.pid) === String(k.pid); }; g.fillStyle = 'rgba(240,244,249,.62)'; g.fillRect(0, 0, w, h); body(ms, on); front(ms, on);
             // קו סביב הטורים המסומנים, במדרגות לפי הגובה של כל טור
             var run = ms.cols.filter(on).sort(function (p, q) { return zs(ms, q)[0] - zs(ms, p)[0]; }); if (run.length) { g.beginPath(); g.moveTo(px(0, zs(ms, run[0])[0]), py(0, ms.y)); run.forEach(function (c) { var z = zs(ms, c), y = py(0, ms.y + c.b.length * c.g.h * c.f); g.lineTo(px(0, z[0]), y); g.lineTo(px(0, z[1]), y); }); g.lineTo(px(0, zs(ms, run[run.length - 1])[1]), py(0, ms.y)); g.closePath(); g.strokeStyle = '#002060'; g.lineWidth = 2.5 * dpr; g.lineJoin = 'round'; g.stroke(); }
         }
