@@ -474,6 +474,9 @@
     if (/^rules/.test(v)) return rulesT(v).catch(function (e) { document.title = 'RULES CRASH ' + e.message; });
     if (/^pic/.test(v)) return picT(v).catch(function (e) { document.title = 'PIC CRASH ' + e.message; });
     if (/^held/.test(v)) return heldT(v).catch(function (e) { document.title = 'HELD CRASH ' + e.message; });
+    if (v === 'fitall') return (async function () { var f = W.frameElement, P = 0, F = 0, L = [], z = (location.hash.match(/sizes=([\dx,]+)/) || [])[1] || '1093x520,1280x600,1366x650,1440x770,1536x730,1680x900,1920x950,2549x1230,1024x700,390x840'; z = z.split(',');
+      for (var i = 0; i < z.length; i++) { var s = z[i].split('x'); f.style.width = s[0] + 'px'; f.style.height = s[1] + 'px'; f.style.transform = 'scale(' + Math.min(1, W.parent.innerWidth / s[0]) + ')'; await wait(600); try { await fitT(v); } catch (e) { fail++; log('FAIL ' + z[i] + ' CRASH ' + e.message); } P += pass; F += fail; L.push('== ' + z[i] + ': ' + pass + ' pass, ' + fail + ' fail'); L = L.concat(out.textContent.split('\n').filter(function (x) { return /FAIL|layout/.test(x); })); }
+      W.KlilAdminNav.go('wh-build'); out.textContent = 'RESULT ' + P + ' pass, ' + F + ' fail\n' + L.join('\n'); document.title = 'FITALL ' + P + '/' + F; })();
     if (/^fit/.test(v)) return fitT(v).catch(function (e) { document.title = 'FIT CRASH ' + e.message; });
     if (/^put/.test(v)) return putT(v).catch(function (e) { document.title = 'PUT CRASH ' + e.message; });
     if (/^from/.test(v)) return fromT().catch(function (e) { document.title = 'FROM CRASH ' + e.message; });
