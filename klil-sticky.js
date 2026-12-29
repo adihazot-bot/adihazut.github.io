@@ -17,14 +17,31 @@
         '#mgrTabQuotes > .klil-stk{background:#f1f5f9}',
         '.klil-stk-th{position:sticky !important;z-index:5;background:#e2e8f0}',
         /* במסך רחב הטבלה לא גוללת לרוחב בתוך עטיפה משלה, כדי שכותרת העמודות תוכל לקפוא; בטלפון נשארת גלילה לרוחב */
-        '@media (min-width:900px){#mgrTabQuotes .wrap,#klilPurDlg .wrap,#klilPaintDlg .wrap{overflow:visible}}'
+        '@media (min-width:900px){#mgrTabQuotes .wrap,#klilPurDlg .wrap,#klilPaintDlg .wrap{overflow:visible}}',
+        /* 29.12 (יורם: "אנחנו עושים התאמות לכל המסכים"): טבלה בתוך kfit נכנסת לרוחב המסך בלי גלילה הצידה.
+           במחשב נייד הטקסט יורד שורה, ובמסך צר כל שורה היא כרטיס, כמו ב"מצב מלאי". כפתורי הסינון של הכותרות נשארים */
+        '.kfit{overflow:visible !important}',
+        '@media (min-width:1001px){.kfit table{width:100%}.kfit :is(th,td){white-space:normal !important}}',
+        '@media (max-width:1000px){.kfit{border:0 !important;background:none !important}.kfit :is(table,thead,tbody,tr){display:block}.kfit table{width:auto !important;background:none !important}',
+        '.kfit thead tr{display:flex;flex-wrap:wrap;gap:6px;background:none !important}.kfit thead th{display:none}.kfit thead th:has(.cf-btn){display:block;position:static !important;padding:4px 8px !important;border-radius:8px;margin-bottom:6px}',
+        '.kfit tbody tr{background:#fff;border:1px solid #cbd5e1;border-radius:10px;margin:0 0 6px;padding:5px 10px}.kfit tbody td{display:inline-block;border:0 !important;padding:2px 0 !important;margin-inline-end:14px;background:none !important;text-align:start;vertical-align:top;white-space:normal !important}',
+        '.kfit tbody td[data-l]:not(:empty)::before{content:attr(data-l) ": ";color:#64748b;font-size:0.8rem;font-weight:normal}.kfit tbody td:empty{display:none}.kfit tbody td .muted{display:inline}}'
     ].join('\n');
     function addCss() {
         if (document.getElementById('klilStickyCss')) return;
         var s = document.createElement('style'); s.id = 'klilStickyCss'; s.textContent = css;
         document.head.appendChild(s);
     }
+    // שם העמודה ליד כל ערך, לתצוגת הכרטיסים
+    function labels() {
+        document.querySelectorAll('.kfit table').forEach(function (t) {
+            var b = t.tBodies[0], n = b ? b.rows.length : 0; if (!n || t.__kfit === n) return; t.__kfit = n;
+            var L = Array.prototype.map.call(t.querySelectorAll('thead th'), function (th) { var x = th.firstChild; return x ? String(x.nodeType === 3 ? x.nodeValue : x.textContent).trim() : ''; });
+            Array.prototype.forEach.call(b.rows, function (r) { if (r.cells.length === L.length) Array.prototype.forEach.call(r.cells, function (c, i) { if (L[i]) c.setAttribute('data-l', L[i]); }); });
+        });
+    }
     function arrange() {
+        labels();
         SPOTS.forEach(function (sp) {
             document.querySelectorAll(sp.box).forEach(function (box) {
                 var top = 0;
