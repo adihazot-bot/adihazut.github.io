@@ -268,7 +268,7 @@
             '.kwh .big{font-size:1.1rem;font-weight:bold;color:#002060;margin:0 0 6px}',
             '.kwh .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin-bottom:10px;align-items:end}.kwh .grid label{display:flex;flex-direction:column;gap:3px;font-size:0.82rem;color:#334155;min-width:0}',
             '.kwh input[type=number]{appearance:textfield;-moz-appearance:textfield}.kwh input[type=number]::-webkit-inner-spin-button,.kwh input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}',
-            '.kwh .grid.ru{grid-template-columns:125px repeat(3,minmax(0,145px))}.kwh .grid.ru>div{align-self:center}',
+            '.kwh .grid.ru{grid-template-columns:125px repeat(2,minmax(0,145px))}.kwh .grid.ru>div{align-self:center}',
             '.kwh .grid input,.kwh .grid select{width:100%}.kwh .wide{grid-column:1/-1}.kwh [hidden]{display:none!important}',
             '#klilWhDlg{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:100000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px 14px;overflow:auto}',
             '#klilWhDlg .dlg{background:#f8fafc;border-radius:12px;max-width:620px;width:100%;padding:16px;position:relative;box-sizing:border-box;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
@@ -868,7 +868,7 @@
     }
     var WHY = { same: 'כבר יש שם מהפרופיל הזה', free: 'מדף ריק', part: 'יש שם עוד סחורה ונשאר מקום', own: 'בחירה שלך' };
     // ---------- כללי סידור: התשובות של החברה, פעם אחת, ואפשר לשנות תמיד. ההמלצה על מדף הולכת לפיהן ----------
-    var AREAS = [['perg', 'פרגולות'], ['rail', 'מאחזי יד ומעקות'], ['sys', 'סיסטמות']];
+    var AREAS = [['perg', 'פרגולות'], ['rail', 'מאחזי יד'], ['sys', 'סיסטמות']];
     function parentsOfShelves(skip) {
         var seen = {}, out = []; X.leaves.forEach(function (l) { var c = X.by[l.parentId]; if (!c || seen[c.id] || (skip || []).some(function (a) { return a && l.path.indexOf(a) >= 0; })) return; seen[c.id] = 1; out.push(c); });
         return out.sort(function (a, b) { return a.order - b.order; });
@@ -884,10 +884,10 @@
         o.slice(0, Math.ceil(o.length / 4)).forEach(function (id) { if (S.ordered[id][0] > 1) C.fast[id] = 1; });
         C.any = o.length > 0;
         var had = {}; buckets().forEach(function (b) { var w = prof(b.pid).w6; if (b.total > 0 && w > 0 && !had[b.pid]) { had[b.pid] = 1; C.w.push(w); } }); C.w.sort(function (a, b) { return a - b; });
-        C.codes = String(R.railCodes || '').split(/[\s,;]+/).filter(Boolean).map(function (x) { return x.toUpperCase(); });
         return C;
     }
-    function areaKey(C, p) { var k = pName(p).toUpperCase(), c = String(p.code || '').toUpperCase(); return p.div !== 'pergola' ? 'sys' : C.codes.some(function (x) { return k.indexOf(x) === 0 || c.indexOf(x) === 0; }) ? 'rail' : 'perg'; }
+    // יורם 29.12: מאחז יד ומעקה זה אותו דבר, ומזהים אותם לפי התיאור. פרופיל של סיסטמות נשאר בסיסטמות
+    function areaKey(p) { return p.div !== 'pergola' ? 'sys' : /מאחז|מסעד\s*יד|מעק(ה|ות)/.test(p.desc || '') ? 'rail' : 'perg'; }
     function weightRank(C, w) { if (!(w > 0) || C.w.length < 4) return null; var n = 0; while (n < C.w.length && C.w[n] < w) n++; return n / C.w.length; }
     // גובה המדף בקנטיליבר: 0 למטה, 1 למעלה
     function level(C, p) { var k = kidsOf(p.parentId), i = k.length > 1 ? k.indexOf(p) / (k.length - 1) : 0; return C.R.bottom === false ? 1 - i : i; }
@@ -896,7 +896,7 @@
         var G = { cust: [], stor: [], long: [], main: [] }; open.forEach(function (p) { G[inn(p, C.cust) ? 'cust' : inn(p, C.stor) ? 'stor' : inn(p, C.long) ? 'long' : 'main'].push(p); });
         return items.map(function (it) {
             var b = saved(it.pid), pr = prof(it.pid), o = { it: it, b: b, lines: [], left: it.qty }; if (!b) { o.why = 'bundle'; return o; }
-            var rm = {}, nr0 = {}, wr = weightRank(C, pr.w6), heavy = !!R.heavy && wr != null && wr >= 0.75, fast = !!R.fast && !!C.fast[it.pid], slow = C.any && !S.ordered[it.pid], key = areaKey(C, pr), mine = C.area[key];
+            var rm = {}, nr0 = {}, wr = weightRank(C, pr.w6), heavy = !!R.heavy && wr != null && wr >= 0.75, fast = !!R.fast && !!C.fast[it.pid], slow = C.any && !S.ordered[it.pid], key = areaKey(pr), mine = C.area[key];
             var name = AREAS.filter(function (a) { return a[0] === key; })[0][1], isLong = slotLen(it.len) >= 7;
             function room(p) { return rm[p.id] === undefined ? (rm[p.id] = roomFor(p, it, b, ex)) : rm[p.id]; }
             function near(p) { return nr0[p.id] === undefined ? (nr0[p.id] = nearAlike(p, it.pid, ex)) : nr0[p.id]; }
@@ -971,11 +971,11 @@
             pickSel('ruKinds', 'פרופילים על מדף אחד', [none, ['1', 'תמיד אחד'], ['2', 'אחד, ובמקרה חריג שניים']], R.kinds) +
             pickSel('ruShelves', 'מדפים קבועים לפרופיל', [none, ['1', 'אחד'], ['2', 'עד 2 סמוכים'], ['3', 'עד 3 סמוכים'], ['4', 'עד 4 סמוכים']], R.shelves) +
             (many ? pickSel('ruStorage', 'עודף ומה שיוצא מעט', [none].concat(tops.map(place)), R.storage) + pickSel('ruCustomer', 'חזר מצביעה ומחכה ללקוח', [none].concat(tops.map(place)), R.customer) : '') + '</div>';
-        if (cols.length > 1) h += '<h4>אזורים</h4>' + AREAS.map(function (a) { var z = A[a[0]] || {}; return '<div class="grid ru"><div>' + a[1] + '</div>' + pickSel('ruF_' + a[0], 'מ', [none].concat(cols.map(col)), z.from) + pickSel('ruT_' + a[0], 'עד', [none].concat(cols.map(col)), z.to) + (a[0] === 'rail' ? f('ruCodes', 'המק״ט מתחיל ב', R.railCodes, 'type="text" maxlength="120" autocomplete="off"') : '') + '</div>'; }).join('');
+        if (cols.length > 1) h += '<h4>אזורים</h4>' + AREAS.map(function (a) { var z = A[a[0]] || {}; return '<div class="grid ru"><div>' + a[1] + '</div>' + pickSel('ruF_' + a[0], 'מ', [none].concat(cols.map(col)), z.from) + pickSel('ruT_' + a[0], 'עד', [none].concat(cols.map(col)), z.to) + '</div>'; }).join('');
         return h + foot();
     }
     function rulesRead() {
-        var n = function (id) { var v = val(id); return v ? Number(v) : null; }, R = { bottom: val('ruBottom') ? val('ruBottom') === '1' : null, near: val('ruNear') || null, long: n('ruLong'), fast: !!val('ruFast'), heavy: !!val('ruHeavy'), kinds: n('ruKinds'), shelves: n('ruShelves'), storage: n('ruStorage'), customer: n('ruCustomer'), areas: {}, railCodes: val('ruCodes') };
+        var n = function (id) { var v = val(id); return v ? Number(v) : null; }, R = { bottom: val('ruBottom') ? val('ruBottom') === '1' : null, near: val('ruNear') || null, long: n('ruLong'), fast: !!val('ruFast'), heavy: !!val('ruHeavy'), kinds: n('ruKinds'), shelves: n('ruShelves'), storage: n('ruStorage'), customer: n('ruCustomer'), areas: {} };
         AREAS.forEach(function (a) { var x = n('ruF_' + a[0]), y = n('ruT_' + a[0]); if (x || y) R.areas[a[0]] = { from: x || y, to: y || x }; }); return R;
     }
     // סוגים שונים לא חולקים קנטיליבר, והאחסון והמקום של הלקוחות הם שני מקומות
@@ -983,7 +983,7 @@
         if (R.storage && R.storage === R.customer) return 'האחסון והסחורה שמחכה ללקוח לא יכולים להיות באותו מקום.';
         var o = parentsOfShelves(), at = function (id) { return o.indexOf(X.by[id]); }, hit = '', busy = {};
         AREAS.forEach(function (a) { var z = R.areas[a[0]]; if (!z) return; for (var i = Math.min(at(z.from), at(z.to)); i <= Math.max(at(z.from), at(z.to)); i++) { if (busy[i] && !hit) hit = label(o[i]) + ' נמצא גם ב' + busy[i] + ' וגם ב' + a[1] + '.'; busy[i] = a[1]; } });
-        if (!hit && R.areas.rail && !R.railCodes) hit = 'כדי שאסקור יזהה מאחזי יד ומעקות, צריך לכתוב במה מתחיל המק״ט שלהם.'; return hit;
+        return hit;
     }
     function rulesLive() {
         // רשימות הקנטיליברים בלי האחסון ובלי המקום של הלקוחות, ולכן הן מתעדכנות כשבוחרים אותם
