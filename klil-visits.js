@@ -95,6 +95,7 @@
         '.kvs-card{background:#fff;border-radius:10px;max-width:1080px;width:100%;box-sizing:border-box;padding:16px 18px;direction:rtl;box-shadow:0 10px 30px rgba(0,0,0,.25);color:#0f172a;font-family:inherit}' +
         '.kvs-card.kvs-mid{max-width:720px}' +
         '.kvs-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.kvs-top h3{margin:0;color:#002060}' +
+        '.kvs-guide li{margin-bottom:8px}.kvs-guide ol,.kvs-guide ul{padding-inline-start:22px;margin:6px 0}.kvs-guide h2{font-size:1.05rem;margin:14px 0 4px;color:#00205b}' +
         '.kvs-sub{margin:4px 0 10px;color:#475569;font-size:.92rem}.kvs-muted{color:#64748b}.kvs-err{color:#b91c1c;font-weight:700;margin:6px 0 0;min-height:0}.kvs-err:empty{display:none}' +
         '.kvs-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.kvs-small{margin-top:6px}' +
         '.kvs button{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid #c3cad3;background:#fff;color:#17202b;font-weight:600;cursor:pointer;font-family:inherit;font-size:.95rem}' +
@@ -225,6 +226,14 @@
         });
     }
 
+    // ---------- ההסבר לסוכן חדש: טקסט אחד, לדף של הסוכן ולמנהל ----------
+    var GUIDE =
+      '<p>יש לך קבוצת לקוחות. התפקיד שלך הוא להכיר אותם, לבקר אותם, ולדאוג שמה שסוכם באמת קורה. אסקור זוכר בשבילך מה היה ומתי לחזור.</p>' +
+      '<h2>בתחילת היום</h2><ol><li>פותחים את הדף ורואים את <b>לחזור עכשיו</b>. אלה הלקוחות שקבעת לחזור אליהם היום, או שהתאריך שלהם כבר עבר.</li><li>מתחילים מהם. אחר כך מוסיפים לקוחות שעוד לא היה אצלם ביקור.</li></ol>' +
+      '<h2>לפני שנכנסים ללקוח</h2><ol><li>פותחים את הלקוח וקוראים את הביקור האחרון: מה סוכם, ומה היה הצעד הבא.</li></ol>' +
+      '<h2>מיד אחרי הביקור</h2><ol><li>לוחצים <b>ביקור חדש</b> עוד לפני שנוסעים. זה לוקח דקה, ואחר כך שוכחים פרטים.</li><li><b>מה סוכם:</b> מה הלקוח צריך, מה הובטח לו, ומה הפריע לו. כותבים כך שגם מי שלא היה שם יבין.</li><li><b>הצעד הבא:</b> דבר אחד שצריך לקרות, למשל "להביא דוגמת צבע".</li><li><b>מתי לחזור:</b> בוחרים תאריך, או לוחצים שבוע, שבועיים או חודש. בלי תאריך אסקור לא יזכיר.</li></ol>' +
+      '<h2>כדאי לדעת</h2><ul><li>רואים כאן רק את הלקוחות של הקבוצה שלך. לקוח שחסר ברשימה, מבקשים מהמנהל להוסיף.</li><li>מחירים והזמנות לא מופיעים כאן. בקשה להצעת מחיר או להזמנה כותבים בביקור ומעבירים למשרד.</li><li>המנהל רואה את כל הביקורים.</li><li>אפשר לתקן ביקור שרשמת. גם הנוסח הקודם נשמר.</li><li>אין קליטה? מה שכתבת נשאר בטלפון. לוחצים שמירה שוב כשיש קליטה.</li></ul>';
+
     // ---------- סוכנים וקבוצות: שם על קבוצה, והסוכן מקבל את הלקוחות שלה ----------
     function repUrl() { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'visits.html'; }
     function openGroups() {
@@ -239,10 +248,12 @@
                 return '<tr><td><b>' + esc(g.name) + '</b></td><td data-l="לקוחות">' + g.customers + '</td><td data-l="סוכן">' + (g.repName ? esc(g.repName) + ' <span class="kvs-nw" dir="ltr">' + esc(g.repPhone) + '</span>' : 'עוד אין סוכן') +
                     '</td><td data-l="כניסה">' + (!g.repName ? 'אין' : !g.active ? 'חסומה' : !g.hasPassword ? 'חסרה סיסמה' : g.lastLogin ? 'נכנס לאחרונה ב-' + fmt(g.lastLogin) : 'פתוחה, עוד לא נכנס') + '</td><td>' + (D.master ? '<button type="button" data-a="edit" data-id="' + g.id + '">עריכה</button>' : '') + '</td></tr>';
             }).join('') + (none ? '<tr><td>בלי קבוצה</td><td data-l="לקוחות">' + none + '</td><td></td><td></td><td></td></tr>' : '') + '</table></div>' +
-            (D.master ? '<div class="kvs-row"><button type="button" class="kvs-main" data-a="new">קבוצה חדשה</button></div>' : '');
+            '<div class="kvs-row">' + (D.master ? '<button type="button" class="kvs-main" data-a="new">קבוצה חדשה</button>' : '') + '<button type="button" data-a="guide">ההסבר לסוכן חדש</button></div>';
         o.onclick = function (e) {
             var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a');
             if (a === 'close') return shut('klilRepGroups');
+            if (a === 'back') return drawGroups(o);
+            if (a === 'guide') { o.firstChild.innerHTML = head('ההסבר לסוכן חדש') + '<p class="kvs-sub">ככה הסוכן רואה את זה בדף שלו, בכפתור "איך עובדים".</p><div class="kvs-guide">' + GUIDE + '</div><div class="kvs-row"><button type="button" data-a="back">חזרה לרשימה</button></div>'; return; }
             if (a === 'new') return editGroup(o, { name: '', repName: '', repPhone: '', active: true });
             if (a === 'edit') return editGroup(o, groupOf(b.getAttribute('data-id')));
         };
@@ -293,5 +304,5 @@
     }
 
     window.KlilVisits = { openAll: openAll, openCustomer: openCustomer, openGroups: openGroups, shut: shut,
-        ui: { esc: esc, rpc: rpc, why: why, today: today, fmt: fmt, days: days, dueText: dueText, mountForm: mountForm, visitHtml: visitHtml, css: css } };
+        ui: { esc: esc, rpc: rpc, why: why, today: today, fmt: fmt, days: days, dueText: dueText, mountForm: mountForm, visitHtml: visitHtml, css: css, guide: GUIDE } };
 })(window, document);
