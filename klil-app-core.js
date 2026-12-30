@@ -9448,7 +9448,10 @@ function renderOrderFormWithQrIntoModal(ord) {
         pushInAppHistoryState('excel-modal');
     }
     // מלאי לכל שורה (הוזמן / שמור / חסר), רק במסך ולא בהדפסה (יורם 15.12)
-    try { if (activeExcelModalOrderNumber && window.KlilPurchase && KlilPurchase.formStock) KlilPurchase.formStock(activeExcelModalOrderNumber); } catch (e) {}
+    let klilStockReady = null;
+    try { if (activeExcelModalOrderNumber && window.KlilPurchase && KlilPurchase.formStock) klilStockReady = KlilPurchase.formStock(activeExcelModalOrderNumber); } catch (e) {}
+    // מהלך ההזמנה מתחת לדוח היתרות: למנהל בלבד, רק במסך (klil-cust-story.js)
+    try { if (activeExcelModalOrderNumber && window.KlilCustStory && KlilCustStory.orderCourse) KlilCustStory.orderCourse(activeExcelModalOrderNumber, klilStockReady); } catch (e) {}
 
     try {
         const safeDate = String(dateStr).split(',')[0].replace(/[^0-9a-zA-Z_-]/g, '-');

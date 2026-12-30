@@ -73,6 +73,25 @@
         return { open: !end && !exp, word: exp ? 'לא בתוקף' : q.status, until: until };
     }
     function near(a, b) { return Math.abs(a - b) < 10 * 60000; }
+    // המהלך של הזמנה אחת: סטטוסים, צבע, משלוח, הזמנות רכש וההצעה שממנה נפתחה. מכאן גם השורה בציר וגם "מהלך ההזמנה" בחלון ההזמנה
+    function orderSteps(o, x) {
+        var extra = [], hist = arr(o.statusHistory), steps;
+        x.paint.forEach(function (p) {
+            extra.push(step(p.sent_at || p.created_at, 'נשלח לצבע', [p.shop_name, p.dispatch_number, bars(p.total_units), n2(p.total_weight) + ' ק"ג'].filter(Boolean).join(', ')));
+            arr(p.status_history).forEach(function (h) { if (h.s === 'התקבל') extra.push(step(h.at, 'חזר מהצבע', [p.shop_name, h.units ? bars(h.units) : '', num(p.received_weight) ? n2(p.received_weight) + ' ק"ג' : ''].filter(Boolean).join(', '))); });
+        });
+        x.ship.forEach(function (p) { extra.push(step(p.shipped_at || p.created_at, 'יצא ללקוח', [p.shipment_number, bars(p.total_units), n2(p.total_weight) + ' ק"ג'].filter(Boolean).join(', '))); });
+        arr(x.pos).forEach(function (p) {
+            var h = arr(p.status_history), z = h[h.length - 1];
+            extra.push(step(z && z.at || p.created_at, 'הזמנת רכש ' + p.po_number + ': ' + p.status, [p.supplier_name, p.expected_date && !p.received_at ? 'צפוי ב-' + V().ui.fmt(p.expected_date) : ''].filter(Boolean).join(', ')));
+        });
+        steps = hist.map(function (h, i) { return step(h.at, i === 0 && h.s === 'לא טופל' ? 'ההזמנה נפתחה' : h.s); });
+        if (!steps.length && ms(o.createdAt)) steps.push(step(o.createdAt, 'ההזמנה נפתחה'));
+        // "נשלח לצבע" של הסטטוס ותעודת הצבע הם אותו דבר: נשארת השורה עם הפרטים
+        steps = steps.filter(function (s) { return !(s.text === 'נשלח לצבע' && extra.some(function (e) { return e.text === 'נשלח לצבע' && near(e.at, s.at); })); }).concat(extra);
+        steps = tidy((x.quote ? quoteSteps(x.quote) : []).concat(steps)); // באותה דקה: קודם ההצעה אושרה, ואז ההזמנה נפתחה
+        return steps;
+    }
     function build(S) {
         var L = S.local, out = [], byOrder = {};
         L.orders.forEach(function (o) { byOrder[o.orderNumber] = { quote: null, paint: [], ship: [] }; });
@@ -80,17 +99,7 @@
         arr(S.paint).forEach(function (p) { if (byOrder[p.order_number]) byOrder[p.order_number].paint.push(p); });
         arr(S.ship).forEach(function (p) { if (byOrder[p.order_number]) byOrder[p.order_number].ship.push(p); });
         L.orders.forEach(function (o) {
-            var x = byOrder[o.orderNumber], st = stage(o), extra = [], hist = arr(o.statusHistory), steps;
-            x.paint.forEach(function (p) {
-                extra.push(step(p.sent_at || p.created_at, 'נשלח לצבע', [p.shop_name, p.dispatch_number, bars(p.total_units), n2(p.total_weight) + ' ק"ג'].filter(Boolean).join(', ')));
-                arr(p.status_history).forEach(function (h) { if (h.s === 'התקבל') extra.push(step(h.at, 'חזר מהצבע', [p.shop_name, h.units ? bars(h.units) : '', num(p.received_weight) ? n2(p.received_weight) + ' ק"ג' : ''].filter(Boolean).join(', '))); });
-            });
-            x.ship.forEach(function (p) { extra.push(step(p.shipped_at || p.created_at, 'יצא ללקוח', [p.shipment_number, bars(p.total_units), n2(p.total_weight) + ' ק"ג'].filter(Boolean).join(', '))); });
-            steps = hist.map(function (h, i) { return step(h.at, i === 0 && h.s === 'לא טופל' ? 'ההזמנה נפתחה' : h.s); });
-            if (!steps.length && ms(o.createdAt)) steps.push(step(o.createdAt, 'ההזמנה נפתחה'));
-            // "נשלח לצבע" של הסטטוס ותעודת הצבע הם אותו דבר: נשארת השורה עם הפרטים
-            steps = steps.filter(function (s) { return !(s.text === 'נשלח לצבע' && extra.some(function (e) { return e.text === 'נשלח לצבע' && near(e.at, s.at); })); }).concat(extra);
-            steps = tidy((x.quote ? quoteSteps(x.quote) : []).concat(steps)); // באותה דקה: קודם ההצעה אושרה, ואז ההזמנה נפתחה
+            var x = byOrder[o.orderNumber], st = stage(o), steps = orderSteps(o, x);
             var shop = st === 'נשלח לצבע' && x.paint.length ? x.paint[0].shop_name : '', total = num(o.totalWithVat);
             out.push({ kind: 'order', id: 'o' + o.orderNumber, at: steps.length ? steps[steps.length - 1].at : ms(o.createdAt), title: 'הזמנה ' + o.orderNumber, state: st + (shop ? ', ' + shop : ''),
                 sub: [bars(o.totalUnits), n2(o.totalWeight) + ' ק"ג', total ? money(total) : ''].filter(Boolean).join(', '),
@@ -370,5 +379,47 @@
         if (has()) return go();
         b.disabled = true; Promise.resolve(Q.refresh()).then(go, go);
     }
-    window.KlilCustStory = { open: open, _build: build, _mem: MEM };
+    // ---------- "מהלך ההזמנה" בתחתית חלון ההזמנה (30.12) ----------
+    // למנהל בלבד ורק במרכז הניהול: לא אצל לקוח או ספק, לא ב"כנס למשתמש", ולא בהדפסה, במייל או בקובץ.
+    // אותו חלון נפתח ממסך הזמנות ומציר הזמן, ולכן הקטע מופיע בשניהם. after: דוח היתרות נכנס קודם, והקטע מתחתיו בלי להזיז כלום
+    var courseRun = 0;
+    function mayCourse(no) {
+        try {
+            var pm = document.getElementById('profileManagerOverlay'), imp = typeof currentLoggedCustomer !== 'undefined' && currentLoggedCustomer && currentLoggedCustomer._impersonatedTab;
+            return !!isAdminAuthenticated && !imp && !!pm && !!pm.style.display && pm.style.display !== 'none' && activeExcelModalOrderNumber === no && !!V();
+        } catch (e) { return false; }
+    }
+    function orderCourse(no, after) {
+        var run = ++courseRun, old = document.getElementById('klilFormCourse'); if (old) old.remove();
+        if (!no || !mayCourse(no)) return;
+        var t = tok(), x = { quote: null, paint: [], ship: [], pos: [] }, bad = [];
+        function one(name, p, put) { return Promise.resolve(p).then(function (r) { if (r && r.ok) put(r); else bad.push(name); }, function () { bad.push(name); }); }
+        return Promise.all([
+            one('הצעת מחיר', rpc('klil_quotes_list', { p_token: t }), function (r) { x.quote = arr(r.rows).filter(function (q) { return q.order_number === no; })[0] || null; }),
+            one('צבע', rpc('klil_paint_list', { p_token: t, p_order: no }), function (r) { x.paint = arr(r.rows).filter(function (p) { return p.order_number === no; }); }),
+            one('משלוחים', rpc('klil_order_shipments', { p_token: t, p_order: no }), function (r) { x.ship = arr(r.rows).filter(function (p) { return p.order_number === no; }); }),
+            one('הזמנות רכש', rpc('klil_order_purchase', { p_token: t, p_order: no }), function (r) { x.pos = arr(r.pos); }),
+            Promise.resolve(after).catch(function () {})
+        ]).then(function () {
+            var body = document.getElementById('excelModalBody'), o = null;
+            try { o = ordersRepository.filter(function (y) { return y.orderNumber === no; })[0]; } catch (e) {}
+            if (run !== courseRun || !body || !o || !mayCourse(no)) return;
+            var steps = orderSteps(o, x); if (!steps.length && !bad.length) return;
+            if (!document.getElementById('klilFormCourseCss')) {
+                var s = document.createElement('style'); s.id = 'klilFormCourseCss';
+                s.textContent = '#klilFormCourse{direction:rtl;margin-top:10px;border:1.5px solid #002060;border-radius:8px;padding:8px;background:#fff}#klilFormCourse h4{margin:0 0 6px;color:#002060;font-size:1.05rem}#klilFormCourse p{margin:0 0 6px;color:#334155;font-size:.9rem}' +
+                    '#klilFormCourse table{width:100%;border-collapse:collapse;font-size:.85rem;table-layout:fixed}#klilFormCourse th{border:1px solid #ccc;padding:4px 6px;background:#002060;color:#fff}#klilFormCourse td{border:1px solid #ccc;padding:4px 6px;text-align:right;font-weight:400;color:#0f172a;overflow-wrap:anywhere}' +
+                    '#klilFormCourse th:first-child{width:130px}#klilFormCourse th:nth-child(2){width:38%}#klilFormCourse time span{display:inline-block}@media (max-width:600px){#klilFormCourse th:first-child{width:84px}}@media print{#klilFormCourse{display:none}}';
+                document.head.appendChild(s);
+            }
+            var d = document.createElement('div'); d.id = 'klilFormCourse'; d.className = 'klil-screen-only';
+            d.innerHTML = '<h4>מהלך ההזמנה</h4>' + (bad.length ? '<p>לא הצלחתי לטעון: ' + esc(bad.join(', ')) + '.</p>' : '') +
+                (steps.length ? '<table><thead><tr><th>תאריך</th><th>מה קרה</th><th>פירוט</th></tr></thead><tbody>' + steps.map(function (s) {
+                    return '<tr><td><time>' + (s.at ? '<span>' + day(s.at) + '</span> <span>' + hour(s.at) + '</span>' : '') + '</time></td><td>' + esc(s.text) + '</td><td>' + esc(s.note) + '</td></tr>';
+                }).join('') + '</tbody></table>' : '');
+            old = document.getElementById('klilFormCourse'); if (old) old.remove();
+            body.appendChild(d);
+        });
+    }
+    window.KlilCustStory = { open: open, orderCourse: orderCourse, _build: build, _mem: MEM };
 })(window, document);
