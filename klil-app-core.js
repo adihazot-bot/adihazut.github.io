@@ -3708,10 +3708,10 @@ const DEFAULT_KLIL_PRICE_ITEMS_META = [
     // 30.12 (יורם): עוד שורות במחירון היבוא
     { key: 'IMP_A00', code: 'יבוא A00', label: 'הזמנת יבוא, ללא ציפוי', unitType: 'kg' },
     { key: 'IMP_ANB', code: 'יבוא AN', label: 'הזמנת יבוא, אנודייז שחור', unitType: 'kg' },
-    { key: 'IMP_PT', code: 'יבוא PT', label: 'הזמנת יבוא, פי-טריקה', unitType: 'perm' },
-    { key: 'IMP_PM', code: 'יבוא פלח', label: 'הזמנת יבוא, פלח מחורץ', unitType: 'perm' }
+    { key: 'IMP_PT', code: 'יבוא פי', label: 'הזמנת יבוא, פי לתריס', unitType: 'perm' },
+    { key: 'IMP_PM', code: 'יבוא פלח', label: 'הזמנת יבוא, פלח מנוקב', unitType: 'perm' }
 ];
-// קודי הזמנת יבוא (יורם 30.12.2026): V40 = 10 שנים, V15 = 15, V20 = 20, ועוד ללא ציפוי, אנודייז שחור, פי-טריקה, פלח מחורץ
+// קודי הזמנת יבוא (יורם 30.12.2026): V40 = 10 שנים, V15 = 15, V20 = 20, ועוד ללא ציפוי, אנודייז שחור, פי לתריס, פלח מנוקב
 const KLIL_IMPORT_YEAR_CODES = ['V40', 'V15', 'V20'];
 const KLIL_IMPORT_CODES = ['V40', 'V15', 'V20', 'IMP_A00', 'IMP_ANB', 'IMP_PT', 'IMP_PM'];
 window.KLIL_IMPORT_YEAR_CODES = KLIL_IMPORT_YEAR_CODES;
@@ -3821,7 +3821,7 @@ window.getLocalPriceCodesForServer = function () {
     return { codes: klilEnsureRequiredCodes(loadColorSkusMeta()).map(x => ({ ...x })), base: window.getBasePriceListTemplate ? window.getBasePriceListTemplate() : {} };
 };
 // יורם 14.12.2026: PT30 (פלסטיק תאורה) נמכר למטר בלבד; בהצעה בוחרים 6 או 7 מ׳
-const KLIL_PERM_ONLY_CODES = ['PT30', 'IMP_PT', 'IMP_PM'];
+const KLIL_PERM_ONLY_CODES = ['PT30'];
 window.setAdminColorSkuUnit = function (key, unit) {
     loadColorSkusMeta();
     if (KLIL_PERM_ONLY_CODES.includes(key) && unit !== 'perm') { showToast('PT30 נמכר למטר בלבד', 'info'); refreshAllColorSkuDependentUIs(); return; }
@@ -5816,19 +5816,21 @@ function detectPriceCodeForItemBase(item, defaultColor = 'לבן') {
 window.detectPriceCodeForItem = detectPriceCodeForItem;
 
 // 30.12 (יורם): הזמנת יבוא נבחרת פעם אחת להזמנה (10 / 15 / 20 שנות אחריות). כל שורה מקבלת את קוד היבוא שלה:
-// צבוע = קוד השנים, ללא ציפוי, אנודייז שחור, פי-טריקה ופלח מחורץ = השורה שלהם במחירון היבוא. קוד שנבחר ידנית בשורה גובר
+// צבוע = קוד השנים, ללא ציפוי ואנודייז שחור = השורה שלהם במחירון היבוא. קוד שנבחר ידנית בשורה גובר
+// פי לתריס ופלח מנוקב (סיסטמות, יורם 30.12): 8 ₪ למטר ביבוא, לפי הפרופיל
+const KLIL_IMPORT_PROFILE_CODES = { '1243': 'IMP_PT', '1278': 'IMP_PT', '1638': 'IMP_PT', '1066': 'IMP_PT', '1692': 'IMP_PM' };
+const KLIL_IMPORT_LIST_CODES = ['IMP_PT', 'IMP_PM']; // מחיר מהמחירון הרגיל של הלקוח ומחירון הבסיס, גם בשורת סיסטמות
 function klilImportCodeFor(item, defaultColor) {
     const yr = item && item.importCode;
     if (!yr || !KLIL_IMPORT_YEAR_CODES.includes(yr)) return '';
     const has = (k) => (KLIL_PRICE_ITEMS_META || []).some(m => m && m.key === k);
-    const desc = String(item.desc || '');
+    const pc = KLIL_IMPORT_PROFILE_CODES[String(item.itemId || item.id || '')];
+    if (pc) return has(pc) ? pc : '';
     const base = detectPriceCodeForItem(Object.assign({}, item, { importCode: '' }), defaultColor);
     const painted = ['A40', 'A50_A70', 'BA40', 'A20', 'A50', 'A70'].includes(base);
     if (klilIsWindowsLine(item)) return painted ? yr : '';
     let out = '';
-    if (/פלח/.test(desc) && /מחורץ/.test(desc)) out = 'IMP_PM';
-    // פי-טריקה: נבחרת בשורה עד שיתברר לאיזה פרופיל בקטלוג היא שייכת
-    else if (base === 'A00' || base === 'BA00' || base === 'RAW_IMPORT') out = 'IMP_A00';
+    if (base === 'A00' || base === 'BA00' || base === 'RAW_IMPORT') out = 'IMP_A00';
     else if (base === 'AN220' || base === 'ANOD') out = /שחור|black/i.test(String(item.color || defaultColor || '')) ? 'IMP_ANB' : '';
     else if (painted) out = yr;
     return out && has(out) ? out : '';
@@ -5861,7 +5863,7 @@ function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
     if (codeKey === 'RAW_IMPORT') codeKey = 'A00';
     const meta = KLIL_WIN_CODES_META[codeKey] || KLIL_PRICE_ITEMS_META.find(m => m.key === codeKey) || KLIL_PRICE_ITEMS_META[0];
     // חלונות ודלתות: מחירון חלונות של הלקוח (אותם קודי צבע, מחיר משלו)
-    const _divWin = !!(window.KlilDivisions && window.KlilDivisions.isWindowsItem && window.KlilDivisions.isWindowsItem(item));
+    const _divWin = !!(window.KlilDivisions && window.KlilDivisions.isWindowsItem && window.KlilDivisions.isWindowsItem(item)) && !KLIL_IMPORT_LIST_CODES.includes(codeKey);
     const prices = _divWin ? normalizePriceKeysObj(window.KlilDivisions.customerWindowsPrices(custObj))
         : ((custObj && custObj.prices) ? normalizePriceKeysObj(custObj.prices) : {});
     let unitPrice = Number(item?.customUnitPrice);
