@@ -178,8 +178,6 @@
         return steps.length ? '<h5>מהלך</h5><ol class="kcs-steps">' + steps.map(function (s) { return '<li><time>' + day(s.at) + ' ' + hour(s.at) + '</time><span>' + esc(s.text) + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</span></li>'; }).join('') + '</ol>' : '';
     }
     function body(S, x) {
-        if (x.kind === 'order') return course(x.steps) + '<div data-po="' + esc(x.o.orderNumber) + '"></div>' + lines(x.o.items) + (x.o.orderNotes ? '<h5>הערות</h5><p class="kcs-pre">' + esc(clean(x.o.orderNotes)) + '</p>' : '') +
-            '<div class="kvs-row"><button type="button" data-a="order" data-n="' + esc(x.o.orderNumber) + '">פתיחת ההזמנה</button></div>';
         if (x.kind === 'quote') return (x.until && x.open ? '<p>בתוקף עד ' + V().ui.fmt(x.until) + '</p>' : '') + course(x.steps) + lines(x.q.items) + (x.q.notes ? '<h5>הערות</h5><p class="kcs-pre">' + esc(clean(x.q.notes)) + '</p>' : '') +
             '<div class="kvs-row"><button type="button" data-a="quote" data-n="' + esc(x.q.quote_number) + '">פתיחת ההצעה</button></div>';
         if (x.ahead) return (x.sub ? '<p>הצעד הבא: ' + esc(x.sub) + '</p>' : '') + '<p>נקבע בביקור מ-' + V().ui.fmt(x.v.date) + (x.v.by ? ', ' + esc(x.v.by) : '') + '</p>';
@@ -203,7 +201,7 @@
             '.kcs-row::after{content:"";position:absolute;right:99px;top:15px;width:14px;height:14px;box-sizing:border-box;border-radius:50%;background:#2c5282;border:2px solid #2c5282}.kcs-row.ahead::after{background:#fff;border-style:dashed}.kcs-row.ahead::before{background:repeating-linear-gradient(#9fb1c7 0 5px,transparent 5px 10px)}' +
             '.kcs-now{position:relative;height:30px;color:#002060;font-size:.9rem}.kcs-now span{position:absolute;right:0;top:2px;width:88px}.kcs-now::after{content:"";position:absolute;right:97px;left:0;top:12px;border-top:1px solid #9fb1c7}' +
             '.kvs .kcs-box>button{display:grid;grid-template-columns:190px minmax(0,1fr) 200px 16px;gap:4px 12px;align-items:center;width:100%;text-align:right;border:0;background:none;padding:9px 12px;font-weight:400;border-radius:8px;min-height:44px;line-height:1.4}' +
-            '.kcs-box>button b{overflow-wrap:anywhere}.kvs .kcs-box>button:focus-visible{outline:2px solid #2c5282;outline-offset:-2px}.kcs-row .kcs-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155}.kcs-row .kcs-st{color:#0f172a}.kcs-row .kcs-ar,.kcs-side summary::after{width:12px;height:12px;background:url("' + ARROW + '") center/12px 12px no-repeat;transition:transform .15s}.kcs-row.on .kcs-ar{transform:rotate(180deg)}.kcs-body{border-top:1px solid #e2e8f0;padding:6px 14px 12px;line-height:1.5}.kcs-body p{margin:6px 0}.kcs-body .kvs-visit{border:0;padding:0;margin:4px 0 0}' +
+            '.kcs-box>button b{overflow-wrap:anywhere}.kvs .kcs-box>button:focus-visible{outline:2px solid #2c5282;outline-offset:-2px}.kcs-row .kcs-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155}.kcs-row .kcs-st{color:#0f172a}.kcs-row .kcs-ar,.kcs-side summary::after{width:12px;height:12px;background:url("' + ARROW + '") center/12px 12px no-repeat;transition:transform .15s}.kcs-row.on .kcs-ar{transform:rotate(180deg)}.kcs-row .kcs-ar.go{transform:rotate(90deg)}.kcs-body{border-top:1px solid #e2e8f0;padding:6px 14px 12px;line-height:1.5}.kcs-body p{margin:6px 0}.kcs-body .kvs-visit{border:0;padding:0;margin:4px 0 0}' +
             '.kcs-steps{list-style:none;margin:0;padding:0}.kcs-steps li{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;padding:3px 0}.kcs-steps small{display:block;color:#475569;font-size:.88rem}.kcs time{color:#475569;font-size:.9rem}.kcs-msgs time{display:inline-block;min-width:48px}' +
             '.kcs-lines>div{display:grid;grid-template-columns:90px minmax(0,1fr) 110px 130px;gap:10px;padding:3px 0;border-bottom:1px solid #eef2f6}.kcs-lines b{text-align:right}.kcs-more{text-align:center;margin-top:10px}' +
             '@media (max-width:900px){.kcs-side summary{pointer-events:auto;cursor:pointer;display:flex;justify-content:space-between}.kcs-side summary{align-items:center}.kcs-side summary::after{content:"";flex:none}.kcs-side[open] summary::after{transform:rotate(180deg)}.kcs-cols{grid-template-columns:1fr;gap:12px}.kcs-det{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.kcs-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.kcs-sum .kcs-tile:first-child{grid-column:1/-1}.kcs-tile small{white-space:normal;min-height:2.8em}.kcs-tile:first-child small{min-height:1.4em}}' +
@@ -220,7 +218,7 @@
     function open(key, opt) {
         var c = find(key || {}); if (!c || !V()) return false;
         css(); opt = opt || {};
-        var o = V().ui.win(ID, 'kcs'), S = { c: c, el: o, today: V().ui.today(), filter: opt.filter || 'all', on: opt.on || {}, n: opt.n || PAGE, local: local(c), form: null, bad: [], pos: {}, fold: window.innerWidth <= 900 }; // במסך צר הפרטים סגורים, כדי שציר הזמן יופיע מיד
+        var o = V().ui.win(ID, 'kcs'), S = { c: c, el: o, today: V().ui.today(), filter: opt.filter || 'all', on: opt.on || {}, n: opt.n || PAGE, local: local(c), form: null, bad: [], fold: window.innerWidth <= 900 }; // במסך צר הפרטים סגורים, כדי שציר הזמן יופיע מיד
         // לקוח שכבר נפתח קודם: מציגים מיד את מה שידוע, ומרעננים בשקט. מה שלא השתנה לא מצויר שוב
         var old = MEM[low(c.username)]; if (old) { for (var k in old) S[k] = old[k]; S.done = true; }
         o._S = S; o._dirty = function () { return !!(S.form && S.form.dirty()); };
@@ -259,7 +257,7 @@
             loadVisits(S, again)
         ]).then(function () { S.done = true; keep(S); if (S.el.isConnected && !S.form) draw(S); });
     }
-    function keep(S) { if (S.bad.length) return; var m = MEM[low(S.c.username)] = {}; ['quotes', 'paint', 'ship', 'visits', 'groups', 'groupId', 'sid', 'master', 'pos'].forEach(function (k) { m[k] = S[k]; }); }
+    function keep(S) { if (S.bad.length) return; var m = MEM[low(S.c.username)] = {}; ['quotes', 'paint', 'ship', 'visits', 'groups', 'groupId', 'sid', 'master'].forEach(function (k) { m[k] = S[k]; }); }
     // מספר הלקוח בשרת והקבוצה שלו מגיעים עם רשימת הקבוצות, ואז כל הביקורים שלו
     function loadVisits(S, fresh) {
         var t = tok();
@@ -293,7 +291,6 @@
             (S.done ? '' : '<p class="kvs-muted">טוען...</p>') + (rows.length > S.n ? '<div class="kcs-more"><button type="button" data-a="more">הצג עוד</button></div>' : '') + '</section></div>';
         if (html === S.html) return; // אין חדש: לא נוגעים במסך
         S.html = html; box.innerHTML = html; S.el.scrollTop = y; wire(S);
-        rows.slice(0, S.n).forEach(function (x) { if (S.on[x.id] && x.kind === 'order') pos(S, x.o.orderNumber); });
     }
     // הציר: קו אחד, נקודה לכל אירוע והתאריך לידה. מה שעוד לפנינו נמצא מעל "היום", בנקודה מקווקוות
     function axis(S, rows) {
@@ -304,17 +301,8 @@
     var NOW = '<div class="kcs-now"><span>היום</span></div>';
     function rowHtml(S, x) {
         var on = !!S.on[x.id];
-        return '<div class="kcs-row' + (on ? ' on' : '') + (x.ahead ? ' ahead' : '') + '" data-id="' + esc(x.id) + '"><div class="kcs-box"><button type="button" data-a="row" aria-expanded="' + on + '"><time class="kcs-d">' + day(x.at) + '</time><b class="kcs-t">' + esc(x.title) + '</b><span class="kcs-s">' + esc(x.sub) + '</span><span class="kcs-st">' + esc(x.state) + '</span><span class="kcs-ar" aria-hidden="true"></span></button>' +
+        return '<div class="kcs-row' + (on ? ' on' : '') + (x.ahead ? ' ahead' : '') + '" data-id="' + esc(x.id) + '"><div class="kcs-box"><button type="button" data-a="row"' + (x.kind === 'order' ? ' aria-haspopup="dialog"' : ' aria-expanded="' + on + '"') + '><time class="kcs-d">' + day(x.at) + '</time><b class="kcs-t">' + esc(x.title) + '</b><span class="kcs-s">' + esc(x.sub) + '</span><span class="kcs-st">' + esc(x.state) + '</span><span class="kcs-ar' + (x.kind === 'order' ? ' go' : '') + '" aria-hidden="true"></span></button>' +
             (on ? '<div class="kcs-body">' + body(S, x) + '</div>' : '') + '</div></div>';
-    }
-    // הזמנות רכש שקשורות להזמנה: נקראות רק כשפותחים אותה
-    function pos(S, no) {
-        function put() {
-            var b = S.el.querySelector('[data-po="' + no + '"]'), l = S.pos[no]; if (!b || !l || !l.length) return;
-            b.innerHTML = '<h5>הזמנות רכש להזמנה הזאת</h5>' + l.map(function (p) { return '<div>' + esc(p.po_number) + (p.supplier_name ? ', ' + esc(p.supplier_name) : '') + ': ' + esc(p.status) + (p.expected_date && !p.received_at ? ', צפוי ב-' + V().ui.fmt(p.expected_date) : '') + '</div>'; }).join('');
-        }
-        if (S.pos[no]) return put();
-        rpc('klil_order_purchase', { p_token: tok(), p_order: no }).then(function (r) { if (!r.ok) return; S.pos[no] = arr(r.pos); put(); });
     }
     // מעבר למסך אחר: "חזור" מחזיר לכרטיס הזה, לאותו סינון, לאותן שורות פתוחות ולאותה גלילה
     function leave(S, go) {
@@ -345,16 +333,16 @@
             if (a === 'close') return V().shut(ID);
             if (a === 'row') {
                 var w = b.closest('.kcs-row'), k = w.getAttribute('data-id'), x = S.all.filter(function (y) { return y.id === k; })[0]; if (!x) return;
+                // 30.12 (יורם: "שיפתח לי ממש את ההזמנה עצמה... כמו שאסקור יודע לפתוח"): אותו חלון הזמנה כמו במסך הזמנות, מעל הציר
+                if (x.kind === 'order') return viewOrderInExcelDirectly(x.o.orderNumber);
                 if (S.on[k]) delete S.on[k]; else S.on[k] = 1;
                 var t = document.createElement('div'); t.innerHTML = rowHtml(S, x); w.parentNode.replaceChild(t.firstChild, w); S.html = null;
                 var nb = o.querySelector('.kcs-row[data-id="' + k + '"] [data-a=row]'); if (nb) nb.focus({ preventScroll: true });
-                if (S.on[k] && x.kind === 'order') pos(S, x.o.orderNumber);
                 return;
             }
             if (a === 'more') { S.n += PAGE; return draw(S); }
             if (a === 'again') { S.quotes = S.quotes || undefined; S.visits = S.visits || undefined; S.done = false; S.bad = []; draw(S); return load(S); }
             if (a === 'new') return start(null);
-            if (a === 'order') return viewOrderInExcelDirectly(n);
             if (a === 'quote') return openQuote(S, b, n);
             if (a === 'chat') return leave(S, function () { openAdminChatForCustomerOrder(S.c.username); });
             var v = id && arr(S.visits).filter(function (y) { return String(y.id) === id; })[0];
