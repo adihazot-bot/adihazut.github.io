@@ -3700,12 +3700,19 @@ const DEFAULT_KLIL_PRICE_ITEMS_META = [
     { key: 'M40', code: 'M40', label: 'מחורץ הייטק צבוע, יח׳ 6 מ׳', unitType: 'unit6m' },
     { key: 'MT40', code: 'MT40', label: 'מסרק טריקה יח׳ 6 מ׳ אנודייז', unitType: 'unit6m' },
     { key: 'PASS_IMPORT', code: 'יבוא פסיבציה', label: 'פסיבציה יבוא', unitType: 'kg' },
-    { key: 'AN220', code: 'AN220', label: 'אנודייז', unitType: 'kg', keywords: ['אנודייז', 'אנודיז'] }
+    { key: 'AN220', code: 'AN220', label: 'אנודייז', unitType: 'kg', keywords: ['אנודייז', 'אנודיז'] },
+    // 30.12 (יורם): הזמנת יבוא, מחיר לק״ג לפי שנות אחריות הצבע. נבחר רק ידנית בשורה, לא מזוהה מהצבע
+    { key: 'V40', code: 'V40', label: 'הזמנת יבוא, 10 שנות אחריות צבע', unitType: 'kg' },
+    { key: 'V15', code: 'V15', label: 'הזמנת יבוא, 15 שנות אחריות צבע', unitType: 'kg' },
+    { key: 'V20', code: 'V20', label: 'הזמנת יבוא, 20 שנות אחריות צבע', unitType: 'kg' }
 ];
+// קודי הזמנת יבוא (יורם 30.12.2026): V40 = 10 שנים, V15 = 15, V20 = 20
+const KLIL_IMPORT_CODES = ['V40', 'V15', 'V20'];
+window.KLIL_IMPORT_CODES = KLIL_IMPORT_CODES;
 // קודים שחייבים להיות ברשימה (יורם 14.12.2026: AN220 אנודייז, לפי ק״ג)
 function klilEnsureRequiredCodes(list) {
     const out = Array.isArray(list) ? list.slice() : [];
-    DEFAULT_KLIL_PRICE_ITEMS_META.filter(d => d.key === 'AN220').forEach(d => {
+    DEFAULT_KLIL_PRICE_ITEMS_META.filter(d => d.key === 'AN220' || KLIL_IMPORT_CODES.includes(d.key)).forEach(d => {
         if (!out.some(x => x && x.key === d.key)) out.push({ ...d });
     });
     return out;
@@ -5771,7 +5778,7 @@ function detectPriceCodeForItemBase(item, defaultColor = 'לבן') {
     // בדיקת מק"טים מותאמים שנוספו ע"י המנהל (לפי קוד, מפתח או מילות זיהוי)
     const customMatched = (KLIL_PRICE_ITEMS_META || []).find(m => {
         if (!m || !m.key) return false;
-        const isDefaultKey = ['A40','A50_A70','A01','A60','V60','A00','BA00','BA40','M40','MT40','PASS_IMPORT'].includes(m.key);
+        const isDefaultKey = ['A40','A50_A70','A01','A60','V60','A00','BA00','BA40','M40','MT40','PASS_IMPORT'].concat(KLIL_IMPORT_CODES).includes(m.key);
         if (isDefaultKey) return false;
         const cLow = String(m.code || '').toLowerCase();
         const kLow = String(m.key || '').toLowerCase();

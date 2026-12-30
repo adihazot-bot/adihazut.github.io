@@ -288,7 +288,9 @@
 
     // צבע חדש: נכנס לרשימה עם קוד מחיר שבוחרים פעם אחת
     async function addNewColor(name, kind, i) {
-        var meta = (window.KLIL_PRICE_ITEMS_META || []).filter(function (m) { return m && m.key && m.key !== 'PASS_IMPORT'; });
+        // קודי הזמנת יבוא (V40, V15, V20) נבחרים בשורה, לא כקבוצת מחיר של צבע
+        var imp = window.KLIL_IMPORT_CODES || [];
+        var meta = (window.KLIL_PRICE_ITEMS_META || []).filter(function (m) { return m && m.key && m.key !== 'PASS_IMPORT' && imp.indexOf(m.key) === -1; });
         var codes = meta.map(function (m) { return m.code; }).join(', ');
         var ans = window.prompt('צבע חדש: "' + name + '"\nבאיזה קוד מחירון לתמחר אותו?\n(' + codes + ')', 'A40');
         if (ans === null) { render(); return; }
