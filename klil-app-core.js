@@ -12478,6 +12478,7 @@ function buildSupplierDetailedOrderCardElement(o) {
                     <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;">
                         <span style="font-size:1.25rem; font-weight:900; color:#002060; letter-spacing:0.3px;">${escapeXml(o.orderNumber)}</span>
                         ${revLabel}
+                        ${klilOrderHeadDateHtml(o)}
                     </div>
                     <div style="font-size:1.05rem; font-weight:bold; color:#0f172a;">${escapeXml(o.businessName || '-')} <span style="font-size:0.8rem; color:#64748b; font-weight:normal;">(${ordersRepository.filter(x => (x.businessName || '') === (o.businessName || '')).length} הזמנות ללקוח)</span></div>
                     ${window.klilNoPassHtml ? klilNoPassHtml({ user: o.customerUsername, biz: o.businessName }, { plain: true }) : ''}
@@ -12505,7 +12506,7 @@ function buildSupplierDetailedOrderCardElement(o) {
                     <span>📞 ${escapeXml(((getPricingCustomerForActiveOrder(o) || {}).phone) || '-')}</span>
                     <span>⚖️ ${Number(o.totalWeight || 0).toFixed(1)} ק״ג</span>
                     <span>💰 ${formatIlsMoney(calculateOrderFinancialTotals(o.items || [], getPricingCustomerForActiveOrder(o), o.defaultColor || 'לבן').totalWithVat)} כולל מע״מ</span>
-                    <span>📅 ${escapeXml(o.updatedAt || o.createdAt || '')}</span>
+                    ${klilAnyDateMs(o.updatedAt) ? `<span>עודכנה ${escapeXml(klilIlDateTime(klilAnyDateMs(o.updatedAt)))}</span>` : ''}
                     ${o.clientLabel ? `<span>👤 ${escapeXml(o.clientLabel)}</span>` : ''}
                     ${klilCreatedByText(o) ? `<span>🧾 ${escapeXml(klilCreatedByText(o))}</span>` : ''}
                 </div>
@@ -12565,6 +12566,27 @@ function klilOrderWorkStart(o) {
     if (t != null) return t;
     const c = Date.parse(o && o.createdAt || '');
     return isNaN(c) ? null : c;
+}
+// 30.12 (יורם): תאריך אחד בראש כרטיס ההזמנה. "לא טופל": מתי נכנסה. מ"בטיפול": מאיזה תאריך בטיפול, מאותו מקום שההתראה סופרת.
+// אחרי שבועיים מ"בטיפול", כל עוד לא סופק ולא בוטל, התאריך אדום (בבקשתו). לא משתנה אחרי עריכה או גרסה
+function klilOrderHeadDate(o) {
+    const id = klilRowStageId(o && o.status);
+    const h = Array.isArray(o && o.statusHistory) ? o.statusHistory : [];
+    if (id === 'לא טופל') {
+        let t = null;
+        h.forEach(x => { const st = String(x && (x.s || x.status || x.to) || '').trim(); const a = Date.parse(x && (x.at || x.time || x.date) || ''); if (klilRowStageId(st) === 'לא טופל' && !isNaN(a) && (t == null || a < t)) t = a; });
+        if (t == null) { const c = klilAnyDateMs(o && o.createdAt); t = c || null; }
+        return t ? { text: 'נכנסה בתאריך ' + klilIlDateTime(t), late: false, ms: t } : null;
+    }
+    const w = klilOrderWorkStart(o);
+    if (!w) return null;
+    const late = id !== 'סופק' && id !== 'בוטל' && (Date.now() - w) >= KLIL_ORDER_VALID_DAYS * 86400000;
+    return { text: 'בטיפול מתאריך ' + klilIlDateTime(w), late: late, ms: w };
+}
+function klilOrderHeadDateHtml(o) {
+    const d = klilOrderHeadDate(o);
+    if (!d) return '';
+    return `<span class="kord-date" data-late="${d.late ? '1' : '0'}" style="font-size:0.9rem; font-weight:normal; color:${d.late ? '#dc2626' : '#334155'};">${escapeXml(d.text)}</span>`;
 }
 // "נבדק": הסימון האחרון של כל הזמנה מהשרת. הספירה מתחילה מחדש מהלחיצה
 async function klilLoadOrderChecks(force) {
