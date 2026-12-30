@@ -7,6 +7,8 @@
  * - אין לסוכן מחיקה, ביטול, שליחה, שינוי סטטוס או מחיר.
  * - הכנת הצעת מחיר או הזמנת רכש: כרטיס "פתח טיוטה" בצ'אט. אחרי הלחיצה נפתחת טיוטה על המסך,
  *   ושום דבר לא נשמר עד שהמנהל בודק ולוחץ שמור בעצמו.
+ * - ח.פ. / ת.ז. (30.12, יורם): המנהל אומר לקוח ומספר, והסוכן פותח את כרטיס הלקוח כשהמספר בשדה. המנהל שומר.
+ *   המספר עצמו נשאר בדפדפן: לפני שההודעה יוצאת לשרת וליומן הוא מוחלף ב-"[מספר מזהה 1]".
  */
 (function (window, document) {
     'use strict';
@@ -51,6 +53,66 @@
     function orders() {
         try { return (typeof ordersRepository !== 'undefined' && Array.isArray(ordersRepository)) ? ordersRepository.filter(function (o) { return !o.deleted && !o.deletedAt; }) : []; } catch (e) { return []; }
     }
+    // ---------- ח.פ. / ת.ז. (30.12, יורם): המספר לא יוצא מהדפדפן ----------
+    // בזיכרון של הדף בלבד. "שיחה חדשה" או רענון מוחקים אותו.
+    var ids = [];
+    var ID_WORD = /(?:^|[^א-ת])[הולבש]{0,2}(?:ח["״'׳.]{0,2}\s?פ|ת["״'׳.]{0,2}\s?ז)(?![א-ת])|(?:^|[^א-ת])[הול]?ע["״'׳.]{1,2}\s?מ(?![א-ת])|עוסק|תעוד(?:ת|ות)\s+(?:ה)?זהות|מספר\s+(?:ה)?(?:חברה|זהות|מזהה)/;
+    var PHONE_WORD = /טלפון|נייד|סלולרי|פלאפון|פקס|(?:^|[^א-ת])טל['׳.]/;
+    var OTHER_WORD = /לקוח\s*(?:מספר|מס['׳.])|(?:מספר|מס['׳.])\s*(?:ה)?(?:לקוח|הזמנ|הצע|תעוד(?:ת|ות)\s*משלוח)|מפתח/;
+    // ספרת הביקורת של ת.ז. ושל ח.פ. בישראל
+    function idCheck(n) {
+        if (!/^\d{9}$/.test(n)) return false;
+        for (var i = 0, sum = 0; i < 9; i++) { var x = Number(n[i]) * (i % 2 ? 2 : 1); sum += x > 9 ? x - 9 : x; }
+        return sum % 10 === 0;
+    }
+    function keepId(digits, sure) {
+        for (var i = 0; i < ids.length; i++) if (ids[i].n === digits) return ids[i].tag;
+        var tag = '[' + (sure ? 'מספר מזהה' : 'מספר') + ' ' + (ids.length + 1) + ']';
+        ids.push({ n: digits, tag: tag });
+        return tag;
+    }
+    function lastAt(rx, t) { var g = new RegExp(rx.source, 'g'), at = -1, m; while ((m = g.exec(t))) at = m.index; return at; }
+    // before: ההודעה האחרונה של הסוכן. אם הוא שאל על ח.פ., מספר שבא לבד הוא התשובה
+    function hideIds(text, before) {
+        var out = '', from = 0, mark = 0, m, asked = ID_WORD.test(before || ''), any = ID_WORD.test(text) || asked;
+        var rx = /\d+(?:[ .\-]\d+)*/g;
+        while ((m = rx.exec(text))) {
+            var a = m.index, run = m[0], prev = text.slice(Math.max(0, a - 2), a);
+            // המילה האחרונה לפני המספר קובעת מה הוא: ח.פ., טלפון או מספר לקוח
+            var seg = text.slice(mark, a), wId = lastAt(ID_WORD, seg), wOther = Math.max(lastAt(PHONE_WORD, seg), lastAt(OTHER_WORD, seg));
+            var segId = wId > wOther || (mark === 0 && asked && wOther < 0);
+            mark = a + run.length;
+            var glued = /[A-Za-z_]$/.test(prev) || /[A-Za-z][\-.\/]$/.test(prev) || /\/$/.test(prev) || /^[A-Za-z_\/%]/.test(text.slice(a + run.length)) || /^,\d/.test(text.slice(a + run.length)) || /\d,$/.test(prev);
+            if (glued || wOther > wId) continue;
+            var parts = run.split(/([ .\-])/), done = false, piece = '';
+            // מספר רצוף: 9 ספרות תמיד, 7 עד 11 רק כשמדברים על ח.פ. או ת.ז. (נייד שמתחיל ב-05 לא)
+            for (var i = 0; i < parts.length; i++) {
+                var d = parts[i];
+                var near = parts[i + 1] === '.' || parts[i - 1] === '.';
+                if (/^\d+$/.test(d) && !(near && d.length !== 9) && (d.length === 9 || (any && d.length >= 7 && d.length <= 11 && !/^05\d{8}$/.test(d)))) {
+                    piece += keepId(d, segId || any || (idCheck(d) && d[0] !== '0')); done = true;
+                } else piece += d;
+            }
+            // מספר שנכתב בחלקים (51-422334-4, 514 223 344): רק כשהמילה ח.פ. או ת.ז. לפניו
+            if (!done && parts.length > 1 && segId && !/^\d{1,2}[.\-]\d{1,2}[.\-](?:\d{2}|\d{4})$/.test(run)) {
+                var all = run.replace(/\D/g, '');
+                if (all.length === 8 || all.length === 9) { piece = keepId(all, true); done = true; }
+            }
+            if (!done) continue;
+            out += text.slice(from, a) + piece; from = a + run.length;
+        }
+        return out + text.slice(from);
+    }
+    // ההפך, רק על המסך ובתוך הכלים שרצים כאן
+    function showIds(v) {
+        if (typeof v === 'string') { ids.forEach(function (x) { v = v.split(x.tag).join(x.n); }); return v; }
+        if (Array.isArray(v)) return v.map(showIds);
+        if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { o[k] = showIds(v[k]); }); return o; }
+        return v;
+    }
+    // כל מה שיוצא (תוצאת כלי, יומן): מספר שהמנהל הקליד חוזר להיות "[מספר מזהה 1]"
+    function maskKnown(s) { s = String(s == null ? '' : s); ids.forEach(function (x) { s = s.split(x.n).join(x.tag); }); return s; }
+
     function lineOut(it) {
         return { code: it.cat || '', desc: it.desc || '', qty: it.qty, length: it.length, color: it.color || it.colorName || '', weight: it.weight || it.actualWeight || '' };
     }
@@ -59,12 +121,15 @@
     function logAct(kind, text, detail) {
         try {
             var c = client(); if (!c || !token()) return;
-            c.rpc('klil_agent_log_add', { p_token: token(), p_kind: kind, p_text: String(text || ''), p_detail: detail || null }).then(function () {}, function () {});
+            c.rpc('klil_agent_log_add', { p_token: token(), p_kind: kind, p_text: maskKnown(text || ''), p_detail: detail ? JSON.parse(maskKnown(JSON.stringify(detail))) : null }).then(function () {}, function () {});
         } catch (e) {}
     }
     function linesText(lines) {
         return (lines || []).map(function (l) { return (l.profile || '') + ' × ' + (l.qty || '') + (l.length ? ', ' + l.length + ' מ׳' : '') + (l.color ? ', ' + l.color : ''); }).join(' | ');
     }
+
+    // שם עסק להשוואה: בלי הבדלי גרשיים, מקפים ורווחים
+    function plainName(s) { return lc(s).replace(/["״”“'׳’`]/g, '').replace(/[\-־–.,()]/g, ' ').replace(/\s+/g, ' ').trim(); }
 
     // ---------- הכלים (קריאה) ----------
     var TOOLS = {
@@ -78,8 +143,8 @@
             return { count: hits.length, profiles: hits.slice(0, 15) };
         },
         find_customers: function (a) {
-            var q = lc(a.query).trim();
-            var hits = customers().filter(function (c) { return !q || lc(c.businessName).indexOf(q) !== -1; });
+            var words = plainName(a.query).split(' ').filter(Boolean);
+            var hits = customers().filter(function (c) { var n = plainName(c.businessName); return words.every(function (w) { return n.indexOf(w) !== -1; }); });
             return { count: hits.length, customers: hits.slice(0, 15).map(function (c) {
                 return { business_name: c.businessName || '', delivery: c.deliveryLocation || '', approved: c.approved !== false, color_codes: c.colorSet || c.color_set || '' };
             }) };
@@ -200,6 +265,52 @@
         return KP._agentLoad().then(function () { return KP._agentFill(input); });
     }
 
+    // ---------- כרטיס לקוח עם ח.פ. / ת.ז. (30.12, יורם) ----------
+    // פותח את טופס הלקוח הרגיל וממלא רק את השדה הזה. לא שומר.
+    var CUST_SAVE = 'שמור פרטי לקוח ומחירון';
+    function formBusy() {
+        var w = document.getElementById('custFormCardWrap');
+        if (!w || w.style.display === 'none') return false;
+        if ((document.getElementById('custEditId') || {}).value) return typeof custFormDirty === 'function' && custFormDirty();
+        return ['custFieldBusiness', 'custFieldContactName', 'custFieldCompanyId', 'custFieldPhone', 'custFieldEmail', 'custFieldLocation'].some(function (id) { var e = document.getElementById(id); return !!(e && e.value.trim()); });
+    }
+    async function openCustomerCard(a) {
+        var name = String(a.customer || '').trim(), ref = String(a.number || '').replace(/[^\d]/g, '');
+        var it = ids.filter(function (x) { return x.tag === String(a.number || '').trim(); })[0] || (ref.length < 4 ? ids[Number(ref) - 1] : null);
+        if (!it) return { error: 'לא קיבלתי מספר. בקש מהמנהל לכתוב אותו.' };
+        var same = customers().filter(function (c) { return plainName(c.businessName) === plainName(name); });
+        if (same.length !== 1) return { error: same.length ? 'יש כמה לקוחות באותו שם. המנהל צריך לפתוח את הכרטיס בעצמו.' : 'אין לקוח בשם המדויק הזה. חפש עם find_customers, ואם יש כמה שאל את המנהל איזה מהם.' };
+        var c = same[0], n = it.n, zero = false;
+        if (n.length < 9 && n.length > 6) { var z = ('000000000' + n).slice(-9); if (idCheck(z)) { n = z; zero = true; } }
+        if (n.length !== 9) return { error: 'במספר יש ' + n.length + ' ספרות וצריך 9. הכרטיס לא נפתח. בקש מהמנהל לבדוק ולכתוב שוב.' };
+        var old = String(c.companyId || '').replace(/\D/g, '');
+        if (old && ('000000000' + old).slice(-9) === n) return { ok: true, opened: false, note: 'המספר הזה כבר רשום בכרטיס של ' + c.businessName + '. אין מה לשמור.' };
+        if (formBusy()) return { error: 'בטופס הלקוח יש שינוי שלא נשמר. המנהל צריך לשמור או לסגור אותו קודם. הכרטיס לא נפתח.' };
+        var bad = !idCheck(n);
+        if (old || bad) {
+            var html = '<div class="ka-card"><b>' + esc(c.businessName) + '</b>' +
+                (old ? '<div>בכרטיס רשום עכשיו: <b dir="ltr">' + esc(c.companyId) + '</b></div>' : '') + '<div>המספר שכתבת: <b dir="ltr">' + esc(n) + '</b></div>' +
+                (bad ? '<div class="ka-note">המספר לא עובר בדיקת תקינות של ח.פ. או ת.ז. כדאי לבדוק אותו שוב מול המסמך.</div>' : '') +
+                '<div class="ka-note">שום דבר לא נשמר עד שתלחץ שמור בכרטיס.</div>' +
+                '<button type="button" class="ka-ok" onclick="KlilAgent._decide(true)">' + (old ? 'פתח עם המספר החדש' : 'פתח בכל זאת') + '</button> ' +
+                '<button type="button" class="ka-no" onclick="KlilAgent._decide(false)">בטל</button></div>';
+            if (!(await askCard(html, 'נפתח הכרטיס'))) { logAct('declined', 'לא נפתח כרטיס לקוח · ' + c.businessName, null); return { declined: true, note: 'המנהל ביטל, הכרטיס לא נפתח ולא השתנה' }; }
+            if (formBusy()) return { error: 'בטופס הלקוח יש שינוי שלא נשמר. הכרטיס לא נפתח.' };
+        }
+        try { if (window.KlilAdminNav && window.KlilAdminNav.go) window.KlilAdminNav.go('customers'); else window.switchMgrTab('customers'); } catch (e) {}
+        if (typeof editCustomerInAdmin === 'function') editCustomerInAdmin(c.id, true);
+        var f = document.getElementById('custFieldCompanyId'), eid = document.getElementById('custEditId');
+        if (!f || !eid || String(eid.value) !== String(c.id) || !f.offsetParent) return { error: 'הכרטיס לא נפתח. המנהל יכול לפתוח אותו בלקוחות, בכפתור "ערוך פרטים / סיסמה".' };
+        f.value = n;
+        f.dispatchEvent(new Event('input', { bubbles: true }));
+        say('sys', 'הכרטיס של ' + esc(c.businessName) + ' פתוח והמספר בשדה.' + (zero ? ' הוספתי 0 בהתחלה, כדי שיהיו 9 ספרות.' : '') + ' לשמירה: "' + CUST_SAVE + '".');
+        st.open = false; render();
+        f.style.outline = '2px solid #002060'; f.style.outlineOffset = '1px';
+        setTimeout(function () { try { f.scrollIntoView({ block: 'center' }); } catch (e) {} }, 60);
+        setTimeout(function () { f.style.outline = ''; f.style.outlineOffset = ''; }, 8000);
+        return { ok: true, opened: true, customer: c.businessName, added_leading_zero: zero, note: 'הכרטיס פתוח והמספר בשדה. שום דבר לא נשמר עד שהמנהל לוחץ "' + CUST_SAVE + '".' };
+    }
+
     // ---------- שיחה ----------
     async function callServer() {
         var c = client(); if (!c || !c.functions) return { ok: false, reason: 'no_client' };
@@ -224,9 +335,10 @@
         text = String(text || '').trim();
         if (!text || st.busy) return;
         if (st.pending) { say('sys', 'קודם צריך להחליט על הטיוטה שמחכה למעלה.'); return; }
-        st.msgs.push({ role: 'user', content: text });
+        var last = st.msgs[st.msgs.length - 1], safe = hideIds(text, last && last.role === 'assistant' ? textOf(last.content) : '');
+        st.msgs.push({ role: 'user', content: safe });
         say('user', esc(text));
-        logAct('ask', text, null);
+        logAct('ask', safe, null);
         await loop(0);
     }
     async function loop(round) {
@@ -237,17 +349,17 @@
         st.spent = r.spent; st.caps = r.caps; if (r.sticky) st.sticky = r.sticky;
         st.msgs.push({ role: 'assistant', content: r.content });
         var t = textOf(r.content);
-        if (t) say('bot', esc(t).replace(/\n/g, '<br>'));
+        if (t) say('bot', esc(showIds(t)).replace(/\n/g, '<br>'));
         if (r.stop_reason === 'refusal') { say('sys', 'הבקשה נדחתה. נסה לנסח אחרת.'); return; }
         if (r.stop_reason !== 'tool_use') { render(); return; }
         if (round >= MAX_ROUNDS) { say('sys', 'עצרתי אחרי ' + MAX_ROUNDS + ' צעדים. אפשר להמשיך בהודעה חדשה.'); dropOpenTools(); return; }
         var uses = (r.content || []).filter(function (b) { return b.type === 'tool_use'; });
         var results = [];
         for (var i = 0; i < uses.length; i++) {
-            var u = uses[i];
+            var u = uses[i], given = showIds(u.input || {});
             if (PREPARE[u.name]) {
-                var ok = await ask(u.name, u.input || {});
-                var inp = u.input || {}, who = u.name === 'prepare_quote' ? 'לקוח: ' + (inp.customer || '') : 'ספק: ' + (inp.supplier || '') + (inp.customer_order_number ? ', להזמנה ' + inp.customer_order_number : '');
+                var ok = await ask(u.name, given);
+                var inp = given, who = u.name === 'prepare_quote' ? 'לקוח: ' + (inp.customer || '') : 'ספק: ' + (inp.supplier || '') + (inp.customer_order_number ? ', להזמנה ' + inp.customer_order_number : '');
                 var res = ok ? await runPrepare(u.name, inp) : { declined: true, note: 'המנהל ביטל, לא נפתחה טיוטה' };
                 logAct(ok ? (u.name === 'prepare_quote' ? 'draft_quote' : 'draft_po') : 'declined',
                     (ok ? 'נפתחה טיוטת ' : 'בוטלה טיוטת ') + PREPARE[u.name] + ' · ' + who + ' · ' + linesText(inp.lines),
@@ -258,12 +370,13 @@
                     st.open = false; render();
                     try { window.scrollTo(0, 0); } catch (e) {}
                 } else if (ok) say('sys', 'הטיוטה לא נפתחה: ' + esc((res && (res.reason || res.error)) || 'סיבה לא ידועה'));
-                results.push({ type: 'tool_result', tool_use_id: u.id, content: cut(res) });
+                results.push({ type: 'tool_result', tool_use_id: u.id, content: maskKnown(cut(res)) });
                 continue;
             }
             var fn = TOOLS[u.name], out;
-            try { out = fn ? await fn(u.input || {}) : { error: 'כלי לא מוכר' }; } catch (e) { out = { error: String(e && e.message || e) }; }
-            results.push({ type: 'tool_result', tool_use_id: u.id, content: cut(out), is_error: !!(out && out.error) });
+            // כרטיס לקוח מקבל את הסימון ("[מספר מזהה 1]") ומוצא את המספר בעצמו
+            try { out = u.name === 'open_customer_card' ? await openCustomerCard(u.input || {}) : fn ? await fn(given) : { error: 'כלי לא מוכר' }; } catch (e) { out = { error: String(e && e.message || e) }; }
+            results.push({ type: 'tool_result', tool_use_id: u.id, content: maskKnown(cut(out)), is_error: !!(out && out.error) });
         }
         st.msgs.push({ role: 'user', content: results });
         await loop(round + 1);
@@ -276,23 +389,24 @@
             }) });
         }
     }
-    function ask(name, input) {
+    function ask(name, input) { return askCard(prepareCard(name, input), 'נפתחה טיוטה'); }
+    function askCard(html, yesText) {
         return new Promise(function (resolve) {
-            st.pending = { resolve: resolve };
-            say('card', prepareCard(name, input));
+            st.pending = { resolve: resolve, yes: yesText };
+            say('card', html);
         });
     }
     function decide(yes) {
         var p = st.pending; if (!p) return;
         st.pending = null;
-        st.view = st.view.map(function (v) { return v.role === 'card' && !v.done ? { role: 'card', done: true, html: v.html.replace(/<button[\s\S]*?<\/button>/g, '') + '<div class="ka-note">' + (yes ? 'נפתחה טיוטה' : 'בוטל') + '</div>' } : v; });
+        st.view = st.view.map(function (v) { return v.role === 'card' && !v.done ? { role: 'card', done: true, html: v.html.replace(/<button[\s\S]*?<\/button>/g, '') + '<div class="ka-note">' + (yes ? p.yes : 'בוטל') + '</div>' } : v; });
         render();
         p.resolve(!!yes);
     }
     function reset() {
         if (st.busy) return;
         if (st.pending) decide(false);
-        st.msgs = []; st.view = []; st.sticky = ''; render();
+        st.msgs = []; st.view = []; st.sticky = ''; ids = []; render();
     }
 
     // ---------- תצוגה ----------
@@ -368,7 +482,7 @@
         if (!vis || !st.open) return;
         var log = document.getElementById('klilAgentLog');
         if (st.journal) { log.innerHTML = journalHtml(); log.scrollTop = 0; document.getElementById('klilAgentSend').disabled = true; return; }
-        var h = st.view.length ? '' : '<div class="ka-m ka-sys">אני רואה את הקטלוג, הלקוחות, ההזמנות, הצעות המחיר, הרכש והמלאי. אני מכין טיוטות, ושום דבר לא נשמר בלי שתלחץ שמור.</div>';
+        var h = st.view.length ? '' : '<div class="ka-m ka-sys">אני רואה את הקטלוג, הלקוחות, ההזמנות, הצעות המחיר, הרכש והמלאי. אני מכין טיוטות, ושום דבר לא נשמר בלי שתלחץ שמור. אפשר גם לכתוב לי לקוח וח.פ. או ת.ז., ואפתח את הכרטיס שלו כשהמספר בשדה.</div>';
         st.view.forEach(function (v) { h += v.role === 'card' ? v.html : '<div class="ka-m ka-' + v.role + '">' + v.html + '</div>'; });
         if (st.busy) h += '<div class="ka-m ka-sys">חושב...</div>';
         log.innerHTML = h;
@@ -390,6 +504,7 @@
         _decide: decide,
         _print: printDoc,
         _tools: TOOLS,
+        _hideIds: function (t, b) { return hideIds(String(t || ''), b || ''); },
         _state: function () { return st; }
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
