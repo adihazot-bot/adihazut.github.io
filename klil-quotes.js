@@ -418,11 +418,12 @@
         return v;
     }
     // 26.12: הכפתור כחול רק כשההצעה שונה ממה שנשמר (שינוי והחזרה לערך הקודם = אין שינוי)
-    function quoteSig() { try { return JSON.stringify(klilCanon(cleanForSave(recalc(st.edit)))); } catch (e) { return ''; } }
+    // 30.12: השם היה כפול עם quoteSig(q) שלמטה, ולכן הצעה פתוחה או שנשלחה לא נפתחה מהרשימה
+    function editSig() { try { return JSON.stringify(klilCanon(cleanForSave(recalc(st.edit)))); } catch (e) { return ''; } }
     function quoteHasChange(q) {
         if (!q || !q.quote_number || q.status === 'טיוטה') return true;
-        if (st._baseFor !== st.edit) { st._baseFor = st.edit; st._base = quoteSig(); return false; }
-        return quoteSig() !== st._base;
+        if (st._baseFor !== st.edit) { st._baseFor = st.edit; st._base = editSig(); return false; }
+        return editSig() !== st._base;
     }
     function paintQSave() {
         var sb = document.getElementById('klilQSaveBtn'); if (!sb || st.busy) return;
