@@ -12619,7 +12619,7 @@ function klilOrdersOverdueBox() {
     const box = document.createElement('div');
     box.id = 'klilOrdersOverdue';
     box.style.cssText = 'background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:8px; padding:8px 12px; font-size:0.9rem; margin-bottom:10px;';
-    box.innerHTML = `<b>${list.length === 1 ? 'הזמנה אחת עברה' : list.length + ' הזמנות עברו'} שבועיים מאז שעברו לטיפול</b>, כדאי לבדוק מה קורה ${list.length === 1 ? 'איתה' : 'איתן'}:` +
+    box.innerHTML = `<b>${list.length === 1 ? 'הזמנה אחת עברה שבועיים מאז שעברה' : list.length + ' הזמנות עברו שבועיים מאז שעברו'} לטיפול</b>, כדאי לבדוק מה קורה ${list.length === 1 ? 'איתה' : 'איתן'}:` +
         '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">' +
         list.slice(0, 12).map(x => `<button type="button" class="btn-mgr-edit" style="padding:6px 12px; font-size:0.85rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="viewOrderInExcelDirectly('${escapeXml(x.o.orderNumber)}')">${escapeXml(x.o.orderNumber)} · ${escapeXml(x.o.businessName || 'לא צוין')} · ${escapeXml(klilRowStageId(x.o.status))} · ${x.d} ימים</button>`).join('') +
         (list.length > 12 ? `<span style="align-self:center;">ועוד ${list.length - 12}</span>` : '') + '</div>';
