@@ -703,6 +703,8 @@
             '#mgrTabQuotes .grid input,#mgrTabQuotes .grid select{width:100%;max-width:none !important;box-sizing:border-box}',
             // 30.12 (יורם: "אין סימטריה ברובליקות"): כל התיבות באותו גובה, מיושרות למעלה, ובאותו רוחב בכל עמודה
             '#mgrTabQuotes .grid{align-items:start}',
+            // 30.12: חמש תיבות הכותרת בשורה אחת בכל מחשב, גם נייד קטן. בטלפון חוזר לשורות
+            '@media (min-width:900px){#mgrTabQuotes .card.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}',
             '#mgrTabQuotes input:not([type=checkbox]):not([type=radio]),#mgrTabQuotes select{height:36px;box-sizing:border-box;line-height:normal}',
             '#mgrTabQuotes table.q-lines th,#mgrTabQuotes table.q-lines td{padding:6px 6px;vertical-align:middle;text-align:right}',
             '#mgrTabQuotes table.q-lines td.q-t{white-space:nowrap;font-weight:normal;color:#0f172a}',
@@ -877,7 +879,7 @@
             '<div><label>כתובת אספקה</label><input value="' + esc(q.delivery_location) + '" onchange="KlilQuotes.set(\'delivery_location\',this.value)"' + dis + '></div>' +
             '<div><label>צבע ברירת מחדל' + (colorSub(q.default_color).text ? ' · ' + esc(colorSub(q.default_color).text) : '') + '</label>' + colorInput(q.default_color, 'בחר או הקלד צבע', 'dcolor', -1, dis, true) + '</div>' +
             '<div><label>הזמנת יבוא</label><select data-kq="imp" onchange="KlilQuotes.set(\'import_code\',this.value)"' + dis + '><option value="">לא</option>' +
-                [['V40', 10], ['V15', 15], ['V20', 20]].map(function (o) { return '<option value="' + o[0] + '"' + (q.import_code === o[0] ? ' selected' : '') + '>כן, ' + o[1] + ' שנות אחריות צבע (' + o[0] + ')</option>'; }).join('') + '</select></div>' +
+                [['V40', 10], ['V15', 15], ['V20', 20]].map(function (o) { return '<option value="' + o[0] + '"' + (q.import_code === o[0] ? ' selected' : '') + '>' + o[1] + ' שנות אחריות (' + o[0] + ')</option>'; }).join('') + '</select></div>' +
             '<div><label>בתוקף עד' + (q.quote_number && isExpired(q) && (q.status === 'פתוחה' || q.status === 'נשלחה') ? ' · <span style="color:#b91c1c">לא בתוקף</span>' : '') + '</label><input type="date" value="' + esc(q.valid_until || '') + '" onchange="KlilQuotes.set(\'valid_until\',this.value)"' + dis + '></div>' +
             '</div>';
 
