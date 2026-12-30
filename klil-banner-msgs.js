@@ -151,7 +151,7 @@
                     '<button type="button" data-a="toggle" data-id="' + m.id + '">' + (m.active ? 'כבה' : 'הפעל') + '</button>' +
                     '<button type="button" class="kbm-del" data-a="del" data-id="' + m.id + '">מחק</button></td></tr>';
             }).join('');
-            ov.innerHTML = '<div class="kdiv-card" style="max-width:760px">' +
+            ov.innerHTML = '<div class="kdiv-card" style="max-width:760px;box-sizing:border-box;height:min(720px,90vh)">' +
                 '<h3>📢 הודעות בבאנר ללקוחות</h3>' +
                 '<p class="kdiv-sub">הודעה שבתוקף מופיעה בבאנר הכחול במסך ההזמנה. כמה הודעות מתחלפות אחת אחרי השנייה. הודעה לפרגולות לא תופיע בסיסטמות, ולהפך.</p>' +
                 (msg ? '<p style="color:#b91c1c;font-weight:700">' + esc(msg) + '</p>' : '') +
@@ -219,7 +219,7 @@
             }
         });
         document.body.appendChild(ov);
-        ov.innerHTML = '<div class="kdiv-card"><p>טוען הודעות…</p></div>';
+        ov.innerHTML = '<div class="kdiv-card" style="max-width:760px;box-sizing:border-box;height:min(720px,90vh)"><p>טוען הודעות…</p></div>';
         fetchAll().then(draw);
     }
 

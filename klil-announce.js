@@ -41,7 +41,7 @@
         var s = document.createElement('style'); s.id = 'klilAnnounceCss';
         s.textContent =
             '.kan-ov{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:999995;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 10px}' +
-            '.kan-card{background:#fff;border-radius:10px;max-width:980px;width:100%;padding:18px 18px 16px;direction:rtl;box-shadow:0 10px 30px rgba(0,0,0,.25);color:#0f172a}' +
+            '.kan-card{background:#fff;border-radius:10px;max-width:980px;width:100%;box-sizing:border-box;min-height:calc(100vh - 24px);padding:18px 18px 16px;direction:rtl;box-shadow:0 10px 30px rgba(0,0,0,.25);color:#0f172a}' +
             '.kan-card h3{margin:0 0 4px;color:#002060}.kan-card h4{margin:14px 0 6px;color:#002060}' +
             '.kan-sub{margin:0 0 10px;color:#475569;font-size:.92rem}' +
             '.kan-err{color:#b91c1c;font-weight:700}' +

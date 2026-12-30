@@ -18,7 +18,7 @@
         var k = h / 62;
         return '<div class="klil-logo-brand" style="display:flex;flex-direction:row;flex-wrap:nowrap;align-items:flex-end;direction:rtl;">' +
             '<span style="' + GW_CSS + 'font-size:' + (18.55 * k).toFixed(2) + 'px;letter-spacing:-0.27px;margin:0 0 ' + (5.93 * k).toFixed(2) + 'px -' + (13.48 * k).toFixed(2) + 'px;padding:' + (2.16 * k).toFixed(2) + 'px ' + (3.23 * k).toFixed(2) + 'px;">גולן</span>' +
-            '<img src="' + logoUrl() + '" alt="קליל גולן" style="height:' + h + 'px;width:auto;display:block;flex-shrink:0;margin:0;">' +
+            '<img src="' + logoUrl() + '" width="319" height="150" alt="קליל גולן" style="height:' + h + 'px;width:auto;display:block;flex-shrink:0;margin:0;">' +
             '</div>';
     }
     function hasLogoText(html) {
