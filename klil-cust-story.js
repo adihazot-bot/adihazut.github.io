@@ -283,7 +283,7 @@
         var rows = wait ? [] : all.filter(function (x) { return S.filter === 'all' || (S.filter === 'open' ? x.open : x.kind === S.filter); });
         var fl = FILTERS.filter(function (f) { return f[0] === 'all' || wait || have[f[0]] || f[0] === S.filter; });
         var name = S.c.businessName || S.c.username, state = S.c.frozen ? 'מוקפא' : S.c.active === false ? 'לא פעיל' : S.c.approved === false ? 'ממתין לאישור' : '';
-        var html = '<div class="kvs-top"><h3>' + esc(name) + (state ? ' <small>(' + state + ')</small>' : '') + '</h3><button type="button" data-a="close">סגור</button></div>' +
+        var html = '<div class="kvs-top"><h3>' + esc(name) + (state ? ' <small>(' + state + ')</small>' : '') + '</h3><button type="button" class="kvs-x" data-a="close" title="סגור" aria-label="סגור">✕</button></div>' +
             (window.klilNoPassHtml ? window.klilNoPassHtml({ id: S.c.id, user: S.c.username, biz: S.c.businessName }) : '') + // אותה התראה כמו בכל מסך של לקוח
             summary(S, all) + '<div class="kcs-cols"><details class="kcs-side"' + (S.fold ? '' : ' open') + '><summary>פרטי הלקוח</summary>' + details(S) + '</details><section><div class="kcs-head"><h4>ציר הזמן</h4>' +
             '<button type="button" class="kvs-main" data-a="new"' + (S.sid ? '' : ' disabled') + '>ביקור חדש</button>' + '</div><div data-new></div>' +

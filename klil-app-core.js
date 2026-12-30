@@ -8647,7 +8647,7 @@ function renderLargeOrderViewEditModal() {
                 </div>
                 <button type="button" onclick="closeLargeOrderViewEditModal()" style="background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.4); border-radius:8px; padding:4px 12px; font-size:1.1rem; cursor:pointer;">✕ סגור</button>
             </div>
-            <div style="padding:16px 20px; overflow-y:auto; flex:1; background:#f8fafc;">
+            <div style="padding:16px 20px; overflow-y:auto; scrollbar-gutter:stable; flex:1; background:#f8fafc;">
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; background:#fff; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:14px;">
                     <div><label style="display:block; font-size:0.78rem; color:#64748b; font-weight:bold;">עסק</label><div style="font-weight:bold; color:#0f172a;">${escapeXml(o.businessName || '')}</div></div>
                     <div>
