@@ -11,11 +11,12 @@
       { id: 1, customerId: 3, date: d(-20), metWith: 'איש קשר 3', summary: 'סיור היכרות. עובדים היום עם ספק אחר, פתוחים לשמוע מחיר על קורות 200X50.', nextStep: 'להביא דוגמת צבע 9006', nextDate: d(-4), by: 'אבי לדוגמה', byKind: 'rep', groupId: 1 },
       { id: 2, customerId: 4, date: d(-7), metWith: 'איש קשר 4', summary: 'סוכם על הזמנה קטנה לניסיון. ביקשו שהמשלוח יגיע לפני הצהריים.', nextStep: 'לבדוק איתם איך עבר המשלוח', nextDate: d(0), by: 'אבי לדוגמה', byKind: 'rep', groupId: 1 },
       { id: 3, customerId: 6, date: d(-2), metWith: '', summary: 'לא היו במקום. השארתי קטלוג.', nextStep: 'לתאם בטלפון', nextDate: d(3), by: 'אבי לדוגמה', byKind: 'rep', groupId: 1 },
-      { id: 4, customerId: 10, date: d(-1), metWith: 'איש קשר 10', summary: 'הכול בסדר, אין בקשות.', nextStep: '', nextDate: null, by: 'מנהל', byKind: 'admin', groupId: null }];
+      { id: 4, customerId: 11, date: d(-1), metWith: 'איש קשר 11', summary: 'הכול בסדר, אין בקשות.', nextStep: '', nextDate: null, by: 'מנהל', byKind: 'admin', groupId: null }];
     return b;
   }
   var db; try { db = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) {} if (!db || MANY) db = fresh();
   if (/rep/.test(location.search)) { db.groups[0].repName = 'אבי לדוגמה'; db.groups[0].repPhone = db.groups[0].username = '0501112222'; db.groups[0].active = true; db.groups[0].pw = 'test-1234'; }
+  if (/auto/.test(location.search)) { db.sess['rep-auto'] = 1; try { localStorage.setItem('klil_rep_token_v1', 'rep-auto'); } catch (e) {} }
   window.__tv = { get db() { return db; }, off: false, calls: [] };
   function save() { try { sessionStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
   function g(id) { return db.groups.filter(function (x) { return x.id === +id; })[0]; }

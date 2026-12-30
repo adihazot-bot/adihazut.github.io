@@ -29,7 +29,7 @@
     t('saved, back on the customer', location.hash === '#c=3' && /סוכם על דוגמה/.test(txt()), location.hash); t('draft gone', !!btn(null, 'ביקור חדש'));
     btn($('#vs'), 'עריכה').click(); await w(); set($('[data-k=summary]'), 'סוכם על שתי דוגמאות'); btn(null, 'שמירה').click(); await w(700); t('edit saved and marked', /שתי דוגמאות/.test(txt()) && /נערך/.test(txt()));
     history.back(); await w(400); t('Back to the list', /שלום אבי/.test(txt()) && /לחזור עכשיו \(1\)/.test(txt()), txt().slice(0, 200)); 
-    $('[data-c="10"]').click(); await w(); t('manager visit is read only', /הכול בסדר/.test(txt()) && !btn($('#vs'), 'עריכה')); history.back(); await w(400);
+    $('[data-c="11"]').click(); await w(); t('manager visit is read only', /הכול בסדר/.test(txt()) && !btn($('#vs'), 'עריכה')); history.back(); await w(400);
     btn(null, 'איך עובדים').click(); await w(); t('guide opens', /בתחילת היום/.test(txt())); fits('guide'); btn(null, 'חזרה').click(); await w(400);
     btn(null, 'יציאה').click(); await w(400); t('sign out', !!$('#u') && !localStorage.getItem('klil_rep_token_v1')); done();
   }
