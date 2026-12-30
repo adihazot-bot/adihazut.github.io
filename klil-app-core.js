@@ -4301,7 +4301,7 @@ window.renderAdminPricesControlTable = function() {
     const cols = KLIL_PRICE_ITEMS_META;
     const thCols = cols.map(m => `<th style="padding:8px 6px; text-align:center; white-space:nowrap; border-bottom:2px solid #cbd5e1;">${escapeXml(m.code)}</th>`).join('');
 
-    const rowsHtml = filtered.map(c => {
+    const rowHtml = c => {
         const p = normalizePriceKeysObj(c.prices || {});
         const rowNum = klilPriceRowKey(c);
         const effDate = formatEffectiveDateClean(c.priceEffectiveDate || ((rowNum && priceControlEffectiveDates && priceControlEffectiveDates[String(rowNum)]) ? priceControlEffectiveDates[String(rowNum)] : ''));
@@ -4328,7 +4328,11 @@ window.renderAdminPricesControlTable = function() {
                 </td>
             </tr>
         `;
-    }).join('');
+    };
+    // 30.12 (יורם: "המסך נפתח מיד"): מציירים 60 לקוחות ראשונים, ועוד בגלילה או ב"הצג עוד". החיפוש עובר על כולם
+    const first = Math.min(filtered.length, KLIL_PRICE_CHUNK);
+    const rowsHtml = filtered.slice(0, first).map(rowHtml).join('');
+    window.__klilPriceRows = { list: filtered, drawn: first, row: rowHtml };
 
     container.innerHTML = `
         <table style="width:100%; border-collapse:collapse; font-size:0.84rem; direction:rtl;">
@@ -4339,12 +4343,37 @@ window.renderAdminPricesControlTable = function() {
                     <th style="padding:9px 8px; text-align:center; border-bottom:2px solid #cbd5e1;">פעולות</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="adminPricesTableBody">
                 ${rowsHtml}
             </tbody>
         </table>
     `;
+    klilPriceMoreBar();
 };
+const KLIL_PRICE_CHUNK = 60;
+function klilPriceMoreBar() {
+    const st = window.__klilPriceRows, container = document.getElementById('adminPricesTableContainer');
+    const old = document.getElementById('klilPriceMore'); if (old) old.remove();
+    if (!st || !container || st.drawn >= st.list.length) return;
+    const more = document.createElement('div');
+    more.id = 'klilPriceMore';
+    more.style.cssText = 'text-align:center; padding:12px; color:#334155; font-weight:bold;';
+    more.innerHTML = 'מוצגים ' + st.drawn + ' מתוך ' + st.list.length + ' לקוחות. גוללים למטה לעוד. <button type="button" class="btn-mgr-edit" style="margin-inline-start:8px;">הצג עוד</button>';
+    more.querySelector('button').onclick = () => klilPriceDrawMore();
+    container.appendChild(more);
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); if (more.isConnected) klilPriceDrawMore(); } }, { rootMargin: '800px 0px' });
+        io.observe(more);
+    }
+}
+function klilPriceDrawMore() {
+    const st = window.__klilPriceRows, body = document.getElementById('adminPricesTableBody');
+    if (!st || !body) return;
+    const end = Math.min(st.list.length, st.drawn + KLIL_PRICE_CHUNK);
+    body.insertAdjacentHTML('beforeend', st.list.slice(st.drawn, end).map(st.row).join(''));
+    st.drawn = end;
+    klilPriceMoreBar();
+}
 
 function buildCustomerPriceListShareText(cust) {
     const prices = normalizePriceKeysObj(cust.prices || {});
