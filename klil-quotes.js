@@ -562,16 +562,32 @@
     }
 
     // ---------- עריכה ----------
+    // 30.12 (יורם): "הצעה חדשה" נפתחת תמיד ריקה. הצעה שלא נשמרה ויש בה שורות לא נמחקת בשקט:
+    // היא עוברת לצד, ומעל ההצעה החדשה יש שורה עם "המשך אותה" או "מחק אותה". הצעה שיש בה רק לקוח, בלי שורות, לא שווה שאלה.
+    var PREV_KEY = 'klil_quote_draft_prev_v1';
+    function prevDraft() { try { var d = JSON.parse(localStorage.getItem(PREV_KEY) || 'null'); return d && !d.quote_number && (d.items || []).some(function (it) { return it.itemId; }) ? d : null; } catch (e) { return null; } }
     function newQuote() {
         st.dirty = false;
         var d = null;
         try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) {}
-        if (d && !d.quote_number && ((d.items || []).some(function (it) { return it.itemId; }) || d.business_name)) {
-            if (window.confirm('יש הצעה שלא נשמרה' + (d.business_name ? ' ל' + d.business_name : '') + '. להמשיך ממנה?\n\nביטול = הצעה חדשה ריקה (הטיוטה תימחק).')) { st.edit = d; st.dirty = true; render(); markDirty(); return; }
-            dropLocalDraft();
-        }
+        if (d && !d.quote_number && (d.items || []).some(function (it) { return it.itemId; })) { try { localStorage.setItem(PREV_KEY, JSON.stringify(d)); } catch (e) {} }
+        dropLocalDraft();
         st.edit = { quote_number: '', status: 'פתוחה', customer_username: '', business_name: '', delivery_location: '', default_color: '', notes: '', valid_until: plus14(), items: [] };
         addLine(); render();
+    }
+    function prevUse() {
+        var d = prevDraft(); if (!d) { render(); return; }
+        var cur = st.edit;
+        // מה שכבר התחלת בהצעה החדשה לא הולך לאיבוד: היא עוברת לצד במקום הישנה
+        try { if (cur && !cur.quote_number && (cur.items || []).some(function (it) { return it.itemId; })) localStorage.setItem(PREV_KEY, JSON.stringify(cur)); else localStorage.removeItem(PREV_KEY); } catch (e) {}
+        st.edit = d; st.dirty = true; keepLocalDraft(); render();
+    }
+    function prevDrop() {
+        var d = prevDraft(); if (!d) { render(); return; }
+        var n = (d.items || []).filter(function (it) { return it.itemId; }).length;
+        if (!window.confirm('למחוק את ההצעה שלא נשמרה' + (d.business_name ? ' ל' + d.business_name : '') + ', ' + n + ' שורות?\nאי אפשר להחזיר אותה.')) return;
+        try { localStorage.removeItem(PREV_KEY); } catch (e) {}
+        render();
     }
     function open(qn) {
         var row = st.rows.find(function (x) { return x.quote_number === qn; });
@@ -866,6 +882,8 @@
         if (lock && q.order_number) h += '<div class="ok">✅ ההצעה אושרה והפכה להזמנה <b>' + esc(q.order_number) + '</b>. היא בהיסטוריה, לצפייה בלבד. שינויים נעשים מעכשיו בהזמנה.</div>';
         else if (!lock && q.quote_number && (q.status === 'פתוחה' || q.status === 'נשלחה') && isExpired(q)) h += '<div class="warn">⏰ פג התוקף של ההצעה. אי אפשר להפוך אותה להזמנה או לשלוח אותה ללקוח עד שפותחים אותה מחדש.</div>';
         else if (lock) { var hr = histReason(q); h += '<div class="warn">🗂️ ההצעה ' + esc(q.status) + ' ונמצאת בהיסטוריה, לצפייה בלבד.' + (hr ? ' סיבה: ' + esc(hr) : '') + '</div>'; }
+        var pd = !q.quote_number && !lock ? prevDraft() : null;
+        if (pd) { var pn = (pd.items || []).filter(function (it) { return it.itemId; }).length; h += '<div class="warn" data-k="prev-draft" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">יש הצעה שלא נשמרה' + (pd.business_name ? ' ל' + esc(pd.business_name) : '') + ', ' + pn + ' שורות. <button class="q-btn" onclick="KlilQuotes.prevUse()">המשך אותה</button><button class="q-btn" onclick="KlilQuotes.prevDrop()">מחק אותה</button></div>'; }
         var fx = fixPending(q); if (fx) h += '<div class="warn" style="border-color:#f59e0b;background:#fffbeb">✏️ הלקוח ביקש תיקון: <b>' + esc(fx.trim()) + '</b><div style="font-size:0.8rem">עדכן את ההצעה ושלח שוב לצ׳אט. הלקוח יראה "ההצעה עודכנה, ממתין לאישור".</div></div>';
         if (q.business_name && window.klilNoPassHtml) h += window.klilNoPassHtml({ user: q.customer_username, biz: q.business_name }); // 30.12 (יורם): התראה, לא חוסמת
         if (!lock && q.business_name && !q._custFound) h += '<div class="warn">הלקוח לא נמצא ברשימת הלקוחות, אז אין מחירון אוטומטי. הזן מחיר ידני בכל שורה.</div>';
@@ -1179,6 +1197,8 @@
         },
         refresh: refresh,
         new: newQuote,
+        prevUse: prevUse,
+        prevDrop: prevDrop,
         open: open,
         closeRejected: closeRejected,
         respSeen: respSeen,
