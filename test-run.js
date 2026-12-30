@@ -1266,14 +1266,13 @@
       if (btns[1]) btns[1].click();
       window.viewOrderInExcelDirectly = v0;
       add('screen', 'press a button', 'opens that order (KT-903)', opened === 'KT-903' ? 'PASS' : 'FAIL', opened);
-      if (si) { si.value = 'KT-901'; renderAdminOrdersRepository(); await sleep(150); }
       var items = box ? box.querySelectorAll('[data-k="overdue-item"]') : [];
       add('screen', 'a checked button beside each order', '6 buttons labelled נבדק', box && box.querySelectorAll('[data-k="overdue-checked"]').length === 6 && /^נבדק$/.test(items[1].querySelector('[data-k="overdue-checked"]').textContent) ? 'PASS' : 'FAIL');
       window.__ocCalls = [];
       items[1].querySelector('[data-k="overdue-checked"]').click(); await sleep(400);
       var marked = (window.__ocCalls || []).some(function (c) { return c[0] === 'mark' && c[1] === 'KT-903'; });
       box = document.getElementById('klilOrdersOverdue'); t = box ? box.textContent : '';
-      add('checked', 'press נבדק on KT-903', 'saved on the server for KT-903, and it leaves the box', marked && !/KT-903/.test(t) && /5 הזמנות/.test(t) ? 'PASS' : 'FAIL', t.slice(0, 80) + ' dbg=' + JSON.stringify({ box: !!box, n: window.klilOrdersOverdue(now).length, cust: typeof supplierSelectedCustomer !== 'undefined' ? supplierSelectedCustomer : 'x', hist: typeof supplierHistoryMode !== 'undefined' ? supplierHistoryMode : 'x', calls: window.__ocCalls, chk: window._klilOrderChecks, list: (document.getElementById('adminOrdersListContainer') || {}).textContent ? document.getElementById('adminOrdersListContainer').textContent.slice(0, 120) : '' }));
+      add('checked', 'press נבדק on KT-903', 'saved on the server for KT-903, and it leaves the box', marked && !/KT-903/.test(t) && /5 הזמנות/.test(t) ? 'PASS' : 'FAIL', t.slice(0, 80));
       add('checked', 'two weeks later than now', 'KT-903 counts from the check', (function () { var g = window.klilOrdersOverdue(now + 15 * 86400000), x = g.filter(function (y) { return y.o.orderNumber === 'KT-903'; })[0]; return x && x.d === 15 && x.checked; })() ? 'PASS' : 'FAIL');
       add('checked', 'button text after its return', 'says the days are from the last check', (function () { Date.now = function () { return now + 15 * 86400000; }; renderAdminOrdersRepository(); var b = document.getElementById('klilOrdersOverdue'); var ok = b && /KT-903 · לקוח דוגמה 3 · נשלח לצבע · 15 ימים מהבדיקה האחרונה/.test(b.textContent); Date.now = function () { return now; }; renderAdminOrdersRepository(); return ok; })() ? 'PASS' : 'FAIL');
       window.__ocFail = true; window.__ocCalls = [];
@@ -1285,6 +1284,7 @@
       add('checked', 'server refuses the save', 'order stays in the box', t.indexOf(first) >= 0 ? 'PASS' : 'FAIL', first);
       window.__ocFail = false; window._klilOrderChecks = {}; window.__ocChecks = {};
       renderAdminOrdersRepository(); await sleep(150);
+      if (si) { si.value = 'KT-901'; renderAdminOrdersRepository(); await sleep(150); }
       add('screen', 'while searching', 'box hidden', !document.getElementById('klilOrdersOverdue') ? 'PASS' : 'FAIL');
       if (si) si.value = '';
       selectSupplierCustomerGroup('לקוח דוגמה 1'); await sleep(150);
