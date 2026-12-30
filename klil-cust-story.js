@@ -133,7 +133,7 @@
     function priceText(p) { return (p.label || p.code || '') + ' ' + (p.newPrice == null ? 'בלי מחיר' : n2(p.newPrice)) + (p.oldPrice == null ? '' : ' במקום ' + n2(p.oldPrice)); }
 
     // ---------- תקציר ----------
-    function tile(t, a, b) { return '<div class="kcs-tile"><span>' + t + '</span><b>' + a + '</b><small title="' + String(b || '').replace(/<[^>]*>/g, '') + '">' + (b || '') + '</small></div>'; }
+    function tile(t, a, b) { return '<div class="kcs-tile"><span>' + t + '</span><b>' + a + '</b><small title="' + String(b || '').replace(/<[^>]*>/g, '').replace(/"/g, '&quot;') + '">' + (b || '') + '</small></div>'; }
     function summary(S, all) {
         var ord = all.filter(function (x) { return x.kind === 'order' && !x.cancel; }), byBorn = ord.slice().sort(function (a, b) { return b.born - a.born; }), last = byBorn[0];
         var op = ord.filter(function (x) { return x.open; }), qo = all.filter(function (x) { return x.kind === 'quote' && x.open; }), v = arr(S.visits)[0];
@@ -298,6 +298,7 @@
     // הציר: קו אחד, נקודה לכל אירוע והתאריך לידה. מה שעוד לפנינו נמצא מעל "היום", בנקודה מקווקוות
     function axis(S, rows) {
         var cut = 0; while (cut < rows.length && rows[cut].ahead) cut++;
+        if (cut && String(rows[cut - 1].v.nextDate).slice(0, 10) < S.today) cut = 0; // המועד כבר עבר: נשאר ראשון ומקווקו, בלי הקו של "היום"
         return '<div class="kcs-axis">' + rows.map(function (x, i) { return (cut && i === cut ? NOW : '') + rowHtml(S, x); }).join('') + (cut && cut === rows.length ? NOW : '') + '</div>';
     }
     var NOW = '<div class="kcs-now"><span>היום</span></div>';
