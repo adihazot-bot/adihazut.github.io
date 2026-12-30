@@ -25,7 +25,7 @@
   has('מלא', ['050-0000021', 'long-company-name-example.com', 'מבנה 4', 'ח"פ', 'dana-aluminium', 'sample-1', '3', 'היסטוריית הזמנות', 'K-21', 'יש מחירון', 'שנה ללקוח', 'קודי צבע אצל ספק']);
   has('ריק', ['חסרה סיסמה ללקוח', 'פרטים חסרים להשלמה', 'טרם שויך מחירון', 'מספר מזהה']); has('מוקפא', ['מוקפא. סיבה: חוב פתוח', '20.12.2026', 'בודק']); has('לא פעיל', ['לא פעיל. סיבה: העסק נסגר', '10.12.2026', 'ע"מ / ת"ז']);
   t('no notes on a card with nothing missing', !card('רגיל').querySelector('.kcc-notes'), '');
-  t('no colour codes row on a regular customer', !card('רגיל').querySelector('select') && !!card('מלא').querySelector('select'), '');
+  t('colour codes: choice only for the special set, a dash for the rest', !card('רגיל').querySelector('select') && !!card('מלא').querySelector('select') && card('רגיל').querySelector('[data-kpur-ccell]').textContent === '-', '');
   t('no sideways scroll', document.documentElement.scrollWidth <= innerWidth + 1, document.documentElement.scrollWidth);
   if (!/pic/.test(location.hash)) { var b = [].slice.call(card('מלא').querySelectorAll('.kcc-btn'));
     b[1].click(); await w(900); var dl = $$('div').filter(function (e) { return getComputedStyle(e).position === 'fixed' && e.offsetWidth > 200 && /סיסטמות/.test(e.innerText || ''); }); t('change button opens the systems price window', dl.length > 0, '');
