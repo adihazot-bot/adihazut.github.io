@@ -1368,8 +1368,8 @@
         if (el.tagName === 'SELECT' && getComputedStyle(el).appearance === 'none' && !hasArrow(el)) selNone.push(SCREENS[i] + ':' + (el.id || '?'));
       });
       var byRow = {};
-      all.forEach(function (el) { var p = el.parentElement && el.parentElement.parentElement; if (!p) return; var r = el.getBoundingClientRect(); var key = Math.round(r.top / 6) + '|' + (p.className || p.tagName); (byRow[key] = byRow[key] || []).push(Math.round(r.height)); });
-      Object.keys(byRow).forEach(function (k) { var a = byRow[k]; if (a.length > 1 && Math.max.apply(null, a) - Math.min.apply(null, a) > 3) uneven.push(SCREENS[i] + ' [' + a.join(',') + ']'); });
+      all.forEach(function (el) { var p = el.parentElement && el.parentElement.parentElement; if (!p) return; var r = el.getBoundingClientRect(); var key = Math.round(r.top / 6) + '|' + (p.className || p.tagName); (byRow[key] = byRow[key] || []).push([Math.round(r.height), (el.id || el.getAttribute('data-kq') || el.placeholder || el.tagName).slice(0, 18)]); });
+      Object.keys(byRow).forEach(function (k) { var a = byRow[k], hh = a.map(function (x) { return x[0]; }); if (a.length > 1 && Math.max.apply(null, hh) - Math.min.apply(null, hh) > 3) uneven.push(SCREENS[i] + ' [' + a.map(function (x) { return x[1] + '=' + x[0]; }).join(',') + ']'); });
     }
     add('arrow', 'every typed list box on every screen', 'shows the list arrow', noArrow.length === 0 ? 'PASS' : 'FAIL', noArrow.slice(0, 8).join(' ; '));
     add('arrow', 'every pick list (select) on every screen', 'keeps its arrow', selNone.length === 0 ? 'PASS' : 'FAIL', selNone.slice(0, 8).join(' ; '));
