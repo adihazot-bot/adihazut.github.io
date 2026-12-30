@@ -1462,7 +1462,7 @@
       { id: 'klilPurDlg', name: 'ספק', open: async function () { await go('suppliers'); await sleep(NET + 300); P().supplier(1); } },
       { id: 'klilPurDlg', name: 'קליטת הזמנת רכש', open: async function () { await poOf(/./, function (n) { (P().receive || P().recv || function () {})(n); }); } },
       { id: 'klilPurDlg', name: 'שליחה לספק', open: async function () { await poOf(/./, function (n) { P().send(n); }); } },
-      { id: 'klilPurDlg', name: 'הזמנת רכש קיימת', open: async function () { await poOf(/./, function (n) { P().open(n); }); } },
+      { id: 'klilPurDlg', name: 'הזמנת רכש קיימת', open: async function () { await poOf(/./, function (n) { P().editPo(n); }); } },
       { id: 'klilWhDlg', name: 'מחסן: כללים', open: async function () { await wh(function (W) { W.rules(); }); } },
       { id: 'klilWhDlg', name: 'מחסן: יצירה מהירה', open: async function () { await wh(function (W) { W.quick(); }); } },
       { id: 'klilWhDlg', name: 'מחסן: מקום חדש', open: async function () { await wh(function (W) { W.edit(); }); } },
