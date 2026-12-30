@@ -1361,7 +1361,7 @@
         var baseN = Object.keys(st.winBase || {}).length;
         var mineN = rk ? Object.keys(numMap(st.winEdits[rk])).length : 0;
         var t = mineN ? ('אישי: ' + mineN + ' מחירים, השאר מהבסיסי') : 'בסיסי, כמו לכל הלקוחות';
-        if (!baseN) t += ' · המחירון הבסיסי עוד ריק, סיסטמות יוצגו ב-₪0';
+        if (!baseN) t += '. המחירון הבסיסי עוד ריק, סיסטמות יוצגו ב-₪0';
         return t;
     }
     function winCardHtml(c) {
@@ -1369,7 +1369,7 @@
         var rk = rowKeyOf(c);
         // 30.12: רק הערך והכפתור; הכותרת והמקום בעמודה נקבעים בכרטיס הלקוח (kcc-grid)
         return '<span data-kdiv-wsum="' + esc(String(c.id)) + '">' + esc(st.winLoaded ? winSummaryText(c) : 'טוען...') + '</span>' +
-            (rk ? '<button type="button" class="kcc-btn" onclick="KlilDivisions.openWindowsPrices(\'' + esc(rk) + '\')">שנה ללקוח</button>'
+            (rk ? '<button type="button" class="kcc-btn primary" onclick="KlilDivisions.openWindowsPrices(\'' + esc(rk) + '\')">שנה ללקוח</button>'
                 : '<div>ללקוח אין שורת מחירון, לכן הוא מקבל את הבסיסי</div>');
     }
     var winFillBusy = false;
