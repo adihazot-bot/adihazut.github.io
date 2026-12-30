@@ -212,7 +212,7 @@
         var c = cust() || {};
         var bits = [];
         if (c.contactName) bits.push('👤 ' + esc(c.contactName));
-        if (c.companyId) bits.push('ח.פ/ע.מ ' + esc(c.companyId));
+        if (c.companyId) bits.push(esc(window.klilIdLabel ? window.klilIdLabel(c.companyId) : 'מספר מזהה') + ': ' + esc(c.companyId));
         if (c.deliveryLocation) bits.push('📍 ' + esc(c.deliveryLocation));
         return '<span class="kcp-brand"><span class="kcp-gw">גולן</span><img class="kcp-logo" src="klil-logo-header.png" alt="קליל גולן"></span>' +
             '<div class="kcp-title"><b>' + esc(c.businessName || c.username || '') + ' · מערכת הזמנות</b>' +
