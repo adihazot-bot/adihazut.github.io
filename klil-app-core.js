@@ -1764,7 +1764,7 @@ function renderCustomerPriorityQrModalContent() {
         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap:16px; align-items:center;">
             <div style="background:#ffffff; border:3px solid #0f766e; border-radius:14px; padding:16px; text-align:center; box-shadow:0 4px 14px rgba(15,118,110,0.12);">
                 <div style="font-weight:bold; color:#002060; font-size:1.05rem; margin-bottom:2px;">🏢 ${escapeXml(cust.businessName)}</div>
-                <div style="font-size:0.86rem; color:#0f766e; font-weight:bold; margin-bottom:6px;">👤 איש קשר: ${escapeXml(cust.contactName || cust.businessName || '-')} | 🪪 ח.פ/ע.מ: ${escapeXml(cust.companyId || '-')}</div>
+                <div style="font-size:0.86rem; color:#0f766e; font-weight:bold; margin-bottom:6px;">👤 איש קשר: ${escapeXml(cust.contactName || cust.businessName || '-')} | 🪪 ${klilIdLabel(cust.companyId)}: ${escapeXml(cust.companyId || '-')}</div>
                 <img src="${qrSvgUri}" alt="Priority Customer QR" style="width:240px; height:240px; display:block; margin:0 auto; border:1px solid #cbd5e1; padding:8px; background:#fff; border-radius:8px;">
                 <div style="font-size:0.8rem; color:#0f766e; font-weight:bold; margin-top:8px;">✅ סרוק עם הסורק כדי לפתוח ולהזין כרטיס לקוח ישירות ב-Priority</div>
             </div>
@@ -1778,7 +1778,7 @@ function renderCustomerPriorityQrModalContent() {
                     <div style="font-size:0.9rem; color:#1e293b; line-height:1.75;">
                         • <b>שם העסק:</b> ${escapeXml(cust.businessName || '-')}<br>
                         • <b>שם הלקוח / איש קשר:</b> ${escapeXml(cust.contactName || '-')}<br>
-                        • <b>ח.פ / עוסק מורשה / ת.ז:</b> ${escapeXml(cust.companyId || '-')}<br>
+                        • <b>${klilIdLabel(cust.companyId)}:</b> ${escapeXml(cust.companyId || '-')}<br>
                         • <b>מספר טלפון:</b> ${escapeXml(cust.phone || '-')}<br>
                         • <b>כתובת אימייל:</b> ${escapeXml(cust.email || '-')}<br>
                         • <b>כתובת אספקה:</b> ${escapeXml(cust.deliveryLocation || '-')}
@@ -1839,7 +1839,7 @@ function buildCustomerPriorityHebrewFileText(cust) {
     return [
         `שם העסק: ${cust.businessName || '-'}`,
         `שם הלקוח / איש קשר: ${cust.contactName || '-'}`,
-        `ח.פ / עוסק מורשה / ת.ז: ${cust.companyId || '-'}`,
+        `${klilIdLabel(cust.companyId)}: ${cust.companyId || '-'}`,
         `מספר טלפון: ${cust.phone || '-'}`,
         `כתובת אימייל: ${cust.email || '-'}`,
         `כתובת אספקה: ${cust.deliveryLocation || '-'}`
@@ -4317,7 +4317,7 @@ window.renderAdminPricesControlTable = function() {
                     <div style="font-weight:bold; color:#002060; font-size:0.9rem;">${escapeXml(c.businessName || c.username)}</div>
                     <div style="font-size:0.74rem; color:#64748b;">
                         ${c.accountKey ? 'מפתח: <b>' + escapeXml(c.accountKey) + '</b>' : ''}
-                        ${c.companyId ? (c.accountKey ? ' | ' : '') + 'ח.פ: <b>' + escapeXml(c.companyId) + '</b>' : ''}
+                        ${c.companyId ? (c.accountKey ? ' | ' : '') + klilIdLabel(c.companyId) + ': <b>' + escapeXml(c.companyId) + '</b>' : ''}
                         ${effDate ? ' | מתאריך: ' + escapeXml(effDate) : ''}
                     </div>
                 </td>
@@ -4461,7 +4461,7 @@ window.openMyPriceListModal = function(explicitCustId = null) {
                     <h3 style="margin:0; font-size:1.05rem;">💰 ${isAdminViewingPrice ? 'צפייה במחירון לקוח (לקריאה ושליחה בלבד)' : 'המחירון שלי'} — ${escapeXml(cust.businessName || cust.username)}</h3>
                     <div style="font-size:0.78rem; color:#bae6fd; margin-top:3px;">
                         ${cust.accountKey ? 'מפתח לקוח: <b>' + escapeXml(cust.accountKey) + '</b>' : ''}
-                        ${cust.companyId ? (cust.accountKey ? ' | ' : '') + 'ח.פ/ע.מ: <b>' + escapeXml(cust.companyId) + '</b>' : ''}
+                        ${cust.companyId ? (cust.accountKey ? ' | ' : '') + klilIdLabel(cust.companyId) + ': <b>' + escapeXml(cust.companyId) + '</b>' : ''}
                         ${effDate ? ' | 📅 בתוקף מתאריך: <b>' + escapeXml(effDate) + '</b>' : ''}
                     </div>
                 </div>
@@ -7715,7 +7715,7 @@ function refreshCustomerAuthUI() {
         const contactSubLbl = document.getElementById('custLoggedContactSubLabel');
         if (contactSubLbl) {
             const cPerson = currentLoggedCustomer.contactName || currentLoggedCustomer.businessName || '';
-            const cId = currentLoggedCustomer.companyId ? ` | ח.פ/ע.מ: ${currentLoggedCustomer.companyId}` : '';
+            const cId = currentLoggedCustomer.companyId ? ` | ${klilIdLabel(currentLoggedCustomer.companyId)}: ${currentLoggedCustomer.companyId}` : '';
             contactSubLbl.textContent = cPerson ? `👤 שם הלקוח / איש קשר: ${cPerson}${cId}` : '';
         }
         const custQrBox = document.getElementById('custLoggedPriorityQrBox');
@@ -9380,7 +9380,7 @@ function renderOrderFormWithQrIntoModal(ord) {
                     <div><b>📅 תאריך הזמנה:</b> ${escapeXml(dateStr)}</div>
                     <div><b>📍 מיקום אספקה:</b> ${escapeXml(ord.deliveryLocation || '')}</div>
                     <div><b>👤 שייך ללקוח / פרויקט:</b> ${escapeXml(ord.clientLabel || '')}</div>
-                    ${pricingCust && pricingCust.companyId ? `<div><b>🪪 ח.פ / ע.מ:</b> ${escapeXml(pricingCust.companyId)}</div>` : ''}
+                    ${pricingCust && pricingCust.companyId ? `<div><b>${klilIdLabel(pricingCust.companyId)}:</b> ${escapeXml(pricingCust.companyId)}</div>` : ''}
                     ${pricingCust && pricingCust.phone ? `<div><b>📞 טלפון לקוח:</b> ${escapeXml(pricingCust.phone)}</div>` : ''}
                     ${ord.orderNotes ? `<div style="grid-column: 1 / -1; background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 6px 10px; border-radius: 5px;">📝 <b>הערות לקוח להזמנה:</b> ${escapeXml(ord.orderNotes)}</div>` : ''}
                     ${ord.supplierNotes ? `<div style="grid-column: 1 / -1; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; padding: 6px 10px; border-radius: 5px;">🏭 <b>הערת מעקב ספק:</b> ${escapeXml(ord.supplierNotes)}</div>` : ''}
@@ -10075,7 +10075,7 @@ function injectAdminTabsForCustomersAndOrders() {
                     <input type="text" id="custFieldContactName" placeholder="לדוגמה: ישראל ישראלי">
                 </div>
                 <div class="mgr-field">
-                    <label>🪪 ח.פ / עוסק מורשה / ת.ז *</label>
+                    <label id="custFieldCompanyIdLabel" for="custFieldCompanyId">מספר מזהה *</label>
                     <input type="text" id="custFieldCompanyId" placeholder="לדוגמה: 514223344">
                 </div>
                 <div class="mgr-field">
@@ -11257,6 +11257,19 @@ function custFormDirty() {
 // 26.12 (יורם): כפתור השמירה כחול כשיש שינוי, לבן ונעול כשאין מה לשמור
 // 30.12 (יורם): לקוח בלי סיסמה: התראה כתובה בכל כניסה לכרטיס ובכל שינוי בו. מתריעה, לא חוסמת.
 // לפני שהרשימה הגיעה מהשרת אין בדפדפן סיסמאות, ולכן עד אז לא מתריעים
+// 30.12 (יורם): מספר של חברה: רק ח"פ. כל מספר אחר: ע"מ / ת"ז. לפי המספר עצמו: 9 ספרות שמתחילות ב-5 = תאגיד רשום.
+// מספר עוסק של אדם זהה לתעודת הזהות שלו, אז אי אפשר להבדיל ביניהם. בלי מספר: "מספר מזהה"
+function klilIdLabel(num) {
+    const d = String(num == null ? '' : num).replace(/\D/g, '');
+    if (!d) return 'מספר מזהה';
+    return /^5\d{8}$/.test(d) ? 'ח"פ' : 'ע"מ / ת"ז';
+}
+window.klilIdLabel = klilIdLabel;
+function custIdLabelPaint() {
+    const l = document.getElementById('custFieldCompanyIdLabel'); if (!l) return;
+    const t = klilIdLabel(document.getElementById('custFieldCompanyId')?.value) + ' *';
+    if (l.textContent !== t) l.textContent = t;
+}
 function custHasNoPassword(c) {
     if (window.KlilAuth && typeof KlilAuth.listReady === 'function' && !KlilAuth.listReady()) return false;
     return !!c && !String(c.password || '').trim();
@@ -11269,6 +11282,7 @@ function custNoPassNotePaint() {
     n.style.display = (c && !typed && custHasNoPassword(c)) ? 'block' : 'none';
 }
 function custSaveBtnPaint() {
+    custIdLabelPaint();
     custNoPassNotePaint();
     const b = document.getElementById('btnCustSaveFromAdmin'); if (!b) return;
     const on = custFormDirty();
@@ -11437,7 +11451,7 @@ async function approveCustomerRegistration(custId) {
     const c = customersList[idx];
     saveCustomersData();
     renderAdminCustomersList();
-    recordAdminAuditLog('✅ אישור הרשמת לקוח', c.businessName, `אושר הלקוח "${c.businessName}" (איש קשר: ${c.contactName || '-'}, ח.פ: ${c.companyId || '-'}) לכניסה למערכת`, 'customer');
+    recordAdminAuditLog('✅ אישור הרשמת לקוח', c.businessName, `אושר הלקוח "${c.businessName}" (איש קשר: ${c.contactName || '-'}, ${klilIdLabel(c.companyId)}: ${c.companyId || '-'}) לכניסה למערכת`, 'customer');
     showToast(`✅ הלקוח "${c.businessName}" אושר וכעת יכול להיכנס למערכת ולבצע הזמנות!`, 'success');
 }
 
@@ -12054,7 +12068,7 @@ function klilBuildCustRow(c, custOrdersCount, noOrdCut) {
             </div>
             <div class="mgr-item-info kcc-left">
                 <div>
-                    <div style="margin-bottom:5px;">${c.companyId ? `<span style="font-size:0.84rem; background:#f1f5f9; color:#1e293b; padding:2px 8px; border-radius:6px; font-weight:bold;">🪪 ח.פ/ע.מ/ת.ז: ${escapeXml(c.companyId)}</span>` : ''}</div>
+                    <div style="margin-bottom:5px;">${c.companyId ? `<span style="font-size:0.84rem; background:#f1f5f9; color:#1e293b; padding:2px 8px; border-radius:6px; font-weight:bold;">${klilIdLabel(c.companyId)}: ${escapeXml(c.companyId)}</span>` : ''}</div>
                     <div style="font-size:0.88rem; color:#1e293b; line-height:1.5;">
                         📞 טלפון: <b>${escapeXml(c.phone || '-')}</b>
                         &nbsp;|&nbsp; ✉️ אימייל: <b>${escapeXml(c.email || '-')}</b>
@@ -12067,7 +12081,7 @@ function klilBuildCustRow(c, custOrdersCount, noOrdCut) {
                         ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח לקוח: <b>${escapeXml(c.accountKey)}</b>` : ''}
                     </div>
                     ${inactiveInfoHtml}${frozenInfoHtml}${lastOrdHtml}
-                    ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.join(', '))}</b></div>` : ''}
+                    ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.map(x => /^\s*ח\.?פ/.test(String(x)) ? klilIdLabel('') : x).join(', '))}</b></div>` : ''}
                     <!-- 26.12 (יורם: "יש צפה במחירון לקוח, למה אני צריך לראות את זה חשוף?"): המחירון לא מוצג פתוח בכרטיס; רואים אותו ב"צפה במחירון לקוח" -->
                     ${hasAnyDefinedPrice(c.prices) ? '' : `<div style="font-size:0.78rem; color:#002060; font-weight:bold; margin-top:6px;">🏗️ מחירון פרגולות, גדרות ושערים</div><div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
                     ${(window.KlilDivisions && KlilDivisions.winCardHtml) ? KlilDivisions.winCardHtml(c) : ''}

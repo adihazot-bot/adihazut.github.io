@@ -268,6 +268,7 @@
     // ---------- כרטיס לקוח עם ח.פ. / ת.ז. (30.12, יורם) ----------
     // פותח את טופס הלקוח הרגיל וממלא רק את השדה הזה. לא שומר.
     var CUST_SAVE = 'שמור פרטי לקוח ומחירון';
+    function idLabel(n) { return typeof window.klilIdLabel === 'function' ? window.klilIdLabel(n) : 'מספר מזהה'; }
     function formBusy() {
         var w = document.getElementById('custFormCardWrap');
         if (!w || w.style.display === 'none') return false;
@@ -289,8 +290,8 @@
         var bad = !idCheck(n);
         if (old || bad) {
             var html = '<div class="ka-card"><b>' + esc(c.businessName) + '</b>' +
-                (old ? '<div>בכרטיס רשום עכשיו: <b dir="ltr">' + esc(c.companyId) + '</b></div>' : '') + '<div>המספר שכתבת: <b dir="ltr">' + esc(n) + '</b></div>' +
-                (bad ? '<div class="ka-note">המספר לא עובר בדיקת תקינות של ח.פ. או ת.ז. כדאי לבדוק אותו שוב מול המסמך.</div>' : '') +
+                (old ? '<div>בכרטיס רשום עכשיו: ' + esc(idLabel(c.companyId)) + ' <b dir="ltr">' + esc(c.companyId) + '</b></div>' : '') + '<div>המספר שכתבת: ' + esc(idLabel(n)) + ' <b dir="ltr">' + esc(n) + '</b></div>' +
+                (bad ? '<div class="ka-note">המספר לא עובר בדיקת תקינות. כדאי לבדוק אותו שוב מול המסמך.</div>' : '') +
                 '<div class="ka-note">שום דבר לא נשמר עד שתלחץ שמור בכרטיס.</div>' +
                 '<button type="button" class="ka-ok" onclick="KlilAgent._decide(true)">' + (old ? 'פתח עם המספר החדש' : 'פתח בכל זאת') + '</button> ' +
                 '<button type="button" class="ka-no" onclick="KlilAgent._decide(false)">בטל</button></div>';
@@ -303,7 +304,7 @@
         if (!f || !eid || String(eid.value) !== String(c.id) || !f.offsetParent) return { error: 'הכרטיס לא נפתח. המנהל יכול לפתוח אותו בלקוחות, בכפתור "ערוך פרטים / סיסמה".' };
         f.value = n;
         f.dispatchEvent(new Event('input', { bubbles: true }));
-        say('sys', 'הכרטיס של ' + esc(c.businessName) + ' פתוח והמספר בשדה.' + (zero ? ' הוספתי 0 בהתחלה, כדי שיהיו 9 ספרות.' : '') + ' לשמירה: "' + CUST_SAVE + '".');
+        say('sys', 'הכרטיס של ' + esc(c.businessName) + ' פתוח וה' + (idLabel(n) === 'ח"פ' ? 'ח"פ' : 'מספר (' + idLabel(n) + ')') + ' בשדה.' + (zero ? ' הוספתי 0 בהתחלה, כדי שיהיו 9 ספרות.' : '') + ' לשמירה: "' + CUST_SAVE + '".');
         st.open = false; render();
         f.style.outline = '2px solid #002060'; f.style.outlineOffset = '1px';
         setTimeout(function () { try { f.scrollIntoView({ block: 'center' }); } catch (e) {} }, 60);

@@ -147,7 +147,7 @@
             seriesTable(items) +
             '<div class="bottom"><div class="meta"><span class="mut">הזמנתכם:</span><br>' + (src ? '<span class="mut">מקור:</span> ' + esc(src) + '<br>' : '') +
             (addr ? '<span class="mut">כתובת אספקה:</span> ' + esc(addr) + '<br>' : '') + '<span class="mut">סוכן:</span><br>' +
-            (cust && cust.accountKey ? '<span class="mut">מס\' לקוח:</span> ' + esc(cust.accountKey) + '<br>' : '') + (cust && cust.companyId ? '<span class="mut">ח.פ לקוח:</span> ' + esc(cust.companyId) + '<br>' : '') +
+            (cust && cust.accountKey ? '<span class="mut">מס\' לקוח:</span> ' + esc(cust.accountKey) + '<br>' : '') + (cust && cust.companyId ? '<span class="mut">' + esc(window.klilIdLabel ? window.klilIdLabel(cust.companyId) : 'מספר מזהה') + ':</span> ' + esc(cust.companyId) + '<br>' : '') +
             (ord.orderNotes ? '<span class="mut">הערות:</span> ' + esc(ord.orderNotes) + '<br>' : '') +
             '<br><span class="mut">פריטים: <b>' + items.length + '</b> | מוטות: <b>' + tq + '</b> | משקל: <b>' + kg(tw) + '</b></span></div>' +
             '<div class="sumwrap"><table class="sum"><tr><th colspan="2">סיכום לתשלום</th></tr><tr><td>סה"כ לפני מע"מ</td><td>' + money(fin.subtotal) + '</td></tr>' + (function () { var d = num(ord.discountAmount != null ? ord.discountAmount : fin.discount); return d > 0 ? '<tr><td>הנחה</td><td>-' + money(d) + '</td></tr>' : ''; })() + '' +
