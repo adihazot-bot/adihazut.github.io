@@ -21,7 +21,7 @@
     var t0 = performance.now();
     (function tick() {
       var el = document.getElementById('adminCustomersListContainer'), ov = document.getElementById('profileManagerOverlay');
-      var shown = el && ov && ov.offsetParent !== null && el.querySelectorAll('[onclick], tr, .cust-row, [data-cid]').length >= 5;
+      var shown = el && ov && ov.getClientRects().length > 0 && el.getClientRects().length > 0 && el.querySelectorAll('.kcc-row').length >= 5;
       if (shown) { window.__firstRows = Math.round(performance.now()); return; }
       if (performance.now() - t0 < 30000) requestAnimationFrame(tick);
     })();

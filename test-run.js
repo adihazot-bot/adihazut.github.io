@@ -1484,6 +1484,25 @@
       KlilQuotes.new(); await sleep(400);
       add('quote', 'unsaved quote with only a customer', 'not asked about, opens empty', !Q.querySelector('[data-k="prev-draft"]') && Q.querySelector('input[data-kq="cust"]').value === '' ? 'PASS' : 'FAIL');
     } catch (e) { add('quote', 'new quote checks', 'ran', 'FAIL', String(e)); }
+    // order card date
+    try {
+      var D = 864e5, now = Date.now();
+      var a = klilOrderHeadDate({ status: 'לא טופל', createdAt: new Date(now - 30 * D).toISOString(), statusHistory: [{ s: 'לא טופל', at: new Date(now - 30 * D).toISOString() }] });
+      var b = klilOrderHeadDate({ status: 'נשלח לצבע', createdAt: new Date(now - 20 * D).toISOString(), statusHistory: [{ s: 'לא טופל', at: new Date(now - 20 * D).toISOString() }, { s: 'בטיפול', at: new Date(now - 15 * D).toISOString() }] });
+      var c = klilOrderHeadDate({ status: 'בטיפול', createdAt: new Date(now - 20 * D).toISOString(), statusHistory: [{ s: 'בטיפול', at: new Date(now - 13 * D).toISOString() }] });
+      var d = klilOrderHeadDate({ status: 'סופק', statusHistory: [{ s: 'בטיפול', at: new Date(now - 40 * D).toISOString() }] });
+      add('orders', 'date while לא טופל', 'נכנסה בתאריך, never red', a && /^נכנסה בתאריך /.test(a.text) && !a.late ? 'PASS' : 'FAIL', a ? a.text : '');
+      add('orders', 'date 15 days after בטיפול', 'בטיפול מתאריך, red', b && /^בטיפול מתאריך /.test(b.text) && b.late ? 'PASS' : 'FAIL', b ? b.text : '');
+      add('orders', 'date 13 days after בטיפול', 'not red yet', c && !c.late ? 'PASS' : 'FAIL');
+      add('orders', 'supplied order', 'not red', d && !d.late ? 'PASS' : 'FAIL');
+      var ws = klilOrderWorkStart({ status: 'נשלח לצבע', createdAt: new Date(now - 20 * D).toISOString(), statusHistory: [{ s: 'לא טופל', at: new Date(now - 20 * D).toISOString() }, { s: 'בטיפול', at: new Date(now - 15 * D).toISOString() }] });
+      add('orders', 'same start as the two-week alert', 'same moment', b && b.ms === ws ? 'PASS' : 'FAIL', (b && b.ms) + ' / ' + ws);
+      await go('orders'); await sleep(800); await drillFirst(); await sleep(500);
+      var cards = document.querySelectorAll('#adminOrdersListContainer .kord-card'), dated = document.querySelectorAll('#adminOrdersListContainer .kord-card .kord-head .kord-date');
+      add('orders', 'every order card', 'has the date in its head', cards.length && cards.length === dated.length ? 'PASS' : 'FAIL', dated.length + '/' + cards.length);
+      var bare = Array.prototype.filter.call(document.querySelectorAll('#adminOrdersListContainer .kord-left span'), function (x) { return /📅/.test(x.textContent); }).length;
+      add('orders', 'unlabelled date in the card', 'gone', bare === 0 ? 'PASS' : 'FAIL', String(bare));
+    } catch (e) { add('orders', 'order date checks', 'ran', 'FAIL', String(e)); }
     // side menu: arrow and closing
     await go('customers'); await sleep(500);
     var sec = document.querySelector('#klilAdminNav .kn-sec[data-sec="customers"]'), hd = sec && sec.querySelector('.kn-head'), ar = hd && hd.querySelector('.kn-arrow svg');
@@ -1506,7 +1525,24 @@
   // 30.12 menu speed: time from a click in the side menu to the screen changing, per item
   async function menuTimeRun() {
     await waitFor(function () { return adminOpen() && window.KlilAdminNav && window.KlilAdminNav.sections; }, 20000);
+    var frame0 = function () { return new Promise(function (r) { requestAnimationFrame(function () { r(); }); }); };
+    // "הזמנות" in his three cases: in the first seconds after loading, after the customer timeline, after a save
+    var ordClick = async function (why) {
+      var b = document.querySelector('#klilAdminNav [data-key="orders"]');
+      if (!b) { var sc = document.querySelector('#klilAdminNav .kn-sec[data-sec="customers"]'); if (sc && !sc.classList.contains('open')) KlilAdminNav.toggle('customers'); await sleep(50); b = document.querySelector('#klilAdminNav [data-key="orders"]'); }
+      if (!b) return add('menu-time', 'הזמנות ' + why, 'clicked', 'NOT TESTED', 'no button');
+      var t0 = performance.now(); b.click(); await frame0(); var tm = performance.now() - t0;
+      var S = KlilAdminNav._state || {}; for (var w = 0; w < 400 && S.pending; w++) await sleep(5);
+      var tab = document.getElementById('mgrTabOrders'); for (var w2 = 0; w2 < 400 && !(tab && tab.getClientRects().length); w2++) await sleep(5);
+      await frame0(); var ts = performance.now() - t0;
+      add('menu-time', 'הזמנות ' + why, 'marked within 50 ms, screen within 150 ms', tm <= 50 && ts <= 150 ? 'PASS' : 'FAIL', 'marked ' + Math.round(tm) + ' ms, screen ' + Math.round(ts) + ' ms');
+    };
+    await sleep(300); await ordClick('right after loading (0.3 s)');
     await sleep(6000);
+    try { if (window.KlilCustStory && typeof customersList !== 'undefined' && customersList[0]) { await go('customers'); KlilCustStory.open(customersList[0].username || customersList[0].id); await sleep(1200); await ordClick('with the customer timeline open'); } } catch (e) { add('menu-time', 'הזמנות after the timeline', 'ran', 'FAIL', String(e)); }
+    try { await go('customers'); var ed = document.querySelector('#adminCustomersListContainer .kcc-row button'); if (ed) { ed.click(); await sleep(800); } var sv = Array.prototype.filter.call(document.querySelectorAll('#profileManagerOverlay button'), function (x) { return /שמור/.test(x.textContent) && x.getClientRects().length; })[0]; if (sv) { sv.click(); await sleep(150); await ordClick('right after a save'); } else add('menu-time', 'הזמנות right after a save', 'clicked', 'NOT TESTED', 'no save button found'); } catch (e) { add('menu-time', 'הזמנות after a save', 'ran', 'FAIL', String(e)); }
+    try { var ov2 = document.querySelectorAll('.klil-modal-overlay, #klilConfirmOverlay'); } catch (e) {}
+    await sleep(1500);
     log('START mtime version ' + ((document.getElementById('klilBuildVersionBadge') || {}).textContent || '') + ' width ' + window.innerWidth + ' customers ' + ((typeof customersList !== 'undefined' && customersList) ? customersList.length : '?'));
     var LIMIT = 150, items = [];
     add('menu-time', 'F5 to first customer rows', 'within 1500 ms of page start', window.__firstRows && window.__firstRows <= 1500 ? 'PASS' : 'FAIL', (window.__firstRows || 'never') + ' ms');
@@ -1520,8 +1556,11 @@
         if (sec && !sec.classList.contains('open')) { KlilAdminNav.toggle(it.sec); await sleep(50); }
         var btn = document.querySelector('#klilAdminNav [data-key="' + it.key + '"]');
         if (!btn) continue;
-        var t0 = performance.now(); btn.click(); var t1 = performance.now(); await raf(); var t2 = performance.now();
-        if (round === 1) rows.push({ key: it.key, label: it.label, handler: Math.round(t1 - t0), paint: Math.round(t2 - t0) });
+        var frame = function () { return new Promise(function (r) { requestAnimationFrame(function () { r(); }); }); };
+        var t0 = performance.now(); btn.click(); var t1 = performance.now(); await frame(); var tm = performance.now();
+        var S = KlilAdminNav._state || {}; for (var w = 0; w < 200 && S.pending; w++) await sleep(5);
+        await raf(); var t2 = performance.now();
+        if (round === 1) rows.push({ key: it.key, label: it.label, handler: Math.round(t1 - t0), mark: Math.round(tm - t0), paint: Math.round(t2 - t0) });
         await sleep(250);
         try { var ov = document.querySelector('.klil-modal-overlay, #klilConfirmOverlay'); if (ov && ov.style.display !== 'none') { var x = ov.querySelector('button'); if (x) x.click(); } } catch (e) {}
       }
@@ -1531,7 +1570,7 @@
     var parts = {}, NAMES = ['loadCustomersData', 'loadPriceAuditLogData', 'renderAdminColorSkusManager', 'populateAdminPriceTabCustomerSelect', 'renderAdminPricesControlTable', 'renderPriceControlAuditLogTable', 'syncPricesFromFirebaseControl', 'renderAdminCustomersList', 'renderAdminChatThreadsList', 'renderAdminChatPanel', 'pollCloudChatMessages', 'syncChatMessagesWithSupabase', 'renderAdminOrdersRepository', 'loadOrdersRepositoryData'];
     NAMES.forEach(function (nm) { var f = window[nm]; if (typeof f !== 'function') return; window[nm] = function () { var t = performance.now(); try { return f.apply(this, arguments); } finally { parts[nm] = (parts[nm] || 0) + (performance.now() - t); } }; });
     for (var pk = 0; pk < 3; pk++) { var kk = ['prices', 'chat', 'customers'][pk]; var b3 = document.querySelector('#klilAdminNav [data-key="' + kk + '"]'); if (!b3) continue; await go('profiles'); await sleep(300); var t3 = performance.now(); b3.click(); var d3 = Math.round(performance.now() - t3); add('menu-time', 'parts of ' + kk, 'listed', 'PASS', 'click ' + d3 + ' ms: ' + Object.keys(parts).map(function (k) { return k + ' ' + Math.round(parts[k]); }).join(', ')); parts = {}; await sleep(400); }
-    rows.forEach(function (r) { add('menu-time', r.label + ' (' + r.key + ')', 'screen changes within ' + LIMIT + ' ms', r.paint <= LIMIT ? 'PASS' : 'FAIL', 'click ' + r.handler + ' ms, first paint ' + r.paint + ' ms'); });
+    rows.forEach(function (r) { add('menu-time', r.label + ' (' + r.key + ')', 'marked within 50 ms, screen within ' + LIMIT + ' ms', r.mark <= 50 && r.paint <= LIMIT ? 'PASS' : 'FAIL', 'marked ' + r.mark + ' ms, screen ' + r.paint + ' ms'); });
     // work on the clock that could hold a click: watch 70 s on the main screen
     window.__slowTimers.length = 0; await go('customers'); var lt = [];
     try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { lt.push(Math.round(e.duration)); }); }).observe({ entryTypes: ['longtask'] }); } catch (e) {}
