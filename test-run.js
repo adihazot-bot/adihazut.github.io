@@ -1443,6 +1443,72 @@
     add('info', 'rows of boxes with uneven heights, other screens', 'listed for the report', 'PASS', uneven.length ? uneven.slice(0, 30).join(' ; ') : 'none');
     finish();
   }
-  function start() { document.body.appendChild(out); (/^larrow/.test(MODE) ? listArrowRun() : MODE === 'ordtwo' ? ordTwoRun() : MODE === 'impord' ? impordRun() : MODE === 'paint3' ? paint3Run() : MODE === 'impcat' ? impcatRun() : MODE === 'stockp' ? stockPerfRun() : MODE === 'menuh' ? menuHomeRun() : MODE === 'pmform' ? pmgrFormRun() : MODE === 'taxln' ? taxLineRun() : MODE === 'plink' ? plinkRun() : MODE === 'stockm' ? stockMasterRun() : MODE === 'passreq' ? passReqRun() : MODE === 'audit' ? auditRun() : MODE === 'speed' ? (sessionStorage.getItem('speed_phase') ? speedAfterRefresh() : speedRun()) : MODE === 'custnav' ? (sessionStorage.getItem('cnav_phase') ? custNavRefresh(sessionStorage.getItem('cnav_phase')) : custNavRun()) : MODE === 'cust' ? custRun() : MODE === 'refresh' ? refreshRun() : MODE === 'pur' ? purRun() : MODE === 'phone' ? phoneRun() : adminRun()).catch(function (e) { log('RUN ERROR ' + e.message + ' ' + (e.stack || '').slice(0, 300)); finish(); }); }
+  // ---------- #run=jump: every admin window, frame by frame for 2 seconds after it opens. FAIL when anything in it moves or changes size after its first frame.
+  // Server answers are held back 300 ms (&net=N changes it), like a real connection. &only=text runs only windows whose name has it.
+  async function jumpRun() {
+    var NET = +((location.hash.match(/net=(\d+)/) || [])[1] || 300), ONLY = decodeURIComponent((location.hash.match(/only=([^&]+)/) || [])[1] || '');
+    var pf = window.fetch; window.fetch = function (u) { var a = arguments, s = this; if (!/\/rpc\//.test(String(u && u.url || u))) return pf.apply(s, a); return new Promise(function (r) { setTimeout(r, NET); }).then(function () { return pf.apply(s, a); }); };
+    var P = function () { return KlilPurchase; };
+    async function pos() { await go('po-all'); await sleep(NET + 500); return P()._agentPos(); }
+    async function poOf(rx, f) { var l = await pos(), p = l.filter(function (x) { return rx.test(x.status); })[0]; if (p) f(p.po_number); }
+    async function wh(f) { await go('wh-build'); await sleep(NET + 700); f(KlilWarehouse); }
+    var MORE = [
+      { id: 'klilCustStory', name: 'ציר הזמן של לקוח (שורה ארוכה)', open: async function () { await go('customers'); KlilCustStory.open({ username: 'cust3' }); } },
+      { id: 'klilCustStory', name: 'ציר הזמן של לקוח חדש', open: async function () { await go('customers'); KlilCustStory.open({ username: 'cust4' }); } },
+      { id: 'klilVisits', name: 'ביקורי סוכנים', open: async function () { KlilVisits.openAll(); } },
+      { id: 'klilRepGroups', name: 'סוכנים וקבוצות', open: async function () { KlilVisits.openGroups(); } },
+      { id: 'klilCustActiveDlg', name: 'הקפאת לקוח', open: async function () { openFreezeCustomerModal(1); } },
+      { sel: '.kdiv-ov', name: 'מחירון סיסטמות', open: async function () { await KlilDivisions.openWindowsPrices(''); } },
+      { id: 'klilPurDlg', name: 'ספק', open: async function () { await go('suppliers'); await sleep(NET + 300); P().supplier(1); } },
+      { id: 'klilPurDlg', name: 'קליטת הזמנת רכש', open: async function () { await poOf(/./, function (n) { (P().receive || P().recv || function () {})(n); }); } },
+      { id: 'klilPurDlg', name: 'שליחה לספק', open: async function () { await poOf(/./, function (n) { P().send(n); }); } },
+      { id: 'klilPurDlg', name: 'הזמנת רכש קיימת', open: async function () { await poOf(/./, function (n) { (P().openPo || P().edit || P().po || function () {})(n); }); } },
+      { id: 'klilWhDlg', name: 'מחסן: כללים', open: async function () { await wh(function (W) { W.rules(); }); } },
+      { id: 'klilWhDlg', name: 'מחסן: יצירה מהירה', open: async function () { await wh(function (W) { W.quick(); }); } },
+      { id: 'klilWhDlg', name: 'מחסן: מקום חדש', open: async function () { await wh(function (W) { W.edit(); }); } },
+      { id: 'klilInvDialog', name: 'חלון מלאי: קבלה', open: async function () { await go('stock'); KlilInventory.open('receive'); } },
+      { id: 'klilInvDialog', name: 'חלון מלאי: יציאה ללקוח', open: async function () { await go('ship'); KlilInventory.openIssue(''); } },
+      { sel: '#mgrTabQuotes', page: 1, name: 'הצעת מחיר פתוחה (מסך)', open: async function () { await go('quotes'); await sleep(NET + 600); KlilQuotes.open('QT-912'); } },
+      { sel: '#mgrTabCustomers', page: 1, name: 'עריכת לקוח (מסך)', open: async function () { await go('customers'); await sleep(NET + 600); editCustomerInAdmin(1); } }];
+    var list = WIN.concat(MORE).filter(function (s) { return !ONLY || s.name.indexOf(ONLY) >= 0; });
+    function shot(root) {
+      var m = {}, n = {}, els = root.querySelectorAll('*'), c = 0;
+      function put(k, r) { n[k] = (n[k] || 0) + 1; m[k + '#' + n[k]] = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }
+      for (var i = 0; i < els.length && c < 500; i++) {
+        var e = els[i], own = '', r; if (/SCRIPT|STYLE|OPTION/.test(e.tagName)) continue;
+        for (var j = e.firstChild; j; j = j.nextSibling) if (j.nodeType === 3) own += j.nodeValue;
+        own = own.trim(); if (!own && !/INPUT|SELECT|TEXTAREA|IMG|BUTTON/.test(e.tagName)) continue;
+        if (e.closest('.klil-logo-badge') && 0) continue;
+        r = e.getBoundingClientRect(); if (!r.width || !r.height) continue; c++; put(e.tagName + ':' + (own || e.id || e.name || e.placeholder || '').slice(0, 28), r);
+      }
+      return m;
+    }
+    function boxOf(el) { for (var i = 0; i < el.children.length; i++) { var r = el.children[i].getBoundingClientRect(); if (r.width > 120 && r.height > 30 && !/STYLE|SCRIPT/.test(el.children[i].tagName)) return el.children[i]; } return el; }
+    for (var li = 0; li < list.length; li++) {
+      var spec = list[li], label = spec.name + ' (' + (spec.id || spec.sel) + ')'; if (spec.skip) { add('jump', label, 'steady', 'NOT TESTED', spec.skip); continue; }
+      await reset(); await sleep(NET + 400);
+      var on = true, frames = 0, t0 = 0, prev = null, pbox = null, pbadge = false, moves = [], start = !spec.page;
+      (function loop() {
+        if (!on) return; var el = start && winEl(spec);
+        if (el && vis(el)) {
+          var now = performance.now(); if (!t0) t0 = now; frames++;
+          var b = boxOf(el).getBoundingClientRect(), box = [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)], m = shot(el), badge = !!el.querySelector('.klil-logo-badge');
+          if (prev) {
+            var mv = [], fresh = [], k; for (k in m) { if (!prev[k]) { fresh.push(k); continue; } var d = [m[k][0] - prev[k][0], m[k][1] - prev[k][1], m[k][2] - prev[k][2], m[k][3] - prev[k][3]]; if (Math.abs(d[0]) > 1 || Math.abs(d[1]) > 1) mv.push([k, d]); }
+            var bd = [box[0] - pbox[0], box[1] - pbox[1], box[2] - pbox[2], box[3] - pbox[3]], bm = bd.some(function (x) { return Math.abs(x) > 1; });
+            if (mv.length || bm) moves.push({ t: Math.round(now - t0), n: mv.length, d: mv[0] ? mv[0][1].slice(0, 2) : [0, 0], k: mv[0] ? mv[0][0] : '', box: bm ? bd : 0, why: badge && !pbadge ? 'LOGO ADDED' : !badge && pbadge ? 'LOGO REMOVED' : 'content: ' + fresh.slice(0, 2).join(' , ') });
+          }
+          prev = m; pbox = box; pbadge = badge;
+        }
+        requestAnimationFrame(loop);
+      })();
+      var err = ''; try { var pr = spec.open(); if (spec.page) { await pr; start = true; } else await pr; } catch (e) { err = e.message; }
+      await waitFor(function () { return t0; }, 3500); await sleep(NET * 3 + 1100); on = false;
+      if (!t0) { add('jump', label, 'steady', 'NOT TESTED', 'did not open with the sample data ' + err); continue; }
+      add('jump', label, 'steady', moves.length ? 'FAIL' : 'PASS', frames + ' frames' + (moves.length ? '; ' + moves.length + ' moves: ' + moves.slice(0, 5).map(function (x) { return x.t + 'ms ' + x.why + ' [' + x.n + ' things by ' + x.d + (x.box ? ', window ' + x.box : '') + ' e.g. ' + x.k + ']'; }).join(' || ') : ''));
+    }
+    finish();
+  }
+  function start() { document.body.appendChild(out); (MODE === 'jump' ? jumpRun() : /^larrow/.test(MODE) ? listArrowRun() : MODE === 'ordtwo' ? ordTwoRun() : MODE === 'impord' ? impordRun() : MODE === 'paint3' ? paint3Run() : MODE === 'impcat' ? impcatRun() : MODE === 'stockp' ? stockPerfRun() : MODE === 'menuh' ? menuHomeRun() : MODE === 'pmform' ? pmgrFormRun() : MODE === 'taxln' ? taxLineRun() : MODE === 'plink' ? plinkRun() : MODE === 'stockm' ? stockMasterRun() : MODE === 'passreq' ? passReqRun() : MODE === 'audit' ? auditRun() : MODE === 'speed' ? (sessionStorage.getItem('speed_phase') ? speedAfterRefresh() : speedRun()) : MODE === 'custnav' ? (sessionStorage.getItem('cnav_phase') ? custNavRefresh(sessionStorage.getItem('cnav_phase')) : custNavRun()) : MODE === 'cust' ? custRun() : MODE === 'refresh' ? refreshRun() : MODE === 'pur' ? purRun() : MODE === 'phone' ? phoneRun() : adminRun()).catch(function (e) { log('RUN ERROR ' + e.message + ' ' + (e.stack || '').slice(0, 300)); finish(); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
