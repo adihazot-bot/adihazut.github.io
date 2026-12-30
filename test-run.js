@@ -984,6 +984,7 @@
     add('basket', 'back to לא', 'no line keeps an import choice', orderCart.every(function (it) { return !it.importCode; }) ? 'PASS' : 'FAIL');
     orderCart.length = 0; saved.forEach(function (x) { orderCart.push(x); }); window.renderCart();
     // quote
+    await go('quotes'); await sleep(500);
     try { window.KlilQuotes.new(); } catch (er) { log('quote new ' + er.message); }
     await sleep(500);
     var Q = window.KlilQuotes, st = Q._state;
