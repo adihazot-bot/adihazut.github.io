@@ -293,7 +293,7 @@
             '#klilPaintDlg{position:fixed;inset:0;z-index:1000005;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px}',
             '#klilPaintDlg .box{background:#f8fafc;border-radius:12px;max-width:820px;width:100%;max-height:90vh;overflow:auto;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
             '#klilPaintDlg h3{margin:0 0 10px;color:#002060}',
-            '#klilOrderPaint{margin-top:12px}'
+            '#klilOrderPaint{margin-top:12px}#klilOrderPaint>.muted,#klilOrderPaint>.empty{min-height:80px;box-sizing:border-box}'
         ].join('\n');
         document.head.appendChild(s);
     }
