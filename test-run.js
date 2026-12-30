@@ -60,7 +60,7 @@
     { id: 'klilPurBld', name: 'הוסף פרופילים להזמנת הרכש', parent: 'klilPurDlg', open: async function () { await newPoWithSupplier(); KlilPurchase.openBuilder(); } },
     { id: 'klilPoImp', name: 'ייבוא הזמנה מקובץ', skip: 'נפתח רק אחרי שבוחרים קובץ מהמחשב, ודף הבדיקה לא בוחר קבצים' },
     { id: 'klilProfStat', name: 'בדיקת מלאי', open: async function () { await go('profiles'); var r = document.querySelector('.item-row'); KlilPurchase.profileStatus(r ? r.dataset.id : 1); } },
-    { id: 'klilImgZoom', name: 'הגדלת תמונה (מקטי ספקים)', xSelf: true, open: async function () { await go('sku'); await sleep(600); var im = document.querySelector('#mgrTabPurchase img'); if (im) click(im); } },
+    { id: 'klilImgZoom', name: 'הגדלת תמונה (מקטי ספקים)', xSelf: true, open: async function () { await go('sku'); await sleep(600 + (window.__net || 0) * 4); var im = document.querySelector('#mgrTabPurchase img'); if (im) click(im); } },
     { id: 'klilInvDialog', name: 'חלון מלאי: ספירה / תיקון', open: async function () { await go('stock'); KlilInventory.open('adjust'); } },
     { id: 'klilPaintDlg', name: 'חלון מצבעה: שליחה', open: async function () { await go('paint-open'); KlilPaint.send(''); } },
     { id: 'customerPriceEditorModal', name: 'עריכת מחירון ללקוח', open: async function () { openCustomerPriceEditorModal(1); } },
@@ -1447,13 +1447,8 @@
   // Server answers are held back 300 ms (&net=N changes it), like a real connection. &only=text runs only windows whose name has it.
   async function jumpRun() {
     var NET = +((location.hash.match(/net=(\d+)/) || [])[1] || 300), ONLY = decodeURIComponent((location.hash.match(/only=([^&]+)/) || [])[1] || '');
-    var pf = window.fetch; window.fetch = function (u) { var a = arguments, s = this; if (!/\/rpc\//.test(String(u && u.url || u))) return pf.apply(s, a); return new Promise(function (r) { setTimeout(r, NET); }).then(function () { return pf.apply(s, a); }); };
     var P = function () { return KlilPurchase; };
-    var PO = [{ po_number: 'PO-9001', supplier_id: 1, supplier_name: 'ספק לדוגמה', po_type: 'local', currency: 'ILS', purpose: 'stock', status: 'טיוטה', created_at: '2026-12-20T08:00:00Z', items: [{ itemId: '1', cat: 'KGP2020', desc: 'מרובע', qty: 10, length: 6, color: '', unit_price: 50 }], received_items: [], costs: [], status_history: [] }];
-    PO.push(Object.assign({}, PO[0], { po_number: 'PO-9002', status: 'נשלח לספק' }));
-    var pf0 = window.fetch; window.fetch = function (u) { return /klil_purchase_list/.test(String(u && u.url || u)) ? Promise.resolve(new Response(JSON.stringify({ ok: true, suppliers: [{ id: 1, name: 'ספק לדוגמה', origin: 'local', po_type: 'local', currency: 'ILS', active: true, email: 'supplier@example.com' }], pos: PO }), { status: 200, headers: { 'content-type': 'application/json' } })) : pf0.apply(this, arguments); };
-    try { P().refresh(); } catch (e) {}
-    async function pos() { await go('po-all'); await sleep(NET + 500); return P()._agentPos(); }
+    async function pos() { await go('po-all'); await sleep(NET + 500); await waitFor(function () { return P()._agentPos().length; }, 6000); await sleep(NET); return P()._agentPos(); }
     async function poOf(rx, f) { var l = await pos(), p = l.filter(function (x) { return rx.test(x.status); })[0]; if (p) f(p.po_number); }
     async function wh(f) { await go('wh-build'); await sleep(NET + 700); f(KlilWarehouse); }
     var MORE = [
@@ -1464,17 +1459,19 @@
       { id: 'klilCustActiveDlg', name: 'הקפאת לקוח', open: async function () { openFreezeCustomerModal(1); } },
       { sel: '.kdiv-ov', name: 'מחירון סיסטמות', open: async function () { await KlilDivisions.openWindowsPrices(''); } },
       { id: 'klilPurDlg', name: 'ספק', open: async function () { await go('suppliers'); await sleep(NET + 300); P().supplier(1); } },
-      { id: 'klilPurDlg', name: 'קליטת הזמנת רכש', open: async function () { await poOf(/נשלח/, function (n) { (P().receive || P().recv || function () {})(n); }); } },
+      { id: 'klilPurDlg', name: 'קליטת הזמנת רכש', open: async function () { await poOf(/נשלח/, function (n) { P().receive(n); }); } },
       { id: 'klilPurDlg', name: 'שליחה לספק', open: async function () { await poOf(/טיוטה/, function (n) { P().send(n); }); } },
-      { id: 'klilPurDlg', name: 'הזמנת רכש קיימת', open: async function () { await poOf(/./, function (n) { P().editPo(n); }); } },
+      { id: 'klilPurDlg', name: 'קליטת הזמנת רכש עם שני קונטיינרים', open: async function () { await poOf(/בדרך/, function (n) { P().receive(n); }); } },
+      { id: 'klilPurDlg', name: 'הזמנת רכש קיימת', open: async function () { await poOf(/טיוטה/, function (n) { (P().openPo || P().editPo || P().edit)(n); }); } },
+      { id: 'klilPoImp', name: 'ייבוא הזמנה מקובץ', open: async function () { await newPoWithSupplier(); await sleep(NET * 2); KlilPoImport._fromRows([['מק"ט', 'כמות', 'אורך'], ['KGP2020', '5', '6'], ['KGP1274', '8', '7']], 'demo.xlsx'); } },
       { id: 'klilWhDlg', name: 'מחסן: כללים', open: async function () { await wh(function (W) { W.rules(); }); } },
-      { id: 'klilWhDlg', name: 'מחסן: יצירה מהירה', open: async function () { await wh(function (W) { W.quick(); }); } },
+      { id: 'klilWhDlg', name: 'מחסן: יצירה מהירה', open: async function () { await wh(function (W) { W.open(1); W.quick(); }); } },
       { id: 'klilWhDlg', name: 'מחסן: מקום חדש', open: async function () { await wh(function (W) { W.edit(); }); } },
-      { id: 'klilInvDialog', name: 'חלון מלאי: קבלה', open: async function () { await go('stock'); KlilInventory.open('receive'); } },
+      { id: 'klilInvDialog', name: 'חלון מלאי: קבלה', open: async function () { await go('stock'); KlilInventory.open('receipt'); } },
       { id: 'klilInvDialog', name: 'חלון מלאי: יציאה ללקוח', open: async function () { await go('ship'); KlilInventory.openIssue(''); } },
       { sel: '#mgrTabQuotes', page: 1, name: 'הצעת מחיר פתוחה (מסך)', open: async function () { await go('quotes'); await sleep(NET + 600); KlilQuotes.open('QT-912'); } },
       { sel: '#mgrTabCustomers', page: 1, name: 'עריכת לקוח (מסך)', open: async function () { await go('customers'); await sleep(NET + 600); editCustomerInAdmin(1); } }];
-    var list = WIN.concat(MORE).filter(function (s) { return !ONLY || s.name.indexOf(ONLY) >= 0; });
+    var list = WIN.filter(function (s) { return !s.skip; }).concat(MORE).filter(function (s) { return !ONLY || s.name.indexOf(ONLY) >= 0; });
     function shot(root) {
       var m = {}, n = {}, els = root.querySelectorAll('*'), c = 0;
       function put(k, r) { n[k] = (n[k] || 0) + 1; m[k + '#' + n[k]] = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }
@@ -1488,9 +1485,10 @@
       m.__n = n; return m;
     }
     function boxOf(el) { for (var i = 0; i < el.children.length; i++) { var r = el.children[i].getBoundingClientRect(); if (r.width > 120 && r.height > 30 && !/STYLE|SCRIPT/.test(el.children[i].tagName)) return el.children[i]; } return el; }
+    if (/sync/.test(location.hash)) list = [{ id: 'klilSyncDiffOverlay', name: 'הבדלים בסנכרון', early: 1, open: function () {} }];
     for (var li = 0; li < list.length; li++) {
       var spec = list[li], label = spec.name + ' (' + (spec.id || spec.sel) + ')'; if (spec.skip) { add('jump', label, 'steady', 'NOT TESTED', spec.skip); continue; }
-      await reset(); await sleep(NET + 400);
+      if (!spec.early) { await reset(); await sleep(NET + 400); }
       var on = true, frames = 0, t0 = 0, prev = null, pbox = null, pbadge = false, moves = [], start = !spec.page;
       (function loop() {
         if (!on) return; var el = start && winEl(spec);
@@ -1507,8 +1505,8 @@
         requestAnimationFrame(loop);
       })();
       var err = ''; try { var pr = spec.open(); if (spec.page) { await pr; start = true; } else await pr; } catch (e) { err = e.message; }
-      await waitFor(function () { return t0; }, 3500); await sleep(NET * 3 + 1100); on = false;
-      if (!t0) { add('jump', label, 'steady', 'NOT TESTED', 'did not open with the sample data ' + err); continue; }
+      await waitFor(function () { return t0; }, spec.early ? 20000 : 3500); await sleep(NET * 3 + 1100); on = false;
+      if (!t0) { add('jump', label, 'steady', 'NOT TESTED', 'did not open with the sample data ' + err + ' ' + (window.__alerts || []).slice(-1)); continue; }
       add('jump', label, 'steady', moves.length ? 'FAIL' : 'PASS', frames + ' frames' + (moves.length ? '; ' + moves.length + ' moves: ' + moves.slice(0, 5).map(function (x) { return x.t + 'ms ' + x.why + ' [' + x.n + ' things by ' + x.d + (x.box ? ', window ' + x.box : '') + ' e.g. ' + x.k + ']'; }).join(' || ') : ''));
     }
     finish();
