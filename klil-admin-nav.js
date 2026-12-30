@@ -118,8 +118,9 @@
         '#klilAdminNav .kn-sec{margin:2px 0;}',
         '#klilAdminNav .kn-head{display:flex;align-items:center;gap:9px;width:100%;background:none;border:none;color:#ffffff;font-weight:700;font-size:0.97rem;padding:10px 16px;cursor:pointer;text-align:right;font-family:inherit;}',
         '#klilAdminNav .kn-head:hover{background:rgba(255,255,255,0.06);}',
-        '#klilAdminNav .kn-head .kn-arrow{margin-right:auto;font-size:0.7rem;opacity:0.6;transition:transform .15s;padding:4px 8px;margin-block:-4px;cursor:pointer;}',
-        '#klilAdminNav .kn-sec.open .kn-arrow{transform:rotate(-90deg);}',
+        // 30.12 (יורם): אותו חץ כמו בשדות הרשימה. פתוח = כלפי מטה, סגור = אל שם הכותרת
+        '#klilAdminNav .kn-head .kn-arrow{margin-right:auto;display:inline-flex;align-items:center;opacity:0.9;transition:transform .15s;padding:4px 8px;margin-block:-4px;cursor:pointer;transform:rotate(-90deg);}',
+        '#klilAdminNav .kn-sec.open .kn-arrow{transform:none;}',
         '#klilAdminNav .kn-sec.has-active>.kn-head{color:#ffffff;}',
         '#klilAdminNav .kn-head.kn-solo.active{background:var(--kn-sky);color:var(--kn-navy);box-shadow:inset -3px 0 0 #5aa0e6;}',
         '#klilAdminNav .kn-items{display:none;padding:2px 0 6px;}',
@@ -420,7 +421,7 @@
                     '<span>' + sec.icon + '</span><span>' + esc(sec.title) + '</span>' + (sb ? '<span class="kn-badge">' + esc(sb) + '</span>' : '') + '</button>';
             } else {
                 // 28.12 (יורם: "כל אחד מהם צריך לפתוח ישר את הקטגוריה שנמצאת מתחתיו"): לחיצה על הכותרת פותחת את המסך הראשי של הקבוצה, והחץ סוגר
-                h += '<button type="button" class="kn-head" onclick="KlilAdminNav.head(\'' + sec.key + '\')"><span>' + sec.icon + '</span><span>' + esc(sec.title) + '</span><span class="kn-arrow" role="button" title="פתח / סגור" aria-label="פתח / סגור" onclick="event.stopPropagation();KlilAdminNav.toggle(\'' + sec.key + '\')">◀</span></button>';
+                h += '<button type="button" class="kn-head" aria-expanded="' + (open ? 'true' : 'false') + '" onclick="KlilAdminNav.head(\'' + sec.key + '\')"><span>' + sec.icon + '</span><span>' + esc(sec.title) + '</span><span class="kn-arrow" role="button" title="פתח / סגור" aria-label="פתח / סגור" onclick="event.stopPropagation();KlilAdminNav.toggle(\'' + sec.key + '\')"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>';
                 h += '<div class="kn-items">';
                 items.forEach(function (it) {
                     var b = badgeText(it.badge);
@@ -518,7 +519,11 @@
     function isPhone() { try { return window.matchMedia('(max-width:760px)').matches; } catch (e) { return false; } }
     try { window.matchMedia('(max-width:760px)').addEventListener('change', function () { st.phoneOpen = ''; try { render(); } catch (e) {} }); } catch (e) {}
     // כותרת קבוצה: פותחת את המסך הראשי שלה (רק מתוך המסכים שהמנהל רשאי לראות), והשורות שמתחתיה נפתחות
+    // 30.12 (יורם: "אני לוחץ על לקוחות, נפתחת לי רשימה, אבל אין לי דרך לסגור אותה"): לחיצה שנייה על כותרת פתוחה סוגרת אותה,
+    // בלי לעזוב את המסך הפתוח. כותרת סגורה של המסך שבו אתה רק נפתחת. כותרת סגורה אחרת פותחת את המסך הראשי שלה, כמו קודם
     function head(secKey) {
+        var el0 = document.querySelector('.kn-sec[data-sec="' + secKey + '"]');
+        if (el0 && (el0.classList.contains('open') || el0.classList.contains('has-active'))) { toggle(secKey); return; }
         var sec = null;
         for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].key === secKey) sec = SECTIONS[i];
         if (!sec) return;
