@@ -174,9 +174,31 @@
         });
         return out;
     }
+    // 30.12 (יורם): צבע מוסיף בערך 3% למשקל. משקל בפועל מעל משקל המוטות שחזרו + 3% = התראה עם אחוז החריגה
+    var PAINT_ADD = 0.03;
+    function overInfo(base, actual) {
+        base = num(base); actual = num(actual);
+        if (!(base > 0) || !(actual > 0)) return null;
+        var limit = base * (1 + PAINT_ADD);
+        if (actual <= limit + 1e-9) return null;
+        return { base: base, limit: limit, actual: actual, pct: (actual - base) / base * 100, overPct: (actual - base) / base * 100 - PAINT_ADD * 100, overKg: actual - limit };
+    }
+    function overText(o) {
+        return 'המשקל בפועל גבוה ב-' + fmt(o.pct, 1) + '% מהמשקל שנשלח של המוטות שחזרו (' + fmt(o.base, 1) + ' ק״ג). ' +
+            'זה ' + fmt(o.overPct, 1) + '% מעל התוספת של 3% (עד ' + fmt(o.limit, 1) + ' ק״ג), חריגה של ' + fmt(o.overKg, 1) + ' ק״ג.';
+    }
+    function recvOver(d) {
+        var x = byNumber(d.no); if (!x) return null;
+        var calc = 0; Object.keys(d.qty).forEach(function (k) { if (num(d.qty[k]) > 0) calc += calcKg(x, d, k); });
+        return overInfo(calc, d.total);
+    }
     async function doReceive(all) {
         var d = st.dlg;
         if (!d || st.busy) return;
+        if (!all) {
+            var ov = recvOver(d);
+            if (ov && !window.confirm(overText(ov) + '\n\nלקלוט בכל זאת?')) return;
+        }
         var lines = null;
         if (!all) {
             lines = [];
@@ -521,6 +543,8 @@
         var tot = num(d.total), gap = tot > 0 ? tot - calcTot : 0;
         h += '<div class="p-bar" style="margin-top:10px"><label><b>משקל בפועל כולל</b> <input type="number" min="0" step="0.1" value="' + esc(tot > 0 ? d.total : '') + '" placeholder="' + fmt(calcTot, 1) + '" style="width:100px" onchange="KlilPaint.dlgSet(\'total\',this.value)"> ק״ג</label>' +
             '<span class="muted">מחושב: ' + fmt(calcTot, 1) + ' ק״ג' + (tot > 0 ? ' · פער: ' + (gap > 0 ? '+' : '') + fmt(gap, 1) + ' ק״ג (' + (calcTot > 0 ? (gap > 0 ? '+' : '') + fmt(gap / calcTot * 100, 1) : '0') + '%)' : '') + '</span></div>';
+        var ovr = overInfo(calcTot, tot);
+        if (ovr) h += '<div class="warn" data-k="paint-over">חריגה במשקל: ' + esc(overText(ovr)) + '</div>';
         h += '<div class="p-bar" style="margin-top:10px">' +
             '<button class="p-btn go" onclick="KlilPaint.doReceive(false)"' + b + '>✅ קלוט את מה שמילאתי</button>' +
             '<button class="p-btn" onclick="KlilPaint.close()"' + b + '>ביטול</button>' + (st.busy ? '<span class="muted">שומר…</span>' : '') + '</div>' +
@@ -555,6 +579,7 @@
         dlgQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = Math.max(0, Math.floor(num(v))); renderDlg(); } },
         dlgKg: function (i, v) { if (st.dlg) { st.dlg.kg[i] = num(v); renderDlg(); } },
         forOrder: function (no) { return rowsFor(no); },
+        _overInfo: overInfo,
         _state: st
     };
 
