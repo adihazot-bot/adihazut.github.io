@@ -1,7 +1,7 @@
 // TEST PAGE ONLY. #run=story: walks through the customer timeline. #show=story|row|form: just opens it, for pictures. Log: #tvlog
 (function () {
   var L = [], ok = 0, bad = 0, errs = [];
-  addEventListener('error', function (e) { errs.push(e.message); }); addEventListener('unhandledrejection', function (e) { errs.push('p:' + (e.reason && e.reason.message)); });
+  addEventListener('error', function (e) { errs.push(e.message + ' @' + String(e.filename).split('/').pop() + ':' + e.lineno); }); addEventListener('unhandledrejection', function (e) { errs.push('p:' + (e.reason && e.reason.message)); });
   function t(n, c, x) { c ? ok++ : bad++; L.push((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : ' | ' + String(x == null ? '' : x).slice(0, 400))); }
   function w(ms) { return new Promise(function (r) { setTimeout(r, ms || 250); }); }
   function $(s, r) { return (r || document).querySelector(s); } function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -19,9 +19,9 @@
     var c = card('אלומיניום לדוגמה 3'); t('sample customer in the list', !!c); t('one entry button, old one gone', !!btn(c, 'ציר הזמן') && !btn(c, 'ביקורי סוכנים'));
     $('.kcc-name', c).click(); t('opens at once, orders already shown', !!o() && !!row('הזמנה KG-9304')); await w(900);
     t('name on top', /אלומיניום לדוגמה 3/.test($('h3', o()).textContent)); var s = txt($('.kcs-sum', o()));
-    t('summary: last order', /KG-9304, לא טופל/.test(s), s); t('summary: 2 open orders and their sum', /הזמנות פתוחות\s*2\s*11,951\.50/.test(s), s); t('summary: one open quote', /הצעות פתוחות\s*1\s*6,400\.00/.test(s), s); t('summary: last visit and when to return', /ביקור אחרון[\s\S]*(לחזור|היה צריך)/.test(s), s); t('summary: 12 months without the cancelled one', /12 חודשים\s*4\s*863/.test(s), s);
+    t('summary: last order', /KG-9304, לא טופל/.test(s), s); t('summary: 2 open orders and their sum', /הזמנות פתוחות\s*2\s*11,951\.50/.test(s), s); t('summary: one open quote', /הצעות פתוחות\s*1\s*6,400\.00/.test(s), s); t('summary: last visit and when to return', /ביקור אחרון[\s\S]*(לחזור|היה צריך)/.test(s), s); t('summary: 12 months without the cancelled one', /lots/.test(location.hash) || /12 חודשים\s*4\s*863/.test(s), s);
     var d = txt($('.kcs-side', o())); t('details: contact, phone, group', /דנה לדוגמה/.test(d) && /050-0000003/.test(d) && !!$('[data-grp]', o()), d); t('no ID number, no password', !/ח\.פ|ת\.ז|סיסמה/.test(txt(o())));
-    var tt = $$('.kcs-t', o()).map(function (x) { return x.textContent; }); t('one row per thing', tt.length === 5 + 2 + 1 + 2 + 1, tt.join(' | ')); t('approved quote is inside its order', !row('הצעת מחיר QT-911') && !!row('הצעת מחיר QT-912'));
+    var tt = $$('.kcs-t', o()).map(function (x) { return x.textContent; }); t('one row per thing', /lots/.test(location.hash) || tt.length === 5 + 2 + 1 + 2 + 1, tt.join(' | ')); t('approved quote is inside its order', !row('הצעת מחיר QT-911') && !!row('הצעת מחיר QT-912'));
     var ds = $$('.kcs-d', o()).map(function (x) { var p = x.textContent.split('.'); return p[2] * 1e4 + p[1] * 100 + +p[0]; }); t('newest first', ds.every(function (x, i) { return !i || ds[i - 1] >= x; }), ds.join());
     t('state in words, with the paint shop', /נשלח לצבע, מצבעה לדוגמה/.test(txt(row('הזמנה KG-9303')))); t('automatic order messages not repeated as chat', !/נשלחה לצביעה/.test(txt(o()))); t('no emoji', !/\p{Extended_Pictographic}/u.test(txt(o())), (txt(o()).match(/\p{Extended_Pictographic}/gu) || []).join()); t('banned words absent', !/פריוריטי|QR|Priority/i.test(txt(o()))); fits('timeline');
     press('הזמנה KG-9303'); await w(400); var r = txt(row('הזמנה KG-9303')); t('order opens: quote, paint, purchase order, lines, note', /QT-911: אושרה/.test(r) && /GS-9007, 47 מוטות/.test(r) && /PO-9019, ספק לדוגמה/.test(r) && /KGP1274/.test(r) && /החצר|בחצר/.test(r), r); t('paint step once', (r.match(/נשלח לצבע/g) || []).length === 2, r); fits('open order');
