@@ -2369,7 +2369,7 @@
         if (!el) { el = document.createElement('div'); el.id = 'klilProfStat'; document.body.appendChild(el); }
         var id = psId, c = catById(id) || { cat: id, desc: '' }, no = window.klilProfileNo ? window.klilProfileNo(id) : id;
         var css = '<style>#klilProfStat{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100050;display:flex;align-items:flex-start;justify-content:center;padding:24px 10px;overflow:auto;direction:rtl}' +
-            '#klilProfStat .box{box-sizing:border-box;position:relative;text-align:right;direction:rtl;background:#fff;border-radius:12px;max-width:980px;width:100%;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.25)}' +
+            '#klilProfStat .box{box-sizing:border-box;min-height:calc(100vh - 48px);position:relative;text-align:right;direction:rtl;background:#fff;border-radius:12px;max-width:980px;width:100%;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.25)}' +
             '#klilProfStat h3{margin:0 0 4px;color:#002060}#klilProfStat h4{margin:16px 0 6px;color:#002060}#klilProfStat table{width:100%;border-collapse:collapse;font-size:13px}' +
             '#klilProfStat th,#klilProfStat td{border:1px solid #e2e8f0;padding:5px 7px;text-align:right;vertical-align:top}#klilProfStat th{background:#f1f5f9}' +
             '#klilProfStat .muted{color:#64748b;font-size:12px}#klilProfStat .sum{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}#klilProfStat .sum span{background:#f1f5f9;border-radius:8px;padding:6px 10px}' +
