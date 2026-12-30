@@ -179,51 +179,11 @@
     }
     function refreshAll() { var o = document.getElementById('klilVisits'); return load().then(function (r) { if (r.ok && o && o.isConnected && o.querySelector('[data-list]')) listAll(o); }); }
 
-    // ---------- לקוח אחד: הביקורים שלו והקבוצה שלו ----------
-    function openCustomer(username) {
-        var o = win('klilVisitCust', 'kvs-mid');
-        load().then(function (r) {
-            if (!o.isConnected) return; if (!r.ok) return fail(o, 'ביקורים', r);
-            var c = D.customers.filter(function (x) { return x.username === String(username); })[0];
-            if (!c) return fail(o, 'ביקורים', {}); drawCust(o, c);
-        });
-    }
-    function openCust(id) { var o = win('klilVisitCust', 'kvs-mid'); drawCust(o, custMap()[id]); }
-    function drawCust(o, c) {
-        rpc('klil_visit_list', { p_token: tok(), p_customer: c.id }).then(function (r) {
-            if (!o.isConnected) return; if (!r.ok) return fail(o, c.name, r);
-            var form = null;
-            o._dirty = function () { return !!(form && form.dirty()); };
-            o.firstChild.innerHTML = head('ביקורים אצל ' + c.name) +
-                '<div class="kvs-row"><span class="kvs-lbl" style="margin:0">קבוצת סוכן</span>' + (D.master ? '<select data-grp><option value="">בלי קבוצה</option>' + D.groups.map(function (g) { return '<option value="' + g.id + '"' + (String(g.id) === String(c.groupId) ? ' selected' : '') + '>' + esc(gLabel(g)) + '</option>'; }).join('') + '</select><button type="button" class="kvs-main" data-a="grp" disabled>שמירת הקבוצה</button>' : '<b>' + (esc(gLabel(groupOf(c.groupId))) || 'בלי קבוצה') + '</b>') + '</div>' +
-                '<div data-new><div class="kvs-row"><button type="button" class="kvs-main" data-a="new">ביקור חדש</button></div></div><div data-vis>' +
-                (r.visits.length ? r.visits.map(function (v, i) { return visitHtml(v, r.today, i === 0, D.master, c.name); }).join('') : '<p class="kvs-muted">עדיין לא נרשם ביקור אצל הלקוח הזה.</p>') + '</div>';
-            function start(v) {
-                form = mountForm(o.querySelector('[data-new]'), { v: v, contact: c.contact, now: r.today, customerId: c.id, token: tok,
-                    onSaved: function () { form = null; toast('הביקור נשמר'); drawCust(o, c); refreshAll(); }, onCancel: function () { form = null; drawCust(o, c); } });
-                o.scrollTop = 0; var s = o.querySelector('[data-k=summary]'); if (s) s.focus();
-            }
-            var sel = o.querySelector('[data-grp]'), gb = o.querySelector('[data-a=grp]');
-            if (sel) sel.onchange = function () { gb.disabled = String(sel.value || '') === String(c.groupId || ''); };
-            o.onclick = function (e) {
-                var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), id = b.getAttribute('data-id');
-                if (a === 'close') return shut('klilVisitCust');
-                if (a === 'new') return start(null);
-                var v = id && r.visits.filter(function (x) { return String(x.id) === id; })[0];
-                if (a === 'edit' && v) { if (o._dirty() && !window.confirm('הביקור שפתוח לא נשמר. לעבור בלי לשמור?')) return; return start(v); }
-                if (a === 'del' && v) {
-                    // האישור השני, עם שם הביקור, מגיע מ-klil-admin-nav.js כמו בכל כפתור מחיקה
-                    return rpc('klil_visit_delete', { p_token: tok(), p_id: v.id }).then(function (x) { if (!x.ok) return toast(why(x), 'error'); toast('הביקור נמחק'); drawCust(o, c); refreshAll(); });
-                }
-                if (a === 'grp') {
-                    gb.disabled = true;
-                    return rpc('klil_rep_assign', { p_token: tok(), p_customers: [c.id], p_group: sel.value ? +sel.value : null }).then(function (x) {
-                        if (!x.ok) { gb.disabled = false; return toast(why(x), 'error'); }
-                        c.groupId = sel.value ? +sel.value : null; toast('הקבוצה נשמרה'); refreshAll();
-                    });
-                }
-            };
-        });
+    // ---------- לקוח אחד: כרטיס הלקוח עם ציר הזמן (klil-cust-story.js) ----------
+    function openCustomer(username) { return window.KlilCustStory && window.KlilCustStory.open({ username: username }); }
+    function openCust(id) {
+        var c = custMap()[id];
+        if (!c || !window.KlilCustStory || !window.KlilCustStory.open({ username: c.username }, { filter: 'visit' })) toast('הלקוח לא נמצא ברשימת הלקוחות. כדאי לרענן את המסך.', 'error');
     }
 
     // ---------- ההסבר לסוכן חדש: טקסט אחד, לדף של הסוכן ולמנהל ----------
@@ -303,6 +263,7 @@
         };
     }
 
-    window.KlilVisits = { openAll: openAll, openCustomer: openCustomer, openGroups: openGroups, shut: shut,
-        ui: { esc: esc, rpc: rpc, why: why, today: today, fmt: fmt, days: days, dueText: dueText, mountForm: mountForm, visitHtml: visitHtml, css: css, guide: GUIDE } };
+    window.KlilVisits = { openAll: openAll, openCustomer: openCustomer, openGroups: openGroups, shut: shut, refreshAll: function () { return document.getElementById('klilVisits') ? refreshAll() : Promise.resolve(); },
+        ui: { esc: esc, rpc: rpc, why: why, today: today, fmt: fmt, days: days, dueText: dueText, mountForm: mountForm, visitHtml: visitHtml, css: css, guide: GUIDE,
+            win: win, toast: toast, tok: tok, load: load, gLabel: gLabel } };
 })(window, document);
