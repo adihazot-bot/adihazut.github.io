@@ -2574,7 +2574,7 @@
         var ov = document.getElementById('largeOrderViewEditOverlay');
         if (!adminNow()) { var x = ov && ov.querySelector('#klilOrderPurchase'); if (x) x.remove(); return; }
         if (!ov || ov.style.display === 'none' || !st.ord.no) return;
-        var anchor = ov.querySelector('#klilOrderPaint') || ov.querySelector('#largeOrdTotalsBar');
+        var anchor = ov.querySelector('#klilOrderPaint') || ov.querySelector('#largeOrdTotalsBar + .klil-price-note') || ov.querySelector('#largeOrdTotalsBar');
         if (!anchor) return;
         var old = ov.querySelector('#klilOrderPurchase');
         var html = orderPanelHtml(st.ord.no);
