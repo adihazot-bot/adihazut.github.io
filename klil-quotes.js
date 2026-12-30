@@ -308,7 +308,7 @@
         var KC = window.KlilColors, v = String(value || '').trim(), hit = KC && v ? KC.find(v) : null;
         var label = hit ? hit.name : v;
         var sub = hit ? KC.groupLabel(hit.group) : (v ? 'לא ברשימה' : '');
-        return '<input data-kq="' + kind + '" value="' + esc(label) + '" placeholder="' + esc(placeholder) + '" autocomplete="off" style="max-width:190px"' +
+        return '<input class="klil-listfield" data-kq="' + kind + '" value="' + esc(label) + '" placeholder="' + esc(placeholder) + '" autocomplete="off" style="max-width:190px"' +
             ' onfocus="KlilQuotes.cShow(this,\'' + kind + '\',' + i + ')" oninput="KlilQuotes.cInput(this,\'' + kind + '\',' + i + ')"' +
             ' onkeydown="KlilQuotes.cKey(event,this,\'' + kind + '\',' + i + ')" onblur="KlilQuotes.cBlur(this,\'' + kind + '\',' + i + ')"' + dis + '>' +
             (sub ? '<div style="font-size:0.72rem;color:' + (hit ? '#64748b' : '#b45309') + '">' + esc(sub) + '</div>' : '');
@@ -702,7 +702,15 @@
             '#mgrTabQuotes .card{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px}',
             '#mgrTabQuotes .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}',
             '#mgrTabQuotes label{display:block;font-size:0.8rem;color:#475569;margin-bottom:3px}',
-            '#mgrTabQuotes .grid input,#mgrTabQuotes .grid select{width:100%;box-sizing:border-box}',
+            '#mgrTabQuotes .grid input,#mgrTabQuotes .grid select{width:100%;max-width:none !important;box-sizing:border-box}',
+            // 30.12 (יורם: "אין סימטריה ברובליקות"): כל התיבות באותו גובה, מיושרות למעלה, ובאותו רוחב בכל עמודה
+            '#mgrTabQuotes .grid{align-items:start}',
+            '#mgrTabQuotes input:not([type=checkbox]):not([type=radio]),#mgrTabQuotes select{height:36px;box-sizing:border-box;line-height:normal}',
+            '#mgrTabQuotes table.q-lines td{vertical-align:top}',
+            '#mgrTabQuotes table.q-lines input[data-kq="prof"]{width:230px;min-width:0 !important}',
+            '#mgrTabQuotes table.q-lines input[data-kq="color"]{width:170px;max-width:none !important}',
+            '#mgrTabQuotes table.q-lines input[type=number]{width:90px !important}',
+            '#mgrTabQuotes table.q-lines td > select{width:110px}',
             '#mgrTabQuotes .tots{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-top:12px}',
             '#mgrTabQuotes .tot-box{display:flex;justify-content:space-between;gap:16px;width:240px;max-width:100%;box-sizing:border-box;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px}',
             '#mgrTabQuotes .tot-box .l{font-size:0.85rem;color:#475569}',
@@ -864,7 +872,7 @@
         h += '<datalist id="klilQCust">' + custOpts + '</datalist><datalist id="klilQProf">' + profOpts + '</datalist><datalist id="klilQColor">' + colorOpts + '</datalist>';
 
         h += '<div class="card grid">' +
-            '<div><label>לקוח</label><input data-kq="cust" value="' + esc(q.business_name) + '" placeholder="🔍 חפש לקוח" autocomplete="off"' +
+            '<div><label>לקוח</label><input class="klil-listfield" data-kq="cust" value="' + esc(q.business_name) + '" placeholder="🔍 חפש לקוח" autocomplete="off"' +
                 ' onfocus="KlilQuotes.cShow(this,\'cust\',-1)" oninput="KlilQuotes.cInput(this,\'cust\',-1)" onkeydown="KlilQuotes.cKey(event,this,\'cust\',-1)" onblur="KlilQuotes.cBlur(this,\'cust\',-1)"' + dis + '></div>' +
             '<div><label>כתובת אספקה</label><input value="' + esc(q.delivery_location) + '" onchange="KlilQuotes.set(\'delivery_location\',this.value)"' + dis + '></div>' +
             '<div><label>צבע ברירת מחדל</label>' + colorInput(q.default_color, 'בחר או הקלד צבע', 'dcolor', -1, dis) + '</div>' +
@@ -874,10 +882,10 @@
             (q.quote_number && isExpired(q) && (q.status === 'פתוחה' || q.status === 'נשלחה') ? '<div style="color:#b91c1c;font-size:0.78rem;font-weight:bold">לא בתוקף</div>' : '') + '</div>' +
             '</div>';
 
-        h += '<div class="card wrap"><table><thead><tr><th>פרופיל</th><th>צבע</th><th>אורך</th><th>מוטות</th><th>משקל</th><th>מחיר</th><th>סה״כ</th><th></th></tr></thead><tbody>';
+        h += '<div class="card wrap"><table class="q-lines"><thead><tr><th>פרופיל</th><th>צבע</th><th>אורך</th><th>מוטות</th><th>משקל</th><th>מחיר</th><th>סה״כ</th><th></th></tr></thead><tbody>';
         q.items.forEach(function (it, i) {
             var pLabel = it.itemId ? (it.itemId + ' - ' + (it.desc || '')) : '';
-            h += '<tr><td><input data-kq="prof" value="' + esc(pLabel) + '" placeholder="🔍 חפש מק״ט, מספר או שם" autocomplete="off" style="min-width:210px"' +
+            h += '<tr><td><input class="klil-listfield" data-kq="prof" value="' + esc(pLabel) + '" placeholder="🔍 חפש מק״ט, מספר או שם" autocomplete="off" style="min-width:210px"' +
                 ' onfocus="KlilQuotes.cShow(this,\'prof\',' + i + ')" oninput="KlilQuotes.cInput(this,\'prof\',' + i + ')"' +
                 ' onkeydown="KlilQuotes.cKey(event,this,\'prof\',' + i + ')" onblur="KlilQuotes.cBlur(this,\'prof\',' + i + ')"' + dis + '>' +
                 (it.cat ? '<div style="font-size:0.75rem;color:#64748b">' + esc(it.cat) + '</div>' : '') + '</td>' +
