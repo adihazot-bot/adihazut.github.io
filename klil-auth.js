@@ -79,32 +79,11 @@
     }
 
     // ---------- רשומות לקוח ----------
-    function defaultFor(c) {
-        try {
-            if (typeof DEFAULT_IMPORTED_CUSTOMERS === 'undefined') return null;
-            var u = lc(c.username), b = lc(c.businessName), a = String(c.accountKey || '').trim();
-            return DEFAULT_IMPORTED_CUSTOMERS.find(function (d) {
-                return (a && String(d.accountKey || '').trim() === a) ||
-                    (u && lc(d.username) === u) ||
-                    (b && lc(d.businessName) === b);
-            }) || null;
-        } catch (e) { return null; }
-    }
-
     function hydrateCustomer(srv) {
         var c = Object.assign({}, srv || {});
-        var d = defaultFor(c);
-        if (d) {
-            ['accountKey', 'sortCode', 'priceListRow', 'missingFields'].forEach(function (k) {
-                if ((c[k] === undefined || c[k] === '') && d[k] !== undefined) c[k] = d[k];
-            });
-            ['companyId', 'phone', 'deliveryLocation', 'contactName'].forEach(function (k) {
-                if (!c[k] && d[k]) c[k] = d[k];
-            });
-        }
         var srvPrices = (c.prices && typeof c.prices === 'object') ? c.prices : {};
         try {
-            c.prices = mergePricesPreserveNonEmpty(d ? d.prices : {}, srvPrices);
+            c.prices = mergePricesPreserveNonEmpty({}, srvPrices);
         } catch (e) { c.prices = srvPrices; }
         c.contactName = c.contactName || c.businessName || '';
         c.companyId = c.companyId || '';
@@ -487,7 +466,7 @@
             if (kind === 'customer' && d.reason === 'inactive') { toast('החשבון לא פעיל כרגע. לחידוש החשבון, פנה לקליל גולן.', 'error'); return; }
             if (kind === 'admin' && (d.reason === 'pending' || d.reason === 'blocked')) { toast(adminBlockedMessage(res), d.reason === 'pending' ? 'info' : 'error'); return; }
         }
-        toast('פרטי הכניסה או הסיסמה שגויים. אם שכחת סיסמה לחץ על "🔑 שכחתי סיסמה / סיסמה חדשה".', 'error');
+        toast('פרטי הכניסה או הסיסמה שגויים. שכחת סיסמה? פנה לקליל גולן לקבלת סיסמה חדשה.', 'error');
     }
 
     async function completeAdminLogin(d, rememberMe, fromAdminModal) {
@@ -663,7 +642,8 @@
         if (res.error || !res.data) { toast('לא ניתן לעדכן סיסמה כרגע (אין חיבור לשרת). נסה שוב.', 'error'); return; }
         var d = res.data;
         if (d.ok !== true) {
-            if (d.reason === 'locked') toast('יותר מדי ניסיונות. נסה שוב בעוד כ-15 דקות.', 'error');
+            if (d.reason === 'closed') toast('שכחת סיסמה? פנה לקליל גולן לקבלת סיסמה חדשה.', 'error');
+            else if (d.reason === 'locked') toast('יותר מדי ניסיונות. נסה שוב בעוד כ-15 דקות.', 'error');
             else toast('לא נמצא לקוח התואם לפרטי הטלפון/אימייל ומספר הח.פ/ע.מ/ת.ז שהוזנו. ניתן גם לפנות לספק לבירור הסיסמה הרשומה.', 'error');
             return;
         }

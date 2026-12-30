@@ -277,7 +277,7 @@
                 'פרטי הכניסה שלך למערכת הזמנות קליל גולן:',
                 '🔗 קישור לאתר: ' + (typeof SITE_PUBLIC_URL !== 'undefined' ? SITE_PUBLIC_URL : location.href),
                 '👤 שם משתמש: ' + user,
-                'אם אין לך סיסמה, אפשר לקבוע אחת באתר דרך "שכחתי סיסמה / סיסמה חדשה".'].join(String.fromCharCode(10));
+                'אם אין לך סיסמה, פנה לקליל גולן לקבלת סיסמה.'].join(String.fromCharCode(10));
             var done = function () { try { showToast('📋 הקישור ושם המשתמש של "' + c.businessName + '" הועתקו.', 'success'); } catch (e) {} };
             if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(done).catch(function () { try { fallbackCopyText(msg, c.businessName); } catch (e) {} });
             else { try { fallbackCopyText(msg, c.businessName); } catch (e) {} }
