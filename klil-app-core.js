@@ -12602,15 +12602,45 @@ function klilOrderWorkStart(o) {
     const c = Date.parse(o && o.createdAt || '');
     return isNaN(c) ? null : c;
 }
+// "נבדק": הסימון האחרון של כל הזמנה מהשרת. הספירה מתחילה מחדש מהלחיצה
+async function klilLoadOrderChecks(force) {
+    if (!isAdminAuthenticated || !window.KlilAuth || typeof window.KlilAuth.orderChecks !== 'function') return;
+    if (!force && window._klilOrderChecks) return;
+    if (window._klilOrderChecksLoading) return;
+    window._klilOrderChecksLoading = true;
+    try {
+        const r = await window.KlilAuth.orderChecks();
+        if (r && r.ok === true) {
+            const before = JSON.stringify(window._klilOrderChecks || null);
+            window._klilOrderChecks = (r.checks && typeof r.checks === 'object') ? r.checks : {};
+            if (JSON.stringify(window._klilOrderChecks) !== before) { try { renderAdminOrdersRepository(); } catch (e) {} }
+        }
+    } finally { window._klilOrderChecksLoading = false; }
+}
+async function klilMarkOrderChecked(orderNumber) {
+    if (!window.KlilAuth || typeof window.KlilAuth.markOrderChecked !== 'function') return;
+    const r = await window.KlilAuth.markOrderChecked(orderNumber);
+    if (r && r.ok === true) {
+        window._klilOrderChecks = Object.assign({}, window._klilOrderChecks || {}, { [orderNumber]: r.checked_at || new Date().toISOString() });
+        try { showToast(`הזמנה ${orderNumber} סומנה כנבדקה. ההתראה עליה תחזור בעוד שבועיים אם לא תסופק`, 'success'); } catch (e) {}
+        try { renderAdminOrdersRepository(); } catch (e) {}
+    } else {
+        try { showToast(`הסימון של ${orderNumber} לא נשמר. נסה שוב`, 'error'); } catch (e) {}
+    }
+}
+window.klilMarkOrderChecked = klilMarkOrderChecked;
 function klilOrdersOverdue(now) {
     const n = now || Date.now();
+    const checks = window._klilOrderChecks || {};
     return ordersRepository.map(o => {
         const st = klilRowStageId(o.status);
         if (st !== 'בטיפול' && st !== 'נשלח לצבע' && st !== 'מוכן לאספקה') return null;
         const t = klilOrderWorkStart(o);
         if (t == null || t < KLIL_ORDER_OVERDUE_FROM) return null;
-        const d = Math.floor((n - t) / 86400000);
-        return d >= KLIL_ORDER_VALID_DAYS ? { o: o, d: d } : null;
+        const c = Date.parse(checks[o.orderNumber] || '');
+        const from = !isNaN(c) && c > t ? c : t;
+        const d = Math.floor((n - from) / 86400000);
+        return d >= KLIL_ORDER_VALID_DAYS ? { o: o, d: d, checked: from !== t } : null;
     }).filter(Boolean).sort((a, b) => b.d - a.d);
 }
 window.klilOrdersOverdue = klilOrdersOverdue;
@@ -12623,7 +12653,7 @@ function klilOrdersOverdueBox() {
     box.style.cssText = 'background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:8px; padding:8px 12px; font-size:0.9rem; margin-bottom:10px;';
     box.innerHTML = `<b>${list.length === 1 ? 'הזמנה אחת עברה שבועיים מאז שעברה' : list.length + ' הזמנות עברו שבועיים מאז שעברו'} לטיפול</b>, כדאי לבדוק מה קורה ${list.length === 1 ? 'איתה' : 'איתן'}:` +
         '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">' +
-        list.slice(0, 12).map(x => `<button type="button" class="btn-mgr-edit" style="padding:6px 12px; font-size:0.85rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="viewOrderInExcelDirectly('${escapeXml(x.o.orderNumber)}')">${escapeXml(x.o.orderNumber)} · ${escapeXml(x.o.businessName || 'לא צוין')} · ${escapeXml(klilRowStageId(x.o.status))} · ${x.d} ימים</button>`).join('') +
+        list.slice(0, 12).map(x => `<span data-k="overdue-item" style="display:inline-flex; gap:4px; align-items:stretch;"><button type="button" class="btn-mgr-edit" style="padding:6px 12px; font-size:0.85rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="viewOrderInExcelDirectly('${escapeXml(x.o.orderNumber)}')">${escapeXml(x.o.orderNumber)} · ${escapeXml(x.o.businessName || 'לא צוין')} · ${escapeXml(klilRowStageId(x.o.status))} · ${x.d} ימים${x.checked ? ' מהבדיקה האחרונה' : ''}</button><button type="button" class="btn-mgr-edit" data-k="overdue-checked" style="padding:6px 10px; font-size:0.85rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" title="מתחיל להזמנה עוד שבועיים" onclick="klilMarkOrderChecked('${escapeXml(x.o.orderNumber)}')">נבדק</button></span>`).join('') +
         (list.length > 12 ? `<span style="align-self:center;">ועוד ${list.length - 12}</span>` : '') + '</div>';
     return box;
 }
@@ -12660,6 +12690,7 @@ function renderAdminOrdersRepository() {
     });
 
     listEl.innerHTML = '';
+    try { klilLoadOrderChecks(false); } catch (e) {}
     const overdueBox = q ? null : klilOrdersOverdueBox();
     if (overdueBox) listEl.appendChild(overdueBox);
     {

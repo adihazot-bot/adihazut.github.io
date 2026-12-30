@@ -944,6 +944,19 @@
             if (r.error || !r.data) return { ok: false, reason: 'error' };
             return r.data;
         },
+        // 30.12 (יורם): "נבדק" בהתראת השבועיים - מתחיל להזמנה עוד שבועיים. רק דרך השרת
+        orderChecks: async function () {
+            var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
+            var r = await rpc('klil_order_checks_get', { p_token: tok });
+            if (r.error || !r.data) return { ok: false, reason: 'error' };
+            return r.data;
+        },
+        markOrderChecked: async function (orderNumber) {
+            var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
+            var r = await rpc('klil_order_check_mark', { p_token: tok, p_order: orderNumber });
+            if (r.error || !r.data) return { ok: false, reason: 'error' };
+            return r.data;
+        },
         deleteCustomerNow: async function (username) {
             var tok = adminToken(); if (!tok) return { ok: false, reason: 'auth' };
             var r = await rpc('klil_admin_delete_customers', { p_token: tok, p_usernames: [username] });
