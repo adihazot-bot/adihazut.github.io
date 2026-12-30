@@ -2834,7 +2834,7 @@
             field('שם הבנק', '<input' + dis + ' value="' + esc(b.bank_name || '') + '" onchange="KlilPurchase.bankSet(\'bank_name\', this.value)">') +
             field('SWIFT', '<input' + dis + ' value="' + esc(b.swift || '') + '" onchange="KlilPurchase.bankSet(\'swift\', this.value)">') +
             field('מספר חשבון' + (acc ? ' (נוכחי מסתיים ב-' + esc(acc.slice(-4)) + ')' : ''), '<input autocomplete="off"' + (wait ? dis : ' placeholder="' + (acc ? 'להחלפה בלבד' : 'להקליד') + '"') + ' onchange="KlilPurchase.bankSet(\'newAccount\', this.value)">') +
-            '</div>' + (wait ? '<div class="muted">&nbsp;</div>' : b.updated_at ? '<div class="muted">עודכן ' + esc(dShort(b.updated_at)) + (b.updated_by ? ' ע״י ' + esc(b.updated_by) : '') + '</div>' : '');
+            '</div>' + (!b.updated_at ? '<div class="muted">&nbsp;</div>' : '<div class="muted">עודכן ' + esc(dShort(b.updated_at)) + (b.updated_by ? ' ע״י ' + esc(b.updated_by) : '') + '</div>');
     }
     function poHtml() {
         var d = st.dlg, p = d.p, c = poCalc(p), locked = d.locked;
