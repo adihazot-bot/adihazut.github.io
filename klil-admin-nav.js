@@ -424,7 +424,7 @@
                 h += '<div class="kn-items">';
                 items.forEach(function (it) {
                     var b = badgeText(it.badge);
-                    h += '<button type="button" class="kn-item' + (it.key === st.current ? ' active' : '') + '" data-key="' + it.key + '" onclick="KlilAdminNav.go(\'' + it.key + '\')">' +
+                    h += '<button type="button" class="kn-item' + (it.key === st.current ? ' active' : '') + '" data-key="' + it.key + '" onclick="KlilAdminNav.go(\'' + it.key + '\', true)">' +
                         '<span>' + esc(it.label) + '</span>' + (b ? '<span class="kn-badge">' + esc(b) + '</span>' : '') + '</button>';
                 });
                 h += '<span class="kn-morehint" aria-hidden="true">‹</span></div>';
@@ -444,7 +444,7 @@
         if (box.classList.contains('kn-more') !== on) box.classList.toggle('kn-more', on);
     }
     try { window.addEventListener('resize', function () { try { moreHint(); } catch (e) {} }); } catch (e) {}
-    function go(key) {
+    function go(key, pressed) {
         var f = findItem(key);
         if (!f) return;
         st.current = key;
@@ -458,12 +458,21 @@
         // 27.12 (יורם: "כשאני לוחץ על הזמנות, הוא צריך להיכנס לרשימת כל ההזמנות"): כל לחיצה בתפריט פותחת את הרשימה המלאה,
         // מההתחלה, ולא את המסך הפנימי שהיה פתוח בפעם הקודמת
         try { fresh(f.item); } catch (e) {}
+        if (pressed && key === 'customers') { try { freshCustomers(); } catch (e) {} }
         if (f.item.sub) { try { f.item.sub(); } catch (e) {} }
         if (f.item.action) { // כפתור פעולה (פותח חלון): הסימון נשאר על הרשימה של אותו מסך
             for (var a = 0; a < f.sec.items.length; a++) if (!f.sec.items[a].action && f.sec.items[a].tab === f.item.tab) { st.current = f.sec.items[a].key; break; }
         }
         saveLast();
         render();
+    }
+    // 30.12 (יורם: לחץ "לקוחות" אחרי שמירה וזה לא הגיב): הטופס נשאר פתוח והרשימה גלולה, אז הלחיצה לא שינתה כלום על המסך.
+    // לחיצה בתפריט סוגרת את הטופס (עם השאלה הרגילה אם יש שינוי שלא נשמר) ומביאה לתחילת הרשימה
+    function freshCustomers() {
+        var w = document.getElementById('custFormCardWrap');
+        if (w && w.style.display !== 'none' && typeof toggleCustomerFormCard === 'function') { toggleCustomerFormCard(false); if (w.style.display !== 'none') return; }
+        var top = function () { var b = typeof klilCustScroller === 'function' ? klilCustScroller() : null; if (b) b.scrollTop = 0; };
+        top(); requestAnimationFrame(function () { requestAnimationFrame(top); }); // klil-keep-scroll.js מחזיר את הגלילה הישנה בציור הבא
     }
     function fresh(item) {
         if (item.tab === 'orders' && window.klilOrdersDrill) window.klilOrdersDrill.fresh();
