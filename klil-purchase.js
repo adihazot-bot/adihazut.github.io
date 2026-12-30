@@ -1439,12 +1439,13 @@
     // ---------- קודי צבע אצל ספק (22.12, יורם) ----------
     // הזמנת רכש שמקושרת להזמנה של לקוח שמסומן "ג'מבו" מקבלת את קודי ג'מבו; כל השאר את הקודים הרגילים. חסר קוד = התראה, בלי ניחוש
     st.scol = { codes: [], customers: {}, loaded: false };
+    function paintColorCells() { document.querySelectorAll('[data-kpur-ccell]').forEach(function (el) { var h = colorSetCell(el.getAttribute('data-kpur-ccell')); if (el.innerHTML !== h) el.innerHTML = h; }); }
     async function loadSupColors() {
         var r = await rpc('klil_supplier_colors_get', { p_token: token() });
-        if (!r || !r.ok) return;
+        if (!r || !r.ok) { if (!st.scol.loaded) { st.scol.failed = true; paintColorCells(); } return; }
         st.scol = { codes: r.codes || [], customers: r.customers || {}, loaded: true };
         renderDlg();
-        try { document.querySelectorAll('[data-kpur-cset]').forEach(function (el) { el.value = st.scol.customers[el.getAttribute('data-kpur-cset')] || 'regular'; el.disabled = false; }); } catch (e) {}
+        try { paintColorCells(); document.querySelectorAll('[data-kpur-cset]').forEach(function (el) { el.value = st.scol.customers[el.getAttribute('data-kpur-cset')] || 'regular'; el.disabled = false; }); } catch (e) {}
     }
     var RAW_COLORS = ['', '00', 'MF', 'מיל פיניש', 'ללא ציפוי', 'גולמי', 'ללא'];
     function isRawColor(t) { return RAW_COLORS.indexOf(String(t || '').trim().toUpperCase()) >= 0; }
@@ -1549,10 +1550,15 @@
     function colorSetCardHtml(c) {
         if (!c || c.id == null) return '';
         if (!st.scol.loaded && !st.scol.asked) { st.scol.asked = true; setTimeout(loadSupColors, 0); }
-        var v = (st.scol.customers || {})[String(c.id)] || 'regular';
+        return '<span data-kpur-ccell="' + esc(String(c.id)) + '">' + colorSetCell(c.id) + '</span>';
+    }
+    // 30.12: התא מתמלא גם אם קודי הצבע הגיעו מהשרת אחרי שהרשימה כבר צוירה
+    function colorSetCell(id) {
+        if (!st.scol.loaded) return st.scol.failed ? 'לא נטען' : 'טוען...';
+        var v = (st.scol.customers || {})[String(id)] || 'regular';
         // 26.12 (יורם: "לא רלוונטי הרגיל והדבר הזה"): הבחירה לא מוצגת לכל לקוח; רק לקוח שמוגדר ג'מבו רואה את השורה
-        if (v !== 'jumbo') return '';
-        return '<select data-kpur-cset="' + esc(String(c.id)) + '" onchange="KlilPurchase.setColorSet(\'' + esc(String(c.id)) + '\', this.value)"' + (st.scol.loaded ? '' : ' disabled') + '>' +
+        if (v !== 'jumbo') return '-';
+        return '<select data-kpur-cset="' + esc(String(id)) + '" onchange="KlilPurchase.setColorSet(\'' + esc(String(id)) + '\', this.value)"' + (st.scol.loaded ? '' : ' disabled') + '>' +
             '<option value="regular"' + (v === 'regular' ? ' selected' : '') + '>רגיל</option><option value="jumbo"' + (v === 'jumbo' ? ' selected' : '') + '>ג׳מבו</option></select>';
     }
     async function setColorSet(id, v) {

@@ -12083,7 +12083,7 @@ function klilBuildCustRow(c, custOrdersCount, noOrdCut) {
                         ${cell('אימייל', dash(c.email).replace('@', '<wbr>@'), true)}
                         ${cell('כתובת אספקה', dash(c.deliveryLocation))}
                         ${cell(klilIdLabel(c.companyId), dash(c.companyId), true)}
-                        <div class="kcc-ttl">כניסה לאתר והזמנות</div>
+                        <div class="kcc-ttl">כניסה לאתר</div>
                         ${cell('שם משתמש לכניסה', dash(c.username), true)}
                         ${cell('סיסמה רשומה אצלנו', dash(c.password), true)}
                         ${cell('הזמנות במאגר', custOrdersCount + (custOrdersCount ? `<button type="button" class="kcc-btn" onclick="openCustomerOrderHistory('${c.id}')">היסטוריית הזמנות</button>` : ''))}
@@ -12092,7 +12092,7 @@ function klilBuildCustRow(c, custOrdersCount, noOrdCut) {
                         ${cell('פרגולות, גדרות ושערים', hasPrices ? 'יש מחירון' : '-')}
                         ${cell('מפתח לקוח', dash(c.accountKey), true)}
                         ${(window.KlilDivisions && KlilDivisions.winCardHtml) ? cell('סיסטמות', KlilDivisions.winCardHtml(c)) : ''}
-                        ${(window.KlilPurchase && KlilPurchase.colorSetCardHtml) ? (x => x ? cell('קודי צבע אצל ספק', x) : '')(KlilPurchase.colorSetCardHtml(c)) : ''}
+                        ${(window.KlilPurchase && KlilPurchase.colorSetCardHtml) ? cell('קודי צבע אצל ספק', KlilPurchase.colorSetCardHtml(c) || '-') : ''}
                     </div>
                     ${notes.length ? `<div class="kcc-notes"><div class="kcc-lbl">הערות</div>${notes.map(n => `<div>${n}</div>`).join('')}</div>` : ''}
                 </div>
