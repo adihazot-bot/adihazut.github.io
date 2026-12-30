@@ -1367,11 +1367,10 @@
     function winCardHtml(c) {
         if (!c) return '';
         var rk = rowKeyOf(c);
-        return '<div class="kdiv-wincard" style="margin-top:8px;font-size:0.82rem;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;padding:5px 9px;display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">' +
-            '<span>🪟 <b style="color:#002060">מחירון סיסטמות:</b> <span data-kdiv-wsum="' + esc(String(c.id)) + '">' + esc(st.winLoaded ? winSummaryText(c) : 'טוען...') + '</span></span>' +
-            (rk ? '<button type="button" onclick="KlilDivisions.openWindowsPrices(\'' + esc(rk) + '\')" style="background:#002060;color:#fff;border:none;padding:3px 10px;border-radius:6px;font-size:0.76rem;font-weight:bold;cursor:pointer">✏️ שנה ללקוח</button>'
-                : '<span class="kdiv-muted">(ללקוח אין שורת מחירון, לכן הוא מקבל את הבסיסי)</span>') +
-            '</div>';
+        // 30.12: רק הערך והכפתור; הכותרת והמקום בעמודה נקבעים בכרטיס הלקוח (kcc-grid)
+        return '<span data-kdiv-wsum="' + esc(String(c.id)) + '">' + esc(st.winLoaded ? winSummaryText(c) : 'טוען...') + '</span>' +
+            (rk ? '<button type="button" class="kcc-btn" onclick="KlilDivisions.openWindowsPrices(\'' + esc(rk) + '\')">שנה ללקוח</button>'
+                : '<div>ללקוח אין שורת מחירון, לכן הוא מקבל את הבסיסי</div>');
     }
     var winFillBusy = false;
     async function fillWinSummaries() {
