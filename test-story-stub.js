@@ -1,5 +1,6 @@
 // TEST PAGE ONLY. One sample customer with a long history for the customer timeline. Invented names, nothing real.
 (function () {
+  try { Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true }); } catch (e) {} // earlier runs left sample orders there
   var DAY = 864e5, now = Date.now(); function at(d, h) { return new Date(now - d * DAY + (h || 0) * 36e5).toISOString(); }
   function dd(d) { return at(d).slice(0, 10); }
   var it = [{ itemId: '95', cat: 'KGP1274', desc: 'דבל T מעוצב 120', color: '9006 מטאלי', qty: 12, length: 7, weight: 239.1, unitPrice: 25, unitType: 'kg', lineTotal: 5977.5 }, { itemId: '66', cat: 'KGP1044', desc: 'מלבן 70X20X0.9', color: '9006 מטאלי', qty: 35, length: 6, weight: 91.1, unitPrice: 25, unitType: 'kg', lineTotal: 2278 }];
