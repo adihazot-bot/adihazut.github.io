@@ -12584,6 +12584,48 @@ function buildSupplierDetailedOrderCardElement(o) {
     return div;
 }
 
+// 30.12 (יורם): "כל ההזמנות... התוקף שלהם הוא לשבועיים מהרגע שההזמנה עברה בטיפול. ברגע שעובר שבועיים צריכה להיות התראה במערכת לבדוק מה קורה עם ההזמנה."
+// הספירה מהמעבר הראשון ל"בטיפול" ב-statusHistory, וממשיכה גם אחרי "נשלח לצבע" ו"מוכן לאספקה". סופק, בוטל ולא טופל - בלי התראה.
+// הזמנה בלי מעבר רשום ל"בטיפול" (מלפני שנשמר מסלול): נספרת מהשלב הראשון אחרי "לא טופל", ואם אין גם אותו - מיום פתיחתה.
+const KLIL_ORDER_VALID_DAYS = 14;
+function klilOrderWorkStart(o) {
+    const h = Array.isArray(o && o.statusHistory) ? o.statusHistory : [];
+    const stOf = x => String(x && (x.s || x.status || x.to) || '').trim();
+    const atOf = x => { const t = Date.parse(x && (x.at || x.time || x.date) || ''); return isNaN(t) ? null : t; };
+    let t = null;
+    h.forEach(x => { if (stOf(x) === 'בטיפול') { const a = atOf(x); if (a != null && (t == null || a < t)) t = a; } });
+    if (t != null) return t;
+    h.forEach(x => { const st = stOf(x); if (st && klilRowStageId(st) !== 'לא טופל' && klilRowStageId(st) !== 'בוטל') { const a = atOf(x); if (a != null && (t == null || a < t)) t = a; } });
+    if (t != null) return t;
+    const c = Date.parse(o && o.createdAt || '');
+    return isNaN(c) ? null : c;
+}
+function klilOrdersOverdue(now) {
+    const n = now || Date.now();
+    return ordersRepository.map(o => {
+        const st = klilRowStageId(o.status);
+        if (st !== 'בטיפול' && st !== 'נשלח לצבע' && st !== 'מוכן לאספקה') return null;
+        const t = klilOrderWorkStart(o);
+        if (t == null) return null;
+        const d = Math.floor((n - t) / 86400000);
+        return d >= KLIL_ORDER_VALID_DAYS ? { o: o, d: d } : null;
+    }).filter(Boolean).sort((a, b) => b.d - a.d);
+}
+window.klilOrdersOverdue = klilOrdersOverdue;
+function klilOrdersOverdueBox() {
+    if (supplierSelectedCustomer || supplierSelectedColor || supplierHistoryMode) return null;
+    const list = klilOrdersOverdue();
+    if (!list.length) return null;
+    const box = document.createElement('div');
+    box.id = 'klilOrdersOverdue';
+    box.style.cssText = 'background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:8px; padding:8px 12px; font-size:0.9rem; margin-bottom:10px;';
+    box.innerHTML = `<b>${list.length === 1 ? 'הזמנה אחת עברה' : list.length + ' הזמנות עברו'} שבועיים מאז שעברו לטיפול</b>, כדאי לבדוק מה קורה ${list.length === 1 ? 'איתה' : 'איתן'}:` +
+        '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">' +
+        list.slice(0, 12).map(x => `<button type="button" class="btn-mgr-edit" style="padding:6px 12px; font-size:0.85rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="viewOrderInExcelDirectly('${escapeXml(x.o.orderNumber)}')">${escapeXml(x.o.orderNumber)} · ${escapeXml(x.o.businessName || 'לא צוין')} · ${escapeXml(klilRowStageId(x.o.status))} · ${x.d} ימים</button>`).join('') +
+        (list.length > 12 ? `<span style="align-self:center;">ועוד ${list.length - 12}</span>` : '') + '</div>';
+    return box;
+}
+
 function renderAdminOrdersRepository() {
     try { klilLoadFrozenReleases(false); } catch (e) {}
     loadOrdersRepositoryData();
@@ -12616,6 +12658,8 @@ function renderAdminOrdersRepository() {
     });
 
     listEl.innerHTML = '';
+    const overdueBox = q ? null : klilOrdersOverdueBox();
+    if (overdueBox) listEl.appendChild(overdueBox);
     {
         let shown = baseFiltered.length;
         if (!q && supplierViewMode === 'by_customer' && supplierSelectedCustomer) shown = baseFiltered.filter(o => (o.businessName || 'לא צוין') === supplierSelectedCustomer).length;
@@ -12629,6 +12673,7 @@ function renderAdminOrdersRepository() {
 
     if (baseFiltered.length === 0) {
         listEl.innerHTML = '<div style="text-align:center; padding:35px; color:#777; background:#fff; border-radius:10px; border:1px dashed #cbd5e1; font-size:1rem;">לא נמצאו הזמנות התואמות לסינון הנוכחי.</div>';
+        if (overdueBox) listEl.insertBefore(overdueBox, listEl.firstChild);
         return;
     }
 
