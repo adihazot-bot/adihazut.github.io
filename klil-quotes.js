@@ -153,13 +153,6 @@
             return '<option value="' + l + '"' + (cur === l ? ' selected' : '') + '>' + fmt(l) + ' מ׳</option>';
         }).join('') + '</select>';
     }
-    function codeSelect(it, i, dis) {
-        var meta = (window.KLIL_PRICE_ITEMS_META || []).filter(function (m) { return m && m.key && m.key !== 'PASS_IMPORT'; });
-        var cur = it.codeManual ? String(it.priceCode || '') : '';
-        return '<select title="קוד מחירון לשורה" style="font-size:0.72rem;max-width:120px" onchange="KlilQuotes.line(' + i + ',\'code\',this.value)"' + dis + '>' +
-            '<option value=""' + (cur ? '' : ' selected') + '>לפי הצבע' + (!cur && it._code ? ' (' + esc(it._code) + ')' : '') + '</option>' +
-            meta.map(function (m) { return '<option value="' + esc(m.key) + '"' + (cur === m.key ? ' selected' : '') + '>' + esc(m.code) + ' · ' + esc(m.label) + '</option>'; }).join('') + '</select>';
-    }
 
     // ---------- בחירה עם חיפוש: פרופיל וצבע ----------
     var combo = { el: null, kind: '', i: -1, items: [], idx: -1 };
@@ -893,8 +886,10 @@
                 '<td>' + lengthSelect(it, i, dis) + '</td>' +
                 '<td><input type="number" min="0" step="1" value="' + esc(it.qty) + '" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'qty\',this.value)"' + dis + '></td>' +
                 '<td>' + fmt(it.weight, 2) + ' ק״ג</td>' +
-                '<td><input type="number" min="0" step="0.1" value="' + esc(num(it.customUnitPrice) > 0 ? it.customUnitPrice : '') + '" placeholder="' + esc(fmt(it.unitPrice, 2)) + '" title="ריק = לפי מחירון הלקוח" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'customUnitPrice\',this.value)"' + dis + '>' +
-                '<div style="font-size:0.72rem;color:#64748b">' + esc(it._unitLabel || '') + (num(it.customUnitPrice) > 0 ? ' · ידני' : '') + '<div>' + codeSelect(it, i, dis) + '</div>' + (it.itemId && !(num(it.unitPrice) > 0) ? '<div style="color:#b91c1c;font-weight:bold">אין מחיר</div>' : '') + '</div></td>' +
+                // 30.12 (יורם): קוד המחירון בטקסט קבוע ליד תיבת המחיר, מחוץ לה ובגובה שלה. בלי רשימה לבחירת קוד
+                '<td><div style="display:flex;align-items:center;gap:6px"><input type="number" min="0" step="0.1" value="' + esc(num(it.customUnitPrice) > 0 ? it.customUnitPrice : '') + '" placeholder="' + esc(fmt(it.unitPrice, 2)) + '" title="ריק = לפי מחירון הלקוח" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'customUnitPrice\',this.value)"' + dis + '>' +
+                (it._code ? '<span data-k="q-code" title="קוד מחירון" style="font-size:0.78rem;color:#475569;white-space:nowrap">' + esc(it._code) + '</span>' : '') + '</div>' +
+                '<div style="font-size:0.72rem;color:#64748b">' + esc(it._unitLabel || '') + (num(it.customUnitPrice) > 0 ? ' · ידני' : '') + (it.itemId && !(num(it.unitPrice) > 0) ? '<div style="color:#b91c1c;font-weight:bold">אין מחיר</div>' : '') + '</div></td>' +
                 '<td><b>' + money(it._line) + '</b></td>' +
                 '<td>' + (lock ? '' : '<button class="q-btn del" onclick="KlilQuotes.delLine(' + i + ')" title="מחק שורה">✕</button>') + '</td></tr>';
         });
