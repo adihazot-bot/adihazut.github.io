@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>אסקור, ביקורים אצל לקוחות</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f3f5f8; color: #0f172a; font-family: "Segoe UI", Arial, "Liberation Sans", sans-serif; font-size: 16px; line-height: 1.5; }
+  .wrap { max-width: 760px; margin: 0 auto; background: #fff; min-height: 100vh; padding: 12px 14px 40px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 3px solid #002060; padding-bottom: 8px; }
+  .lg { position: relative; width: 128px; height: 46px; flex: 0 0 auto; direction: ltr; }
+  .lg img { position: absolute; left: 0; top: 0; width: 94px; } .lg b { position: absolute; left: 90px; bottom: 2px; font-size: 14px; color: #EF935A; line-height: 1; }
+  h1 { color: #002060; font-size: 21px; margin: 12px 0 2px; } h2 { color: #002060; font-size: 17px; margin: 18px 0 2px; }
+  .cu { display: block; width: 100%; text-align: right; border: 1px solid #d6dee8 !important; border-radius: 8px !important; padding: 9px 12px !important; margin-top: 8px; font-weight: 400 !important; line-height: 1.45; }
+  .cu b { color: #002060; } .cu div { overflow-wrap: anywhere; }
+  .login { max-width: 360px; margin: 24px auto 0; } .login label { display: block; font-weight: 600; margin: 12px 0 3px; } .login input { width: 100%; }
+  .full { width: 100%; } a { color: #174a8b; } .guide li { margin-bottom: 8px; } .guide ol, .guide ul { padding-inline-start: 22px; margin: 6px 0; }
+</style>
+</head>
+<body>
+<div class="wrap kvs"><div class="top"><div class="lg"><img src="klil-logo-full.png" alt="קליל"><b>גולן</b></div><div class="kvs-row" style="margin:0" id="nav"></div></div><div id="app"><p>טוען...</p></div></div>
+<script>
+/* הדף של הסוכן (30.12.2026). הסוכן רואה רק את הלקוחות של הקבוצה שלו, בלי מחירים, בלי ח"פ ובלי סיסמאות: השרת לא שולח אותם לכאן. */
+window.supabaseClient = {}; // supabase-config.js מגדיר כאן רק את הכתובת והמפתח הציבורי
+</script>
+<script src="supabase-config.js?v=20261209_6"></script>
+<script src="klil-visits.js?v=20261230_vs1"></script>
+<script>
+(function () {
+  'use strict';
+  var U = KlilVisits.ui, esc = U.esc, TK = 'klil_rep_token_v1', DR = 'klil_rep_draft_', app = document.getElementById('app'), nav = document.getElementById('nav');
+  var H = null, q = '', n = 40, form = null, leaving = false, homeY = 0;
+  function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function put(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+  function tok() { return get(TK); }
+  U.css();
+
+  function out(msg) { put(TK, null); H = null; form = null; if (location.hash) history.replaceState(null, '', location.pathname + location.search); login(msg); }
+  function login(msg) {
+    nav.innerHTML = '';
+    app.innerHTML = '<form class="login"><h1>ביקורים אצל לקוחות</h1><label for="u">שם משתמש (הטלפון שלך)</label><input id="u" dir="ltr" autocomplete="username" inputmode="tel"><label for="p">סיסמה</label><input id="p" type="password" dir="ltr" autocomplete="current-password"><p class="kvs-err">' + esc(msg || '') + '</p><div class="kvs-row"><button class="kvs-main full">כניסה</button></div></form>';
+    var f = app.firstChild, b = f.querySelector('button'), er = f.querySelector('.kvs-err');
+    f.onsubmit = function (e) {
+      e.preventDefault(); b.disabled = true; er.textContent = '';
+      U.rpc('klil_rep_login', { p_username: f.u.value, p_password: f.p.value }).then(function (r) {
+        b.disabled = false;
+        if (!r.ok) { er.textContent = { missing: 'צריך למלא שם משתמש וסיסמה.', bad: 'שם המשתמש או הסיסמה לא נכונים.', locked: 'יותר מדי ניסיונות. אפשר לנסות שוב בעוד רבע שעה.', net: 'אין חיבור לשרת. נסו שוב כשיש קליטה.' }[r.reason] || 'הכניסה לא הצליחה. נסו שוב.'; return; }
+        put(TK, r.token); load();
+      });
+    };
+  }
+  function load() {
+    return U.rpc('klil_rep_home', { p_token: tok() }).then(function (r) {
+      if (r.ok) { H = r; route(); return; }
+      if (r.reason === 'auth') return out(tok() ? 'הכניסה הסתיימה. צריך להיכנס שוב.' : '');
+      if (H) return route();
+      nav.innerHTML = ''; app.innerHTML = '<p class="kvs-err">אין חיבור לשרת.</p><button type="button" class="kvs-main">לנסות שוב</button>'; app.querySelector('button').onclick = load;
+    });
+  }
+  function navBar(back) {
+    nav.innerHTML = back ? '<button type="button" data-n="back">חזרה</button>' : '<button type="button" data-n="help">איך עובדים</button><button type="button" data-n="out">יציאה</button>';
+    nav.onclick = function (e) {
+      var a = e.target.getAttribute('data-n');
+      if (a === 'back') history.length > 1 && history.state && history.state.in ? history.back() : go('');
+      if (a === 'help') go('help');
+      if (a === 'out' && window.confirm('לצאת מאסקור?')) { U.rpc('klil_rep_logout', { p_token: tok() }); out(''); }
+    };
+  }
+  function go(h) { if (!location.hash) homeY = window.scrollY; history.pushState({ in: 1 }, '', h ? '#' + h : location.pathname + location.search); route(); }
+  function draftOf(id) { try { return JSON.parse(get(DR + id)) || null; } catch (e) { return null; } }
+
+  function route() {
+    if (!H) return; form = null;
+    var h = location.hash.slice(1), m = h.match(/^(c|new|ed)=(\d+)$/), c = m && H.customers.filter(function (x) { return String(x.id) === m[2]; })[0];
+    if (h === 'help') return help();
+    if (c) { if (m[1] === 'new') return visit(c, null, []); return cust(c); }
+    home(); window.scrollTo(0, homeY);
+  }
+  window.addEventListener('popstate', function () {
+    if (form && form.dirty() && !leaving) toastLine(form.edit ? 'השינוי בביקור לא נשמר.' : 'הביקור עוד לא נשמר. מה שכתבת נשמר בטלפון, ויחזור כשפותחים ביקור חדש אצל הלקוח.');
+    route();
+  });
+  function toastLine(t) { var d = document.createElement('div'); d.textContent = t; d.setAttribute('role', 'status'); d.style.cssText = 'position:fixed;bottom:16px;right:16px;left:16px;max-width:480px;margin:0 auto;background:#0b2a5b;color:#fff;border-radius:8px;padding:12px 14px;z-index:9'; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 4500); }
+
+  function row(c, due) {
+    return '<button type="button" class="cu" data-c="' + c.id + '"><b>' + esc(c.name) + '</b>' + (c.frozen ? ' (מוקפא)' : '') + (due ? '<div><b>' + U.dueText(c.nextDate, H.today) + '</b>' + (c.nextStep ? ': ' + esc(c.nextStep) : '') + '</div>' : '') +
+      '<div class="kvs-muted">' + [c.contact !== c.name ? c.contact : '', c.address].filter(Boolean).map(esc).join(', ') + '</div>' + (due ? '' : '<div class="kvs-muted">' + (c.lastVisit ? 'ביקור אחרון ' + U.fmt(c.lastVisit) : 'עוד לא היה ביקור') + '</div>') + '</button>';
+  }
+  function home() {
+    navBar(false);
+    var byDate = function (a, b) { return a.nextDate < b.nextDate ? -1 : a.nextDate > b.nextDate ? 1 : 0; };
+    var now = H.customers.filter(function (c) { return c.nextDate && c.nextDate <= H.today; }).sort(byDate);
+    var soon = H.customers.filter(function (c) { return c.nextDate && c.nextDate > H.today && U.days(H.today, c.nextDate) <= 7; }).sort(byDate);
+    app.innerHTML = '<h1>שלום ' + esc(H.rep) + '</h1>' +
+      '<h2>לחזור עכשיו' + (now.length ? ' (' + now.length + ')' : '') + '</h2>' + (now.length ? now.map(function (c) { return row(c, true); }).join('') : '<p class="kvs-muted" style="margin:2px 0">אין היום לקוחות שצריך לחזור אליהם.</p>') +
+      (soon.length ? '<h2>בשבוע הקרוב (' + soon.length + ')</h2>' + soon.map(function (c) { return row(c, true); }).join('') : '') +
+      '<h2>כל הלקוחות שלך (' + H.customers.length + ')</h2><div class="kvs-row"><input type="search" class="full" id="q" placeholder="חיפוש לפי שם, טלפון או כתובת" value="' + esc(q) + '"></div><div id="ls"></div>';
+    var ls = document.getElementById('ls'), qi = document.getElementById('q');
+    function list() {
+      var t = q.trim().toLowerCase(), d = t.replace(/\D/g, '');
+      var r = H.customers.filter(function (c) { return !t || [c.name, c.contact, c.address, c.key].join(' ').toLowerCase().indexOf(t) >= 0 || (d.length > 2 && c.phone.replace(/\D/g, '').indexOf(d) >= 0); });
+      ls.innerHTML = r.length ? r.slice(0, n).map(function (c) { return row(c); }).join('') + (r.length > n ? '<div class="kvs-row"><button type="button" class="full" id="more">הצג עוד (' + (r.length - n) + ')</button></div>' : '') : '<p class="kvs-muted">לא נמצא לקוח כזה ברשימה שלך.</p>';
+    }
+    qi.oninput = function () { q = qi.value; n = 40; list(); };
+    app.onclick = function (e) { if (e.target.id === 'more') { n += 40; return list(); } var b = e.target.closest('[data-c]'); if (b) go('c=' + b.getAttribute('data-c')); };
+    list();
+  }
+  function headOf(c) {
+    return '<h1>' + esc(c.name) + '</h1><div>' + [c.contact && c.contact !== c.name ? esc(c.contact) : '', c.phone ? '<a dir="ltr" href="tel:' + esc(c.phone.replace(/[^\d+]/g, '')) + '">' + esc(c.phone) + '</a>' : '', esc(c.address)].filter(Boolean).join('<br>') + '</div>' + (c.frozen ? '<p><b>הלקוח מוקפא.</b> אי אפשר לפתוח לו הזמנות עכשיו.</p>' : '');
+  }
+  function cust(c) {
+    navBar(true); window.scrollTo(0, 0);
+    app.onclick = null;
+    app.innerHTML = headOf(c) + '<div class="kvs-row"><button type="button" class="kvs-main full" data-a="new">' + (draftOf(c.id) ? 'המשך ביקור שלא נשמר' : 'ביקור חדש') + '</button></div><h2>ביקורים קודמים</h2><div id="vs"><p>טוען...</p></div>';
+    var list = [];
+    app.onclick = function (e) {
+      var b = e.target.closest('[data-a]'); if (!b) return;
+      if (b.getAttribute('data-a') === 'new') return go('new=' + c.id);
+      if (b.getAttribute('data-a') === 'edit') { var v = list.filter(function (x) { return String(x.id) === b.getAttribute('data-id'); })[0]; if (v) { history.pushState({ in: 1 }, '', '#ed=' + c.id); visit(c, v); } }
+    };
+    U.rpc('klil_visit_list', { p_token: tok(), p_customer: c.id }).then(function (r) {
+      var box = document.getElementById('vs'); if (!box || location.hash !== '#c=' + c.id) return;
+      if (r.reason === 'auth') return out('הכניסה הסתיימה. צריך להיכנס שוב.');
+      if (!r.ok) { box.innerHTML = '<p class="kvs-err">' + (r.reason === 'not_yours' ? 'הלקוח הזה כבר לא בקבוצה שלך.' : 'אין חיבור לשרת. אפשר לרשום ביקור, והוא יישמר כשתהיה קליטה ותלחצו שמירה.') + '</p>'; return; }
+      list = r.visits;
+      box.innerHTML = list.length ? list.map(function (v, i) { return U.visitHtml(v, r.today, i === 0, false); }).join('') : '<p class="kvs-muted">זה יהיה הביקור הראשון.</p>';
+    });
+  }
+  function visit(c, v) {
+    navBar(true); window.scrollTo(0, 0); app.onclick = null;
+    app.innerHTML = '<h1>' + (v ? 'עריכת ביקור אצל ' : 'ביקור חדש אצל ') + esc(c.name) + '</h1><div id="f"></div>';
+    var d = v ? null : draftOf(c.id);
+    form = U.mountForm(document.getElementById('f'), { v: v || d, contact: c.contact !== c.name ? c.contact : '', now: H.today, customerId: c.id, token: tok,
+      onInput: function (x) { if (!v) put(DR + c.id, x.summary || x.nextStep ? JSON.stringify({ date: x.date, metWith: x.metWith, summary: x.summary, nextStep: x.nextStep, nextDate: x.nextDate }) : null); },
+      onCancel: function () { if (!v) put(DR + c.id, null); leave(c); },
+      onSaved: function () { if (!v) put(DR + c.id, null); toastLine('הביקור נשמר'); U.rpc('klil_rep_home', { p_token: tok() }).then(function (r) { if (r.ok) H = r; leave(c); }); } });
+    form.edit = !!v;
+  }
+function leave(c) { form = null; if (!(history.state && history.state.in)) { history.replaceState({ in: 1 }, '', '#c=' + c.id); return cust(c); } leaving = true; history.back(); setTimeout(function () { leaving = false; }, 300); }
+
+  function help() {
+    navBar(true); window.scrollTo(0, 0); app.onclick = null;
+    app.innerHTML = '<div class="guide"><h1>איך עובדים</h1>' +
+      '<p>יש לך קבוצת לקוחות. התפקיד שלך הוא להכיר אותם, לבקר אותם, ולדאוג שמה שסוכם באמת קורה. אסקור זוכר בשבילך מה היה ומתי לחזור.</p>' +
+      '<h2>בתחילת היום</h2><ol><li>פותחים את הדף ורואים את <b>לחזור עכשיו</b>. אלה הלקוחות שקבעת לחזור אליהם היום, או שהתאריך שלהם כבר עבר.</li><li>מתחילים מהם. אחר כך מוסיפים לקוחות שעוד לא היה אצלם ביקור.</li></ol>' +
+      '<h2>לפני שנכנסים ללקוח</h2><ol><li>פותחים את הלקוח וקוראים את הביקור האחרון: מה סוכם, ומה היה הצעד הבא.</li></ol>' +
+      '<h2>מיד אחרי הביקור</h2><ol><li>לוחצים <b>ביקור חדש</b> עוד לפני שנוסעים. זה לוקח דקה, ואחר כך שוכחים פרטים.</li><li><b>מה סוכם:</b> מה הלקוח צריך, מה הובטח לו, ומה הפריע לו. כותבים כך שגם מי שלא היה שם יבין.</li><li><b>הצעד הבא:</b> דבר אחד שצריך לקרות, למשל "להביא דוגמת צבע".</li><li><b>מתי לחזור:</b> בוחרים תאריך, או לוחצים שבוע, שבועיים או חודש. בלי תאריך אסקור לא יזכיר.</li></ol>' +
+      '<h2>כדאי לדעת</h2><ul><li>רואים כאן רק את הלקוחות של הקבוצה שלך. לקוח שחסר ברשימה, מבקשים מהמנהל להוסיף.</li><li>מחירים והזמנות לא מופיעים כאן. בקשה להצעת מחיר או להזמנה כותבים בביקור ומעבירים למשרד.</li><li>המנהל רואה את כל הביקורים.</li><li>אפשר לתקן ביקור שרשמת. גם הנוסח הקודם נשמר.</li><li>אין קליטה? מה שכתבת נשאר בטלפון. לוחצים שמירה שוב כשיש קליטה.</li></ul></div>';
+  }
+  if (tok()) load(); else login('');
+})();
+</script>
+</body>
+</html>

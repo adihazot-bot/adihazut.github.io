@@ -25,6 +25,10 @@
             // 20.12 (יורם): כניסה אחת "מחירונים", ובתוכה בחירה בין פרגולות לסיסטמות (klil-prices-view.js)
             { key: 'prices', label: 'מחירונים', tab: 'prices' },
             { key: 'analytics', label: 'דוחות מכירה', tab: 'analytics' },
+            // 30.12 (יורם): סוכנים מתעדים ביקורים אצל לקוחות (klil-visits.js, visits.html)
+            { key: 'visits', label: 'ביקורי סוכנים', tab: 'customers', sub: function () {
+                setTimeout(function () { try { window.KlilVisits && window.KlilVisits.openAll(); } catch (e) {} }, 120);
+            }, action: true },
             { key: 'banner-msgs', label: 'הודעות בבאנר ללקוחות', tab: 'customers', sub: function () {
                 setTimeout(function () { try { window.KlilBannerMsgs && window.KlilBannerMsgs.openAdmin(); } catch (e) {} }, 120);
             }, action: true },

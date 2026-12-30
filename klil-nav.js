@@ -77,7 +77,8 @@
         { id: 'klilAgentBox', name: 'עוזר AI' },
         { id: 'klilCfPop', name: 'סינון עמודה', close: function () { escape(); } },
         { sel: '.kdiv-ov', name: 'חלונות סיסטמות, פרופילים עם חוסרים, הודעות בבאנר' },
-        { sel: '.kan-ov', name: 'הודעות בקישור' }
+        { sel: '.kan-ov', name: 'הודעות בקישור' },
+        { sel: '.kvs-ov', name: 'ביקורי סוכנים: כל הביקורים, לקוח אחד, סוכנים וקבוצות', close: function (el) { if (window.KlilVisits) window.KlilVisits.shut(el.id); } }
     ];
     // של צד הלקוח: לא נפתחים בתוך מרכז הניהול (המאזינים הישנים מטפלים בהם)
     var CUSTOMER_SIDE = ['myOrdersModalOverlay', 'customerChatModalOverlay', 'klilReviewOverlay', 'klilDraftAsk', 'klilCamOverlay',
