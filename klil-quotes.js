@@ -125,9 +125,9 @@
         var o = '<option value=""' + (v ? '' : ' selected') + '>' + esc(emptyLabel) + '</option>';
         if (v && !hit) o += '<option value="' + esc(v) + '" selected>' + esc(v) + ' (לא ברשימה)</option>';
         // 23.12: צבע קיים שהוסתר מהבחירה (עץ יבוא) נשאר מוצג בשורה שכבר יש בה אותו
-        if (hit && hit.pick === false) o += '<option value="' + esc(hit.name) + '" selected>' + esc(hit.name) + ' · ' + esc(KC.groupLabel(hit.group)) + '</option>';
+        if (hit && hit.pick === false) o += '<option value="' + esc(hit.name) + '" selected>' + esc((KC.labelOf ? KC.labelOf(hit) : hit.name)) + '</option>';
         o += list.map(function (c) {
-            return '<option value="' + esc(c.name) + '"' + (c.name === sel ? ' selected' : '') + '>' + esc(c.name) + ' · ' + esc(KC.groupLabel(c.group)) + '</option>';
+            return '<option value="' + esc(c.name) + '"' + (c.name === sel ? ' selected' : '') + '>' + esc((KC.labelOf ? KC.labelOf(c) : c.name)) + '</option>';
         }).join('');
         return '<select style="max-width:190px" onchange="' + onchange + '"' + dis + '>' + o + '</select>';
     }
@@ -181,8 +181,9 @@
             });
         }
         var KC = window.KlilColors, list = KC ? KC.list() : [];
-        return list.filter(function (c) { return hit(c.name + ' ' + (c.aliases || []).join(' ') + ' ' + c.group + ' ' + KC.groupLabel(c.group)); }).map(function (c) {
-            return { value: c.name, html: esc(c.name) + ' <span style="color:#64748b;font-size:0.8rem">· ' + esc(KC.groupLabel(c.group)) + '</span>' };
+        // 30.12 (יורם): מספר ואז שם, פעם אחת, בלי שם הקבוצה בסוף. החיפוש עדיין מוצא גם "RAL 9010" ואת שם הקבוצה
+        return list.filter(function (c) { return hit(c.name + ' ' + (KC.labelOf ? KC.labelOf(c) : c.name) + ' ' + (c.aliases || []).join(' ') + ' ' + c.group + ' ' + KC.groupLabel(c.group)); }).map(function (c) {
+            return { value: c.name, html: '<span dir="rtl">' + esc((KC.labelOf ? KC.labelOf(c) : c.name)) + '</span>' };
         });
     }
     function comboShow(el, kind, i) {
@@ -304,7 +305,7 @@
     }
     function colorInput(value, placeholder, kind, i, dis, noSub) {
         var KC = window.KlilColors, v = String(value || '').trim(), hit = KC && v ? KC.find(v) : null;
-        var label = hit ? hit.name : v;
+        var label = hit ? (KC.labelOf ? KC.labelOf(hit) : hit.name) : v;
         var sub = noSub ? '' : (hit ? KC.groupLabel(hit.group) : (v ? 'לא ברשימה' : ''));
         return '<input class="klil-listfield" data-kq="' + kind + '" value="' + esc(label) + '" placeholder="' + esc(placeholder) + '" autocomplete="off" style="max-width:190px"' +
             ' onfocus="KlilQuotes.cShow(this,\'' + kind + '\',' + i + ')" oninput="KlilQuotes.cInput(this,\'' + kind + '\',' + i + ')"' +

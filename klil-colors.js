@@ -44,7 +44,39 @@
             var a = colors[j].aliases || [];
             for (var k = 0; k < a.length; k++) if (norm(a[k]) === c) return colors[j];
         }
+        for (var m = 0; m < colors.length; m++) if (norm(labelOf(colors[m])) === c) return colors[m];
         return null;
+    }
+    // 30.12 (יורם): "שהכל יהיה רשום אותו דבר". תצוגה בלבד: מספר ואז שם, פעם אחת, בלי RAL ובלי מילה כפולה.
+    // מה שנשמר בהצעות, בהזמנות ובמלאי לא משתנה; find() מכיר גם את שם התצוגה.
+    var LABEL_NAME = { '9001': '' };   // 9001 בלי שם עברי בשרת: מוצג כמספר בלבד עד שיורם יבחר שם
+    function labelOf(c) {
+        if (!c) return '';
+        var n = String(c.name || '').trim();
+        var m = n.match(/^RAL\s*(\d{4})\s*(.*)$/i);
+        if (m) {
+            var num = m[1], rest = m[2].trim();
+            if (!rest) {
+                var al = (c.aliases || []).map(String).filter(function (x) { return new RegExp('^' + num + '\\s+[^\\sA-Za-z]').test(x.trim()) && !/ראל|RAL/i.test(x); })[0];
+                rest = al ? al.trim().slice(num.length).trim() : (LABEL_NAME[num] || '');
+            }
+            return rest ? num + ' ' + rest : num;
+        }
+        if (c.group === 'V60' && /^עץ (כהה|בהיר)$/.test(n)) return n + ', עץ יבוא';
+        return n;
+    }
+    function label(color) { var c = find(color); return c ? labelOf(c) : String(color == null ? '' : color).replace(/^RAL\s*(?=\d)/i, ''); }
+    // סדר קבוע: ללא ציפוי, צבעים לפי מספר, מטאלי, עץ, ואחר כך השאר
+    var RANK = { A00: 0, A40: 1, A50_A70: 2, A60: 3, V60: 4, A01: 5, AN220: 6, ANOD: 6 };
+    function sortColors(a) {
+        return a.slice().sort(function (x, y) {
+            var rx = RANK[x.group] == null ? 9 : RANK[x.group], ry = RANK[y.group] == null ? 9 : RANK[y.group];
+            if (rx !== ry) return rx - ry;
+            var lx = labelOf(x), ly = labelOf(y), nx = (lx.match(/^\d+/) || [''])[0], ny = (ly.match(/^\d+/) || [''])[0];
+            if (nx && ny && nx !== ny) return Number(nx) - Number(ny);
+            if (nx !== ny) return nx ? -1 : 1;
+            return lx.localeCompare(ly, 'he');
+        });
     }
     function tokens() {
         var get = function (k) {
@@ -76,8 +108,21 @@
         var k = sup[norm(color)], f = k && find(k); return f ? f.name : k || '';
     }
     // הסימן הסמוי אחרי הקוד שומר על סדר הקריאה בעברית
-    function withColor(color) { var n = ofCode(color); return n ? color + '\u200f (' + n + ')' : String(color || ''); }
+    // 30.12: צבע מהרשימה מוצג בשם התצוגה האחיד; קוד ספק מוצג עם הצבע שלו
+    function withColor(color) { var f = find(color); if (f) return labelOf(f); var n = ofCode(color); return n ? color + '\u200f (' + n + ')' : String(color || ''); }
+    // 30.12: רשימת ההשלמה בשדות הצבע (הזמנה, רכש) נבנית מאותה רשימה ובאותו סדר.
+    // הערך שנכתב בשדה: שם התצוגה כשהוא כבר שם או כינוי מוכר; בעץ יבוא השם השמור ("עץ בהיר"), כדי שמלאי ושריונים ימשיכו להתאים
+    function fillDatalist() {
+        var dl = document.getElementById('klilColorList'); if (!dl) return;
+        var known = function (c, t) { return norm(c.name) === norm(t) || (c.aliases || []).some(function (a) { return norm(a) === norm(t); }); };
+        var html = sortColors(colors.filter(function (c) { return c.pick !== false; })).map(function (c) {
+            var t = labelOf(c); var v = known(c, t) ? t : c.name;
+            return '<option value="' + String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"></option>';
+        }).join('');
+        if (dl.innerHTML !== html) dl.innerHTML = html;
+    }
     function changed() {
+        try { fillDatalist(); } catch (e) {}
         try { window.dispatchEvent(new CustomEvent('klil-colors-changed')); } catch (e) {}
     }
     async function load() {
@@ -154,8 +199,10 @@
     window.KlilColors = {
         __init: true,
         // רשימת הבחירה: בלי צבע שסומן "לא לבחירה" (עץ יבוא). find() עדיין מכיר אותו, כדי ששורות קיימות יקבלו מחיר
-        list: function () { return colors.filter(function (c) { return c.pick !== false; }); },
-        all: function () { return colors.slice(); },
+        list: function () { return sortColors(colors.filter(function (c) { return c.pick !== false; })); },
+        all: function () { return sortColors(colors); },
+        label: label,
+        labelOf: labelOf,
         find: find,
         ofCode: ofCode,
         withColor: withColor,
@@ -181,6 +228,7 @@
     };
 
     function start() {
+        try { fillDatalist(); } catch (e) {}
         if (window.supabaseClient) { load(); return; }
         var n = 0, t = setInterval(function () { n++; if (window.supabaseClient || n > 40) { clearInterval(t); if (window.supabaseClient) load(); } }, 250);
     }

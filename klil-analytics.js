@@ -41,8 +41,10 @@
         if (!code && !/שבור/.test(t)) {
             for (var i = 0; i < NAMED_RAL.length; i++) if (NAMED_RAL[i][0].test(t)) { code = NAMED_RAL[i][1]; break; }
         }
-        if (code) { var f = finishOf(t); return 'RAL ' + code + (f ? ' ' + f : ''); }
-        return t.replace(/^ral\s*/i, 'RAL ');
+        // 30.12 (יורם): אותו נוסח כמו ברשימת הצבעים, מספר ואז שם, בלי RAL. מחושב בכל פתיחה, לא נשמר
+        var KC = window.KlilColors;
+        if (code) { var f = finishOf(t), nm = KC && KC.label ? KC.label(code) : code; return nm + (f ? ' ' + f : ''); }
+        return KC && KC.label ? KC.label(t) : t.replace(/^ral\s*/i, '');
     }
     // תקופת המעקב הראשונה שנקבעה: חצי שנה מיום ראשון 13.12.2026
     var TRACK_FROM = '2026-12-13', TRACK_TO = '2027-06-12';
