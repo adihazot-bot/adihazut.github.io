@@ -3704,10 +3704,17 @@ const DEFAULT_KLIL_PRICE_ITEMS_META = [
     // 30.12 (יורם): הזמנת יבוא, מחיר לק״ג לפי שנות אחריות הצבע. נבחר רק ידנית בשורה, לא מזוהה מהצבע
     { key: 'V40', code: 'V40', label: 'הזמנת יבוא, 10 שנות אחריות צבע', unitType: 'kg' },
     { key: 'V15', code: 'V15', label: 'הזמנת יבוא, 15 שנות אחריות צבע', unitType: 'kg' },
-    { key: 'V20', code: 'V20', label: 'הזמנת יבוא, 20 שנות אחריות צבע', unitType: 'kg' }
+    { key: 'V20', code: 'V20', label: 'הזמנת יבוא, 20 שנות אחריות צבע', unitType: 'kg' },
+    // 30.12 (יורם): עוד שורות במחירון היבוא
+    { key: 'IMP_A00', code: 'יבוא A00', label: 'הזמנת יבוא, ללא ציפוי', unitType: 'kg' },
+    { key: 'IMP_ANB', code: 'יבוא AN', label: 'הזמנת יבוא, אנודייז שחור', unitType: 'kg' },
+    { key: 'IMP_PT', code: 'יבוא PT', label: 'הזמנת יבוא, פי-טריקה', unitType: 'perm' },
+    { key: 'IMP_PM', code: 'יבוא פלח', label: 'הזמנת יבוא, פלח מחורץ', unitType: 'perm' }
 ];
-// קודי הזמנת יבוא (יורם 30.12.2026): V40 = 10 שנים, V15 = 15, V20 = 20
-const KLIL_IMPORT_CODES = ['V40', 'V15', 'V20'];
+// קודי הזמנת יבוא (יורם 30.12.2026): V40 = 10 שנים, V15 = 15, V20 = 20, ועוד ללא ציפוי, אנודייז שחור, פי-טריקה, פלח מחורץ
+const KLIL_IMPORT_YEAR_CODES = ['V40', 'V15', 'V20'];
+const KLIL_IMPORT_CODES = ['V40', 'V15', 'V20', 'IMP_A00', 'IMP_ANB', 'IMP_PT', 'IMP_PM'];
+window.KLIL_IMPORT_YEAR_CODES = KLIL_IMPORT_YEAR_CODES;
 window.KLIL_IMPORT_CODES = KLIL_IMPORT_CODES;
 // קודים שחייבים להיות ברשימה (יורם 14.12.2026: AN220 אנודייז, לפי ק״ג)
 function klilEnsureRequiredCodes(list) {
@@ -3814,7 +3821,7 @@ window.getLocalPriceCodesForServer = function () {
     return { codes: klilEnsureRequiredCodes(loadColorSkusMeta()).map(x => ({ ...x })), base: window.getBasePriceListTemplate ? window.getBasePriceListTemplate() : {} };
 };
 // יורם 14.12.2026: PT30 (פלסטיק תאורה) נמכר למטר בלבד; בהצעה בוחרים 6 או 7 מ׳
-const KLIL_PERM_ONLY_CODES = ['PT30'];
+const KLIL_PERM_ONLY_CODES = ['PT30', 'IMP_PT', 'IMP_PM'];
 window.setAdminColorSkuUnit = function (key, unit) {
     loadColorSkusMeta();
     if (KLIL_PERM_ONLY_CODES.includes(key) && unit !== 'perm') { showToast('PT30 נמכר למטר בלבד', 'info'); refreshAllColorSkuDependentUIs(); return; }
@@ -5808,7 +5815,31 @@ function detectPriceCodeForItemBase(item, defaultColor = 'לבן') {
 }
 window.detectPriceCodeForItem = detectPriceCodeForItem;
 
+// 30.12 (יורם): הזמנת יבוא נבחרת פעם אחת להזמנה (10 / 15 / 20 שנות אחריות). כל שורה מקבלת את קוד היבוא שלה:
+// צבוע = קוד השנים, ללא ציפוי, אנודייז שחור, פי-טריקה ופלח מחורץ = השורה שלהם במחירון היבוא. קוד שנבחר ידנית בשורה גובר
+function klilImportCodeFor(item, defaultColor) {
+    const yr = item && item.importCode;
+    if (!yr || !KLIL_IMPORT_YEAR_CODES.includes(yr)) return '';
+    const has = (k) => (KLIL_PRICE_ITEMS_META || []).some(m => m && m.key === k);
+    const desc = String(item.desc || '');
+    const base = detectPriceCodeForItem(Object.assign({}, item, { importCode: '' }), defaultColor);
+    const painted = ['A40', 'A50_A70', 'BA40', 'A20', 'A50', 'A70'].includes(base);
+    if (klilIsWindowsLine(item)) return painted ? yr : '';
+    let out = '';
+    if (/פלח/.test(desc) && /מחורץ/.test(desc)) out = 'IMP_PM';
+    // פי-טריקה: נבחרת בשורה עד שיתברר לאיזה פרופיל בקטלוג היא שייכת
+    else if (base === 'A00' || base === 'BA00' || base === 'RAW_IMPORT') out = 'IMP_A00';
+    else if (base === 'AN220' || base === 'ANOD') out = /שחור|black/i.test(String(item.color || defaultColor || '')) ? 'IMP_ANB' : '';
+    else if (painted) out = yr;
+    return out && has(out) ? out : '';
+}
+window.klilImportCodeFor = klilImportCodeFor;
+
 function calculateOrderItemPricing(item, custObj, defaultColor = 'לבן') {
+    if (item && item.importCode && !item.codeManual && !(Number(item.customUnitPrice) > 0) && !(Number(item.unitPrice) > 0)) {
+        const ic = klilImportCodeFor(item, defaultColor);
+        if (ic) item = Object.assign({}, item, { priceCode: ic, codeManual: true });
+    }
     // מחירון כללי (14.12.2026): מחיר אחד למטר לכל הלקוחות. שורה = מחיר למטר × אורך × כמות
     // קוד שנבחר ידנית בשורה גובר על המחירון הכללי
     // 17.12: פרופיל חלונות ודלתות לא מתומחר במחירון הכללי של הפרגולות, רק במחירון החלונות
@@ -7318,7 +7349,28 @@ window.addEventListener('popstate', function() {
 });
 
 const origRenderCartFn = window.renderCart;
+// הזמנת יבוא בסל: בחירה אחת לכל ההזמנה. שורה חדשה בסל מקבלת את הבחירה הנוכחית
+let klilCartImportArr = null;
+function klilCartImportSync() {
+    try {
+        if (klilCartImportArr !== orderCart) {
+            klilCartImportArr = orderCart;
+            const codes = orderCart.map(it => it && it.importCode || '');
+            window.__cartImport = (codes.length && codes.every(c => c && c === codes[0])) ? codes[0] : '';
+        }
+        if (!orderCart.length) window.__cartImport = '';
+        orderCart.forEach(it => { if (it && it.importCode === undefined) it.importCode = window.__cartImport || ''; });
+    } catch (e) {}
+}
+window.setCartImportCode = function (v) {
+    if (!isAdminAuthenticated) return;
+    v = KLIL_IMPORT_YEAR_CODES.includes(v) ? v : '';
+    window.__cartImport = v; klilCartImportArr = orderCart;
+    orderCart.forEach(it => { if (it) it.importCode = v; });
+    renderCart();
+};
 window.renderCart = function() {
+    klilCartImportSync();
     const savedScrollY = window.scrollY;
     if (typeof origRenderCartFn === 'function') origRenderCartFn();
     if (window.innerWidth <= 900) {
@@ -7498,6 +7550,11 @@ function updateCartAndFooterFinancialSummary() {
                     <option value="">— בחר לקוח לחישוב מחירון —</option>
                     ${sortedForSel.map(c => `<option value="${c.id}" ${String(c.id) === curId ? 'selected' : ''}>${escapeXml(c.businessName)}${c.contactName && c.contactName !== c.businessName ? ' (' + escapeXml(c.contactName) + ')' : ''}</option>`).join('')}
                 </select>
+                ${isAdminAuthenticated ? `<div style="font-weight:bold; margin-top:6px;">הזמנת יבוא:</div>
+                <select id="cartImportCodeSel" onchange="setCartImportCode(this.value)">
+                    <option value="">לא</option>
+                    ${[['V40', 10], ['V15', 15], ['V20', 20]].map(([k, y]) => `<option value="${k}" ${window.__cartImport === k ? 'selected' : ''}>כן, ${y} שנות אחריות צבע (${k})</option>`).join('')}
+                </select>` : ''}
             `;
         } else if (pricingCust) {
             custBar.innerHTML = `
@@ -8127,7 +8184,8 @@ async function saveOrUpdateOrderInRepository() {
             priceCode: pInfo.codeKey,
             unitPrice: pInfo.unitPrice,
             lineSubtotal: pInfo.lineSubtotal,
-            note: it.note || ''
+            note: it.note || '',
+            ...(it.importCode ? { importCode: it.importCode } : {})
         };
     });
     const orderFinTotals = calculateOrderFinancialTotals(cleanItems, pricingCust, defColor);
@@ -9165,6 +9223,7 @@ function loadOrderForEditing(orderNumber, asDuplicateNew = false) {
             color: it.color || ord.defaultColor || 'לבן',
             weight: Number(it.weight) || 0,
             note: it.note || '',
+            importCode: it.importCode || '',
             imgSrc: imgSrc
         };
     });

@@ -320,6 +320,7 @@
         var probe = { itemId: it.itemId, cat: it.cat, desc: it.desc, color: it.color, length: it.length, qty: it.qty, weight: it.weight };
         if (keepCode) { probe.priceCode = it.priceCode; probe.unitType = it.unitType; probe.unitPrice = it.unitPrice; }
         else if (it.codeManual && it.priceCode) { probe.priceCode = it.priceCode; probe.codeManual = true; }
+        else if (it.importCode) probe.importCode = it.importCode; // הזמנת יבוא (30.12)
         if (manual > 0) probe.customUnitPrice = manual;
         try {
             if (typeof window.calculateOrderItemPricing === 'function') return window.calculateOrderItemPricing(probe, cust, defColor || 'לבן');
@@ -356,6 +357,7 @@
                     qty: num(it.qty), weight: r3(it.weight), priceCode: it.priceCode || '', unitType: it.unitType || 'kg',
                     unitPrice: r2(it.unitPrice), note: it.note || '', lineTotal: r2(it._line), unitLabel: it._unitLabel || '' };
                 if (it.codeManual) o.codeManual = true;
+                if (it.importCode) o.importCode = it.importCode;
                 if (num(it.customUnitPrice) > 0) o.customUnitPrice = r2(it.customUnitPrice);
                 return o;
             }),
@@ -370,6 +372,9 @@
             delete it.price;
             return it;
         });
+        // הזמנת יבוא: בחירה אחת להצעה, נשמרת בכל שורה
+        var ic = q.items.map(function (it) { return it.importCode || ''; });
+        q.import_code = (ic.length && ic.every(function (c) { return c && c === ic[0]; })) ? ic[0] : '';
         return q;
     }
 
@@ -575,7 +580,7 @@
     function locked() { return inHistory(st.edit); }
     function addLine() {
         if (!st.edit || locked()) return;
-        st.edit.items.push({ itemId: '', cat: '', desc: '', color: st.edit.default_color || '', length: 6, qty: '', weight: 0, note: '' });
+        st.edit.items.push({ itemId: '', cat: '', desc: '', color: st.edit.default_color || '', length: 6, qty: '', weight: 0, note: '', importCode: st.edit.import_code || '' });
         setTimeout(function () { var ins = document.querySelectorAll('#mgrTabQuotes input[data-kq="prof"]'); if (ins.length) ins[ins.length - 1].focus(); }, 30);
         render();
     }
@@ -586,6 +591,7 @@
         var prevDefault = st.edit.default_color || '';
         var prevBiz = st.edit.business_name || '';
         st.edit[k] = v;
+        if (k === 'import_code') st.edit.items.forEach(function (it) { it.importCode = v || ''; });
         if (k === 'business_name') {
             var c = customers().find(function (x) { return String(x.businessName || '') === v; });
             if (c && c.active === false) {
@@ -862,6 +868,8 @@
                 ' onfocus="KlilQuotes.cShow(this,\'cust\',-1)" oninput="KlilQuotes.cInput(this,\'cust\',-1)" onkeydown="KlilQuotes.cKey(event,this,\'cust\',-1)" onblur="KlilQuotes.cBlur(this,\'cust\',-1)"' + dis + '></div>' +
             '<div><label>כתובת אספקה</label><input value="' + esc(q.delivery_location) + '" onchange="KlilQuotes.set(\'delivery_location\',this.value)"' + dis + '></div>' +
             '<div><label>צבע ברירת מחדל</label>' + colorInput(q.default_color, 'בחר או הקלד צבע', 'dcolor', -1, dis) + '</div>' +
+            '<div><label>הזמנת יבוא</label><select data-kq="imp" onchange="KlilQuotes.set(\'import_code\',this.value)"' + dis + '><option value="">לא</option>' +
+                [['V40', 10], ['V15', 15], ['V20', 20]].map(function (o) { return '<option value="' + o[0] + '"' + (q.import_code === o[0] ? ' selected' : '') + '>כן, ' + o[1] + ' שנות אחריות צבע (' + o[0] + ')</option>'; }).join('') + '</select></div>' +
             '<div><label>בתוקף עד</label><input type="date" value="' + esc(q.valid_until || '') + '" onchange="KlilQuotes.set(\'valid_until\',this.value)"' + dis + '>' +
             (q.quote_number && isExpired(q) && (q.status === 'פתוחה' || q.status === 'נשלחה') ? '<div style="color:#b91c1c;font-size:0.78rem;font-weight:bold">לא בתוקף</div>' : '') + '</div>' +
             '</div>';
