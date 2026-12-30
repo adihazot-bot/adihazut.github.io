@@ -16,7 +16,7 @@
   async function ready() { for (var i = 0; i < 60 && !(window.KlilAdminNav && $('#klilAdminNav .kn-item') && $('#adminCustomersListContainer .kcc-row')); i++) await w(300); KlilAdminNav.go('customers'); for (var j = 0; j < 40 && !chatMessagesList.length; j++) await w(300); await w(600); }
   function card(name) { return $$('#adminCustomersListContainer .kcc-row').filter(function (r) { return r.textContent.indexOf(name) >= 0; })[0]; }
   async function run() {
-    var c = card('אלומיניום לדוגמה 3'); t('sample customer in the list', !!c); t('one entry button, old one gone', !!btn(c, 'ציר הזמן') && !btn(c, 'ביקורי סוכנים'));
+    var c = card('אלומיניום לדוגמה 3'); t('sample customer in the list', !!c); var idf = $('#custFieldCompanyId'), idl = $('#custFieldCompanyIdLabel'), was = idf.value, lab = []; ['', '500000000', '000000000'].forEach(function (v) { set(idf, v); lab.push(idl.textContent); }); set(idf, was); t('number label in the customer window', lab.join('|') === 'מספר מזהה *|ח"פ *|ע"מ / ת"ז *', lab.join('|')); t('one entry button, old one gone', !!btn(c, 'ציר הזמן') && !btn(c, 'ביקורי סוכנים'));
     $('.kcc-name', c).click(); t('opens at once, orders already shown', !!o() && !!row('הזמנה KG-9304')); await w(900);
     t('name on top', /אלומיניום לדוגמה 3/.test($('h3', o()).textContent)); var s = txt($('.kcs-sum', o()));
     t('summary: last order', /KG-9304, לא טופל/.test(s), s); t('summary: 2 open orders and their sum', /הזמנות פתוחות\s*2\s*11,951\.50/.test(s), s); t('summary: one open quote', /הצעות פתוחות\s*1\s*6,400\.00/.test(s), s); t('summary: last visit and when to return', /ביקור אחרון[\s\S]*(לחזור|היה צריך)/.test(s), s); t('summary: 12 months without the cancelled one', /lots/.test(location.hash) || /12 חודשים\s*4\s*863/.test(s), s);

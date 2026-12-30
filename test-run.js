@@ -1316,20 +1316,36 @@
     // 1. the quote screen
     await go('quotes'); try { KlilQuotes.new(); } catch (e) {} await sleep(600);
     var Q = document.getElementById('mgrTabQuotes');
+    // 30.12: with the no-password line showing (a customer without a password), as on the live 20:42 version
+    try {
+      window.custHasNoPassword = function () { return true; };
+      var cu0 = Q && Q.querySelector('input[data-kq="cust"]');
+      if (cu0) {
+        cu0.focus(); cu0.value = 'יורם בדיקה'; cu0.dispatchEvent(new Event('input', { bubbles: true })); await sleep(300);
+        cu0.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await sleep(700);
+      }
+      if (window.klilNoPassPaint) window.klilNoPassPaint(); await sleep(200);
+    } catch (e) { log('nopass setup: ' + e); }
+    var np = Q && Q.querySelector('.klil-nopass');
+    add('quote', 'no-password line', 'shows for a customer with no password', np && vis(np) ? 'PASS' : 'FAIL', np ? np.textContent.trim().slice(0, 40) : 'none');
     var grid = Q && Q.querySelector('.card.grid');
+    if (np && grid) add('quote', 'no-password line place', 'above the header boxes, does not sit inside their row', np.getBoundingClientRect().bottom <= grid.getBoundingClientRect().top + 1 ? 'PASS' : 'FAIL', Math.round(np.getBoundingClientRect().bottom) + '/' + Math.round(grid.getBoundingClientRect().top));
     var hf = grid ? ctl(grid) : [];
     add('quote', 'header fields found', '5 boxes: customer, address, default colour, import, valid until', hf.length === 5 ? 'PASS' : 'FAIL', String(hf.length));
     var hs = hf.map(function (el) { return Math.round(el.getBoundingClientRect().height); });
     add('quote', 'header boxes height', 'all the same', hs.length && hs.every(function (h) { return h === hs[0]; }) ? 'PASS' : 'FAIL', hs.join(','));
     var rows = {}; hf.forEach(function (el) { var r = el.getBoundingClientRect(); var k = Math.round(r.top / 4); (rows[k] = rows[k] || []).push(Math.round(r.width)); });
     var wOk = Object.keys(rows).every(function (k) { var a = rows[k]; return a.every(function (w) { return Math.abs(w - a[0]) <= 2; }); });
-    add('quote', 'header boxes on one row', 'same width and same top line', wOk ? 'PASS' : 'FAIL', JSON.stringify(rows));
-    var cust = Q && Q.querySelector('input[data-kq="cust"]'), dcol = Q && Q.querySelector('input[data-kq="dcolor"]');
+    var nRows = Object.keys(rows).length;
+    add('quote', 'header boxes on one row', 'one row on any computer (900 wide and up), same width', wOk && (window.innerWidth < 900 || nRows === 1) ? 'PASS' : 'FAIL', JSON.stringify(rows));
+    var cust = Q && Q.querySelector('input[data-kq="cust"]'), dcol = Q && Q.querySelector('input[data-kq="dcolor"]'), imps = Q && Q.querySelector('select[data-kq="imp"]');
+    add('arrow', 'import pick list in a quote', 'same blue arrow, same place as the customer box', imps && hasArrow(imps) && cust && getComputedStyle(imps).backgroundPosition === getComputedStyle(cust).backgroundPosition && getComputedStyle(imps).appearance === 'none' ? 'PASS' : 'FAIL', imps ? getComputedStyle(imps).backgroundPosition : '');
     add('arrow', 'customer box in a quote', 'shows the list arrow', cust && hasArrow(cust) ? 'PASS' : 'FAIL');
     add('arrow', 'default colour box in a quote', 'shows the list arrow', dcol && hasArrow(dcol) ? 'PASS' : 'FAIL');
     var addb = Q ? Array.prototype.filter.call(Q.querySelectorAll('button'), function (b) { return /שורה/.test(b.textContent); })[0] : null;
     if (addb && !Q.querySelector('table.q-lines tbody tr')) { addb.click(); await sleep(400); }
     var tr = Q && Q.querySelector('table.q-lines tbody tr');
+    if (/shot/.test(location.hash)) await sleep(12000);
     var lf = tr ? ctl(tr) : [];
     var lh = lf.map(function (el) { return Math.round(el.getBoundingClientRect().height); });
     var lt = lf.map(function (el) { return Math.round(el.getBoundingClientRect().top); });
@@ -1342,40 +1358,91 @@
     add('arrow', 'colour box in a quote line', 'shows the list arrow', lcol && hasArrow(lcol) ? 'PASS' : 'FAIL');
     var QM = window.KlilQuotes, qst = QM._state;
     if (tr && qst && qst.edit && qst.edit.items.length) {
-      add('code', 'price cell', 'no code list in it', !tr.children[5].querySelector('select') ? 'PASS' : 'FAIL');
+      add('code', 'price cell', 'no code list in it', !tr.querySelector('[data-k="q-code"] select') && tr.querySelectorAll('select').length === 1 ? 'PASS' : 'FAIL');
       var L0 = qst.edit.items[0];
       L0.itemId = '1243'; L0.cat = '04260'; L0.desc = 'פי לתריס'; L0.color = 'RAL 7016'; L0.length = 6; L0.importCode = 'V15'; L0.codeManual = false; L0.priceCode = '';
       QM.line(0, 'qty', 2); await sleep(300);
       var tr2 = Q.querySelector('table.q-lines tbody tr'), sp = tr2 && tr2.querySelector('[data-k="q-code"]');
       add('code', 'import line 04260 at 15 years', 'code shows as fixed text "יבוא פי" beside the price', sp && sp.textContent === 'יבוא פי' && qst.edit.items[0]._code === 'יבוא פי' ? 'PASS' : 'FAIL', (sp && sp.textContent) + ' / ' + qst.edit.items[0]._code);
-      var pi = tr2 && tr2.children[5].querySelector('input'), spr = sp && sp.getBoundingClientRect(), pir = pi && pi.getBoundingClientRect();
-      add('code', 'code text place', 'outside the price box, level with it', spr && pir && (spr.right <= pir.left + 1 || spr.left >= pir.right - 1) && Math.abs((spr.top + spr.bottom) / 2 - (pir.top + pir.bottom) / 2) <= 4 ? 'PASS' : 'FAIL');
+      add('code', 'code has its own column', 'the code cell holds only the code', sp && sp.tagName === 'TD' ? 'PASS' : 'FAIL');
       L0.itemId = '1001'; L0.cat = 'KGP2020'; L0.desc = 'פרופיל'; L0.importCode = ''; L0.codeManual = true; L0.priceCode = 'BA40';
       QM.line(0, 'qty', 2); await sleep(300);
       sp = Q.querySelector('table.q-lines tbody tr [data-k="q-code"]');
       add('code', 'older line with a hand-picked code (BA40)', 'keeps its code, and the text shows the code the price was worked out by', sp && sp.textContent === qst.edit.items[0]._code && qst.edit.items[0].priceCode === 'BA40' && qst.edit.items[0].codeManual === true ? 'PASS' : 'FAIL', sp && sp.textContent);
     } else add('code', 'quote line for the code checks', 'found', 'FAIL');
+    var contentRect = function (cell) {
+      var el = cell.querySelector('input,select,button');
+      if (el && vis(el)) return el.getBoundingClientRect();
+      var rg = document.createRange(); rg.selectNodeContents(cell); var r = rg.getBoundingClientRect();
+      return r.width > 0 ? r : null;
+    };
+    var lineCheck = function (rowEl) {
+      var rr = rowEl.getBoundingClientRect(), mid = (rr.top + rr.bottom) / 2, bad = [];
+      Array.prototype.forEach.call(rowEl.children, function (td, c) { var r = contentRect(td); if (r && Math.abs((r.top + r.bottom) / 2 - mid) > 2) bad.push(c + ':' + Math.round((r.top + r.bottom) / 2 - mid)); });
+      return bad;
+    };
+    var headCheck = function (table) {
+      var ths = table.querySelectorAll('thead th'), row = table.querySelector('tbody tr'), bad = [];
+      if (!row) return ['no row'];
+      Array.prototype.forEach.call(ths, function (th, c) {
+        var td = row.children[c]; if (!td || !th.textContent.trim()) return;
+        var r = contentRect(td); if (!r) return;
+        var rg = document.createRange(); rg.selectNodeContents(th); var hr = rg.getBoundingClientRect();
+        if (Math.abs(hr.right - r.right) > 0.5) bad.push(th.textContent.trim() + ':' + (Math.round((hr.right - r.right) * 10) / 10));
+      });
+      return bad;
+    };
+    var QT = Q.querySelector('table.q-lines');
+    var rowA = Q.querySelector('table.q-lines tbody tr');
+    var bad1 = rowA ? lineCheck(rowA) : ['no row'];
+    add('line', 'line with a profile and a hand code: every cell, text too', 'all on one middle line', bad1.length === 0 ? 'PASS' : 'FAIL', bad1.join(' '));
+    var hb = QT ? headCheck(QT) : ['no table'];
+    add('line', 'column headings', 'start on the same right line as the box or text under them', hb.length === 0 ? 'PASS' : 'FAIL', hb.join(' '));
+    var bolds = rowA ? Array.prototype.filter.call(rowA.querySelectorAll('td,td *'), function (e) { return parseInt(getComputedStyle(e).fontWeight, 10) >= 600 && e.textContent.trim() && e.tagName !== 'BUTTON'; }).length : -1;
+    add('line', 'bold text in the line', 'none', bolds === 0 ? 'PASS' : 'FAIL', String(bolds));
+    var ownText = function (td) { var t = ''; (function walk(n) { Array.prototype.forEach.call(n.childNodes, function (c) { if (c.nodeType === 3) t += c.textContent; else if (c.nodeType === 1 && !/^(SELECT|OPTION|DATALIST|SCRIPT)$/.test(c.tagName)) walk(c); }); })(td); return t.trim(); };
+    var under = rowA ? Array.prototype.filter.call(rowA.children, function (td) { return td.querySelector('input,select') && ownText(td); }).length : -1;
+    add('line', 'text under or beside a box in the same cell', 'none', under === 0 ? 'PASS' : 'FAIL', String(under));
+    QM.addLine(); await sleep(300);
+    var rows = Q.querySelectorAll('table.q-lines tbody tr'), rowE = rows[rows.length - 1];
+    var bad2 = rowE ? lineCheck(rowE) : ['no row'];
+    add('line', 'empty line', 'all on one middle line', bad2.length === 0 ? 'PASS' : 'FAIL', bad2.join(' '));
+    var L1 = qst.edit.items[qst.edit.items.length - 1];
+    L1.itemId = '1692'; L1.cat = '02157'; L1.desc = 'פלח מנוקב'; L1.color = 'RAL 9016'; L1.length = 6; L1.importCode = 'V20';
+    QM.line(qst.edit.items.length - 1, 'qty', 3); await sleep(300);
+    rows = Q.querySelectorAll('table.q-lines tbody tr'); rowE = rows[rows.length - 1];
+    var bad3 = rowE ? lineCheck(rowE) : ['no row'];
+    add('line', 'import line 02157 at 20 years', 'all on one middle line, code יבוא פלח in its column', bad3.length === 0 && rowE.querySelector('[data-k="q-code"]').textContent === 'יבוא פלח' ? 'PASS' : 'FAIL', bad3.join(' ') + ' ' + (rowE && rowE.querySelector('[data-k="q-code"]').textContent));
+    var g2 = Q.querySelector('.card.grid'), lb = [];
+    if (g2) Array.prototype.forEach.call(g2.children, function (d) { var l = d.querySelector('label'), b = d.querySelector('input,select'); if (l && b) { var rg = document.createRange(); rg.selectNodeContents(l); var lr = rg.getBoundingClientRect(), br = b.getBoundingClientRect(); if (Math.abs(lr.right - br.right) > 0.5) lb.push(l.textContent.trim().slice(0, 12) + ':' + Math.round(lr.right - br.right)); } });
+    add('quote', 'header labels', 'start on the same right line as their box', lb.length === 0 ? 'PASS' : 'FAIL', lb.join(' '));
+    var QT2 = Q.querySelector('table.q-lines'), wrapEl = QT2 && QT2.parentElement;
+    add('line', 'line table on this width', 'no sideways scroll', wrapEl && wrapEl.scrollWidth <= wrapEl.clientWidth + 1 ? 'PASS' : 'FAIL', wrapEl ? wrapEl.scrollWidth + '/' + wrapEl.clientWidth : '');
+    if (/shot/.test(location.hash)) { QM.addLine(); await sleep(300); var tb = Q.querySelector('table.q-lines'); if (tb) tb.scrollIntoView({ block: 'center' }); }
+    window.__shotReady = true; await sleep(/shot/.test(location.hash) ? 30000 : 10);
     add('quote', 'quote screen fits its width', 'no sideways scroll on the page', document.documentElement.scrollWidth <= window.innerWidth + 1 ? 'PASS' : 'FAIL', document.documentElement.scrollWidth + '/' + window.innerWidth);
     // 2. every screen: list fields have an arrow; rows of boxes with uneven heights are listed
     var SCREENS = ['customers', 'quotes', 'orders', 'ship', 'prices', 'analytics', 'banner-msgs', 'announce', 'po-open', 'po-all', 'po-new', 'suppliers', 'reserved', 'incoming', 'sku', 'stock', 'count', 'log', 'paint-open', 'paint-all', 'paint-new', 'profiles', 'prof-missing', 'chat', 'admins', 'settings'];
-    var noArrow = [], selNone = [], uneven = [];
+    var noArrow = [], selNone = [], uneven = [], headOff = [];
     for (var i = 0; i < SCREENS.length; i++) {
       try { await go(SCREENS[i]); } catch (e) { continue; }
       await sleep(500);
       var all = ctl(document.body);
       all.forEach(function (el) {
         if ((el.tagName === 'INPUT' && (el.hasAttribute('list') || el.classList.contains('klil-listfield'))) && !hasArrow(el)) noArrow.push(SCREENS[i] + ':' + (el.id || el.getAttribute('data-kq') || el.placeholder || '?'));
-        if (el.tagName === 'SELECT' && getComputedStyle(el).appearance === 'none' && !hasArrow(el)) selNone.push(SCREENS[i] + ':' + (el.id || '?'));
+        if (el.tagName === 'SELECT' && !el.multiple && !(el.size > 1) && !hasArrow(el)) selNone.push(SCREENS[i] + ':' + (el.id || '?'));
       });
+      Array.prototype.forEach.call(document.querySelectorAll('table'), function (t) { if (!vis(t) || !t.querySelector('thead th') || t.classList.contains('q-lines')) return; var hb2 = headCheck(t); if (hb2.length && hb2[0] !== 'no row') headOff.push(SCREENS[i] + ' (' + hb2.slice(0, 3).join(', ') + ')'); });
       var byRow = {};
       all.forEach(function (el) { var p = el.parentElement && el.parentElement.parentElement; if (!p) return; var r = el.getBoundingClientRect(); var key = Math.round(r.top / 6) + '|' + (p.className || p.tagName); (byRow[key] = byRow[key] || []).push([Math.round(r.height), (el.id || el.getAttribute('data-kq') || el.placeholder || el.tagName).slice(0, 18)]); });
       Object.keys(byRow).forEach(function (k) { var a = byRow[k], hh = a.map(function (x) { return x[0]; }); if (a.length > 1 && Math.max.apply(null, hh) - Math.min.apply(null, hh) > 3) uneven.push(SCREENS[i] + ' [' + a.map(function (x) { return x[1] + '=' + x[0]; }).join(',') + ']'); });
     }
     add('arrow', 'every typed list box on every screen', 'shows the list arrow', noArrow.length === 0 ? 'PASS' : 'FAIL', noArrow.slice(0, 8).join(' ; '));
-    add('arrow', 'every pick list (select) on every screen', 'keeps its arrow', selNone.length === 0 ? 'PASS' : 'FAIL', selNone.slice(0, 8).join(' ; '));
+    add('arrow', 'every pick list (select) on every screen', 'shows the same blue arrow as the typed lists', selNone.length === 0 ? 'PASS' : 'FAIL', selNone.slice(0, 8).join(' ; '));
+    add('info', 'tables whose headings are off their columns, other screens', 'listed for the report', 'PASS', headOff.length ? headOff.slice(0, 30).join(' ; ') : 'none');
     add('info', 'rows of boxes with uneven heights, other screens', 'listed for the report', 'PASS', uneven.length ? uneven.slice(0, 30).join(' ; ') : 'none');
     finish();
   }
-  function start() { document.body.appendChild(out); (MODE === 'larrow' ? listArrowRun() : MODE === 'ordtwo' ? ordTwoRun() : MODE === 'impord' ? impordRun() : MODE === 'paint3' ? paint3Run() : MODE === 'impcat' ? impcatRun() : MODE === 'stockp' ? stockPerfRun() : MODE === 'menuh' ? menuHomeRun() : MODE === 'pmform' ? pmgrFormRun() : MODE === 'taxln' ? taxLineRun() : MODE === 'plink' ? plinkRun() : MODE === 'stockm' ? stockMasterRun() : MODE === 'passreq' ? passReqRun() : MODE === 'audit' ? auditRun() : MODE === 'speed' ? (sessionStorage.getItem('speed_phase') ? speedAfterRefresh() : speedRun()) : MODE === 'custnav' ? (sessionStorage.getItem('cnav_phase') ? custNavRefresh(sessionStorage.getItem('cnav_phase')) : custNavRun()) : MODE === 'cust' ? custRun() : MODE === 'refresh' ? refreshRun() : MODE === 'pur' ? purRun() : MODE === 'phone' ? phoneRun() : adminRun()).catch(function (e) { log('RUN ERROR ' + e.message + ' ' + (e.stack || '').slice(0, 300)); finish(); }); }
+  function start() { document.body.appendChild(out); (/^larrow/.test(MODE) ? listArrowRun() : MODE === 'ordtwo' ? ordTwoRun() : MODE === 'impord' ? impordRun() : MODE === 'paint3' ? paint3Run() : MODE === 'impcat' ? impcatRun() : MODE === 'stockp' ? stockPerfRun() : MODE === 'menuh' ? menuHomeRun() : MODE === 'pmform' ? pmgrFormRun() : MODE === 'taxln' ? taxLineRun() : MODE === 'plink' ? plinkRun() : MODE === 'stockm' ? stockMasterRun() : MODE === 'passreq' ? passReqRun() : MODE === 'audit' ? auditRun() : MODE === 'speed' ? (sessionStorage.getItem('speed_phase') ? speedAfterRefresh() : speedRun()) : MODE === 'custnav' ? (sessionStorage.getItem('cnav_phase') ? custNavRefresh(sessionStorage.getItem('cnav_phase')) : custNavRun()) : MODE === 'cust' ? custRun() : MODE === 'refresh' ? refreshRun() : MODE === 'pur' ? purRun() : MODE === 'phone' ? phoneRun() : adminRun()).catch(function (e) { log('RUN ERROR ' + e.message + ' ' + (e.stack || '').slice(0, 300)); finish(); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

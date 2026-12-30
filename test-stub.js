@@ -113,6 +113,8 @@
     if (CUST && name === 'klil_orders_get') return { ok: true, rows: orders.filter(function (o) { return o.user === 'yoram_test'; }).map(row) };
     if (name === 'klil_orders_sigs') return orders.filter(function (o) { return !CUST || o.user === 'yoram_test'; }).map(function (o) { return { order_number: o.orderNumber, revision: 1, status: o.status, updated_at: '2026-12-27T08:00:00Z', deleted_at: null }; });
     if (name === 'klil_orders_get') return orders.filter(function (o) { return !CUST || o.user === 'yoram_test'; }).map(row);
+    // 30.12: a quote autosave gets its row back, as the server does
+    if (name === 'klil_quotes_save') { var qp = (args && args.p) || {}; return { ok: true, row: Object.assign({}, qp, { quote_number: qp.quote_number || 'QT-9901', status: qp.status || 'פתוחה', created_at: qp.created_at || new Date().toISOString() }) }; }
     // customer side (27.12): one sample quote in the chat, and open orders (drafts) kept in this tab
     if (name === 'klil_chat_list') return CUST ? { ok: true, rows: [{ id: 1767000000001, thread_username: 'yoram_test', business_name: 'יורם בדיקה', sender_role: 'admin', sender_name: 'קליל גולן', text_content: 'הצעת מחיר QT-9001', order_number: 'QT-9001', timestamp_display: '27/12 10:00', read_by_customer: true, read_by_admin: true }] } : [];
     if (name === 'klil_quote_customer_state') return { ok: true, rows: { 'QT-9001': { quote_number: 'QT-9001', status: 'נשלחה', open: true, valid_until: '2027-01-10', items: [{ itemId: '1', cat: 'KGP2020', desc: 'מרובע לדוגמה', color: '9016', qty: 2, length: 6, weight: 10, unitPrice: 30, unitType: 'kg', lineTotal: 300 }], total: 300 } } };
