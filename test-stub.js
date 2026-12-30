@@ -16,12 +16,16 @@
       return orig.apply(this, args);
     };
   }
+  document.addEventListener('DOMContentLoaded', function () { window.__dclAt = Math.round(performance.now()); });
+  window.addEventListener('load', function () { window.__loadAt = Math.round(performance.now()); });
   // from page load (F5) to the first customer rows on screen
   (function watchRows() {
     var t0 = performance.now();
     (function tick() {
       var el = document.getElementById('adminCustomersListContainer'), ov = document.getElementById('profileManagerOverlay');
       var shown = el && ov && ov.getClientRects().length > 0 && el.getClientRects().length > 0 && el.querySelectorAll('.kcc-row').length >= 5;
+      if (!window.__ovAt && ov && ov.getClientRects().length > 0) window.__ovAt = Math.round(performance.now());
+      if (!window.__listAt && el && el.getClientRects().length > 0) window.__listAt = Math.round(performance.now());
       if (shown) { window.__firstRows = Math.round(performance.now()); return; }
       if (performance.now() - t0 < 30000) requestAnimationFrame(tick);
     })();
@@ -137,7 +141,7 @@
       return { ok: true, state: priceState, changedRows: Object.keys(ie).length, updatedAt: new Date().toISOString() };
     }
     if (PLINK && name === 'klil_admin_save_customers') { window.__plinkSaves = (window.__plinkSaves || []).concat([args && args.p]); return { ok: true, saved: (args && args.p || []).length }; }
-    if (name === 'klil_admin_list_customers') return { ok: true, customers: customers };
+    if (name === 'klil_admin_list_customers') { if (!window.__custAt) window.__custAt = Math.round(performance.now()); return { ok: true, customers: customers }; }
     if (name === 'klil_admin_list_admins') return { ok: true, admins: [admin] };
     // customer side: the sync reads { ok, rows } (the admin test keeps its own stored orders, unchanged)
     if (CUST && name === 'klil_orders_sigs') return { ok: true, rows: orders.filter(function (o) { return o.user === 'yoram_test'; }).map(function (o) { return { order_number: o.orderNumber, revision: 1, status: o.status, updated_at: '2026-12-27T08:00:00Z', deleted_at: null }; }) };

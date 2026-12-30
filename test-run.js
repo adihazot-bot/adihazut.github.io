@@ -1545,7 +1545,7 @@
     await sleep(1500);
     log('START mtime version ' + ((document.getElementById('klilBuildVersionBadge') || {}).textContent || '') + ' width ' + window.innerWidth + ' customers ' + ((typeof customersList !== 'undefined' && customersList) ? customersList.length : '?'));
     var LIMIT = 150, items = [];
-    add('menu-time', 'F5 to first customer rows', 'within 1500 ms of page start', window.__firstRows && window.__firstRows <= 1500 ? 'PASS' : 'FAIL', (window.__firstRows || 'never') + ' ms');
+    add('menu-time', 'F5 to first customer rows', 'within 1500 ms of page start', window.__firstRows && window.__firstRows <= 1500 ? 'PASS' : 'FAIL', (window.__firstRows || 'never') + ' ms; page parsed ' + window.__dclAt + ', all files loaded ' + window.__loadAt + ', admin window ' + window.__ovAt + ', list box ' + window.__listAt + ', rows ' + window.__firstRows + '; customers from the server at ' + (window.__custAt || '?'));
     KlilAdminNav.sections.forEach(function (sec) { sec.items.forEach(function (it) { if (!it.action && !it.master) items.push({ sec: sec.key, key: it.key, label: it.label }); }); });
     var raf = function () { return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 0); }); }); };
     var rows = [];
