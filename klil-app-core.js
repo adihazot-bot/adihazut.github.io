@@ -14502,8 +14502,14 @@ function renderAdminChatSidebar() {
     });
 
     const activeCanon = resolveCanonicalCustomerThread(activeAdminChatThreadUsername);
+    // 30.12 (יורם: "המסך נפתח מיד"): 80 השיחות הראשונות (חדשות ואחרונות קודם), ועוד ב"הצג עוד". החיפוש עובר על כולן
+    const chatLimit = window.__klilChatLimit || 80;
+    const chatMore = threads.length > chatLimit ? threads.length - chatLimit : 0;
+    const activeIdx = threads.findIndex(t => String(activeCanon.username || '').toLowerCase() === t.username.toLowerCase());
+    const shownThreads = threads.slice(0, chatLimit);
+    if (activeIdx >= chatLimit) shownThreads.push(threads[activeIdx]);
 
-    listEl.innerHTML = threads.map(t => {
+    listEl.innerHTML = shownThreads.map(t => {
         const isActive = String(activeCanon.username || '').toLowerCase() === t.username.toLowerCase();
         const lastPreview = t.lastMsg
             ? (t.lastMsg.attachment ? `${t.lastMsg.attachment.isImage ? '🖼️' : '📄'} ${t.lastMsg.attachment.name} ${t.lastMsg.textContent || ''}` : String(t.lastMsg.textContent || '')).slice(0, 44)
@@ -14522,7 +14528,7 @@ function renderAdminChatSidebar() {
                 </div>
             </div>
         `;
-    }).join('');
+    }).join('') + (chatMore ? `<div style="text-align:center; padding:10px; color:#334155; font-weight:bold;">מוצגות ${chatLimit} מתוך ${threads.length} שיחות. <button type="button" class="btn-mgr-edit" style="margin-inline-start:8px;" onclick="window.__klilChatLimit=(window.__klilChatLimit||80)+100; renderAdminChatSidebar();">הצג עוד</button></div>` : '');
 }
 
 function renderAdminChatFullView() {
