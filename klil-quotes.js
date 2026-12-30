@@ -153,13 +153,6 @@
             return '<option value="' + l + '"' + (cur === l ? ' selected' : '') + '>' + fmt(l) + ' מ׳</option>';
         }).join('') + '</select>';
     }
-    function codeSelect(it, i, dis) {
-        var meta = (window.KLIL_PRICE_ITEMS_META || []).filter(function (m) { return m && m.key && m.key !== 'PASS_IMPORT'; });
-        var cur = it.codeManual ? String(it.priceCode || '') : '';
-        return '<select title="קוד מחירון לשורה" style="font-size:0.72rem;max-width:120px" onchange="KlilQuotes.line(' + i + ',\'code\',this.value)"' + dis + '>' +
-            '<option value=""' + (cur ? '' : ' selected') + '>לפי הצבע' + (!cur && it._code ? ' (' + esc(it._code) + ')' : '') + '</option>' +
-            meta.map(function (m) { return '<option value="' + esc(m.key) + '"' + (cur === m.key ? ' selected' : '') + '>' + esc(m.code) + ' · ' + esc(m.label) + '</option>'; }).join('') + '</select>';
-    }
 
     // ---------- בחירה עם חיפוש: פרופיל וצבע ----------
     var combo = { el: null, kind: '', i: -1, items: [], idx: -1 };
@@ -308,7 +301,7 @@
         var KC = window.KlilColors, v = String(value || '').trim(), hit = KC && v ? KC.find(v) : null;
         var label = hit ? hit.name : v;
         var sub = hit ? KC.groupLabel(hit.group) : (v ? 'לא ברשימה' : '');
-        return '<input data-kq="' + kind + '" value="' + esc(label) + '" placeholder="' + esc(placeholder) + '" autocomplete="off" style="max-width:190px"' +
+        return '<input class="klil-listfield" data-kq="' + kind + '" value="' + esc(label) + '" placeholder="' + esc(placeholder) + '" autocomplete="off" style="max-width:190px"' +
             ' onfocus="KlilQuotes.cShow(this,\'' + kind + '\',' + i + ')" oninput="KlilQuotes.cInput(this,\'' + kind + '\',' + i + ')"' +
             ' onkeydown="KlilQuotes.cKey(event,this,\'' + kind + '\',' + i + ')" onblur="KlilQuotes.cBlur(this,\'' + kind + '\',' + i + ')"' + dis + '>' +
             (sub ? '<div style="font-size:0.72rem;color:' + (hit ? '#64748b' : '#b45309') + '">' + esc(sub) + '</div>' : '');
@@ -702,7 +695,15 @@
             '#mgrTabQuotes .card{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px}',
             '#mgrTabQuotes .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}',
             '#mgrTabQuotes label{display:block;font-size:0.8rem;color:#475569;margin-bottom:3px}',
-            '#mgrTabQuotes .grid input,#mgrTabQuotes .grid select{width:100%;box-sizing:border-box}',
+            '#mgrTabQuotes .grid input,#mgrTabQuotes .grid select{width:100%;max-width:none !important;box-sizing:border-box}',
+            // 30.12 (יורם: "אין סימטריה ברובליקות"): כל התיבות באותו גובה, מיושרות למעלה, ובאותו רוחב בכל עמודה
+            '#mgrTabQuotes .grid{align-items:start}',
+            '#mgrTabQuotes input:not([type=checkbox]):not([type=radio]),#mgrTabQuotes select{height:36px;box-sizing:border-box;line-height:normal}',
+            '#mgrTabQuotes table.q-lines td{vertical-align:top}',
+            '#mgrTabQuotes table.q-lines input[data-kq="prof"]{width:230px;min-width:0 !important}',
+            '#mgrTabQuotes table.q-lines input[data-kq="color"]{width:170px;max-width:none !important}',
+            '#mgrTabQuotes table.q-lines input[type=number]{width:90px !important}',
+            '#mgrTabQuotes table.q-lines td > select{width:110px}',
             '#mgrTabQuotes .tots{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-top:12px}',
             '#mgrTabQuotes .tot-box{display:flex;justify-content:space-between;gap:16px;width:240px;max-width:100%;box-sizing:border-box;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px}',
             '#mgrTabQuotes .tot-box .l{font-size:0.85rem;color:#475569}',
@@ -864,7 +865,7 @@
         h += '<datalist id="klilQCust">' + custOpts + '</datalist><datalist id="klilQProf">' + profOpts + '</datalist><datalist id="klilQColor">' + colorOpts + '</datalist>';
 
         h += '<div class="card grid">' +
-            '<div><label>לקוח</label><input data-kq="cust" value="' + esc(q.business_name) + '" placeholder="🔍 חפש לקוח" autocomplete="off"' +
+            '<div><label>לקוח</label><input class="klil-listfield" data-kq="cust" value="' + esc(q.business_name) + '" placeholder="🔍 חפש לקוח" autocomplete="off"' +
                 ' onfocus="KlilQuotes.cShow(this,\'cust\',-1)" oninput="KlilQuotes.cInput(this,\'cust\',-1)" onkeydown="KlilQuotes.cKey(event,this,\'cust\',-1)" onblur="KlilQuotes.cBlur(this,\'cust\',-1)"' + dis + '></div>' +
             '<div><label>כתובת אספקה</label><input value="' + esc(q.delivery_location) + '" onchange="KlilQuotes.set(\'delivery_location\',this.value)"' + dis + '></div>' +
             '<div><label>צבע ברירת מחדל</label>' + colorInput(q.default_color, 'בחר או הקלד צבע', 'dcolor', -1, dis) + '</div>' +
@@ -874,10 +875,10 @@
             (q.quote_number && isExpired(q) && (q.status === 'פתוחה' || q.status === 'נשלחה') ? '<div style="color:#b91c1c;font-size:0.78rem;font-weight:bold">לא בתוקף</div>' : '') + '</div>' +
             '</div>';
 
-        h += '<div class="card wrap"><table><thead><tr><th>פרופיל</th><th>צבע</th><th>אורך</th><th>מוטות</th><th>משקל</th><th>מחיר</th><th>סה״כ</th><th></th></tr></thead><tbody>';
+        h += '<div class="card wrap"><table class="q-lines"><thead><tr><th>פרופיל</th><th>צבע</th><th>אורך</th><th>מוטות</th><th>משקל</th><th>מחיר</th><th>סה״כ</th><th></th></tr></thead><tbody>';
         q.items.forEach(function (it, i) {
             var pLabel = it.itemId ? (it.itemId + ' - ' + (it.desc || '')) : '';
-            h += '<tr><td><input data-kq="prof" value="' + esc(pLabel) + '" placeholder="🔍 חפש מק״ט, מספר או שם" autocomplete="off" style="min-width:210px"' +
+            h += '<tr><td><input class="klil-listfield" data-kq="prof" value="' + esc(pLabel) + '" placeholder="🔍 חפש מק״ט, מספר או שם" autocomplete="off" style="min-width:210px"' +
                 ' onfocus="KlilQuotes.cShow(this,\'prof\',' + i + ')" oninput="KlilQuotes.cInput(this,\'prof\',' + i + ')"' +
                 ' onkeydown="KlilQuotes.cKey(event,this,\'prof\',' + i + ')" onblur="KlilQuotes.cBlur(this,\'prof\',' + i + ')"' + dis + '>' +
                 (it.cat ? '<div style="font-size:0.75rem;color:#64748b">' + esc(it.cat) + '</div>' : '') + '</td>' +
@@ -885,8 +886,10 @@
                 '<td>' + lengthSelect(it, i, dis) + '</td>' +
                 '<td><input type="number" min="0" step="1" value="' + esc(it.qty) + '" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'qty\',this.value)"' + dis + '></td>' +
                 '<td>' + fmt(it.weight, 2) + ' ק״ג</td>' +
-                '<td><input type="number" min="0" step="0.1" value="' + esc(num(it.customUnitPrice) > 0 ? it.customUnitPrice : '') + '" placeholder="' + esc(fmt(it.unitPrice, 2)) + '" title="ריק = לפי מחירון הלקוח" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'customUnitPrice\',this.value)"' + dis + '>' +
-                '<div style="font-size:0.72rem;color:#64748b">' + esc(it._unitLabel || '') + (num(it.customUnitPrice) > 0 ? ' · ידני' : '') + '<div>' + codeSelect(it, i, dis) + '</div>' + (it.itemId && !(num(it.unitPrice) > 0) ? '<div style="color:#b91c1c;font-weight:bold">אין מחיר</div>' : '') + '</div></td>' +
+                // 30.12 (יורם): קוד המחירון בטקסט קבוע ליד תיבת המחיר, מחוץ לה ובגובה שלה. בלי רשימה לבחירת קוד
+                '<td><div style="display:flex;align-items:center;gap:6px"><input type="number" min="0" step="0.1" value="' + esc(num(it.customUnitPrice) > 0 ? it.customUnitPrice : '') + '" placeholder="' + esc(fmt(it.unitPrice, 2)) + '" title="ריק = לפי מחירון הלקוח" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'customUnitPrice\',this.value)"' + dis + '>' +
+                (it._code ? '<span data-k="q-code" title="קוד מחירון" style="font-size:0.78rem;color:#475569;white-space:nowrap">' + esc(it._code) + '</span>' : '') + '</div>' +
+                '<div style="font-size:0.72rem;color:#64748b">' + esc(it._unitLabel || '') + (num(it.customUnitPrice) > 0 ? ' · ידני' : '') + (it.itemId && !(num(it.unitPrice) > 0) ? '<div style="color:#b91c1c;font-weight:bold">אין מחיר</div>' : '') + '</div></td>' +
                 '<td><b>' + money(it._line) + '</b></td>' +
                 '<td>' + (lock ? '' : '<button class="q-btn del" onclick="KlilQuotes.delLine(' + i + ')" title="מחק שורה">✕</button>') + '</td></tr>';
         });
