@@ -33,11 +33,14 @@
     function local(c) {
         var u = low(c.username), b = String(c.businessName || '');
         function mine(user, biz) { return (u && low(user) === u) || (b && String(biz || '') === b); }
+        // אותו כלל כמו בצ'אט עצמו: לפי שם משתמש, שם העסק או טלפון
+        var dg = function (x) { return String(x || '').replace(/\D/g, ''); }, bl = low(b), ph = dg(c.phone);
+        function talk(m) { var a = low(m.threadUsername), z = low(m.businessName), d; if ((u && (a === u || z === u)) || (bl && (a === bl || z === bl))) return true; d = dg(m.threadUsername); return ph.length >= 7 && d === ph; }
         var o = [], ch = [], pr = [];
         try { if (typeof loadOrdersRepositoryData === 'function') loadOrdersRepositoryData(); o = arr(ordersRepository).filter(function (x) { return mine(x.customerUsername, x.businessName); }); } catch (e) {}
-        try { if (typeof loadChatMessagesData === 'function') loadChatMessagesData(false); ch = arr(chatMessagesList).filter(function (m) { return !m.deleted && low(m.threadUsername) === u; }); } catch (e) {}
+        try { if (typeof loadChatMessagesData === 'function') loadChatMessagesData(false); ch = arr(chatMessagesList).filter(function (m) { return !m.deleted && talk(m); }); } catch (e) {}
         try { var k = klilPriceRowKey(c); pr = k ? arr(priceControlHistoryMap[k]) : []; } catch (e) {}
-        return { mine: mine, orders: o, chat: ch, prices: pr };
+        return { mine: mine, talk: talk, orders: o, chat: ch, prices: pr };
     }
     function stage(o) { var h = arr(o.statusHistory), z = h[h.length - 1]; if (z && z.s === 'בוטל') return 'בוטל'; try { return getStageMeta(o.status).id; } catch (e) { return o.status || ''; } }
 
@@ -216,8 +219,8 @@
     }
     // הודעה או הזמנה שהגיעה בזמן שהכרטיס פתוח נכנסת לציר לבד. לא בזמן שכותבים ביקור או מחליפים קבוצה
     function sig(S) {
-        var u = low(S.c.username), a = 0, b = '';
-        try { chatMessagesList.forEach(function (m) { if (!m.deleted && low(m.threadUsername) === u) a++; }); } catch (e) {}
+        var a = 0, b = '';
+        try { chatMessagesList.forEach(function (m) { if (!m.deleted && S.local.talk(m)) a++; }); } catch (e) {}
         try { ordersRepository.forEach(function (o) { if (S.local.mine(o.customerUsername, o.businessName)) b += o.orderNumber + ':' + o.status + ':' + arr(o.statusHistory).length + ','; }); } catch (e) {}
         return a + '|' + b;
     }
