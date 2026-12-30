@@ -12588,6 +12588,8 @@ function buildSupplierDetailedOrderCardElement(o) {
 // הספירה מהמעבר הראשון ל"בטיפול" ב-statusHistory, וממשיכה גם אחרי "נשלח לצבע" ו"מוכן לאספקה". סופק, בוטל ולא טופל - בלי התראה.
 // הזמנה בלי מעבר רשום ל"בטיפול" (מלפני שנשמר מסלול): נספרת מהשלב הראשון אחרי "לא טופל", ואם אין גם אותו - מיום פתיחתה.
 const KLIL_ORDER_VALID_DAYS = 14;
+// 30.12 (יורם: "כן, רק מהן והלאה"): רק הזמנות שנכנסו לטיפול מ-27.12.2026 והלאה (ההזמנות מהוואטסאפ). הישנות לא מופיעות.
+const KLIL_ORDER_OVERDUE_FROM = Date.parse('2026-12-27T00:00:00+02:00');
 function klilOrderWorkStart(o) {
     const h = Array.isArray(o && o.statusHistory) ? o.statusHistory : [];
     const stOf = x => String(x && (x.s || x.status || x.to) || '').trim();
@@ -12606,7 +12608,7 @@ function klilOrdersOverdue(now) {
         const st = klilRowStageId(o.status);
         if (st !== 'בטיפול' && st !== 'נשלח לצבע' && st !== 'מוכן לאספקה') return null;
         const t = klilOrderWorkStart(o);
-        if (t == null) return null;
+        if (t == null || t < KLIL_ORDER_OVERDUE_FROM) return null;
         const d = Math.floor((n - t) / 86400000);
         return d >= KLIL_ORDER_VALID_DAYS ? { o: o, d: d } : null;
     }).filter(Boolean).sort((a, b) => b.d - a.d);
