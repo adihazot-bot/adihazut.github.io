@@ -382,5 +382,5 @@
         if (has()) return go();
         b.disabled = true; Promise.resolve(Q.refresh()).then(go, go);
     }
-    window.KlilCustStory = { open: open, _build: build };
+    window.KlilCustStory = { open: open, _build: build, _mem: MEM };
 })(window, document);
