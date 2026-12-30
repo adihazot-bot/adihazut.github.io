@@ -211,7 +211,23 @@
         draw(S);
         if (opt.scroll) o.scrollTop = opt.scroll;
         load(S).then(function () { if (opt.scroll && o.isConnected) o.scrollTop = opt.scroll; });
+        watch(S);
         return true;
+    }
+    // הודעה או הזמנה שהגיעה בזמן שהכרטיס פתוח נכנסת לציר לבד. לא בזמן שכותבים ביקור או מחליפים קבוצה
+    function sig(S) {
+        var u = low(S.c.username), a = 0, b = '';
+        try { chatMessagesList.forEach(function (m) { if (!m.deleted && low(m.threadUsername) === u) a++; }); } catch (e) {}
+        try { ordersRepository.forEach(function (o) { if (S.local.mine(o.customerUsername, o.businessName)) b += o.orderNumber + ':' + o.status + ':' + arr(o.statusHistory).length + ','; }); } catch (e) {}
+        return a + '|' + b;
+    }
+    function watch(S) {
+        var h = setInterval(function () {
+            if (!S.el.isConnected) return clearInterval(h);
+            var sel = S.el.querySelector('.kcs-side select');
+            if (S.form || (sel && (document.activeElement === sel || String(sel.value || '') !== String(S.groupId || '')))) return;
+            if (sig(S) !== S.sig) draw(S);
+        }, 2000);
     }
     function load(S) {
         S.bad = []; var t = tok(), c = S.c;
@@ -239,6 +255,7 @@
     }
     function draw(S) {
         S.local = local(S.c); // הזמנות והודעות שהגיעו בינתיים
+        S.sig = sig(S);
         var all = S.all = build(S), have = {}, box = S.el.firstChild, y = S.el.scrollTop;
         all.forEach(function (x) { have[x.kind] = 1; if (x.open) have.open = 1; });
         if (S.filter !== 'all' && !have[S.filter] && S.done) S.filter = 'all';
