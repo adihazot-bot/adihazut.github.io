@@ -12086,7 +12086,7 @@ function klilBuildCustRow(c, custOrdersCount, noOrdCut) {
                         <div class="kcc-ttl">כניסה לאתר</div>
                         ${cell('שם משתמש לכניסה', dash(c.username), true)}
                         ${cell('סיסמה רשומה אצלנו', dash(c.password), true)}
-                        ${cell('הזמנות במאגר', custOrdersCount + (custOrdersCount ? `<button type="button" class="kcc-btn" onclick="openCustomerOrderHistory('${c.id}')">היסטוריית הזמנות</button>` : ''))}
+                        ${cell('הזמנות במאגר', custOrdersCount + (custOrdersCount ? `<button type="button" class="kcc-btn primary" onclick="openCustomerOrderHistory('${c.id}')">היסטוריית הזמנות</button>` : ''))}
                         ${cell('הזמנה אחרונה', lastOrdMs ? heDate(lastOrdMs) : '-')}
                         <div class="kcc-ttl">מחירונים</div>
                         ${cell('פרגולות, גדרות ושערים', hasPrices ? 'יש מחירון' : '-')}
