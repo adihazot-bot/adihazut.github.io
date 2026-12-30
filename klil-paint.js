@@ -293,7 +293,7 @@
             '#klilPaintDlg{position:fixed;inset:0;z-index:1000005;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px}',
             '#klilPaintDlg .box{background:#f8fafc;border-radius:12px;max-width:820px;width:100%;max-height:90vh;overflow:auto;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
             '#klilPaintDlg h3{margin:0 0 10px;color:#002060}',
-            '#klilOrderPaint{margin-top:12px}#klilOrderPaint>.muted,#klilOrderPaint>.empty{min-height:80px;box-sizing:border-box}'
+            '#klilOrderPaint{margin-top:12px}#klilOrderPaint>.muted,#klilOrderPaint>.empty,#klilOrderPaint>.wrap{min-height:104px;box-sizing:border-box}'
         ].join('\n');
         document.head.appendChild(s);
     }
@@ -427,7 +427,7 @@
         var ov = document.getElementById('largeOrderViewEditOverlay');
         if (!adminNow()) { var x = ov && ov.querySelector('#klilOrderPaint'); if (x) x.remove(); return; }
         if (!ov || ov.style.display === 'none' || !st.orderNo) return;
-        var anchor = ov.querySelector('#largeOrdTotalsBar');
+        var anchor = ov.querySelector('#largeOrdTotalsBar + .klil-price-note') || ov.querySelector('#largeOrdTotalsBar'); // 30.12: אחרי הערת המחיר, כדי שהיא לא תזוז כשהרשימות נטענות
         if (!anchor) return;
         var old = ov.querySelector('#klilOrderPaint');
         var html = orderPanelHtml(st.orderNo);
