@@ -11338,7 +11338,9 @@ function custChoiceFromDivisions(d) {
     const p = d.indexOf('pergola') >= 0, w = d.indexOf('windows') >= 0;
     return p && w ? 'both' : p ? 'pergola' : w ? 'windows' : '';
 }
-async function saveCustomerFromAdmin() {
+// 30.12 (יורם): opts.agent = הסוכן פותח לקוח חדש אחרי "כן". אותו טופס ואותם כללים, רק הסיסמה נשארת למנהל
+async function saveCustomerFromAdmin(opts) {
+    const byAgent = !!(opts && opts.agent);
     const editId = document.getElementById('custEditId').value;
     const bName = document.getElementById('custFieldBusiness').value.trim();
     const cName = (document.getElementById('custFieldContactName')?.value || '').trim();
@@ -11359,14 +11361,14 @@ async function saveCustomerFromAdmin() {
     }
 
     // 30.12: כרטיס של לקוח קיים בלי סיסמה (כמו אלה שנטענו ב-27.12) נשמר גם בלי סיסמה. היא נשארת ריקה, והוא עדיין לא יכול להיכנס
-    const keepNoPass = !!editId && !pass && !String(_custOrigPass == null ? '' : _custOrigPass).trim();
+    const keepNoPass = !pass && (editId ? !String(_custOrigPass == null ? '' : _custOrigPass).trim() : byAgent);
     if (!bName || !uName || (!pass && !keepNoPass)) {
         showToast('נא למלא לפחות שם עסק, שם הלקוח/איש קשר, טלפון/שם משתמש וסיסמה.', 'error');
         return;
     }
 
     // 26.12 (יורם: "למה הוא נזכר עכשיו?"): כלל הסיסמה נבדק רק ללקוח חדש או כשהסיסמה שונתה
-    const passChanged = !editId || pass !== String(_custOrigPass == null ? '' : _custOrigPass).trim();
+    const passChanged = (!editId && !keepNoPass) || (!!editId && pass !== String(_custOrigPass == null ? '' : _custOrigPass).trim());
     if (passChanged && !isValidCustomerPassword(pass)) {
         showToast('הסיסמה חייבת להכיל לפחות 6 תווים, לפחות אות אחת באנגלית (a-z / A-Z) ולפחות ספרה אחת (0-9).', 'error');
         return;
@@ -11435,6 +11437,7 @@ async function saveCustomerFromAdmin() {
     renderAdminCustomersList();
     // 26.12 (יורם): אחרי שמירה הטופס נשאר פתוח על אותו לקוח עם הערכים השמורים, והכפתור חוזר ללבן
     if (savedCust) editCustomerInAdmin(savedCust.id, true); else resetCustomerForm();
+    if (byAgent) return savedCust; // היומן וההודעה נכתבים רק אחרי שהשרת אישר
     recordAdminAuditLog(editId ? '✏️ עדכון פרטי לקוח' : '➕ הקמת לקוח חדש ע"י מנהל', bName, `נשמרו פרטי הלקוח "${bName}" (איש קשר: ${cName || bName}, טלפון: ${phone || uName})`, 'customer');
     if (attachBase && savedCust && hasAnyDefinedPrice(savedCust.prices)) {
         pushAllPricesToFirebaseControl();

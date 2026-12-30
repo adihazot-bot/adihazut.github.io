@@ -866,7 +866,6 @@
         else if (!lock && q.quote_number && (q.status === 'פתוחה' || q.status === 'נשלחה') && isExpired(q)) h += '<div class="warn">⏰ פג התוקף של ההצעה. אי אפשר להפוך אותה להזמנה או לשלוח אותה ללקוח עד שפותחים אותה מחדש.</div>';
         else if (lock) { var hr = histReason(q); h += '<div class="warn">🗂️ ההצעה ' + esc(q.status) + ' ונמצאת בהיסטוריה, לצפייה בלבד.' + (hr ? ' סיבה: ' + esc(hr) : '') + '</div>'; }
         var fx = fixPending(q); if (fx) h += '<div class="warn" style="border-color:#f59e0b;background:#fffbeb">✏️ הלקוח ביקש תיקון: <b>' + esc(fx.trim()) + '</b><div style="font-size:0.8rem">עדכן את ההצעה ושלח שוב לצ׳אט. הלקוח יראה "ההצעה עודכנה, ממתין לאישור".</div></div>';
-        if (q.business_name && window.klilNoPassHtml) h += window.klilNoPassHtml({ user: q.customer_username, biz: q.business_name }); // 30.12 (יורם): התראה, לא חוסמת
         if (!lock && q.business_name && !q._custFound) h += '<div class="warn">הלקוח לא נמצא ברשימת הלקוחות, אז אין מחירון אוטומטי. הזן מחיר ידני בכל שורה.</div>';
 
         var custOpts = customers().map(function (c) { return '<option value="' + esc(c.businessName || '') + '">' + esc(c.username || '') + '</option>'; }).join('');
@@ -875,7 +874,7 @@
         h += '<datalist id="klilQCust">' + custOpts + '</datalist><datalist id="klilQProf">' + profOpts + '</datalist><datalist id="klilQColor">' + colorOpts + '</datalist>';
 
         h += '<div class="card grid">' +
-            '<div><label>לקוח</label><input class="klil-listfield" data-kq="cust" value="' + esc(q.business_name) + '" placeholder="🔍 חפש לקוח" autocomplete="off"' +
+            '<div><label>לקוח' + (q.business_name && window.klilNoPassHtml ? window.klilNoPassHtml({ user: q.customer_username, biz: q.business_name }, { label: true }) : '') + '</label><input class="klil-listfield" data-kq="cust" value="' + esc(q.business_name) + '" placeholder="🔍 חפש לקוח" autocomplete="off"' +
                 ' onfocus="KlilQuotes.cShow(this,\'cust\',-1)" oninput="KlilQuotes.cInput(this,\'cust\',-1)" onkeydown="KlilQuotes.cKey(event,this,\'cust\',-1)" onblur="KlilQuotes.cBlur(this,\'cust\',-1)"' + dis + '></div>' +
             '<div><label>כתובת אספקה</label><input value="' + esc(q.delivery_location) + '" onchange="KlilQuotes.set(\'delivery_location\',this.value)"' + dis + '></div>' +
             '<div><label>צבע ברירת מחדל' + (colorSub(q.default_color).text ? ' · ' + esc(colorSub(q.default_color).text) : '') + '</label>' + colorInput(q.default_color, 'בחר או הקלד צבע', 'dcolor', -1, dis, true) + '</div>' +

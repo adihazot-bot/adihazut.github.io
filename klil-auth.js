@@ -913,6 +913,8 @@
     window.KlilAuth = {
         refresh: function () { return refreshAdminData(true); },
         flush: flushPush,
+        // 30.12: האם השרת כבר אישר לקוח עם שם המשתמש הזה (לפתיחת לקוח דרך הסוכן)
+        onServer: function (u) { return Object.prototype.hasOwnProperty.call(customersSnap, lc(u)); },
         hasAdminToken: function () { return !!adminToken(); },
         // 26.12: האם רשימת הלקוחות כבר נטענה מהשרת בכניסה הזו (כדי לא להציג 0 לפני שנטענה)
         listReady: function () { return !!snapReady; },

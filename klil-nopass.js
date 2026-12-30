@@ -31,6 +31,8 @@
     window.klilNoPassHtml = function (q, opt) {
         if (!q || !isAdmin()) return '';
         var on = false; try { on = missing(q); } catch (e) {}
+        // ליד שדה הלקוח (30.12): על שורת הכותרת של השדה, אז שום דבר לא זז כשהיא מופיעה או נעלמת
+        if (opt && opt.label) return '<span class="klil-nopass" role="alert" data-np-id="' + esc(q.id) + '" data-np-user="' + esc(q.user) + '" data-np-biz="' + esc(q.biz) + '" style="font-weight:bold;color:#1e293b;white-space:nowrap;' + (on ? '' : 'display:none;') + '"> · ' + TXT + '</span>';
         var css = opt && opt.plain ? 'font-weight:bold;'
             : 'margin:8px 0; padding:6px 10px; border:1px solid #94a3b8; border-radius:7px; background:#fff; color:#1e293b; font-size:0.88rem; font-weight:bold; line-height:1.4; text-align:right;';
         return '<div class="klil-nopass" role="alert" data-np-id="' + esc(q.id) + '" data-np-user="' + esc(q.user) + '" data-np-biz="' + esc(q.biz) + '" style="' + css + (on ? '' : 'display:none;') + '">' + TXT + '</div>';
