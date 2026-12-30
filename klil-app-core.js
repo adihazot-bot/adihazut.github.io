@@ -8225,6 +8225,8 @@ function getOrdersForCurrentCustomer() {
     );
 }
 
+// 30.12 (יורם): שם הצבע בכל רשימת סינון, באותו נוסח כמו ברשימת הצבעים. הטקסט בהזמנה עצמה לא משתנה
+function klilColorWord(c) { try { return window.KlilColors && window.KlilColors.label ? window.KlilColors.label(c) : String(c || ''); } catch (e) { return String(c || ''); } }
 function populateCustomerFilterDropdowns(myOrders) {
     const clientsSet = new Set();
     const colorsSet = new Set();
@@ -8232,7 +8234,7 @@ function populateCustomerFilterDropdowns(myOrders) {
     myOrders.forEach(o => {
         const cl = String(o.clientLabel || 'לא צוין').trim();
         if (cl) clientsSet.add(cl);
-        getOrderColorsList(o).forEach(col => colorsSet.add(col));
+        getOrderColorsList(o).forEach(col => colorsSet.add(klilColorWord(col)));
     });
 
     const updateSelectOptions = (selectId, defaultLabel, valuesSet) => {
@@ -8929,7 +8931,7 @@ function renderInlineOrdersPanel() {
     const filtered = myOrders.filter(o => {
         if (clientFilter !== 'all' && String(o.clientLabel || 'לא צוין').trim() !== clientFilter) return false;
         const colors = getOrderColorsList(o);
-        if (colorFilter !== 'all' && !colors.includes(colorFilter)) return false;
+        if (colorFilter !== 'all' && !colors.map(klilColorWord).includes(colorFilter)) return false;
         if (!q) return true;
         const hay = `${o.orderNumber} ${o.clientLabel || ''} ${o.businessName || ''} ${colors.join(' ')} ${o.status || ''} ${o.orderNotes || ''}`.toLowerCase();
         return hay.includes(q);
@@ -9020,7 +9022,7 @@ function renderMyOrdersList() {
     const filtered = myOrders.filter(o => {
         if (clientFilter !== 'all' && String(o.clientLabel || 'לא צוין').trim() !== clientFilter) return false;
         const colors = getOrderColorsList(o);
-        if (colorFilter !== 'all' && !colors.includes(colorFilter)) return false;
+        if (colorFilter !== 'all' && !colors.map(klilColorWord).includes(colorFilter)) return false;
         if (!q) return true;
         const hay = `${o.orderNumber} ${o.businessName} ${o.clientLabel || ''} ${colors.join(' ')} ${o.status} ${o.deliveredDate || ''} ${o.orderNotes || ''} ${o.createdAt}`.toLowerCase();
         return hay.includes(q);
@@ -12682,11 +12684,15 @@ function renderAdminOrdersRepository() {
     const q = (document.getElementById('adminOrdersSearchInput')?.value || '').toLowerCase().trim();
     const colorSel = document.getElementById('adminOrdersColorFilter');
     const sortSel = document.getElementById('adminOrdersSortSelect');
+    // 30.12 (יורם): אותו נוסח צבע כמו בכל הרשימות (מספר ואז שם, בלי RAL), ואותו סדר. הטקסט בהזמנות עצמן לא משתנה
+    const KCo = window.KlilColors, colLabel = c => (KCo && KCo.label ? KCo.label(c) : String(c));
     if (colorSel) {
-        const allColors = new Set();
-        ordersRepository.forEach(o => getOrderColorsList(o).forEach(c => c && allColors.add(String(c))));
+        const allColors = new Map();
+        ordersRepository.forEach(o => getOrderColorsList(o).forEach(c => { if (c) { const l = colLabel(c); if (l && !allColors.has(l)) allColors.set(l, KCo && KCo.find ? KCo.find(c) : null); } }));
+        const order = KCo && KCo.all ? KCo.all() : [];
+        const rank = l => { const f = allColors.get(l); const i = f ? order.indexOf(f) : -1; return i < 0 ? 999 : i; };
         const cur = colorSel.value;
-        colorSel.innerHTML = '<option value="">🎨 כל הצבעים</option>' + [...allColors].sort((a, b) => a.localeCompare(b, 'he'))
+        colorSel.innerHTML = '<option value="">כל הצבעים</option>' + [...allColors.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'he'))
             .map(c => `<option value="${escapeXml(c)}">${escapeXml(c)}</option>`).join('');
         colorSel.value = allColors.has(cur) ? cur : '';
     }
@@ -12694,7 +12700,7 @@ function renderAdminOrdersRepository() {
     const sortF = sortSel ? sortSel.value : '';
 
     const baseFiltered = ordersRepository.filter(o => {
-        if (colorF && !getOrderColorsList(o).map(String).includes(colorF)) return false;
+        if (colorF && !getOrderColorsList(o).map(colLabel).includes(colorF)) return false;
         const meta = getStageMeta(o.status);
         if (activeSupplierStatusFilter === 'open') { if (meta.id === 'סופק') return false; }
         else if (activeSupplierStatusFilter !== 'all' && meta.id !== activeSupplierStatusFilter) return false;
