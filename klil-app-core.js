@@ -11326,7 +11326,9 @@ async function saveCustomerFromAdmin() {
         return;
     }
 
-    if (!bName || !uName || !pass) {
+    // 30.12: כרטיס של לקוח קיים בלי סיסמה (כמו אלה שנטענו ב-27.12) נשמר גם בלי סיסמה. היא נשארת ריקה, והוא עדיין לא יכול להיכנס
+    const keepNoPass = !!editId && !pass && !String(_custOrigPass == null ? '' : _custOrigPass).trim();
+    if (!bName || !uName || (!pass && !keepNoPass)) {
         showToast('נא למלא לפחות שם עסק, שם הלקוח/איש קשר, טלפון/שם משתמש וסיסמה.', 'error');
         return;
     }
@@ -11370,6 +11372,10 @@ async function saveCustomerFromAdmin() {
                 priceEffectiveDate: (attachBase && !hasAnyDefinedPrice(curPrices)) ? getTodayDisplayDateStr() : customersList[idx].priceEffectiveDate,
                 ...(divList ? { divisions: divList } : {})
             };
+            // 30.12: ח.פ. / ת.ז. שמולא יורד מ"פרטים חסרים להשלמה"
+            if (compId && Array.isArray(customersList[idx].missingFields)) {
+                customersList[idx].missingFields = customersList[idx].missingFields.filter(x => !/^\s*ח\.?פ/.test(String(x)));
+            }
             savedCust = customersList[idx];
         }
     } else {
