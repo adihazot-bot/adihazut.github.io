@@ -121,6 +121,7 @@
         // 30.12 (יורם): אותו חץ כמו בשדות הרשימה. פתוח = כלפי מטה, סגור = אל שם הכותרת
         '#klilAdminNav .kn-head .kn-arrow{margin-right:auto;display:inline-flex;align-items:center;opacity:0.9;transition:transform .15s;padding:4px 8px;margin-block:-4px;cursor:pointer;transform:rotate(-90deg);}',
         '#klilAdminNav .kn-sec.open .kn-arrow{transform:none;}',
+        'html.kn-busy, html.kn-busy *{cursor:progress!important;}',
         '#klilAdminNav .kn-sec.has-active>.kn-head{color:#ffffff;}',
         '#klilAdminNav .kn-head.kn-solo.active{background:var(--kn-sky);color:var(--kn-navy);box-shadow:inset -3px 0 0 #5aa0e6;}',
         '#klilAdminNav .kn-items{display:none;padding:2px 0 6px;}',
@@ -417,7 +418,7 @@
             h += '<div class="kn-sec' + (open ? ' open' : '') + (hasActive ? ' has-active' : '') + '" data-sec="' + sec.key + '">';
             if (items.length === 1) {
                 var sb = badgeText(items[0].badge);
-                h += '<button type="button" class="kn-head kn-solo' + (hasActive ? ' active' : '') + '" data-key="' + items[0].key + '" onclick="KlilAdminNav.go(\'' + items[0].key + '\')">' +
+                h += '<button type="button" class="kn-head kn-solo' + (hasActive ? ' active' : '') + '" data-key="' + items[0].key + '" onclick="KlilAdminNav.press(\'' + items[0].key + '\')">' +
                     '<span>' + sec.icon + '</span><span>' + esc(sec.title) + '</span>' + (sb ? '<span class="kn-badge">' + esc(sb) + '</span>' : '') + '</button>';
             } else {
                 // 28.12 (יורם: "כל אחד מהם צריך לפתוח ישר את הקטגוריה שנמצאת מתחתיו"): לחיצה על הכותרת פותחת את המסך הראשי של הקבוצה, והחץ סוגר
@@ -425,7 +426,7 @@
                 h += '<div class="kn-items">';
                 items.forEach(function (it) {
                     var b = badgeText(it.badge);
-                    h += '<button type="button" class="kn-item' + (it.key === st.current ? ' active' : '') + '" data-key="' + it.key + '" onclick="KlilAdminNav.go(\'' + it.key + '\', true)">' +
+                    h += '<button type="button" class="kn-item' + (it.key === st.current ? ' active' : '') + '" data-key="' + it.key + '" onclick="KlilAdminNav.press(\'' + it.key + '\', true)">' +
                         '<span>' + esc(it.label) + '</span>' + (b ? '<span class="kn-badge">' + esc(b) + '</span>' : '') + '</button>';
                 });
                 h += '<span class="kn-morehint" aria-hidden="true">‹</span></div>';
@@ -532,7 +533,26 @@
         for (var j = 0; j < items.length; j++) if (items[j].key === sec.home) target = items[j];
         if (!target) target = items[0];
         if (!target) { toggle(secKey); return; }
-        go(target.key);
+        press(target.key);
+    }
+    // 30.12 (יורם: "אני לוחץ על הזמנות, הוא לא מגיב, ורק אחר כך הוא מגיב"): לחיצה בתפריט מסמנת את הפריט מיד,
+    // והמסך נבנה אחרי שהסימון כבר על המסך. לחיצה שנייה על אותו פריט בזמן הבנייה לא עושה כלום; לחיצה על פריט אחר גוברת
+    function press(key, pressed) {
+        if (st.pending === key) return;
+        st.pending = key;
+        try {
+            var all = document.querySelectorAll('#klilAdminNav .kn-item.active, #klilAdminNav .kn-head.kn-solo.active');
+            for (var i = 0; i < all.length; i++) all[i].classList.remove('active');
+            var b = document.querySelector('#klilAdminNav [data-key="' + key + '"]');
+            if (b) { b.classList.add('active'); b.setAttribute('aria-busy', 'true'); }
+            document.documentElement.classList.add('kn-busy');
+        } catch (e) {}
+        var run = function () {
+            if (st.pending !== key) return;
+            st.pending = null;
+            try { go(key, pressed); } finally { try { document.documentElement.classList.remove('kn-busy'); var bb = document.querySelector('#klilAdminNav [aria-busy]'); if (bb) bb.removeAttribute('aria-busy'); } catch (e) {} }
+        };
+        if (window.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(run, 0); }); else setTimeout(run, 0);
     }
     function toggle(secKey) {
         var el = document.querySelector('.kn-sec[data-sec="' + secKey + '"]');
@@ -712,6 +732,7 @@
     window.KlilAdminNav = {
         __init: true,
         go: go,
+        press: press,
         toggle: toggle,
         head: head,
         render: render,
