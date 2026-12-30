@@ -65,6 +65,56 @@
         for (var i = 0, sum = 0; i < 9; i++) { var x = Number(n[i]) * (i % 2 ? 2 : 1); sum += x > 9 ? x - 9 : x; }
         return sum % 10 === 0;
     }
+    // מספר שהוכתב בקול ונכתב במילים ("חמש אחת שתיים..."), או בספרות עם פסיקים. הופך לספרות כאן, לפני שמשהו יוצא מהדפדפן
+    var UNIT = { 'אפס': 0, 'אחת': 1, 'אחד': 1, 'שתיים': 2, 'שתים': 2, 'שניים': 2, 'שנים': 2, 'שתי': 2, 'שני': 2, 'שלוש': 3, 'שלושה': 3, 'ארבע': 4, 'ארבעה': 4, 'חמש': 5, 'חמישה': 5, 'חמשה': 5,
+        'שש': 6, 'שישה': 6, 'ששה': 6, 'שבע': 7, 'שבעה': 7, 'שמונה': 8, 'תשע': 9, 'תשעה': 9 };
+    var TENS = { 'עשרים': 20, 'שלושים': 30, 'ארבעים': 40, 'חמישים': 50, 'חמשים': 50, 'שישים': 60, 'ששים': 60, 'שבעים': 70, 'שמונים': 80, 'תשעים': 90 };
+    var own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+    function wordDigits(text) {
+        var toks = [], rx = /[א-ת]+|\d+/g, m;
+        while ((m = rx.exec(text))) toks.push({ w: m[0], a: m.index, b: m.index + m[0].length });
+        var bare = function (w) { return w.length > 2 && w[0] === 'ו' && !own(UNIT, w) && !own(TENS, w) ? w.slice(1) : w; };
+        // יחידת מספר אחת מתוך i: כמה מילים נבלעו, ואילו ספרות יצאו
+        function unit(i) {
+            var t = toks[i]; if (!t) return null;
+            if (/^\d+$/.test(t.w)) return { n: 1, d: t.w, word: false };
+            var w = bare(t.w), nx = toks[i + 1] ? toks[i + 1].w : '', rest;
+            if (w === 'מאה' || w === 'מאתיים' || (own(UNIT, w) && UNIT[w] > 2 && nx === 'מאות')) {
+                var h = w === 'מאה' ? 1 : w === 'מאתיים' ? 2 : UNIT[w], used = nx === 'מאות' ? 2 : 1, after = toks[i + used];
+                rest = after && !/^\d/.test(after.w) ? unit(i + used) : null;
+                if (rest && rest.word && rest.d.length <= 2 && (rest.d.length === 2 || after.w[0] === 'ו')) return { n: used + rest.n, d: String(h) + ('0' + rest.d).slice(-2), word: true };
+                return { n: used, d: h + '00', word: true };
+            }
+            if (own(TENS, w)) {
+                if (nx.length > 2 && nx[0] === 'ו' && own(UNIT, nx.slice(1)) && UNIT[nx.slice(1)] > 0) return { n: 2, d: String(TENS[w] + UNIT[nx.slice(1)]), word: true };
+                return { n: 1, d: String(TENS[w]), word: true };
+            }
+            if (w === 'עשר' || w === 'עשרה') return { n: 1, d: '10', word: true };
+            if (own(UNIT, w)) {
+                if (UNIT[w] > 0 && (nx === 'עשרה' || nx === 'עשר')) return { n: 2, d: String(10 + UNIT[w]), word: true };
+                return { n: 1, d: String(UNIT[w]), word: true };
+            }
+            return null;
+        }
+        var out = '', from = 0, i = 0;
+        while (i < toks.length) {
+            var j = i, d = '', words = 0, comma = false, small = true, u;
+            while ((u = unit(j))) {
+                if (j > i) {
+                    var gap = text.slice(toks[j - 1].b, toks[j].a);
+                    if (!/^[ \t]*[,.\-–]?[ \t]*$/.test(gap)) break;
+                    if (/,/.test(gap)) comma = true;
+                }
+                if (/[A-Za-z_]$/.test(text.slice(0, toks[j].a)) || /^[A-Za-z_%]/.test(text.slice(toks[j].b))) break;
+                if (!u.word && u.d.length > 3) small = false;
+                d += u.d; words += u.word ? 1 : 0; j += u.n;
+            }
+            // רק רצף ארוך: כמות או מידה בודדת במילים נשארת כמו שהיא
+            if (j - i >= 3 && d.length >= 7 && d.length <= 11 && (words || (comma && small && ID_WORD.test(text)))) { out += text.slice(from, toks[i].a) + d; from = toks[j - 1].b; }
+            i = j > i ? j : i + 1;
+        }
+        return out + text.slice(from);
+    }
     function keepId(digits, sure) {
         for (var i = 0; i < ids.length; i++) if (ids[i].n === digits) return ids[i].tag;
         var tag = '[' + (sure ? 'מספר מזהה' : 'מספר') + ' ' + (ids.length + 1) + ']';
@@ -74,6 +124,7 @@
     function lastAt(rx, t) { var g = new RegExp(rx.source, 'g'), at = -1, m; while ((m = g.exec(t))) at = m.index; return at; }
     // before: ההודעה האחרונה של הסוכן. אם הוא שאל על ח.פ., מספר שבא לבד הוא התשובה
     function hideIds(text, before) {
+        text = wordDigits(text);
         var out = '', from = 0, mark = 0, m, asked = ID_WORD.test(before || ''), any = ID_WORD.test(text) || asked;
         var rx = /\d+(?:[ .\-]\d+)*/g;
         while ((m = rx.exec(text))) {
@@ -131,6 +182,23 @@
     // שם עסק להשוואה: בלי הבדלי גרשיים, מקפים ורווחים
     function plainName(s) { return lc(s).replace(/["״”“'׳’`]/g, '').replace(/[\-־–.,()]/g, ' ').replace(/\s+/g, ' ').trim(); }
 
+    // 30.12 (יורם): "לשונית", "בשונית", "של שונית": קודם השם כמו שנכתב, ורק אם אין אף אחד מנסים בלי האות שלפניו
+    function byName(list, nameOf, query) {
+        var words = plainName(query).split(' ').filter(Boolean);
+        if (!words.length) return { hits: list.slice(), as: '' };
+        var core = words.filter(function (w) { return !/^(?:של|את|עם|אצל|עבור|ל?לקוח|הלקוח|ללקוח)$/.test(w); });
+        var strip = function (n) { return function (w) { var x = w; for (var i = 0; i < n; i++) if (x.length > 2 && /^[ולבמה]/.test(x)) x = x.slice(1); return x; }; };
+        var names = list.map(function (c) { return plainName(nameOf(c)); });
+        var tries = [words.map(function (w) { return [w]; }), core.map(function (w) { return [w]; }),
+            core.map(function (w) { return [w, strip(1)(w)]; }), core.map(function (w) { return [w, strip(1)(w), strip(2)(w)]; })];
+        for (var t = 0; t < tries.length; t++) {
+            if (!tries[t].length) continue;
+            var hits = list.filter(function (c, i) { return tries[t].every(function (alts) { return alts.some(function (w) { return names[i].indexOf(w) !== -1; }); }); });
+            if (hits.length) return { hits: hits, as: t ? tries[t].map(function (x) { return x[x.length - 1]; }).join(' ') : '' };
+        }
+        return { hits: [], as: '' };
+    }
+
     // ---------- הכלים (קריאה) ----------
     var TOOLS = {
         find_profiles: function (a) {
@@ -143,19 +211,19 @@
             return { count: hits.length, profiles: hits.slice(0, 15) };
         },
         find_customers: function (a) {
-            var words = plainName(a.query).split(' ').filter(Boolean);
-            var hits = customers().filter(function (c) { var n = plainName(c.businessName); return words.every(function (w) { return n.indexOf(w) !== -1; }); });
-            return { count: hits.length, customers: hits.slice(0, 15).map(function (c) {
+            var f = byName(customers(), function (c) { return c.businessName; }, a.query), hits = f.hits;
+            return { count: hits.length, searched_as: f.as || undefined, customers: hits.slice(0, 15).map(function (c) {
                 return { business_name: c.businessName || '', delivery: c.deliveryLocation || '', approved: c.approved !== false, color_codes: c.colorSet || c.color_set || '' };
             }) };
         },
         list_orders: function (a) {
             var q = lc(a.query).trim(), s = String(a.status || '').trim(), lim = Math.min(Number(a.limit) || 30, 60);
             var CLOSED = ['סופק', 'בוטל', 'בוטלה'];
-            var hits = orders().filter(function (o) {
+            var all = orders(), found = q ? all.filter(function (o) { return lc((o.orderNumber || '') + ' ' + (o.businessName || o.customerName || '')).indexOf(q) !== -1; }) : all;
+            if (q && !found.length) found = byName(all, function (o) { return o.businessName || o.customerName || ''; }, q).hits;
+            var hits = found.filter(function (o) {
                 if (a.open && CLOSED.indexOf(String(o.status || '')) !== -1) return false;
-                if (s && String(o.status || '') !== s) return false;
-                return !q || lc((o.orderNumber || '') + ' ' + (o.businessName || o.customerName || '')).indexOf(q) !== -1;
+                return !(s && String(o.status || '') !== s);
             }).slice().reverse();
             var byStatus = {}; hits.forEach(function (o) { var k = String(o.status || ''); byStatus[k] = (byStatus[k] || 0) + 1; });
             return { count: hits.length, shown: Math.min(hits.length, lim), by_status: byStatus, orders: hits.slice(0, lim).map(function (o) {
@@ -172,7 +240,9 @@
         list_quotes: function (a) {
             var KQ = window.KlilQuotes; if (!KQ || !KQ._agentRows) return { error: 'מסך ההצעות לא נטען' };
             var q = lc(a.query).trim(), lim = Math.min(Number(a.limit) || 20, 50);
-            var hits = KQ._agentRows().filter(function (r) { return !q || lc((r.quote_number || '') + ' ' + (r.business_name || '')).indexOf(q) !== -1; }).reverse();
+            var rows = KQ._agentRows(), hits = rows.filter(function (r) { return !q || lc((r.quote_number || '') + ' ' + (r.business_name || '')).indexOf(q) !== -1; });
+            if (q && !hits.length) hits = byName(rows, function (r) { return r.business_name; }, q).hits;
+            hits = hits.slice().reverse();
             return { count: hits.length, quotes: hits.slice(0, lim).map(function (r) {
                 return { quote_number: r.quote_number, business: r.business_name || '', status: r.status || '', valid_until: r.valid_until || '', lines: (r.items || []).map(lineOut) };
             }) };
@@ -275,6 +345,70 @@
         if ((document.getElementById('custEditId') || {}).value) return typeof custFormDirty === 'function' && custFormDirty();
         return ['custFieldBusiness', 'custFieldContactName', 'custFieldCompanyId', 'custFieldPhone', 'custFieldEmail', 'custFieldLocation'].some(function (id) { var e = document.getElementById(id); return !!(e && e.value.trim()); });
     }
+    // 30.12 (יורם): "בוא ניתן לו את ההגדרה שישמור גם". הסוכן מראה לקוח ומספר ושואל, ורק אחרי "כן" שומר. רק את השדה הזה.
+    // אותה דרך שמירה כמו הכפתור בכרטיס, ואחריה קריאה חוזרת מהשרת. בלי אישור מהשרת לא אומרים "נשמר".
+    function custNow(id) { return customers().filter(function (c) { return String(c.id) === String(id); })[0] || null; }
+    function nine(v) { var d = String(v || '').replace(/\D/g, ''); return d ? ('000000000' + d).slice(-9) : ''; }
+    async function pullCustomers() {
+        var A = window.KlilAuth; if (!A || !A.refresh) return false;
+        for (var i = 0; i < 8; i++) { try { if (await A.refresh()) return true; } catch (e) {} await new Promise(function (ok) { setTimeout(ok, 300); }); }
+        return false;
+    }
+    function formOn(id) { var w = document.getElementById('custFormCardWrap'), e = document.getElementById('custEditId'); return !!(w && w.style.display !== 'none' && e && String(e.value) === String(id)); }
+    async function saveCustomerNumber(a) {
+        var name = String(a.customer || '').trim(), ref = String(a.number || '').replace(/[^\d]/g, '');
+        var it = ids.filter(function (x) { return x.tag === String(a.number || '').trim(); })[0] || (ref.length < 4 ? ids[Number(ref) - 1] : null);
+        if (!it) return { error: 'לא קיבלתי מספר. בקש מהמנהל לכתוב אותו.' };
+        if (!(await pullCustomers())) return { error: 'אין חיבור לשרת, ולכן לא נשמר כלום. אפשר לנסות שוב בעוד רגע.' };
+        var same = customers().filter(function (c) { return plainName(c.businessName) === plainName(name); });
+        if (same.length !== 1) return { error: same.length ? 'יש כמה לקוחות באותו שם. המנהל צריך לפתוח את הכרטיס בעצמו.' : 'אין לקוח בשם המדויק הזה. חפש עם find_customers, ואם יש כמה שאל את המנהל איזה מהם.' };
+        var c = same[0], n = it.n, zero = false;
+        if (n.length < 9 && n.length > 6 && idCheck(nine(n))) { n = nine(n); zero = true; }
+        if (n.length !== 9) return { error: 'במספר יש ' + n.length + ' ספרות וצריך 9. לא נשמר כלום. בקש מהמנהל לבדוק ולכתוב שוב.' };
+        var was = String(c.companyId || '');
+        if (nine(was) === n) return { saved: false, already: true, note: 'המספר הזה כבר רשום בכרטיס של ' + c.businessName + '. אין מה לשמור.' };
+        var busyForm = 'הכרטיס של הלקוח פתוח עם שינוי שלא נשמר. המנהל צריך לשמור או לסגור אותו קודם. לא נשמר כלום.';
+        if (formOn(c.id) && formBusy()) return { error: busyForm };
+        var bad = !idCheck(n), twin = customers().filter(function (x) { return x.id !== c.id && nine(x.companyId) === n; });
+        var html = '<div class="ka-card"><b>לשמור בכרטיס של ' + esc(c.businessName) + '?</b>' +
+            '<div>' + esc(idLabel(n)) + ': <b dir="ltr">' + esc(n) + '</b></div>' +
+            (zero ? '<div class="ka-note">הוספתי 0 בהתחלה, כדי שיהיו 9 ספרות.</div>' : '') +
+            (was ? '<div>רשום עכשיו מספר אחר, והוא יוחלף: <b dir="ltr">' + esc(was) + '</b></div>' : '') +
+            (bad ? '<div>המספר לא עובר בדיקת תקינות. כדאי לבדוק אותו מול המסמך.</div>' : '') +
+            (twin.length ? '<div>המספר הזה רשום כבר אצל ' + esc(twin.slice(0, 3).map(function (x) { return x.businessName; }).join(', ')) + '.</div>' : '') +
+            '<button type="button" class="ka-ok" onclick="KlilAgent._decide(true)">כן, לשמור</button> ' +
+            '<button type="button" class="ka-no" onclick="KlilAgent._decide(false)">לא</button></div>';
+        var ans = await askSave(html);
+        if (!ans.yes) {
+            logAct('declined', 'לא נשמר מספר בכרטיס לקוח · ' + c.businessName, null);
+            return { saved: false, declined: true, admin_said: ans.said || undefined, note: 'המנהל לא אישר. לא נשמר ולא השתנה כלום.' };
+        }
+        say('sys', 'שומר...');
+        var fail = function (why) { say('sys', 'לא נשמר: ' + esc(why)); return { saved: false, error: why }; };
+        // הרשימה העדכנית רגע לפני השמירה, כדי לא לדרוס שינוי של מנהל אחר בכרטיס
+        if (!(await pullCustomers())) return fail('אין חיבור לשרת. לא השתנה כלום.');
+        c = custNow(c.id);
+        if (!c || plainName(c.businessName) !== plainName(name) || String(c.companyId || '') !== was) return fail('הכרטיס השתנה בינתיים. אפשר לבקש שוב.');
+        if (formOn(c.id) && formBusy()) return fail(busyForm);
+        var id = c.id, miss = c.missingFields;
+        c.companyId = n;
+        if (Array.isArray(miss)) c.missingFields = miss.filter(function (x) { return !/^\s*ח\.?פ/.test(String(x)); });
+        try { saveCustomersData(); await window.KlilAuth.flush(); } catch (e) {}
+        var back = await pullCustomers(), now = custNow(id);
+        if (!back) {
+            // השרת לא אישר: מחזירים את מה שהיה, כדי ששום דבר לא יישמר מאוחר יותר לבד, ובודקים מה באמת רשום בשרת
+            if (now) { now.companyId = was; if (miss === undefined) delete now.missingFields; else now.missingFields = miss; try { saveCustomersData(); } catch (e) {} }
+            back = await pullCustomers(); now = custNow(id);
+        }
+        try { if (typeof renderAdminCustomersList === 'function') renderAdminCustomersList(); } catch (e) {}
+        if (!back || !now || String(now.companyId || '') !== n) return fail('השרת לא אישר את השמירה. בדוק בכרטיס לפני שמנסים שוב.');
+        try { if (formOn(id) && typeof editCustomerInAdmin === 'function') editCustomerInAdmin(id, true); } catch (e) {}
+        try { recordAdminAuditLog('עדכון פרטי לקוח', now.businessName, 'הסוכן שמר ' + idLabel(n) + ' בכרטיס של "' + now.businessName + '" אחרי אישור' + (was ? ', במקום מספר אחר' : ''), 'customer'); } catch (e) {}
+        logAct('saved_customer', 'נשמר ' + idLabel(n) + ' בכרטיס לקוח · ' + now.businessName + (was ? ' · במקום מספר אחר' : ''), null);
+        var noPass = typeof custHasNoPassword === 'function' && custHasNoPassword(now);
+        say('sys', 'נשמר ' + esc(idLabel(n)) + ' בכרטיס של ' + esc(now.businessName) + '.' + (noPass ? ' חסרה סיסמה ללקוח.' : ''));
+        return { saved: true, customer: now.businessName, replaced_other_number: !!was, note: 'נשמר ונקרא בחזרה מהשרת. המנהל כבר רואה על המסך שזה נשמר. אם לא נשאר מה לעשות, ענה רק "בוצע."' };
+    }
     async function openCustomerCard(a) {
         var name = String(a.customer || '').trim(), ref = String(a.number || '').replace(/[^\d]/g, '');
         var it = ids.filter(function (x) { return x.tag === String(a.number || '').trim(); })[0] || (ref.length < 4 ? ids[Number(ref) - 1] : null);
@@ -335,6 +469,13 @@
     async function send(text) {
         text = String(text || '').trim();
         if (!text || st.busy) return;
+        if (st.pending && st.pending.say) {
+            var y = YES.test(text.replace(/\s+/g, ' '));
+            say('user', esc(text));
+            if (!y) st.pending.said = hideIds(text, 'ח"פ');
+            decide(y);
+            return;
+        }
         if (st.pending) { say('sys', 'קודם צריך להחליט על הטיוטה שמחכה למעלה.'); return; }
         var last = st.msgs[st.msgs.length - 1], safe = hideIds(text, last && last.role === 'assistant' ? textOf(last.content) : '');
         st.msgs.push({ role: 'user', content: safe });
@@ -376,7 +517,7 @@
             }
             var fn = TOOLS[u.name], out;
             // כרטיס לקוח מקבל את הסימון ("[מספר מזהה 1]") ומוצא את המספר בעצמו
-            try { out = u.name === 'open_customer_card' ? await openCustomerCard(u.input || {}) : fn ? await fn(given) : { error: 'כלי לא מוכר' }; } catch (e) { out = { error: String(e && e.message || e) }; }
+            try { out = u.name === 'save_customer_number' ? await saveCustomerNumber(u.input || {}) : u.name === 'open_customer_card' ? await openCustomerCard(u.input || {}) : fn ? await fn(given) : { error: 'כלי לא מוכר' }; } catch (e) { out = { error: String(e && e.message || e) }; }
             results.push({ type: 'tool_result', tool_use_id: u.id, content: maskKnown(cut(out)), is_error: !!(out && out.error) });
         }
         st.msgs.push({ role: 'user', content: results });
@@ -391,6 +532,14 @@
         }
     }
     function ask(name, input) { return askCard(prepareCard(name, input), 'נפתחה טיוטה'); }
+    // שאלת שמירה: כפתור, או תשובה כתובה. רק "כן" נקי שומר. כל דבר אחר לא שומר, ומה שנכתב עובר לסוכן
+    var YES = /^(?:כן|כן כן|מאשר|מאשרת|אישור|לשמור|שמור|תשמור|תשמרי|כן[ ,.]+(?:כן|לשמור|שמור|תשמור|תשמרי|בבקשה|מאשר|מאשרת))[ .!]*$/;
+    function askSave(html) {
+        return new Promise(function (resolve) {
+            st.pending = { yes: 'אישרת', no: 'לא אישרת', say: true, said: '', resolve: function (v) { resolve({ yes: v, said: this.said }); } };
+            say('card', html);
+        });
+    }
     function askCard(html, yesText) {
         return new Promise(function (resolve) {
             st.pending = { resolve: resolve, yes: yesText };
@@ -400,7 +549,7 @@
     function decide(yes) {
         var p = st.pending; if (!p) return;
         st.pending = null;
-        st.view = st.view.map(function (v) { return v.role === 'card' && !v.done ? { role: 'card', done: true, html: v.html.replace(/<button[\s\S]*?<\/button>/g, '') + '<div class="ka-note">' + (yes ? p.yes : 'בוטל') + '</div>' } : v; });
+        st.view = st.view.map(function (v) { return v.role === 'card' && !v.done ? { role: 'card', done: true, html: v.html.replace(/<button[\s\S]*?<\/button>/g, '') + '<div class="ka-note">' + (yes ? p.yes : p.no || 'בוטל') + '</div>' } : v; });
         render();
         p.resolve(!!yes);
     }
@@ -447,7 +596,7 @@
         document.getElementById('klilAgentSend').onclick = function () { var v = inp.value; inp.value = ''; send(v); };
         inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); var v = inp.value; inp.value = ''; send(v); } });
     }
-    var KIND = { ask: 'בקשה', draft_quote: 'נפתחה טיוטת הצעה', draft_po: 'נפתחה טיוטת רכש', declined: 'בוטל', saved_quote: 'נשמרה הצעה', saved_po: 'נשמרה הזמנת רכש' };
+    var KIND = { ask: 'בקשה', draft_quote: 'נפתחה טיוטת הצעה', draft_po: 'נפתחה טיוטת רכש', declined: 'בוטל', saved_quote: 'נשמרה הצעה', saved_po: 'נשמרה הזמנת רכש', saved_customer: 'נשמר מספר בכרטיס לקוח' };
     async function journal() {
         if (st.journal) { st.journal = null; render(); return; }
         st.journal = { loading: true, rows: [] }; render();
@@ -483,7 +632,7 @@
         if (!vis || !st.open) return;
         var log = document.getElementById('klilAgentLog');
         if (st.journal) { log.innerHTML = journalHtml(); log.scrollTop = 0; document.getElementById('klilAgentSend').disabled = true; return; }
-        var h = st.view.length ? '' : '<div class="ka-m ka-sys">אני רואה את הקטלוג, הלקוחות, ההזמנות, הצעות המחיר, הרכש והמלאי. אני מכין טיוטות, ושום דבר לא נשמר בלי שתלחץ שמור. אפשר גם לכתוב לי לקוח וח.פ. או ת.ז., ואפתח את הכרטיס שלו כשהמספר בשדה.</div>';
+        var h = st.view.length ? '' : '<div class="ka-m ka-sys">אני רואה את הקטלוג, הלקוחות, ההזמנות, הצעות המחיר, הרכש והמלאי. אני מכין טיוטות, ושום דבר לא נשמר בלי שתלחץ שמור. אפשר גם לכתוב לי לקוח וח"פ או ת"ז. אשאל אותך, ואחרי "כן" אשמור בכרטיס שלו.</div>';
         st.view.forEach(function (v) { h += v.role === 'card' ? v.html : '<div class="ka-m ka-' + v.role + '">' + v.html + '</div>'; });
         if (st.busy) h += '<div class="ka-m ka-sys">חושב...</div>';
         log.innerHTML = h;
