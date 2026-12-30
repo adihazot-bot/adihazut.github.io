@@ -12,6 +12,10 @@
     klil_wh_get: { ok: true, places: [pl(1, null, 'מחסן', 'ראשי'), pl(2, 1, 'קנטיליבר', 'A'), pl(3, 2, 'מדף', '1'), pl(4, 2, 'מדף', '2')], placed: [], stock: [], bundles: {} }
   };
   if (/sync/.test(location.hash)) try { var L = JSON.parse(localStorage.getItem('klil_golan_orders_v5') || '[]'); if (L[0]) { L.push(Object.assign({}, L[0], { id: 9999, orderNumber: 'KG-9999', orderSeq: 9999 })); localStorage.setItem('klil_golan_orders_v5', JSON.stringify(L)); } } catch (e) {}
+  if (/sync/.test(location.hash)) { // the server knows one order, with another status: the window with the differences opens by itself
+    var so = { id: 304, order_number: 'KG-9304', order_seq: 9304, revision: 2, status: 'בטיפול', customer_username: 'cust3', business_name: 'אלומיניום לדוגמה 3', items: [], total_weight: 10, updated_at: '2026-12-30T08:00:00Z', created_at: '2026-12-29T08:00:00Z', deleted_at: null };
+    A.klil_orders_sigs = { ok: true, rows: [so] }; A.klil_orders_get = { ok: true, rows: [so] };
+  }
   window.__alerts = []; window.addEventListener('DOMContentLoaded', function () { window.alert = function (m) { window.__alerts.push(String(m)); }; });
   var prev = window.fetch;
   window.fetch = function (u) {
