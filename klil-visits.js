@@ -94,7 +94,7 @@
         '.kvs-ov{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99990;display:flex;align-items:flex-start;justify-content:center;overflow-x:auto;overflow-y:scroll;padding:24px 10px;box-sizing:border-box}' +
         '.kvs-card{background:#fff;border-radius:10px;max-width:1080px;width:100%;min-height:calc(100vh - 24px);box-sizing:border-box;padding:16px 18px;direction:rtl;box-shadow:0 10px 30px rgba(0,0,0,.25);color:#0f172a;font-family:inherit}' +
         '.kvs-card.kvs-mid{max-width:720px}' +
-        '.kvs-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.kvs-top h3{margin:0;color:#002060}' +
+        /* 30.12 (יורם: "איפה ה-X?"): אותו X עגול ובאותה פינה כמו בחלונות הרכש והמחסן */'.kvs-card{position:relative}.kvs .kvs-x{position:absolute;top:8px;left:8px;width:34px;height:34px;min-height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:18px;font-weight:400;line-height:1;cursor:pointer;padding:0;z-index:2}.kvs .kvs-x:hover{background:#f1f5f9}.kvs-card>.klil-logo-badge{padding-left:48px!important}.kvs-top{min-height:36px;display:flex;align-items:center;justify-content:space-between;gap:10px}.kvs-top h3{margin:0;color:#002060}' +
         '.kvs-guide li{margin-bottom:8px}.kvs-guide ol,.kvs-guide ul{padding-inline-start:22px;margin:6px 0}.kvs-guide h2{font-size:1.05rem;margin:14px 0 4px;color:#00205b}' +
         '.kvs-sub{margin:4px 0 10px;color:#475569;font-size:.92rem}.kvs-muted{color:#64748b}.kvs-err{color:#b91c1c;font-weight:700;margin:6px 0 0;min-height:0}.kvs-err:empty{display:none}' +
         '.kvs-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.kvs-small{margin-top:6px}' +
@@ -128,7 +128,7 @@
         document.body.appendChild(o); return o;
     }
     function shut(id) { var o = document.getElementById(id); if (!o) return true; if (o._dirty && o._dirty() && !window.confirm('יש שינוי שלא נשמר. לסגור בלי לשמור?')) return false; o.remove(); return true; }
-    function head(t) { return '<div class="kvs-top"><h3>' + esc(t) + '</h3><button type="button" data-a="close">סגור</button></div>'; }
+    function head(t) { return '<div class="kvs-top"><h3>' + esc(t) + '</h3><button type="button" class="kvs-x" data-a="close" title="סגור" aria-label="סגור">✕</button></div>'; }
     function fail(o, t, r) { o.firstChild.innerHTML = head(t) + '<p class="kvs-err">' + (r.reason === 'auth' ? 'צריך להתחבר מחדש כמנהל.' : 'לא הצלחתי לטעון. נסו שוב.') + '</p>'; o.onclick = function (e) { if (e.target.closest('[data-a=close]')) shut(o.id); }; }
     function groupOf(id) { return D.groups.filter(function (g) { return String(g.id) === String(id); })[0]; }
     function gLabel(g) { return g ? g.name + (g.repName ? ', ' + g.repName : '') : ''; }

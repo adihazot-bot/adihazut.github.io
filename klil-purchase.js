@@ -2826,14 +2826,15 @@
     // פרטי בנק: טבלה נפרדת, רק מנהל. מספר החשבון לא מוצג במלואו; מקלידים חדש רק כדי להחליף
     function bankBox() {
         var b = st.dlg.bank;
-        if (!b) return '<div class="muted" style="margin-top:8px">פרטי בנק נטענים…</div>';
+        var wait = !b; if (wait) b = {}; // 30.12: אותן תיבות גם בזמן הטעינה, נעולות, כדי שהחלון לא יגדל אחרי שנפתח
+        var dis = wait ? ' disabled placeholder="נטען..."' : '';
         if (b.err) return '<div class="warn" style="margin-top:8px">פרטי הבנק לא נטענו: ' + esc(b.err) + '</div>';
         var acc = String(b.account || '');
         return '<h4 style="margin:10px 0 4px">פרטי בנק <span class="muted" style="font-weight:normal">(רק מנהל רואה)</span></h4><div class="grid">' +
-            field('שם הבנק', '<input value="' + esc(b.bank_name || '') + '" onchange="KlilPurchase.bankSet(\'bank_name\', this.value)">') +
-            field('SWIFT', '<input value="' + esc(b.swift || '') + '" onchange="KlilPurchase.bankSet(\'swift\', this.value)">') +
-            field('מספר חשבון' + (acc ? ' (נוכחי מסתיים ב-' + esc(acc.slice(-4)) + ')' : ''), '<input autocomplete="off" placeholder="' + (acc ? 'להחלפה בלבד' : 'להקליד') + '" onchange="KlilPurchase.bankSet(\'newAccount\', this.value)">') +
-            '</div>' + (b.updated_at ? '<div class="muted">עודכן ' + esc(dShort(b.updated_at)) + (b.updated_by ? ' ע״י ' + esc(b.updated_by) : '') + '</div>' : '');
+            field('שם הבנק', '<input' + dis + ' value="' + esc(b.bank_name || '') + '" onchange="KlilPurchase.bankSet(\'bank_name\', this.value)">') +
+            field('SWIFT', '<input' + dis + ' value="' + esc(b.swift || '') + '" onchange="KlilPurchase.bankSet(\'swift\', this.value)">') +
+            field('מספר חשבון' + (acc ? ' (נוכחי מסתיים ב-' + esc(acc.slice(-4)) + ')' : ''), '<input autocomplete="off"' + (wait ? dis : ' placeholder="' + (acc ? 'להחלפה בלבד' : 'להקליד') + '"') + ' onchange="KlilPurchase.bankSet(\'newAccount\', this.value)">') +
+            '</div>' + (wait ? '<div class="muted">&nbsp;</div>' : b.updated_at ? '<div class="muted">עודכן ' + esc(dShort(b.updated_at)) + (b.updated_by ? ' ע״י ' + esc(b.updated_by) : '') + '</div>' : '');
     }
     function poHtml() {
         var d = st.dlg, p = d.p, c = poCalc(p), locked = d.locked;

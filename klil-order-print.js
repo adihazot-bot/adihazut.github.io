@@ -200,7 +200,7 @@
                 var html = buildHtml(ord);
                 var css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'));
                 var inner = html.slice(html.indexOf('<body>') + 6, html.lastIndexOf('</body>'));
-                css = css.replace('body{', ':host{display:block;background:#fff;padding:18px;border-radius:8px;');
+                css = css.replace('body{', ':host{display:block;background:#fff;padding:18px;border-radius:8px;') + 'td.img:has(img){height:51px}'; // 30.12: מקום שמור לתמונה, רק על המסך
                 var host = document.createElement('div');
                 host.id = 'klilOrderView';
                 body.innerHTML = window.klilNoPassHtml ? window.klilNoPassHtml({ user: ord.customerUsername, biz: ord.businessName }) : ''; // רק על המסך, לא בהדפסה
