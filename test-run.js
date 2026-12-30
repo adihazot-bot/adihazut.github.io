@@ -1498,7 +1498,7 @@
           if (prev) {
             var mv = [], fresh = [], k; for (k in m) { if (k === '__n') continue; if (prev.__n[k.replace(/#\d+$/, '')] !== m.__n[k.replace(/#\d+$/, '')]) { fresh.push(k); continue; } if (!prev[k]) { fresh.push(k); continue; } var d = [m[k][0] - prev[k][0], m[k][1] - prev[k][1], m[k][2] - prev[k][2], m[k][3] - prev[k][3]]; if (Math.abs(d[0]) > 1 || Math.abs(d[1]) > 1) mv.push([k, d]); }
             var bd = [box[0] - pbox[0], box[1] - pbox[1], box[2] - pbox[2], box[3] - pbox[3]], bm = bd.some(function (x) { return Math.abs(x) > 1; });
-            if (mv.length || bm) moves.push({ t: Math.round(now - t0), n: mv.length, d: mv[0] ? mv[0][1].slice(0, 2) : [0, 0], k: mv[0] ? mv[0][0] : '', box: bm ? bd : 0, why: badge && !pbadge ? 'LOGO ADDED' : !badge && pbadge ? 'LOGO REMOVED' : 'content: ' + fresh.slice(0, 2).join(' , ') });
+            if (mv.length || bm) moves.push({ t: Math.round(now - t0), all: mv.map(function (z) { return z[0] + ' ' + z[1] + ' was ' + prev[z[0]]; }).join(' ; ') + ' FRESH ' + fresh.join(' ; '), n: mv.length, d: mv[0] ? mv[0][1].slice(0, 2) : [0, 0], k: mv[0] ? mv[0][0] : '', box: bm ? bd : 0, why: badge && !pbadge ? 'LOGO ADDED' : !badge && pbadge ? 'LOGO REMOVED' : 'content: ' + fresh.slice(0, 2).join(' , ') });
           }
           prev = m; pbox = box; pbadge = badge;
         }
@@ -1507,7 +1507,7 @@
       var err = ''; try { var pr = spec.open(); if (spec.page) { await pr; start = true; } else await pr; } catch (e) { err = e.message; }
       await waitFor(function () { return t0; }, spec.early ? 20000 : 3500); await sleep(NET * 3 + 1100); on = false;
       if (!t0) { add('jump', label, 'steady', 'NOT TESTED', 'did not open with the sample data ' + err + ' ' + (window.__alerts || []).slice(-1)); continue; }
-      add('jump', label, 'steady', moves.length ? 'FAIL' : 'PASS', frames + ' frames' + (moves.length ? '; ' + moves.length + ' moves: ' + moves.slice(0, 5).map(function (x) { return x.t + 'ms ' + x.why + ' [' + x.n + ' things by ' + x.d + (x.box ? ', window ' + x.box : '') + ' e.g. ' + x.k + ']'; }).join(' || ') : ''));
+      add('jump', label, 'steady', moves.length ? 'FAIL' : 'PASS', frames + ' frames' + (moves.length ? '; ' + moves.length + ' moves: ' + moves.slice(0, 5).map(function (x) { return x.t + 'ms ' + x.why + ' [' + x.n + ' things by ' + x.d + (x.box ? ', window ' + x.box : '') + ' e.g. ' + x.k + (/&more/.test(location.hash) ? ' ALL ' + x.all : '') + ']'; }).join(' || ') : ''));
     }
     finish();
   }
