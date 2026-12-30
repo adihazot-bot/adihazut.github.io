@@ -1462,7 +1462,7 @@
       { id: 'klilPurDlg', name: 'ספק', open: async function () { await go('suppliers'); await sleep(NET + 300); P().supplier(1); } },
       { id: 'klilPurDlg', name: 'קליטת הזמנת רכש', open: async function () { await poOf(/./, function (n) { (P().receive || P().recv || function () {})(n); }); } },
       { id: 'klilPurDlg', name: 'שליחה לספק', open: async function () { await poOf(/./, function (n) { P().send(n); }); } },
-      { id: 'klilPurDlg', name: 'הזמנת רכש קיימת', open: async function () { await poOf(/./, function (n) { (P().openPo || P().edit || P().po || function () {})(n); }); } },
+      { id: 'klilPurDlg', name: 'הזמנת רכש קיימת', open: async function () { await poOf(/./, function (n) { P().open(n); }); } },
       { id: 'klilWhDlg', name: 'מחסן: כללים', open: async function () { await wh(function (W) { W.rules(); }); } },
       { id: 'klilWhDlg', name: 'מחסן: יצירה מהירה', open: async function () { await wh(function (W) { W.quick(); }); } },
       { id: 'klilWhDlg', name: 'מחסן: מקום חדש', open: async function () { await wh(function (W) { W.edit(); }); } },
@@ -1492,7 +1492,7 @@
         if (!on) return; var el = start && winEl(spec);
         if (el && vis(el)) {
           var now = performance.now(); if (!t0) t0 = now; frames++;
-          var b = boxOf(el).getBoundingClientRect(), box = [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)], m = shot(el), badge = !!el.querySelector('.klil-logo-badge');
+          var b = boxOf(el).getBoundingClientRect(), box = [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(Math.min(b.bottom, innerHeight) - b.top)], m = shot(el), badge = !!el.querySelector('.klil-logo-badge');
           if (prev) {
             var mv = [], fresh = [], k; for (k in m) { if (!prev[k]) { fresh.push(k); continue; } var d = [m[k][0] - prev[k][0], m[k][1] - prev[k][1], m[k][2] - prev[k][2], m[k][3] - prev[k][3]]; if (Math.abs(d[0]) > 1 || Math.abs(d[1]) > 1) mv.push([k, d]); }
             var bd = [box[0] - pbox[0], box[1] - pbox[1], box[2] - pbox[2], box[3] - pbox[3]], bm = bd.some(function (x) { return Math.abs(x) > 1; });
