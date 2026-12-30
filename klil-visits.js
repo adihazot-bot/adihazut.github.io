@@ -92,7 +92,7 @@
 
     var CSS =
         '.kvs-ov{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99990;display:flex;align-items:flex-start;justify-content:center;overflow-x:auto;overflow-y:scroll;padding:24px 10px;box-sizing:border-box}' +
-        '.kvs-card{background:#fff;border-radius:10px;max-width:1080px;width:100%;min-height:calc(100vh - 48px);box-sizing:border-box;padding:16px 18px;direction:rtl;box-shadow:0 10px 30px rgba(0,0,0,.25);color:#0f172a;font-family:inherit}' +
+        '.kvs-card{background:#fff;border-radius:10px;max-width:1080px;width:100%;min-height:calc(100vh - 24px);box-sizing:border-box;padding:16px 18px;direction:rtl;box-shadow:0 10px 30px rgba(0,0,0,.25);color:#0f172a;font-family:inherit}' +
         '.kvs-card.kvs-mid{max-width:720px}' +
         '.kvs-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.kvs-top h3{margin:0;color:#002060}' +
         '.kvs-guide li{margin-bottom:8px}.kvs-guide ol,.kvs-guide ul{padding-inline-start:22px;margin:6px 0}.kvs-guide h2{font-size:1.05rem;margin:14px 0 4px;color:#00205b}' +

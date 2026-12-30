@@ -107,6 +107,8 @@
         list.forEach(function (b) {
             var root = rootOf(b); if (!root) return;
             // הכפתור נוצר עכשיו (חלון שנפתח): נקודת בסיס אחרי שהקוד סיים למלא את השדות
+            // 30.12: גם מיד, לפני שהחלון מצויר, כדי שהכפתור לא יחליף צבע וגודל אחרי שהחלון כבר נראה
+            arm(root);
             setTimeout(function () { if (document.contains(root)) arm(root); }, 0);
         });
     }
