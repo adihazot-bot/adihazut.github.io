@@ -10061,6 +10061,7 @@ function injectAdminTabsForCustomersAndOrders() {
                 <button type="button" onclick="toggleCustomerFormCard(false)" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:4px 10px; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer;">✖️ סגור</button>
             </div>
             <input type="hidden" id="custEditId" value="">
+            <div id="custNoPassNote" role="alert" style="display:none; margin-bottom:10px; padding:8px 12px; border:1px solid #94a3b8; border-radius:8px; color:#1e293b; font-size:0.92rem; line-height:1.45;"><b>חסרה סיסמה ללקוח.</b> אפשר לשמור גם בלי סיסמה, אבל הלקוח לא יוכל להיכנס לאסקור עד שתוזן לו סיסמה.</div>
             <div class="mgr-form-grid">
                 <div class="mgr-field">
                     <label>🏢 שם העסק *</label>
@@ -11251,7 +11252,21 @@ function custFormDirty() {
     return _custFormSnap != null && custFormValues() !== _custFormSnap;
 }
 // 26.12 (יורם): כפתור השמירה כחול כשיש שינוי, לבן ונעול כשאין מה לשמור
+// 30.12 (יורם): לקוח בלי סיסמה: התראה כתובה בכל כניסה לכרטיס ובכל שינוי בו. מתריעה, לא חוסמת.
+// לפני שהרשימה הגיעה מהשרת אין בדפדפן סיסמאות, ולכן עד אז לא מתריעים
+function custHasNoPassword(c) {
+    if (window.KlilAuth && typeof KlilAuth.listReady === 'function' && !KlilAuth.listReady()) return false;
+    return !!c && !String(c.password || '').trim();
+}
+function custNoPassNotePaint() {
+    const n = document.getElementById('custNoPassNote'); if (!n) return;
+    const editId = document.getElementById('custEditId')?.value;
+    const typed = (document.getElementById('custFieldPassword')?.value || '').trim();
+    const c = editId ? customersList.find(x => String(x.id) === String(editId)) : null;
+    n.style.display = (c && !typed && custHasNoPassword(c)) ? 'block' : 'none';
+}
 function custSaveBtnPaint() {
+    custNoPassNotePaint();
     const b = document.getElementById('btnCustSaveFromAdmin'); if (!b) return;
     const on = custFormDirty();
     b.disabled = !on;
@@ -11326,7 +11341,9 @@ async function saveCustomerFromAdmin() {
         return;
     }
 
-    if (!bName || !uName || !pass) {
+    // 30.12: כרטיס של לקוח קיים בלי סיסמה (כמו אלה שנטענו ב-27.12) נשמר גם בלי סיסמה. היא נשארת ריקה, והוא עדיין לא יכול להיכנס
+    const keepNoPass = !!editId && !pass && !String(_custOrigPass == null ? '' : _custOrigPass).trim();
+    if (!bName || !uName || (!pass && !keepNoPass)) {
         showToast('נא למלא לפחות שם עסק, שם הלקוח/איש קשר, טלפון/שם משתמש וסיסמה.', 'error');
         return;
     }
@@ -11370,6 +11387,10 @@ async function saveCustomerFromAdmin() {
                 priceEffectiveDate: (attachBase && !hasAnyDefinedPrice(curPrices)) ? getTodayDisplayDateStr() : customersList[idx].priceEffectiveDate,
                 ...(divList ? { divisions: divList } : {})
             };
+            // 30.12: ח.פ. / ת.ז. שמולא יורד מ"פרטים חסרים להשלמה"
+            if (compId && Array.isArray(customersList[idx].missingFields)) {
+                customersList[idx].missingFields = customersList[idx].missingFields.filter(x => !/^\s*ח\.?פ/.test(String(x)));
+            }
             savedCust = customersList[idx];
         }
     } else {
@@ -11401,7 +11422,7 @@ async function saveCustomerFromAdmin() {
     if (attachBase && savedCust && hasAnyDefinedPrice(savedCust.prices)) {
         pushAllPricesToFirebaseControl();
     }
-    showToast(`✅ פרטי הלקוח "${bName}"${attachBase ? ' ומחירון הבסיס' : ''} נשמרו בהצלחה!`, 'success');
+    showToast(`✅ פרטי הלקוח "${bName}"${attachBase ? ' ומחירון הבסיס' : ''} נשמרו בהצלחה!${custHasNoPassword(savedCust) ? ' חסרה סיסמה ללקוח.' : ''}`, 'success');
 }
 
 async function approveCustomerRegistration(custId) {
@@ -12037,7 +12058,7 @@ function klilBuildCustRow(c, custOrdersCount, noOrdCut) {
                     </div>
                     <div style="font-size:0.88rem; color:#334155; margin-top:4px;">
                         👤 שם משתמש לכניסה: <b style="color:#002060;">${escapeXml(c.username)}</b>
-                        &nbsp;|&nbsp; 🔑 סיסמה רשומה אצלנו: <b style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:5px; border:1px solid #f59e0b; font-size:0.92rem;">${escapeXml(c.password)}</b>
+                        &nbsp;|&nbsp; ${custHasNoPassword(c) ? `<b>חסרה סיסמה ללקוח</b>` : `🔑 סיסמה רשומה אצלנו: <b style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:5px; border:1px solid #f59e0b; font-size:0.92rem;">${escapeXml(c.password)}</b>`}
                         &nbsp;|&nbsp; 📦 הזמנות במאגר: <b>${custOrdersCount}</b>${custOrdersCount ? ` <button type="button" onclick="openCustomerOrderHistory('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:2px 9px; border-radius:6px; font-weight:bold; font-size:0.78rem; cursor:pointer;">📜 היסטוריית הזמנות</button>` : ''}
                         ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח לקוח: <b>${escapeXml(c.accountKey)}</b>` : ''}
                     </div>
