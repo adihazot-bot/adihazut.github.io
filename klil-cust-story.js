@@ -39,7 +39,7 @@
         try { var k = klilPriceRowKey(c); pr = k ? arr(priceControlHistoryMap[k]) : []; } catch (e) {}
         return { mine: mine, orders: o, chat: ch, prices: pr };
     }
-    function stage(o) { try { return getStageMeta(o.status).id; } catch (e) { return o.status || ''; } }
+    function stage(o) { var h = arr(o.statusHistory), z = h[h.length - 1]; if (z && z.s === 'בוטל') return 'בוטל'; try { return getStageMeta(o.status).id; } catch (e) { return o.status || ''; } }
 
     // ---------- בניית השורות ----------
     var KINDS = { order: 'הזמנה', quote: 'הצעת מחיר', visit: 'ביקור', chat: 'הודעות', price: 'מחירון', cust: 'לקוח' };
@@ -84,8 +84,7 @@
             if (!steps.length && ms(o.createdAt)) steps.push(step(o.createdAt, 'ההזמנה נפתחה'));
             // "נשלח לצבע" של הסטטוס ותעודת הצבע הם אותו דבר: נשארת השורה עם הפרטים
             steps = steps.filter(function (s) { return !(s.text === 'נשלח לצבע' && extra.some(function (e) { return e.text === 'נשלח לצבע' && near(e.at, s.at); })); }).concat(extra);
-            if (x.quote) steps = steps.concat(quoteSteps(x.quote));
-            steps = tidy(steps);
+            steps = tidy((x.quote ? quoteSteps(x.quote) : []).concat(steps)); // באותה דקה: קודם ההצעה אושרה, ואז ההזמנה נפתחה
             var shop = st === 'נשלח לצבע' && x.paint.length ? x.paint[0].shop_name : '', total = num(o.totalWithVat);
             out.push({ kind: 'order', id: 'o' + o.orderNumber, at: steps.length ? steps[steps.length - 1].at : ms(o.createdAt), title: 'הזמנה ' + o.orderNumber, state: st + (shop ? ', ' + shop : ''),
                 sub: [bars(o.totalUnits), n2(o.totalWeight) + ' ק"ג', total ? money(total) : ''].filter(Boolean).join(', '),
@@ -189,8 +188,8 @@
             '.kcs-sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0}.kcs-tile{border:1px solid #d6dee8;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}.kcs-tile span{font-size:.85rem;color:#475569}.kcs-tile b{font-size:1.1rem;color:#0f172a}.kcs-tile small{font-size:.85rem;color:#334155;overflow-wrap:anywhere;min-height:1.2em}' +
             '.kcs-cols{display:grid;grid-template-columns:270px minmax(0,1fr);gap:18px;align-items:start}.kcs-side{border:1px solid #d6dee8;border-radius:8px;padding:12px}.kcs-det{margin:0}.kcs-det>div{margin-bottom:10px}.kcs-det>div:last-child{margin-bottom:0}.kcs-det dt{font-size:.85rem;color:#475569}.kcs-det dd{margin:0;overflow-wrap:anywhere;line-height:1.45}.kcs-det select{width:100%;margin:2px 0 6px}' +
             '.kcs-flt{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.kcs-flt button[aria-pressed=true]{background:#2c5282;border-color:#234268;color:#fff}.kcs-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.kcs-head h4{margin:0}.kcs-head .kvs-row{margin:0}' +
-            '.kcs-row{border:1px solid #d6dee8;border-radius:8px;margin-bottom:8px;background:#fff}.kvs .kcs-row>button{display:grid;grid-template-columns:84px minmax(150px,auto) minmax(0,1fr) auto 16px;gap:4px 12px;align-items:center;width:100%;text-align:right;border:0;background:none;padding:9px 12px;font-weight:400;border-radius:8px;min-height:44px;line-height:1.4}' +
-            '.kcs-row>button b{font-weight:600}.kcs-row .kcs-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155}.kcs-row .kcs-st{font-weight:600;color:#0f172a}.kcs-row .kcs-ar{color:#475569;transition:transform .15s}.kcs-row.on .kcs-ar{transform:rotate(180deg)}.kcs-body{border-top:1px solid #e2e8f0;padding:6px 14px 12px;line-height:1.5}.kcs-body p{margin:6px 0}.kcs-body .kvs-visit{border:0;padding:0;margin:4px 0 0}' +
+            '.kcs-row{border:1px solid #d6dee8;border-radius:8px;margin-bottom:8px;background:#fff}.kvs .kcs-row>button{display:grid;grid-template-columns:84px 190px minmax(0,1fr) 200px 16px;gap:4px 12px;align-items:center;width:100%;text-align:right;border:0;background:none;padding:9px 12px;font-weight:400;border-radius:8px;min-height:44px;line-height:1.4}' +
+            '.kcs-row>button b{font-weight:600;overflow-wrap:anywhere}.kvs .kcs-row>button:focus-visible{outline:2px solid #2c5282;outline-offset:-2px}.kcs-row .kcs-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155}.kcs-row .kcs-st{font-weight:600;color:#0f172a}.kcs-row .kcs-ar{color:#475569;transition:transform .15s}.kcs-row.on .kcs-ar{transform:rotate(180deg)}.kcs-body{border-top:1px solid #e2e8f0;padding:6px 14px 12px;line-height:1.5}.kcs-body p{margin:6px 0}.kcs-body .kvs-visit{border:0;padding:0;margin:4px 0 0}' +
             '.kcs-steps{list-style:none;margin:0;padding:0}.kcs-steps li{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;padding:3px 0}.kcs-steps small{display:block;color:#475569;font-size:.88rem}.kcs time{color:#475569;font-size:.9rem}.kcs-msgs time{display:inline-block;min-width:48px}' +
             '.kcs-lines>div{display:grid;grid-template-columns:90px minmax(0,1fr) 110px 130px;gap:10px;padding:3px 0;border-bottom:1px solid #eef2f6}.kcs-lines b{font-weight:600;text-align:right}.kcs-more{text-align:center;margin-top:10px}' +
             '@media (max-width:900px){.kcs-cols{grid-template-columns:1fr}.kcs-det{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.kcs-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.kcs-sum .kcs-tile:first-child{grid-column:1/-1}}' +
@@ -239,6 +238,7 @@
         });
     }
     function draw(S) {
+        S.local = local(S.c); // הזמנות והודעות שהגיעו בינתיים
         var all = S.all = build(S), have = {}, box = S.el.firstChild, y = S.el.scrollTop;
         all.forEach(function (x) { have[x.kind] = 1; if (x.open) have.open = 1; });
         if (S.filter !== 'all' && !have[S.filter] && S.done) S.filter = 'all';
