@@ -707,6 +707,20 @@ html.klil-admin-boot body::after { content: 'טוען את מרכז הניהול
         .kcc-right { width: 100%; max-width: none; }
         .kcc-left { padding-inline-start: 0; border-inline-start: 0; border-top: 1px solid #e2e8f0; padding-top: 8px; }
     }
+    /* 30.12 (יורם: "סימטרי, מחולק יפה"): פרטי הלקוח בשלוש עמודות שוות, כל שורה באותו קו; כשצר: שתי עמודות, קבוצה מתחת לקבוצה */
+    .kcc-info { flex: 1 1 100%; min-width: 0; width: 100%; container-type: inline-size; font-size: 0.88rem; font-weight: normal; color: #1e293b; line-height: 1.45; }
+    .kcc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 16px; align-items: start; }
+    .kcc-ttl { grid-column: 1 / -1; color: #002060; font-size: 0.92rem; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
+    .kcc-cell { min-width: 0; }
+    .kcc-lbl { font-size: 0.78rem; color: #64748b; }
+    .kcc-val { overflow-wrap: anywhere; }
+    .kcc-val select { max-width: 100%; }
+    .kcc-btn { display: block; margin-top: 4px; background: var(--klil-cust-btn-bg,#002060); color: var(--klil-cust-btn-fg,#ffffff); border: 1px solid #001644; padding: 3px 10px; border-radius: 7px; font-family: inherit; font-weight: bold; font-size: 0.78rem; cursor: pointer; }
+    .kcc-notes { margin-top: 12px; padding-top: 8px; border-top: 1px solid #cbd5e1; overflow-wrap: anywhere; }
+    @container (min-width: 500px) {
+        .kcc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); grid-auto-flow: column; }
+        .kcc-ttl { grid-column: auto; }
+    }
     .mgr-item-info {
         display: flex;
         align-items: center;
@@ -5398,7 +5412,7 @@ document.addEventListener('focusin', function (ev) {
 });
 </script>
 <script src="klil-colors.js?v=20261229_cc1" defer></script>
-<script src="klil-app-core.js?v=20261230_np2_id1_cs1" defer></script>
+<script src="klil-app-core.js?v=20261230_np2_id1_cs1_ct1" defer></script>
     <script src="klil-keep-scroll.js?v=20261221_ks1" defer></script>
 <script src="klil-score-logo.js?v=20261220_lg1" defer></script>
 <script src="klil-nopass.js?v=20261230_np2" defer></script>
@@ -5412,7 +5426,7 @@ document.addEventListener('focusin', function (ev) {
 <script src="klil-quotes.js?v=nv1_ic2_la6_np2" defer></script>
 <script src="klil-paint.js?v=20261230_p3" defer></script>
 <script src="klil-colfilter.js?v=cf2" defer></script>
-<script src="klil-purchase.js?v=20261229_fit2" defer></script>
+<script src="klil-purchase.js?v=20261229_fit2_ct1" defer></script>
     <script src="klil-po-import.js?v=20261228_ct1" defer></script>
 <script src="klil-catalog-sync.js?v=lockpo1" defer></script>
 <script src="klil-live.js?v=lv1" defer></script>
@@ -5427,7 +5441,7 @@ document.addEventListener('focusin', function (ev) {
 <script src="klil-qr-off.js?v=20261216_1" defer></script>
 <script src="klil-sticky.js?v=20261229_fit2" defer></script>
 <script src="klil-login-look.js?v=20261220_lg1" defer></script>
-<script src="klil-divisions.js?v=od1_wr1_ic1_np2" defer></script>
+<script src="klil-divisions.js?v=od1_wr1_ic1_np2_ct1" defer></script>
 <script src="klil-form-layout.js?v=fl3" defer></script>
 <script src="klil-order-review.js?v=20261217_side1" defer></script>
 <script src="klil-order-draft.js?v=20261220_cc1" defer></script>

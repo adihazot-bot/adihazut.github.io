@@ -12013,14 +12013,23 @@ function klilBuildCustRow(c, custOrdersCount, noOrdCut) {
         } else if (isBlocked) {
             statusHtml = '<span style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; padding:3px 9px; border-radius:8px; font-size:0.8rem; font-weight:bold;">🔴 לא פעיל</span>'; // 26.12 (יורם): לא פעיל זה אדום
         }
-        const inactiveInfoHtml = isBlocked && (c.inactiveReason || c.inactiveAt)
-            ? `<div style="font-size:0.82rem; color:#334155; background:#fef2f2; border:1px solid #fca5a5; border-radius:6px; padding:3px 9px; margin-top:4px; display:inline-block;">🔴 סיבה: <b>${escapeXml(c.inactiveReason || '-')}</b>${c.inactiveAt ? ` &nbsp;|&nbsp; סומן ב-${escapeXml(new Date(c.inactiveAt).toLocaleDateString('he-IL'))}` : ''}${c.inactiveBy ? ` ע"י ${escapeXml(c.inactiveBy)}` : ''}</div>` : '';
-        // 27.12 (יורם): לקוח מוקפא נשאר ברשימה הרגילה, מסומן באדום; הסיבה רק אצל המנהל
-        const frozenInfoHtml = c.frozen
-            ? `<div style="font-size:0.82rem; color:#b91c1c; background:#fef2f2; border:1px solid #fca5a5; border-radius:6px; padding:3px 9px; margin-top:4px; display:inline-block;"><b>מוקפא</b>${c.frozenReason ? ' · סיבה: <b>' + escapeXml(c.frozenReason) + '</b>' : ''}${c.frozenAt ? ' · ' + escapeXml(new Date(c.frozenAt).toLocaleDateString('he-IL')) : ''}${c.frozenBy ? ' · ' + escapeXml(c.frozenBy) : ''}</div>`
-            : '';
-        const lastOrdMs = noOrdCut ? customerLastOrderMs(c) : 0;
-        const lastOrdHtml = noOrdCut ? `<div style="font-size:0.82rem; color:#002060; font-weight:bold; margin-top:4px;">🕒 ${lastOrdMs ? 'הזמנה אחרונה: ' + escapeXml(new Date(lastOrdMs).toLocaleDateString('he-IL')) : 'אין הזמנות'}</div>` : '';
+        // 30.12 (יורם: "הצד השמאלי נראה לי לא מסודר... סימטרי, מחולק יפה"): פרטי הלקוח בעמודות שוות, כותרת קטנה ומתחתיה הערך.
+        // ערך חסר מקבל קו במקום שלו, כך ששום פרט לא זז בין לקוח ללקוח. כל ההערות יחד למטה
+        const dash = v => { const x = String(v == null ? '' : v).trim(); return x && x !== '-' ? escapeXml(x) : '-'; };
+        const cell = (label, valueHtml, ltr) => `<div class="kcc-cell"><div class="kcc-lbl">${label}</div><div class="kcc-val">${ltr ? `<bdi dir="ltr">${valueHtml}</bdi>` : valueHtml}</div></div>`;
+        const heDate = v => escapeXml(new Date(v).toLocaleDateString('he-IL'));
+        const lastOrdMs = (custOrdersCount || noOrdCut) ? customerLastOrderMs(c) : 0;
+        const noPass = custHasNoPassword(c);
+        const missing = Array.isArray(c.missingFields) ? c.missingFields : [];
+        const notes = [];
+        if (isBlocked && (c.inactiveReason || c.inactiveAt)) notes.push(`לא פעיל. סיבה: ${escapeXml(c.inactiveReason || '-')}${c.inactiveAt ? ' · סומן ב-' + heDate(c.inactiveAt) : ''}${c.inactiveBy ? ' ע"י ' + escapeXml(c.inactiveBy) : ''}`);
+        // 27.12 (יורם): לקוח מוקפא נשאר ברשימה הרגילה, כפתור "מוקפא" אדום; הסיבה רק אצל המנהל
+        if (c.frozen) notes.push(`מוקפא${c.frozenReason ? '. סיבה: ' + escapeXml(c.frozenReason) : ''}${c.frozenAt ? ' · ' + heDate(c.frozenAt) : ''}${c.frozenBy ? ' · ' + escapeXml(c.frozenBy) : ''}`);
+        if (noPass) notes.push('חסרה סיסמה ללקוח');
+        if (missing.length) notes.push(`פרטים חסרים להשלמה: ${escapeXml(missing.map(x => /^\s*ח\.?פ/.test(String(x)) ? klilIdLabel('') : x).join(', '))}`);
+        // 26.12 (יורם: "יש צפה במחירון לקוח, למה אני צריך לראות את זה חשוף?"): המחירון עצמו לא מוצג פתוח; רואים אותו ב"צפה במחירון לקוח"
+        const hasPrices = hasAnyDefinedPrice(c.prices);
+        if (!hasPrices) notes.push('טרם שויך מחירון פרגולות, גדרות ושערים. אפשר לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח');
 
         const row = document.createElement('div');
         row.className = 'mgr-item-row' + (isPending ? ' pending-approval-row' : '') + ' kcc-row';
@@ -12067,25 +12076,25 @@ function klilBuildCustRow(c, custOrdersCount, noOrdCut) {
             </div>
             </div>
             <div class="mgr-item-info kcc-left">
-                <div>
-                    <div style="margin-bottom:5px;">${c.companyId ? `<span style="font-size:0.84rem; background:#f1f5f9; color:#1e293b; padding:2px 8px; border-radius:6px; font-weight:bold;">${klilIdLabel(c.companyId)}: ${escapeXml(c.companyId)}</span>` : ''}</div>
-                    <div style="font-size:0.88rem; color:#1e293b; line-height:1.5;">
-                        📞 טלפון: <b>${escapeXml(c.phone || '-')}</b>
-                        &nbsp;|&nbsp; ✉️ אימייל: <b>${escapeXml(c.email || '-')}</b>
-                        &nbsp;|&nbsp; 📍 כתובת אספקה: <b>${escapeXml(c.deliveryLocation || '-')}</b>
+                <div class="kcc-info">
+                    <div class="kcc-grid">
+                        <div class="kcc-ttl">פרטי קשר</div>
+                        ${cell('טלפון', dash(c.phone), true)}
+                        ${cell('אימייל', dash(c.email).replace('@', '<wbr>@'), true)}
+                        ${cell('כתובת אספקה', dash(c.deliveryLocation))}
+                        ${cell(klilIdLabel(c.companyId), dash(c.companyId), true)}
+                        <div class="kcc-ttl">כניסה לאתר והזמנות</div>
+                        ${cell('שם משתמש לכניסה', dash(c.username), true)}
+                        ${cell('סיסמה רשומה אצלנו', dash(c.password), true)}
+                        ${cell('הזמנות במאגר', custOrdersCount + (custOrdersCount ? `<button type="button" class="kcc-btn" onclick="openCustomerOrderHistory('${c.id}')">היסטוריית הזמנות</button>` : ''))}
+                        ${cell('הזמנה אחרונה', lastOrdMs ? heDate(lastOrdMs) : '-')}
+                        <div class="kcc-ttl">מחירונים</div>
+                        ${cell('פרגולות, גדרות ושערים', hasPrices ? 'יש מחירון' : '-')}
+                        ${cell('מפתח לקוח', dash(c.accountKey), true)}
+                        ${(window.KlilDivisions && KlilDivisions.winCardHtml) ? cell('סיסטמות', KlilDivisions.winCardHtml(c)) : ''}
+                        ${(window.KlilPurchase && KlilPurchase.colorSetCardHtml) ? (x => x ? cell('קודי צבע אצל ספק', x) : '')(KlilPurchase.colorSetCardHtml(c)) : ''}
                     </div>
-                    <div style="font-size:0.88rem; color:#334155; margin-top:4px;">
-                        👤 שם משתמש לכניסה: <b style="color:#002060;">${escapeXml(c.username)}</b>
-                        &nbsp;|&nbsp; ${custHasNoPassword(c) ? `<b>חסרה סיסמה ללקוח</b>` : `🔑 סיסמה רשומה אצלנו: <b style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:5px; border:1px solid #f59e0b; font-size:0.92rem;">${escapeXml(c.password)}</b>`}
-                        &nbsp;|&nbsp; 📦 הזמנות במאגר: <b>${custOrdersCount}</b>${custOrdersCount ? ` <button type="button" onclick="openCustomerOrderHistory('${c.id}')" style="background:var(--klil-cust-btn-bg,#002060); color:var(--klil-cust-btn-fg,#ffffff); border:1px solid #001644; padding:2px 9px; border-radius:6px; font-weight:bold; font-size:0.78rem; cursor:pointer;">📜 היסטוריית הזמנות</button>` : ''}
-                        ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח לקוח: <b>${escapeXml(c.accountKey)}</b>` : ''}
-                    </div>
-                    ${inactiveInfoHtml}${frozenInfoHtml}${lastOrdHtml}
-                    ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.map(x => /^\s*ח\.?פ/.test(String(x)) ? klilIdLabel('') : x).join(', '))}</b></div>` : ''}
-                    <!-- 26.12 (יורם: "יש צפה במחירון לקוח, למה אני צריך לראות את זה חשוף?"): המחירון לא מוצג פתוח בכרטיס; רואים אותו ב"צפה במחירון לקוח" -->
-                    ${hasAnyDefinedPrice(c.prices) ? '' : `<div style="font-size:0.78rem; color:#002060; font-weight:bold; margin-top:6px;">🏗️ מחירון פרגולות, גדרות ושערים</div><div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
-                    ${(window.KlilDivisions && KlilDivisions.winCardHtml) ? KlilDivisions.winCardHtml(c) : ''}
-                    ${(window.KlilPurchase && KlilPurchase.colorSetCardHtml) ? KlilPurchase.colorSetCardHtml(c) : ''}
+                    ${notes.length ? `<div class="kcc-notes"><div class="kcc-lbl">הערות</div>${notes.map(n => `<div>${n}</div>`).join('')}</div>` : ''}
                 </div>
             </div>
         `;
