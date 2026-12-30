@@ -895,9 +895,9 @@
                 '<td><input type="number" min="0" step="1" value="' + esc(it.qty) + '" onchange="KlilQuotes.line(' + i + ',\'qty\',this.value)"' + dis + '></td>' +
                 '<td class="q-t" data-k="q-kg">' + fmt(it.weight, 2) + ' ק״ג</td>' +
                 '<td><input type="number" min="0" step="0.1" value="' + esc(num(it.customUnitPrice) > 0 ? it.customUnitPrice : '') + '" placeholder="' + esc(fmt(it.unitPrice, 2)) + '" title="ריק = לפי מחירון הלקוח" onchange="KlilQuotes.line(' + i + ',\'customUnitPrice\',this.value)"' + dis + '></td>' +
-                '<td class="q-t" data-k="q-unit">' + esc(it._unitLabel || '') + (num(it.customUnitPrice) > 0 ? ' ידני' : '') + '</td>' +
-                '<td class="q-t" data-k="q-code">' + (cs.text && !cs.hit ? '<span style="color:#b45309">צבע לא ברשימה</span>' : esc(it._code || '')) + '</td>' +
-                '<td class="q-t" data-k="q-total">' + (noPrice ? '<span style="color:#b91c1c">אין מחיר</span>' : money(it._line)) + '</td>' +
+                '<td class="q-t" data-k="q-unit">' + (it.itemId ? esc(it._unitLabel || '') + (num(it.customUnitPrice) > 0 ? ' ידני' : '') : '') + '</td>' +
+                '<td class="q-t" data-k="q-code">' + (cs.text && !cs.hit ? '<span style="color:#b45309">צבע לא ברשימה</span>' : (it.itemId ? esc(it._code || '') : '')) + '</td>' +
+                '<td class="q-t" data-k="q-total">' + (!it.itemId ? '' : noPrice ? '<span style="color:#b91c1c">אין מחיר</span>' : money(it._line)) + '</td>' +
                 '<td>' + (lock ? '' : '<button class="q-btn del" onclick="KlilQuotes.delLine(' + i + ')" title="מחק שורה">✕</button>') + '</td></tr>';
         });
         h += '</tbody><tfoot><tr><td colspan="4" style="text-align:left">סה״כ</td><td>' + fmt(q.total_units, 0) + ' מוטות</td><td>' + fmt(q.total_weight, 2) + ' ק״ג</td><td></td><td></td><td></td><td></td><td></td></tr></tfoot></table>' +
