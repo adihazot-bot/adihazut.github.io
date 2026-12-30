@@ -59,14 +59,11 @@
     function skipWelcome() { return SKIP_WELCOME && realAdmin(); }
     function shown(id) { var el = document.getElementById(id); return !!(el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'); }
     var loadedAt = Date.now();
-    // כל הסקריפטים של הדף רצו (DOMContentLoaded): אפשר לפתוח את מרכז הניהול בלי לחכות לתמונות
-    var domReady = document.readyState !== 'loading';
-    if (!domReady) document.addEventListener('DOMContentLoaded', function () { domReady = true; setTimeout(function () { try { syncBoot(); autoOpen(); } catch (e) {} }, 0); });
     function autoOpen() {
         if (!skipWelcome() || ov() || autoOpening) return;
         if (!shown('welcome-screen') || shown('main-app')) return;
         // 30.12 (יורם: אחרי F5 "זה טען קצת"): במקום המתנה קבועה של 1.5 שניות, נפתח ברגע שהדף סיים להיטען והמנהל זוהה
-        if (!domReady) return;
+        if (document.readyState !== 'complete' || Date.now() - loadedAt < 250) return;
         if (typeof window.openProfileManager !== 'function') return;
         autoOpening = true;
         try { window.openProfileManager('orders'); } catch (e) {} finally { autoOpening = false; }
