@@ -1527,6 +1527,10 @@
       }
     }
     rows.sort(function (a, b) { return b.paint - a.paint; });
+    // which parts take the time in the slowest screens
+    var parts = {}, NAMES = ['loadCustomersData', 'loadPriceAuditLogData', 'renderAdminColorSkusManager', 'populateAdminPriceTabCustomerSelect', 'renderAdminPricesControlTable', 'renderPriceControlAuditLogTable', 'syncPricesFromFirebaseControl', 'renderAdminCustomersList', 'renderAdminChatThreadsList', 'renderAdminChatPanel', 'pollCloudChatMessages', 'syncChatMessagesWithSupabase', 'renderAdminOrdersRepository', 'loadOrdersRepositoryData'];
+    NAMES.forEach(function (nm) { var f = window[nm]; if (typeof f !== 'function') return; window[nm] = function () { var t = performance.now(); try { return f.apply(this, arguments); } finally { parts[nm] = (parts[nm] || 0) + (performance.now() - t); } }; });
+    for (var pk = 0; pk < 3; pk++) { var kk = ['prices', 'chat', 'customers'][pk]; var b3 = document.querySelector('#klilAdminNav [data-key="' + kk + '"]'); if (!b3) continue; await go('profiles'); await sleep(300); var t3 = performance.now(); b3.click(); var d3 = Math.round(performance.now() - t3); add('menu-time', 'parts of ' + kk, 'listed', 'PASS', 'click ' + d3 + ' ms: ' + Object.keys(parts).map(function (k) { return k + ' ' + Math.round(parts[k]); }).join(', ')); parts = {}; await sleep(400); }
     rows.forEach(function (r) { add('menu-time', r.label + ' (' + r.key + ')', 'screen changes within ' + LIMIT + ' ms', r.paint <= LIMIT ? 'PASS' : 'FAIL', 'click ' + r.handler + ' ms, first paint ' + r.paint + ' ms'); });
     // work on the clock that could hold a click: watch 70 s on the main screen
     window.__slowTimers.length = 0; await go('customers'); var lt = [];
