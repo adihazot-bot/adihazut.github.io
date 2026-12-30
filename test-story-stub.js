@@ -11,7 +11,7 @@
     ord(304, 'לא טופל', 1, [{ s: 'לא טופל', at: at(1) }], 2210, 14, 84.6),
     ord(305, 'בוטל', 15, [{ s: 'לא טופל', at: at(15) }, { s: 'בוטל', at: at(14) }], 1000, 5, 20)];
   if (/many/.test(location.hash)) for (var i = 0; i < 180; i++) orders.push(ord(400 + i, 'סופק', 45 + i, [{ s: 'לא טופל', at: at(45 + i) }, { s: 'סופק', at: at(44 + i) }], 1500 + i, 10, 60));
-  try { localStorage.setItem('klil_golan_orders_v5', JSON.stringify(orders)); sessionStorage.removeItem('tv_db'); } catch (e) {}
+  try { localStorage.setItem('klil_golan_orders_v5', JSON.stringify(orders)); Object.keys(localStorage).forEach(function (k) { if (/chat/.test(k)) localStorage.removeItem(k); }); sessionStorage.removeItem('tv_db'); } catch (e) {}
   function q(n, st, d, hist, tot, ord, until) { return { id: n, quote_number: 'QT-9' + n, customer_username: 'cust3', business_name: 'אלומיניום לדוגמה 3', default_color: '9006 מטאלי', items: it, total_units: 47, total_weight: 330.2, subtotal_before_vat: tot / 1.18, vat_amount: tot - tot / 1.18, total_with_vat: tot, notes: '', status: st, order_number: ord || null, status_history: hist, created_at: at(d), updated_at: at(d), valid_until: until }; }
   var quotes = [
     q(12, 'נשלחה', 2, [{ s: 'טיוטה', at: at(2) }, { s: 'נשלח לצ\'אט', at: at(2, 1) }, { s: 'נשלח לצ\'אט', at: at(2, 3) }], 6400, null, dd(-12)),
