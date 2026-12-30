@@ -423,11 +423,12 @@
         return v;
     }
     // 26.12: הכפתור כחול רק כשההצעה שונה ממה שנשמר (שינוי והחזרה לערך הקודם = אין שינוי)
-    function quoteSig() { try { return JSON.stringify(klilCanon(cleanForSave(recalc(st.edit)))); } catch (e) { return ''; } }
+    // 30.12: שם נפרד. לפונקציה quoteSig(q) למטה יש אותו שם, והיא גברה על זו, אז הצעה שמורה נפלה כאן
+    function quoteEditSig() { try { return JSON.stringify(klilCanon(cleanForSave(recalc(st.edit)))); } catch (e) { return ''; } }
     function quoteHasChange(q) {
         if (!q || !q.quote_number || q.status === 'טיוטה') return true;
-        if (st._baseFor !== st.edit) { st._baseFor = st.edit; st._base = quoteSig(); return false; }
-        return quoteSig() !== st._base;
+        if (st._baseFor !== st.edit) { st._baseFor = st.edit; st._base = quoteEditSig(); return false; }
+        return quoteEditSig() !== st._base;
     }
     function paintQSave() {
         var sb = document.getElementById('klilQSaveBtn'); if (!sb || st.busy) return;
