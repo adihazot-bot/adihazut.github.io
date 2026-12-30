@@ -30,7 +30,7 @@
     if (window.__ts.fail[n]) return { ok: false, reason: 'server' };
     if (n === 'klil_quotes_list') return { ok: true, rows: quotes }; if (n === 'klil_paint_list') return { ok: true, rows: paint, shops: [] };
     if (n === 'klil_order_shipments') return { ok: true, rows: ship.filter(function (s) { return !a.p_order || s.order_number === a.p_order; }) };
-    if (n === 'klil_order_purchase') return { ok: true, reservations: [], pos: a.p_order === 'KG-9303' ? [{ po_number: 'PO-9019', supplier_name: 'ספק לדוגמה', status: 'אושר ע"י ספק', expected_date: dd(-9), items: [], received_items: [] }] : [] };
+    if (n === 'klil_order_purchase') return { ok: true, reservations: [], pos: a.p_order === 'KG-9303' ? [{ po_number: 'PO-9019', supplier_name: 'ספק לדוגמה', status: 'אושר ע"י ספק', expected_date: dd(-9), items: [], received_items: [], created_at: at(5), status_history: [{ status: 'טיוטה', at: at(5) }, { status: 'אושר ע"י ספק', at: at(3) }] }] : [] };
     if (n === 'klil_chat_list') return { ok: true, rows: chat };
     if (n === 'klil_prices_admin_get') return { ok: true, state: { edits: {}, editsUpdatedAt: {}, priceHistory: { 'id:3': ph } }, updatedAt: at(0) };
   }
