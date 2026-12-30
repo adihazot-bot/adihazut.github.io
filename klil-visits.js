@@ -194,7 +194,7 @@
             if (!o.isConnected) return; if (!r.ok) return fail(o, c.name, r);
             var form = null;
             o._dirty = function () { return !!(form && form.dirty()); };
-            o.firstChild.innerHTML = head('ביקורים אצל ' + c.name) +
+            o.firstChild.innerHTML = head('ביקורים אצל ' + c.name) + (window.klilNoPassHtml ? window.klilNoPassHtml({ user: c.username, biz: c.name }) : '') +
                 '<div class="kvs-row"><span class="kvs-lbl" style="margin:0">קבוצת סוכן</span>' + (D.master ? '<select data-grp><option value="">בלי קבוצה</option>' + D.groups.map(function (g) { return '<option value="' + g.id + '"' + (String(g.id) === String(c.groupId) ? ' selected' : '') + '>' + esc(gLabel(g)) + '</option>'; }).join('') + '</select><button type="button" class="kvs-main" data-a="grp" disabled>שמירת הקבוצה</button>' : '<b>' + (esc(gLabel(groupOf(c.groupId))) || 'בלי קבוצה') + '</b>') + '</div>' +
                 '<div data-new><div class="kvs-row"><button type="button" class="kvs-main" data-a="new">ביקור חדש</button></div></div><div data-vis>' +
                 (r.visits.length ? r.visits.map(function (v, i) { return visitHtml(v, r.today, i === 0, D.master, c.name); }).join('') : '<p class="kvs-muted">עדיין לא נרשם ביקור אצל הלקוח הזה.</p>') + '</div>';

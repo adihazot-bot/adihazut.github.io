@@ -1252,7 +1252,7 @@
                 '<div class="kdiv-field" style="margin-bottom:12px"><label style="font-weight:700;color:#002060">מחירון של</label><select data-k="who">' +
                 '<option value="">מחירון בסיסי (לכל הלקוחות)</option>' +
                 custs.map(function (c) { var k = rowKeyOf(c); return '<option value="' + esc(k) + '"' + (k === sel ? ' selected' : '') + '>' + esc(c.businessName || c.username || k) + '</option>'; }).join('') +
-                '</select></div>' +
+                '</select></div>' + (cust && window.klilNoPassHtml ? window.klilNoPassHtml({ id: cust.id }) : '') +
                 '<table class="kdiv-tbl"><tr><th>קוד</th><th>תיאור</th><th>מחיר</th>' + (isBase ? '' : '<th>בסיסי</th>') + '</tr>' +
                 winTableHtml(cur, isBase ? null : numMap(st.winBase), true) + '</table>' +
                 (cust ? '' : (isBase && !Object.keys(st.winBase || {}).length ? '<p class="kdiv-muted" style="margin-top:8px">עוד אין מחירון בסיסי לסיסטמות. עד שימולא, שורת סיסטמות תצא בלי מחיר.</p>' : '')) +
@@ -1307,6 +1307,7 @@
         var ov = document.createElement('div'); ov.className = 'kdiv-ov';
         ov.innerHTML = '<div class="kdiv-card" style="max-width:580px"><h3>💰 ' + (isAdmin() ? 'מחירון סיסטמות של הלקוח' : 'המחירון שלי: סיסטמות') + ' · ' + esc(cust.businessName || cust.username || '') + '</h3>' +
             '<p class="kdiv-sub">מחיר לק״ג לפי קבוצת הסדרה וקוד הצבע. המחירים לפני מע״מ.</p>' +
+            (isAdmin() && window.klilNoPassHtml ? window.klilNoPassHtml({ id: cust.id }) : '') +
             (any ? '' : '<p style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:10px;border-radius:9px">⚠️ עדיין לא נקבע מחירון לסיסטמות.</p>') +
             '<table class="kdiv-tbl"><tr><th>קוד</th><th>תיאור</th><th style="text-align:left">מחיר</th></tr>' + rows + '</table>' +
             '<div class="kdiv-row" style="margin-top:14px"><button type="button" class="kdiv-pri" data-v="x">סגור</button></div></div>';
