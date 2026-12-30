@@ -16,6 +16,16 @@
       return orig.apply(this, args);
     };
   }
+  // from page load (F5) to the first customer rows on screen
+  (function watchRows() {
+    var t0 = performance.now();
+    (function tick() {
+      var el = document.getElementById('adminCustomersListContainer'), ov = document.getElementById('profileManagerOverlay');
+      var shown = el && ov && ov.offsetParent !== null && el.querySelectorAll('[onclick], tr, .cust-row, [data-cid]').length >= 5;
+      if (shown) { window.__firstRows = Math.round(performance.now()); return; }
+      if (performance.now() - t0 < 30000) requestAnimationFrame(tick);
+    })();
+  })();
   window.setInterval = wrap(window.setInterval, 'interval');
   window.setTimeout = wrap(window.setTimeout, 'timeout');
 })();
