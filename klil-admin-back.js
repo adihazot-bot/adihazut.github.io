@@ -62,7 +62,8 @@
     function autoOpen() {
         if (!skipWelcome() || ov() || autoOpening) return;
         if (!shown('welcome-screen') || shown('main-app')) return;
-        if (Date.now() - loadedAt < 1500) return; // נותנים לאתר לטעון את המנהל המחובר
+        // 30.12 (יורם: אחרי F5 "זה טען קצת"): במקום המתנה קבועה של 1.5 שניות, נפתח ברגע שהדף סיים להיטען והמנהל זוהה
+        if (document.readyState !== 'complete' || Date.now() - loadedAt < 250) return;
         if (typeof window.openProfileManager !== 'function') return;
         autoOpening = true;
         try { window.openProfileManager('orders'); } catch (e) {} finally { autoOpening = false; }
