@@ -154,8 +154,22 @@
         } catch (e) {}
     }
     function soon() { if (!timer) timer = setTimeout(scan, 120); }
+    // 30.12 (יורם: "אני פותח את החלון והוא עולה, אבל הוא מרצד, ואז הוא נעצר"): הלוגו נכנס 120ms אחרי שהחלון כבר הוצג ודחף הכול למטה,
+    // וכל ציור מחדש של חלון מחק אותו והחזיר אותו שוב. עכשיו הוא נכנס באותו רגע שבו החלון משתנה, לפני שהמסך מצויר.
+    // כאן נבדקים רק החלונות שהשתנו; הסריקה המלאה (soon) נשארת כגיבוי
+    function now(list) {
+        var seen = [], i, j, n;
+        function look(el) { if (el && el.nodeType === 1 && seen.indexOf(el) < 0 && el.matches(CAND)) { seen.push(el); if (!hasLogo(el) && isBackdrop(el)) decorate(el); } }
+        try {
+            for (i = 0; i < list.length; i++) {
+                for (j = 0; j < list[i].addedNodes.length; j++) look(list[i].addedNodes[j]);
+                for (n = list[i].target; n && n !== document.body; n = n.parentNode) { if (n.nodeType !== 1 || seen.indexOf(n) >= 0) { if (n.nodeType !== 1) continue; break; } look(n); }
+            }
+        } catch (e) {}
+        soon();
+    }
     function start() {
-        new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'open', 'hidden'] });
+        new MutationObserver(now).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'open', 'hidden'] });
         soon();
     }
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
