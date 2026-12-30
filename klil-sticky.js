@@ -85,7 +85,7 @@
     }
     function start() {
         addCss(); schedule();
-        new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+        new MutationObserver(function () { try { labels(); } catch (e) {} schedule(); }).observe(document.body, { childList: true, subtree: true });
         window.addEventListener('resize', schedule);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
