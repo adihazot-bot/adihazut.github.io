@@ -1184,6 +1184,8 @@ html.klil-admin-boot body::after { content: 'טוען את מרכז הניהול
         max-width: 1160px !important;
         max-height: 93vh !important;
     }
+    /* 30.12: אצל המנהל דוח היתרות נכנס אחרי שהטופס כבר מוצג; החלון בגובה קבוע ולכן לא זז */
+    body.admin-mode #excelModalOverlay:not(.krv-form) > .excel-modal { height: 93vh; }
     #myOrdersModalOverlay {
         z-index: 4500 !important;
     }
@@ -5417,7 +5419,7 @@ document.addEventListener('focusin', function (ev) {
     <script src="klil-keep-scroll.js?v=20261221_ks1" defer></script>
 <script src="klil-score-logo.js?v=20261220_lg1" defer></script>
 <script src="klil-nopass.js?v=20261230_np2" defer></script>
-<script src="klil-order-print.js?v=20261230_np2_id1" defer></script>
+<script src="klil-order-print.js?v=20261230_np2_id1_st1" defer></script>
 <!-- KLIL_AUTH_JS_END -->
 <script src="klil-sync.js?v=20261226_pf1" defer></script>
 <script src="klil-auth.js?v=20261230_oc1" defer></script>

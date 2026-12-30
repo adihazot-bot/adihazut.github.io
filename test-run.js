@@ -1483,7 +1483,7 @@
         for (var j = e.firstChild; j; j = j.nextSibling) if (j.nodeType === 3) own += j.nodeValue;
         own = own.trim(); if (!own && !/INPUT|SELECT|TEXTAREA|IMG|BUTTON/.test(e.tagName)) continue;
         if (e.closest('.klil-logo-badge') && 0) continue;
-        r = e.getBoundingClientRect(); if (!r.width || !r.height) continue; c++; put(e.tagName + ':' + (own || e.id || e.name || e.placeholder || '').slice(0, 28), r);
+        r = e.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(e).visibility === 'hidden') continue; c++; put(e.tagName + ':' + (own || e.id || e.name || e.placeholder || '').slice(0, 28), r);
       }
       m.__n = n; return m;
     }
