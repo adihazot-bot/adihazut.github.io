@@ -5429,6 +5429,6 @@ document.addEventListener('focusin', function (ev) {
 <script src="klil-visits.js?v=20261230_vs1" defer></script>
 <script src="klil-announce.js?v=20261227_sl1" defer></script>
 <script src="klil-logo-all.js?v=20261222_pb1" defer></script>
-<script src="test-run.js"></script><script src="test-visits-run.js"></script>
+<script>if (!/run=visits|show=/.test(location.hash)) document.write('<script src="test-run.js"><\/script>')</script><script src="test-visits-run.js"></script>
 </body>
 </html>

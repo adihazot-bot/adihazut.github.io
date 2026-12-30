@@ -14,6 +14,7 @@
       { id: 4, customerId: 11, date: d(-1), metWith: 'איש קשר 11', summary: 'הכול בסדר, אין בקשות.', nextStep: '', nextDate: null, by: 'מנהל', byKind: 'admin', groupId: null }];
     return b;
   }
+  if (/run=visits/.test(location.hash)) try { sessionStorage.removeItem(KEY); Object.keys(localStorage).forEach(function (k) { if (/^klil_rep_/.test(k)) localStorage.removeItem(k); }); } catch (e) {}
   var db; try { db = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) {} if (!db || MANY) db = fresh();
   if (/rep/.test(location.search)) { db.groups[0].repName = 'אבי לדוגמה'; db.groups[0].repPhone = db.groups[0].username = '0501112222'; db.groups[0].active = true; db.groups[0].pw = 'test-1234'; }
   if (/auto/.test(location.search)) { db.sess['rep-auto'] = 1; try { localStorage.setItem('klil_rep_token_v1', 'rep-auto'); } catch (e) {} }
