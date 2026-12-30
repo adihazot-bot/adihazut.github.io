@@ -203,7 +203,7 @@
                 css = css.replace('body{', ':host{display:block;background:#fff;padding:18px;border-radius:8px;');
                 var host = document.createElement('div');
                 host.id = 'klilOrderView';
-                body.innerHTML = '';
+                body.innerHTML = window.klilNoPassHtml ? window.klilNoPassHtml({ user: ord.customerUsername, biz: ord.businessName }) : ''; // רק על המסך, לא בהדפסה
                 var cb = (typeof window.klilCreatedByText === 'function') ? window.klilCreatedByText(ord) : '';
                 if (cb) {
                     var line = document.createElement('div');

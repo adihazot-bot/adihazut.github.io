@@ -278,6 +278,9 @@
         </div>
 
         <!-- Aesthetic Price List Card (Printable) -->
+        <!-- 30.12 (יורם): התראה כתובה, לא חוסמת ולא מודפסת -->
+        <div id="card-nopass-note" role="alert" class="no-print hidden bg-white rounded-xl border border-slate-400 px-3.5 py-2 text-sm font-bold text-slate-800">חסרה סיסמה ללקוח</div>
+
         <div id="price-card" class="print-only-card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
           <!-- Card Brand Banner -->
           <div class="print-header-badge bg-gradient-to-l from-slate-900 via-slate-800 to-slate-900 text-white p-4 sm:p-6">
@@ -701,6 +704,7 @@
       const contact = String(c.contactName || "");
       return {
         row: scoreRowKey(c), scoreId: String(c.id), name: biz,
+        noPassword: !String(c.password || "").trim(), // רק כן/לא, בשביל ההתראה
         inactive: c.active === false, accountKey: String(c.accountKey || ""), sortCode: String(c.sortCode || ""),
         shortName: contact && contact !== biz ? contact : "", phone: String(c.phone || ""), taxId: String(c.companyId || ""),
         address: String(c.deliveryLocation || ""), city: "",
@@ -1428,6 +1432,7 @@
       const modified = isCustomerModified(customer.row);
 
       document.getElementById("card-customer-name").textContent = customer.name;
+      document.getElementById("card-nopass-note").classList.toggle("hidden", !customer.noPassword);
       const shortNameEl = document.getElementById("card-short-name");
       if (customer.shortName && customer.shortName !== customer.name) {
         shortNameEl.textContent = `כינוי / איש קשר: ${customer.shortName}`;

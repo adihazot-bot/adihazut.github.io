@@ -4029,7 +4029,7 @@ window.activateImpersonatedCustomerInCurrentTab = function(cust) {
         document.body.insertBefore(impBanner, document.body.firstChild);
     }
     impBanner.innerHTML = `
-        <div>👁️ <b>תצוגת לקוח בדף נפרד (מטעם המנהל):</b> ${escapeXml(cust.businessName)} <span style="opacity:0.85; font-size:0.84rem;">(${escapeXml(cust.contactName || cust.username)})</span></div>
+        <div>👁️ <b>תצוגת לקוח בדף נפרד (מטעם המנהל):</b> ${escapeXml(cust.businessName)} <span style="opacity:0.85; font-size:0.84rem;">(${escapeXml(cust.contactName || cust.username)})</span>${window.klilNoPassHtml ? klilNoPassHtml({ id: cust.id }, { plain: true }) : ''}</div>
         <button type="button" onclick="exitAdminImpersonation()" style="background:#f59e0b; color:#0f172a; border:none; padding:6px 14px; border-radius:8px; font-weight:bold; cursor:pointer;">✕ סגור דף לקוח</button>
     `;
     return true;
@@ -4468,6 +4468,7 @@ window.openMyPriceListModal = function(explicitCustId = null) {
                 <button type="button" onclick="document.getElementById('myPriceListModalOverlay').style.display='none'" style="background:rgba(255,255,255,0.16); color:#fff; border:none; border-radius:8px; width:32px; height:32px; font-size:1.15rem; cursor:pointer;">✕</button>
             </div>
             <div style="padding:14px 16px;">
+                ${isAdminViewingPrice && window.klilNoPassHtml ? klilNoPassHtml({ id: cust.id }) : ''}
                 ${!hasPrices ? `
                     <div style="background:#fffbeb; border:1px solid #f59e0b; color:#92400e; padding:12px; border-radius:10px; font-size:0.9rem; margin-bottom:10px;">
                         ⚠️ עדיין לא שויך מחירון פעיל ללקוח זה.
@@ -4543,6 +4544,7 @@ window.openCustomerPriceEditorModal = function(custId) {
                 <h3 style="margin:0; font-size:1.05rem;">💰 עריכת מחירון ללקוח: ${escapeXml(cust.businessName)}</h3>
                 <button type="button" onclick="document.getElementById('customerPriceEditorModal').style.display='none'" style="background:transparent; color:#fff; border:none; font-size:1.2rem; cursor:pointer;">✕</button>
             </div>
+            <div style="padding:0 18px;">${window.klilNoPassHtml ? klilNoPassHtml({ id: cust.id }) : ''}</div>
             <div style="padding:10px 18px; background:#f0fdf4; border-bottom:1px solid #bbf7d0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div style="font-size:0.84rem; color:#166534; font-weight:bold;">
                     📅 תאריך תחולת השינוי (הזמנות קודמות נשמרות במחיר הישן):
@@ -9622,6 +9624,7 @@ function renderSupplierOrderEditorBody() {
     }).join('');
 
     body.innerHTML = `
+        ${window.klilNoPassHtml ? klilNoPassHtml({ user: o.customerUsername, biz: o.businessName }) : ''}
         <div class="mgr-form-grid" style="margin-bottom:14px; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1;">
             <div class="mgr-field">
                 <label>שם העסק</label>
@@ -11504,13 +11507,14 @@ function customerLastOrderMs(c) {
 function customerHasLocalHistory(c) {
     return customerOrdersOf(c).length > 0 || customerQuotesOf(c).length > 0;
 }
-function klilCustDlg(html) {
+function klilCustDlg(html, c) {
     let ov = document.getElementById('klilCustActiveDlg');
     if (ov) ov.remove();
     ov = document.createElement('div');
     ov.id = 'klilCustActiveDlg';
     ov.style.cssText = 'position:fixed; inset:0; z-index:1000001; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; padding:16px;';
     ov.innerHTML = '<div role="dialog" aria-modal="true" style="background:#fff; border:2px solid #002060; border-radius:12px; width:100%; max-width:480px; direction:rtl; text-align:right; padding:16px 18px; box-shadow:0 18px 44px rgba(0,0,0,0.35);">' + html + '</div>';
+    if (c && window.klilNoPassHtml) { const t = ov.querySelector('[role="dialog"] > div'); if (t) t.insertAdjacentHTML('afterend', klilNoPassHtml({ id: c.id })); }
     document.body.appendChild(ov);
     return ov;
 }
@@ -11554,7 +11558,7 @@ function openDeactivateCustomerModal(custId) {
         '<div style="font-weight:bold; background:#f1f5f9; border-radius:6px; padding:6px 10px; margin-bottom:8px;">🏢 ' + escapeXml(c.businessName || '') + '</div>' +
         (list ? '<div style="color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:6px 10px; margin-bottom:8px;">יש ללקוח פריטים פתוחים. הם נשארים וממשיכים כרגיל, אבל אי אפשר לפתוח לו הצעה או הזמנה חדשה עד שיחזור להיות פעיל:<ul style="margin:4px 18px 0 0; padding:0;">' + list + '</ul></div>' : '') +
         '<div style="display:flex; gap:8px; justify-content:flex-start;"><button type="button" class="primary" id="klilDeactNext" style="background:#002060; color:#fff; border:none; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">המשך</button>' +
-        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>');
+        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>', c);
     ov.addEventListener('click', e => { if (e.target === ov) closeCustActiveDlg(); });
     ov.querySelector('#klilDeactNext').onclick = () => deactivateCustomerStep2(c.id);
 }
@@ -11567,7 +11571,7 @@ function deactivateCustomerStep2(custId) {
         '<div style="font-size:0.88rem; color:#334155; margin-bottom:6px;">🏢 ' + escapeXml(c.businessName || '') + '</div>' +
         '<textarea id="klilDeactReason" rows="3" style="width:100%; box-sizing:border-box; border:1px solid #94a3b8; border-radius:7px; padding:8px; font-size:0.95rem;" placeholder="לדוגמה: לא קונה מאיתנו יותר"></textarea>' +
         '<div style="display:flex; gap:8px; margin-top:10px;"><button type="button" id="klilDeactOk" disabled style="background:#ffffff; color:#94a3b8; border:1.5px dashed #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:not-allowed;">אישור</button>' +
-        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>');
+        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>', c);
     const ta = ov.querySelector('#klilDeactReason'), ok = ov.querySelector('#klilDeactOk');
     const paint = () => {
         const on = ta.value.trim().length >= 2;
@@ -11657,7 +11661,7 @@ function openFreezeCustomerModal(custId) {
               (openOrders.length ? ' יש לו ' + openOrders.length + ' הזמנות פתוחות.' : '') + '</div>'
             : '<div style="margin-bottom:8px;">הלקוח מוקפא' + (c.frozenReason ? '. סיבה: <b>' + escapeXml(c.frozenReason) + '</b>' : '') + '. ביטול ההקפאה מחזיר את כל הפעולות.</div>') +
         '<div style="display:flex; gap:8px;"><button type="button" class="primary" id="klilFrzNext" style="background:#002060; color:#fff; border:none; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">המשך</button>' +
-        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>');
+        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>', c);
     ov.addEventListener('click', e => { if (e.target === ov) closeCustActiveDlg(); });
     ov.querySelector('#klilFrzNext').onclick = () => freezeCustomerStep2(c.id, freeze);
 }
@@ -11670,7 +11674,7 @@ function freezeCustomerStep2(custId, freeze) {
         '<textarea id="klilFrzReason" rows="3" style="width:100%; box-sizing:border-box; border:1px solid #94a3b8; border-radius:7px; padding:8px; font-size:0.95rem;" placeholder="' + (freeze ? 'לדוגמה: חוב פתוח על חשבונית' : 'לדוגמה: החוב שולם') + '"></textarea>' +
         '<div style="font-size:0.8rem; color:#64748b; margin-top:4px;">הסיבה נשמרת ביומן הלקוח. הלקוח לא רואה אותה.</div>' +
         '<div style="display:flex; gap:8px; margin-top:10px;"><button type="button" id="klilFrzOk" disabled style="background:#ffffff; color:#94a3b8; border:1.5px dashed #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:not-allowed;">' + (freeze ? 'אשר הקפאה' : 'אשר ביטול הקפאה') + '</button>' +
-        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>');
+        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>', c);
     const ta = ov.querySelector('#klilFrzReason'), ok = ov.querySelector('#klilFrzOk');
     const okLabel = ok.textContent;
     ta.addEventListener('input', () => {
@@ -11741,7 +11745,7 @@ function openReleaseFrozenOrderModal(orderNumber) {
         '<div style="margin-bottom:6px;">רק ההזמנה הזאת תמשיך בטיפול. הלקוח נשאר מוקפא.</div>' +
         '<textarea id="klilRelReason" rows="3" style="width:100%; box-sizing:border-box; border:1px solid #94a3b8; border-radius:7px; padding:8px; font-size:0.95rem;" placeholder="למה לשחרר? לדוגמה: ההזמנה הזאת שולמה מראש"></textarea>' +
         '<div style="display:flex; gap:8px; margin-top:10px;"><button type="button" id="klilRelOk" disabled style="background:#ffffff; color:#94a3b8; border:1.5px dashed #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:not-allowed;">אשר שחרור</button>' +
-        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>');
+        '<button type="button" onclick="closeCustActiveDlg()" style="background:#fff; color:#002060; border:1px solid #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:pointer;">ביטול</button></div>', c);
     ov.addEventListener('click', e => { if (e.target === ov) closeCustActiveDlg(); });
     const ta = ov.querySelector('#klilRelReason'), ok = ov.querySelector('#klilRelOk');
     ta.addEventListener('input', () => {
@@ -12538,6 +12542,7 @@ function buildSupplierDetailedOrderCardElement(o) {
                         ${revLabel}
                     </div>
                     <div style="font-size:1.05rem; font-weight:bold; color:#0f172a;">${escapeXml(o.businessName || '-')} <span style="font-size:0.8rem; color:#64748b; font-weight:normal;">(${ordersRepository.filter(x => (x.businessName || '') === (o.businessName || '')).length} הזמנות ללקוח)</span></div>
+                    ${window.klilNoPassHtml ? klilNoPassHtml({ user: o.customerUsername, biz: o.businessName }, { plain: true }) : ''}
                     <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
                         <span class="status-badge ${meta.css}" style="font-size:0.9rem;">${klilStageLabelWithDate(o)}</span>
                         ${getDeliveryDateBadgeHtml(o)}
@@ -14566,6 +14571,7 @@ function renderAdminChatFullView() {
                     <span style="font-size:0.72rem; background:rgba(255,255,255,0.2); padding:1px 7px; border-radius:10px;">💬 <span id="adminChatHeaderMsgCount">${allMsgs.length}</span></span>
                     <span class="wa-cloud-status-pill" style="font-size:0.7rem; background:rgba(255,255,255,0.18); padding:1px 7px; border-radius:10px; font-weight:normal;">${_chatCloudStatus === 'connected' ? '🟢 מחובר בזמן אמת' : '🟡 מתחבר...'}</span>
                 </div>
+                ${window.klilNoPassHtml ? klilNoPassHtml({ user: cust.username, biz: cust.businessName }, { plain: true }) : ''}
                 <div class="wa-header-sub-legend">
                     <span style="background:#d9fdd3; color:#15803d; padding:1px 6px; border-radius:4px; font-weight:bold;">הודעות הלקוח (ימין)</span>
                     <span>•</span>

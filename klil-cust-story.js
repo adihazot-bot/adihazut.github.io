@@ -266,6 +266,7 @@
         var fl = FILTERS.filter(function (f) { return f[0] === 'all' || have[f[0]] || f[0] === S.filter; });
         var name = S.c.businessName || S.c.username, state = S.c.frozen ? 'מוקפא' : S.c.active === false ? 'לא פעיל' : S.c.approved === false ? 'ממתין לאישור' : '';
         box.innerHTML = '<div class="kvs-top"><h3>' + esc(name) + (state ? ' <small>(' + state + ')</small>' : '') + '</h3><button type="button" data-a="close">סגור</button></div>' +
+            (window.klilNoPassHtml ? window.klilNoPassHtml({ id: S.c.id, user: S.c.username, biz: S.c.businessName }) : '') + // אותה התראה כמו בכל מסך של לקוח
             summary(S, all) + '<div class="kcs-cols"><details class="kcs-side"' + (S.fold ? '' : ' open') + '><summary>פרטי הלקוח</summary>' + details(S) + '</details><section><div class="kcs-head"><h4>ציר הזמן</h4>' +
             (S.sid ? '<button type="button" class="kvs-main" data-a="new">ביקור חדש</button>' : '') + '</div><div data-new></div>' +
             (fl.length > 2 ? '<div class="kcs-flt" role="group" aria-label="סינון">' + fl.map(function (f) { return '<button type="button" data-f="' + f[0] + '" aria-pressed="' + (S.filter === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>' : '') +
