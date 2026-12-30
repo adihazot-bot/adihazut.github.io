@@ -306,7 +306,7 @@
             if (a === 'again') { S.quotes = S.quotes || undefined; S.visits = S.visits || undefined; S.done = false; S.bad = []; draw(S); return load(S); }
             if (a === 'new') return start(null);
             if (a === 'order') return viewOrderInExcelDirectly(n);
-            if (a === 'quote') return leave(S, function () { window.switchMgrTab('quotes'); window.KlilQuotes.refresh(); openQuote(n, 0); });
+            if (a === 'quote') return openQuote(S, b, n);
             if (a === 'chat') return leave(S, function () { openAdminChatForCustomerOrder(S.c.username); });
             var v = id && arr(S.visits).filter(function (y) { return String(y.id) === id; })[0];
             if (a === 'edit' && v) { if (S.form && S.form.dirty() && !window.confirm('הביקור שפתוח לא נשמר. לעבור בלי לשמור?')) return; return start(v); }
@@ -321,11 +321,17 @@
             }
         };
     }
-    // רשימת ההצעות נטענת כשהמסך נפתח: מחכים לה ופותחים
-    function openQuote(no, i) {
-        var Q = window.KlilQuotes, has = Q && arr(Q._state.rows).some(function (r) { return r.quote_number === no; });
-        if (has && !Q._state.loading) return Q.open(no);
-        if (i < 40) setTimeout(function () { openQuote(no, i + 1); }, 150);
+    // ההצעה נטענת לפני המעבר, כדי ש"חזור" אחד יחזיר לכרטיס ולא לרשימת ההצעות
+    function openQuote(S, b, no) {
+        var Q = window.KlilQuotes; if (!Q) return;
+        function has() { return arr(Q._state.rows).some(function (r) { return r.quote_number === no; }); }
+        function go() {
+            b.disabled = false; if (!S.el.isConnected) return;
+            if (!has()) return V().ui.toast('ההצעה לא נטענה. נסו שוב.', 'error');
+            leave(S, function () { window.switchMgrTab('quotes'); Q.open(no); });
+        }
+        if (has()) return go();
+        b.disabled = true; Promise.resolve(Q.refresh()).then(go, go);
     }
     window.KlilCustStory = { open: open, _build: build };
 })(window, document);
