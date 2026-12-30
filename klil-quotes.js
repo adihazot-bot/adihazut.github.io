@@ -297,10 +297,15 @@
         if (r && r.ok) { if (kind === 'color') setLine(i, 'color', name); else setField('default_color', name); }
         else render();
     }
-    function colorInput(value, placeholder, kind, i, dis) {
+    // 30.12 (יורם: "אין סימטריה בדף"): בלי טקסט מתחת לתיבה. הקבוצה או "לא ברשימה" עוברים לכותרת או לעמודה משלהם
+    function colorSub(value) {
+        var KC = window.KlilColors, v = String(value || '').trim(), hit = KC && v ? KC.find(v) : null;
+        return { hit: hit, text: hit ? KC.groupLabel(hit.group) : (v ? 'לא ברשימה' : '') };
+    }
+    function colorInput(value, placeholder, kind, i, dis, noSub) {
         var KC = window.KlilColors, v = String(value || '').trim(), hit = KC && v ? KC.find(v) : null;
         var label = hit ? hit.name : v;
-        var sub = hit ? KC.groupLabel(hit.group) : (v ? 'לא ברשימה' : '');
+        var sub = noSub ? '' : (hit ? KC.groupLabel(hit.group) : (v ? 'לא ברשימה' : ''));
         return '<input class="klil-listfield" data-kq="' + kind + '" value="' + esc(label) + '" placeholder="' + esc(placeholder) + '" autocomplete="off" style="max-width:190px"' +
             ' onfocus="KlilQuotes.cShow(this,\'' + kind + '\',' + i + ')" oninput="KlilQuotes.cInput(this,\'' + kind + '\',' + i + ')"' +
             ' onkeydown="KlilQuotes.cKey(event,this,\'' + kind + '\',' + i + ')" onblur="KlilQuotes.cBlur(this,\'' + kind + '\',' + i + ')"' + dis + '>' +
@@ -418,12 +423,12 @@
         return v;
     }
     // 26.12: הכפתור כחול רק כשההצעה שונה ממה שנשמר (שינוי והחזרה לערך הקודם = אין שינוי)
-    // 30.12: השם היה כפול עם quoteSig(q) שלמטה, ולכן הצעה פתוחה או שנשלחה לא נפתחה מהרשימה
-    function editSig() { try { return JSON.stringify(klilCanon(cleanForSave(recalc(st.edit)))); } catch (e) { return ''; } }
+    // 30.12: שם נפרד. לפונקציה quoteSig(q) למטה יש אותו שם, והיא גברה על זו, אז הצעה שמורה נפלה כאן
+    function quoteEditSig() { try { return JSON.stringify(klilCanon(cleanForSave(recalc(st.edit)))); } catch (e) { return ''; } }
     function quoteHasChange(q) {
         if (!q || !q.quote_number || q.status === 'טיוטה') return true;
-        if (st._baseFor !== st.edit) { st._baseFor = st.edit; st._base = editSig(); return false; }
-        return editSig() !== st._base;
+        if (st._baseFor !== st.edit) { st._baseFor = st.edit; st._base = quoteEditSig(); return false; }
+        return quoteEditSig() !== st._base;
     }
     function paintQSave() {
         var sb = document.getElementById('klilQSaveBtn'); if (!sb || st.busy) return;
@@ -699,12 +704,15 @@
             '#mgrTabQuotes .grid input,#mgrTabQuotes .grid select{width:100%;max-width:none !important;box-sizing:border-box}',
             // 30.12 (יורם: "אין סימטריה ברובליקות"): כל התיבות באותו גובה, מיושרות למעלה, ובאותו רוחב בכל עמודה
             '#mgrTabQuotes .grid{align-items:start}',
+            // 30.12: חמש תיבות הכותרת בשורה אחת בכל מחשב, גם נייד קטן. בטלפון חוזר לשורות
+            '@media (min-width:900px){#mgrTabQuotes .card.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}',
             '#mgrTabQuotes input:not([type=checkbox]):not([type=radio]),#mgrTabQuotes select{height:36px;box-sizing:border-box;line-height:normal}',
-            '#mgrTabQuotes table.q-lines td{vertical-align:top}',
-            '#mgrTabQuotes table.q-lines input[data-kq="prof"]{width:230px;min-width:0 !important}',
-            '#mgrTabQuotes table.q-lines input[data-kq="color"]{width:170px;max-width:none !important}',
-            '#mgrTabQuotes table.q-lines input[type=number]{width:90px !important}',
-            '#mgrTabQuotes table.q-lines td > select{width:110px}',
+            '#mgrTabQuotes table.q-lines th,#mgrTabQuotes table.q-lines td{padding:6px 6px;vertical-align:middle;text-align:right}',
+            '#mgrTabQuotes table.q-lines td.q-t{white-space:nowrap;font-weight:normal;color:#0f172a}',
+            '#mgrTabQuotes table.q-lines input[data-kq="prof"]{width:180px;min-width:0 !important}',
+            '#mgrTabQuotes table.q-lines input[data-kq="color"]{width:136px;max-width:none !important}',
+            '#mgrTabQuotes table.q-lines input[type=number]{width:70px !important}',
+            '#mgrTabQuotes table.q-lines td > select{width:84px}',
             '#mgrTabQuotes .tots{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-top:12px}',
             '#mgrTabQuotes .tot-box{display:flex;justify-content:space-between;gap:16px;width:240px;max-width:100%;box-sizing:border-box;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px}',
             '#mgrTabQuotes .tot-box .l{font-size:0.85rem;color:#475569}',
@@ -870,32 +878,32 @@
             '<div><label>לקוח</label><input class="klil-listfield" data-kq="cust" value="' + esc(q.business_name) + '" placeholder="🔍 חפש לקוח" autocomplete="off"' +
                 ' onfocus="KlilQuotes.cShow(this,\'cust\',-1)" oninput="KlilQuotes.cInput(this,\'cust\',-1)" onkeydown="KlilQuotes.cKey(event,this,\'cust\',-1)" onblur="KlilQuotes.cBlur(this,\'cust\',-1)"' + dis + '></div>' +
             '<div><label>כתובת אספקה</label><input value="' + esc(q.delivery_location) + '" onchange="KlilQuotes.set(\'delivery_location\',this.value)"' + dis + '></div>' +
-            '<div><label>צבע ברירת מחדל</label>' + colorInput(q.default_color, 'בחר או הקלד צבע', 'dcolor', -1, dis) + '</div>' +
+            '<div><label>צבע ברירת מחדל' + (colorSub(q.default_color).text ? ' · ' + esc(colorSub(q.default_color).text) : '') + '</label>' + colorInput(q.default_color, 'בחר או הקלד צבע', 'dcolor', -1, dis, true) + '</div>' +
             '<div><label>הזמנת יבוא</label><select data-kq="imp" onchange="KlilQuotes.set(\'import_code\',this.value)"' + dis + '><option value="">לא</option>' +
-                [['V40', 10], ['V15', 15], ['V20', 20]].map(function (o) { return '<option value="' + o[0] + '"' + (q.import_code === o[0] ? ' selected' : '') + '>כן, ' + o[1] + ' שנות אחריות צבע (' + o[0] + ')</option>'; }).join('') + '</select></div>' +
-            '<div><label>בתוקף עד</label><input type="date" value="' + esc(q.valid_until || '') + '" onchange="KlilQuotes.set(\'valid_until\',this.value)"' + dis + '>' +
-            (q.quote_number && isExpired(q) && (q.status === 'פתוחה' || q.status === 'נשלחה') ? '<div style="color:#b91c1c;font-size:0.78rem;font-weight:bold">לא בתוקף</div>' : '') + '</div>' +
+                [['V40', 10], ['V15', 15], ['V20', 20]].map(function (o) { return '<option value="' + o[0] + '"' + (q.import_code === o[0] ? ' selected' : '') + '>' + o[1] + ' שנות אחריות (' + o[0] + ')</option>'; }).join('') + '</select></div>' +
+            '<div><label>בתוקף עד' + (q.quote_number && isExpired(q) && (q.status === 'פתוחה' || q.status === 'נשלחה') ? ' · <span style="color:#b91c1c">לא בתוקף</span>' : '') + '</label><input type="date" value="' + esc(q.valid_until || '') + '" onchange="KlilQuotes.set(\'valid_until\',this.value)"' + dis + '></div>' +
             '</div>';
 
-        h += '<div class="card wrap"><table class="q-lines"><thead><tr><th>פרופיל</th><th>צבע</th><th>אורך</th><th>מוטות</th><th>משקל</th><th>מחיר</th><th>סה״כ</th><th></th></tr></thead><tbody>';
+        // 30.12 (יורם: "אין סימטריה בדף"): כל נתון בעמודה משלו, הכל על קו אמצע אחד, כותרת וערך על אותו קו ימני, בלי הדגשה
+        h += '<div class="card wrap"><table class="q-lines"><thead><tr><th>מק״ט</th><th>פרופיל</th><th>צבע</th><th>אורך</th><th>מוטות</th><th>משקל</th><th>מחיר</th><th>יחידה</th><th>קוד</th><th>סה״כ</th><th></th></tr></thead><tbody>';
         q.items.forEach(function (it, i) {
             var pLabel = it.itemId ? (it.itemId + ' - ' + (it.desc || '')) : '';
-            h += '<tr><td><input class="klil-listfield" data-kq="prof" value="' + esc(pLabel) + '" placeholder="🔍 חפש מק״ט, מספר או שם" autocomplete="off" style="min-width:210px"' +
+            var cs = colorSub(it.color), noPrice = it.itemId && !(num(it.unitPrice) > 0);
+            h += '<tr><td class="q-t" data-k="q-cat">' + esc(it.cat || '') + '</td>' +
+                '<td><input class="klil-listfield" data-kq="prof" value="' + esc(pLabel) + '" placeholder="חפש מק״ט, מספר או שם" autocomplete="off"' +
                 ' onfocus="KlilQuotes.cShow(this,\'prof\',' + i + ')" oninput="KlilQuotes.cInput(this,\'prof\',' + i + ')"' +
-                ' onkeydown="KlilQuotes.cKey(event,this,\'prof\',' + i + ')" onblur="KlilQuotes.cBlur(this,\'prof\',' + i + ')"' + dis + '>' +
-                (it.cat ? '<div style="font-size:0.75rem;color:#64748b">' + esc(it.cat) + '</div>' : '') + '</td>' +
-                '<td>' + colorInput(it.color, q.default_color ? 'כמו ברירת המחדל' : 'בחר או הקלד צבע', 'color', i, dis) + '</td>' +
+                ' onkeydown="KlilQuotes.cKey(event,this,\'prof\',' + i + ')" onblur="KlilQuotes.cBlur(this,\'prof\',' + i + ')"' + dis + '></td>' +
+                '<td>' + colorInput(it.color, q.default_color ? 'כמו ברירת המחדל' : 'בחר או הקלד צבע', 'color', i, dis, true) + '</td>' +
                 '<td>' + lengthSelect(it, i, dis) + '</td>' +
-                '<td><input type="number" min="0" step="1" value="' + esc(it.qty) + '" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'qty\',this.value)"' + dis + '></td>' +
-                '<td>' + fmt(it.weight, 2) + ' ק״ג</td>' +
-                // 30.12 (יורם): קוד המחירון בטקסט קבוע ליד תיבת המחיר, מחוץ לה ובגובה שלה. בלי רשימה לבחירת קוד
-                '<td><div style="display:flex;align-items:center;gap:6px"><input type="number" min="0" step="0.1" value="' + esc(num(it.customUnitPrice) > 0 ? it.customUnitPrice : '') + '" placeholder="' + esc(fmt(it.unitPrice, 2)) + '" title="ריק = לפי מחירון הלקוח" style="width:80px" onchange="KlilQuotes.line(' + i + ',\'customUnitPrice\',this.value)"' + dis + '>' +
-                (it._code ? '<span data-k="q-code" title="קוד מחירון" style="font-size:0.78rem;color:#475569;white-space:nowrap">' + esc(it._code) + '</span>' : '') + '</div>' +
-                '<div style="font-size:0.72rem;color:#64748b">' + esc(it._unitLabel || '') + (num(it.customUnitPrice) > 0 ? ' · ידני' : '') + (it.itemId && !(num(it.unitPrice) > 0) ? '<div style="color:#b91c1c;font-weight:bold">אין מחיר</div>' : '') + '</div></td>' +
-                '<td><b>' + money(it._line) + '</b></td>' +
+                '<td><input type="number" min="0" step="1" value="' + esc(it.qty) + '" onchange="KlilQuotes.line(' + i + ',\'qty\',this.value)"' + dis + '></td>' +
+                '<td class="q-t" data-k="q-kg">' + fmt(it.weight, 2) + ' ק״ג</td>' +
+                '<td><input type="number" min="0" step="0.1" value="' + esc(num(it.customUnitPrice) > 0 ? it.customUnitPrice : '') + '" placeholder="' + esc(fmt(it.unitPrice, 2)) + '" title="ריק = לפי מחירון הלקוח" onchange="KlilQuotes.line(' + i + ',\'customUnitPrice\',this.value)"' + dis + '></td>' +
+                '<td class="q-t" data-k="q-unit">' + (it.itemId ? esc(it._unitLabel || '') + (num(it.customUnitPrice) > 0 ? ' ידני' : '') : '') + '</td>' +
+                '<td class="q-t" data-k="q-code">' + (cs.text && !cs.hit ? '<span style="color:#b45309">צבע לא ברשימה</span>' : (it.itemId ? esc(it._code || '') : '')) + '</td>' +
+                '<td class="q-t" data-k="q-total">' + (!it.itemId ? '' : noPrice ? '<span style="color:#b91c1c">אין מחיר</span>' : money(it._line)) + '</td>' +
                 '<td>' + (lock ? '' : '<button class="q-btn del" onclick="KlilQuotes.delLine(' + i + ')" title="מחק שורה">✕</button>') + '</td></tr>';
         });
-        h += '</tbody><tfoot><tr><td colspan="3" style="text-align:left">סה״כ</td><td>' + fmt(q.total_units, 0) + ' מוטות</td><td>' + fmt(q.total_weight, 2) + ' ק״ג</td><td></td><td></td><td></td></tr></tfoot></table>' +
+        h += '</tbody><tfoot><tr><td colspan="4" style="text-align:left">סה״כ</td><td>' + fmt(q.total_units, 0) + ' מוטות</td><td>' + fmt(q.total_weight, 2) + ' ק״ג</td><td></td><td></td><td></td><td></td><td></td></tr></tfoot></table>' +
             (lock ? '' : '<button class="q-btn" style="margin-top:8px" onclick="KlilQuotes.addLine()">➕ שורה</button>');
         var tbox = function (l, v, cls) { return '<div class="tot-box' + (cls ? ' ' + cls : '') + '"><div class="l">' + l + '</div><div class="v">' + v + '</div></div>'; };
         h += '<div class="tots">' +

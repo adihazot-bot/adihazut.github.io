@@ -295,7 +295,7 @@
                 <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-300">
                   <span id="card-short-name" class="hidden"></span>
                   <span id="card-account-key">מפתח חשבון: —</span>
-                  <span id="card-tax-id">ע.מ / ח.פ: —</span>
+                  <span id="card-tax-id">מספר מזהה: —</span>
                 </div>
               </div>
               <div class="flex flex-col items-end gap-2">
@@ -1422,6 +1422,8 @@
       }).join("");
     }
 
+    // 30.12 (יורם): כמו klilIdLabel באסקור. חברה: ח"פ. אחרת: ע"מ / ת"ז
+    function idLabel(num) { const d = String(num || "").replace(/\D/g, ""); return !d ? "מספר מזהה" : (/^5\d{8}$/.test(d) ? 'ח"פ' : 'ע"מ / ת"ז'); }
     function renderPriceCard() {
       const all = getAllCustomers();
       const customer = all.find(c => c.row === state.selectedRow) || all.find(c => !c.inactive) || all[0];
@@ -1442,7 +1444,7 @@
       }
 
       document.getElementById("card-account-key").textContent = `מפתח חשבון: ${customer.accountKey || "—"}`;
-      document.getElementById("card-tax-id").textContent = `ע.מ / ח.פ: ${customer.taxId || "—"}`;
+      document.getElementById("card-tax-id").textContent = `${idLabel(customer.taxId)}: ${customer.taxId || "—"}`;
       document.getElementById("card-phone").textContent = customer.phone || "לא הוזן טלפון";
       const fullAddr = [customer.address, customer.city].filter(Boolean).join(", ");
       document.getElementById("card-address").textContent = fullAddr || "לא הוזנה כתובת";
