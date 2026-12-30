@@ -74,16 +74,17 @@
     }
     function near(a, b) { return Math.abs(a - b) < 10 * 60000; }
     // המהלך של הזמנה אחת: סטטוסים, צבע, משלוח, הזמנות רכש וההצעה שממנה נפתחה. מכאן גם השורה בציר וגם "מהלך ההזמנה" בחלון ההזמנה
+    var SEP = ',\u200f '; // בלי הסימן, "GS-9007, 47" מתהפך והמספר נצמד למילה הלא נכונה
     function orderSteps(o, x) {
         var extra = [], hist = arr(o.statusHistory), steps;
         x.paint.forEach(function (p) {
-            extra.push(step(p.sent_at || p.created_at, 'נשלח לצבע', [p.shop_name, p.dispatch_number, bars(p.total_units), n2(p.total_weight) + ' ק"ג'].filter(Boolean).join(', ')));
-            arr(p.status_history).forEach(function (h) { if (h.s === 'התקבל') extra.push(step(h.at, 'חזר מהצבע', [p.shop_name, h.units ? bars(h.units) : '', num(p.received_weight) ? n2(p.received_weight) + ' ק"ג' : ''].filter(Boolean).join(', '))); });
+            extra.push(step(p.sent_at || p.created_at, 'נשלח לצבע', [p.shop_name, p.dispatch_number, bars(p.total_units), n2(p.total_weight) + ' ק"ג'].filter(Boolean).join(SEP)));
+            arr(p.status_history).forEach(function (h) { if (h.s === 'התקבל') extra.push(step(h.at, 'חזר מהצבע', [p.shop_name, h.units ? bars(h.units) : '', num(p.received_weight) ? n2(p.received_weight) + ' ק"ג' : ''].filter(Boolean).join(SEP))); });
         });
-        x.ship.forEach(function (p) { extra.push(step(p.shipped_at || p.created_at, 'יצא ללקוח', [p.shipment_number, bars(p.total_units), n2(p.total_weight) + ' ק"ג'].filter(Boolean).join(', '))); });
+        x.ship.forEach(function (p) { extra.push(step(p.shipped_at || p.created_at, 'יצא ללקוח', [p.shipment_number, bars(p.total_units), n2(p.total_weight) + ' ק"ג'].filter(Boolean).join(SEP))); });
         arr(x.pos).forEach(function (p) {
             var h = arr(p.status_history), z = h[h.length - 1];
-            extra.push(step(z && z.at || p.created_at, 'הזמנת רכש ' + p.po_number + ': ' + p.status, [p.supplier_name, p.expected_date && !p.received_at ? 'צפוי ב-' + V().ui.fmt(p.expected_date) : ''].filter(Boolean).join(', ')));
+            extra.push(step(z && z.at || p.created_at, 'הזמנת רכש ' + p.po_number + ': ' + p.status, [p.supplier_name, p.expected_date && !p.received_at ? 'צפוי ב-' + V().ui.fmt(p.expected_date) : ''].filter(Boolean).join(SEP)));
         });
         steps = hist.map(function (h, i) { return step(h.at, i === 0 && h.s === 'לא טופל' ? 'ההזמנה נפתחה' : h.s); });
         if (!steps.length && ms(o.createdAt)) steps.push(step(o.createdAt, 'ההזמנה נפתחה'));
