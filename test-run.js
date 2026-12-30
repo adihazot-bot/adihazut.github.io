@@ -1449,6 +1449,10 @@
     var NET = +((location.hash.match(/net=(\d+)/) || [])[1] || 300), ONLY = decodeURIComponent((location.hash.match(/only=([^&]+)/) || [])[1] || '');
     var pf = window.fetch; window.fetch = function (u) { var a = arguments, s = this; if (!/\/rpc\//.test(String(u && u.url || u))) return pf.apply(s, a); return new Promise(function (r) { setTimeout(r, NET); }).then(function () { return pf.apply(s, a); }); };
     var P = function () { return KlilPurchase; };
+    var PO = [{ po_number: 'PO-9001', supplier_id: 1, supplier_name: 'ספק לדוגמה', po_type: 'local', currency: 'ILS', purpose: 'stock', status: 'טיוטה', created_at: '2026-12-20T08:00:00Z', items: [{ itemId: '1', cat: 'KGP2020', desc: 'מרובע', qty: 10, length: 6, color: '', unit_price: 50 }], received_items: [], costs: [], status_history: [] }];
+    PO.push(Object.assign({}, PO[0], { po_number: 'PO-9002', status: 'נשלח לספק' }));
+    var pf0 = window.fetch; window.fetch = function (u) { return /klil_purchase_list/.test(String(u && u.url || u)) ? Promise.resolve(new Response(JSON.stringify({ ok: true, suppliers: [{ id: 1, name: 'ספק לדוגמה', origin: 'local', po_type: 'local', currency: 'ILS', active: true, email: 'supplier@example.com' }], pos: PO }), { status: 200, headers: { 'content-type': 'application/json' } })) : pf0.apply(this, arguments); };
+    try { P().refresh(); } catch (e) {}
     async function pos() { await go('po-all'); await sleep(NET + 500); return P()._agentPos(); }
     async function poOf(rx, f) { var l = await pos(), p = l.filter(function (x) { return rx.test(x.status); })[0]; if (p) f(p.po_number); }
     async function wh(f) { await go('wh-build'); await sleep(NET + 700); f(KlilWarehouse); }
@@ -1460,8 +1464,8 @@
       { id: 'klilCustActiveDlg', name: 'הקפאת לקוח', open: async function () { openFreezeCustomerModal(1); } },
       { sel: '.kdiv-ov', name: 'מחירון סיסטמות', open: async function () { await KlilDivisions.openWindowsPrices(''); } },
       { id: 'klilPurDlg', name: 'ספק', open: async function () { await go('suppliers'); await sleep(NET + 300); P().supplier(1); } },
-      { id: 'klilPurDlg', name: 'קליטת הזמנת רכש', open: async function () { await poOf(/./, function (n) { (P().receive || P().recv || function () {})(n); }); } },
-      { id: 'klilPurDlg', name: 'שליחה לספק', open: async function () { await poOf(/./, function (n) { P().send(n); }); } },
+      { id: 'klilPurDlg', name: 'קליטת הזמנת רכש', open: async function () { await poOf(/נשלח/, function (n) { (P().receive || P().recv || function () {})(n); }); } },
+      { id: 'klilPurDlg', name: 'שליחה לספק', open: async function () { await poOf(/טיוטה/, function (n) { P().send(n); }); } },
       { id: 'klilPurDlg', name: 'הזמנת רכש קיימת', open: async function () { await poOf(/./, function (n) { P().editPo(n); }); } },
       { id: 'klilWhDlg', name: 'מחסן: כללים', open: async function () { await wh(function (W) { W.rules(); }); } },
       { id: 'klilWhDlg', name: 'מחסן: יצירה מהירה', open: async function () { await wh(function (W) { W.quick(); }); } },
@@ -1481,7 +1485,7 @@
         if (e.closest('.klil-logo-badge') && 0) continue;
         r = e.getBoundingClientRect(); if (!r.width || !r.height) continue; c++; put(e.tagName + ':' + (own || e.id || e.name || e.placeholder || '').slice(0, 28), r);
       }
-      return m;
+      m.__n = n; return m;
     }
     function boxOf(el) { for (var i = 0; i < el.children.length; i++) { var r = el.children[i].getBoundingClientRect(); if (r.width > 120 && r.height > 30 && !/STYLE|SCRIPT/.test(el.children[i].tagName)) return el.children[i]; } return el; }
     for (var li = 0; li < list.length; li++) {
@@ -1494,7 +1498,7 @@
           var now = performance.now(); if (!t0) t0 = now; frames++;
           var b = boxOf(el).getBoundingClientRect(), box = [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(Math.min(b.bottom, innerHeight) - b.top)], m = shot(el), badge = !!el.querySelector('.klil-logo-badge');
           if (prev) {
-            var mv = [], fresh = [], k; for (k in m) { if (!prev[k]) { fresh.push(k); continue; } var d = [m[k][0] - prev[k][0], m[k][1] - prev[k][1], m[k][2] - prev[k][2], m[k][3] - prev[k][3]]; if (Math.abs(d[0]) > 1 || Math.abs(d[1]) > 1) mv.push([k, d]); }
+            var mv = [], fresh = [], k; for (k in m) { if (k === '__n') continue; if (prev.__n[k.replace(/#\d+$/, '')] !== m.__n[k.replace(/#\d+$/, '')]) { fresh.push(k); continue; } if (!prev[k]) { fresh.push(k); continue; } var d = [m[k][0] - prev[k][0], m[k][1] - prev[k][1], m[k][2] - prev[k][2], m[k][3] - prev[k][3]]; if (Math.abs(d[0]) > 1 || Math.abs(d[1]) > 1) mv.push([k, d]); }
             var bd = [box[0] - pbox[0], box[1] - pbox[1], box[2] - pbox[2], box[3] - pbox[3]], bm = bd.some(function (x) { return Math.abs(x) > 1; });
             if (mv.length || bm) moves.push({ t: Math.round(now - t0), n: mv.length, d: mv[0] ? mv[0][1].slice(0, 2) : [0, 0], k: mv[0] ? mv[0][0] : '', box: bm ? bd : 0, why: badge && !pbadge ? 'LOGO ADDED' : !badge && pbadge ? 'LOGO REMOVED' : 'content: ' + fresh.slice(0, 2).join(' , ') });
           }
